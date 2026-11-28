@@ -121,6 +121,32 @@ export function siteGroup(site) {
   return 'posteroseptal';
 }
 
+/*
+ * Kent bundle origin basics (Normal vs WPW Types A, B and C in V1):
+ * - 10-12-2 o'clock of the mitral annulus (aortomitral fibrous continuity) is
+ *   rigid fibrous tissue with no classic muscular Kent bundle.
+ * - Septal Kent bundles sit on the right ventricular side of the septum and
+ *   excite the septum right-to-left (away from V1), producing a negative delta
+ *   wave = QS pattern (Type C).
+ */
+export const KENT_TYPES = Object.freeze(['normal', 'typeA', 'typeB', 'typeC']);
+export const MITRAL_FIBROUS_CLOCK = Object.freeze([10, 12, 2]);
+export const KENT_PROFILES = Object.freeze({
+  normal: Object.freeze({ kentOrigin: null, vectorDir: 'septumLeftToRight', v1Pattern: 'rS', v1Delta: 'none', arrudaV1: null, exampleSite: null }),
+  typeA: Object.freeze({ kentOrigin: 'leftFreeWall', vectorDir: 'lvTowardV1', v1Pattern: 'R', v1Delta: 'pos', arrudaV1: 'rGtS', exampleSite: 'leftLateral' }),
+  typeB: Object.freeze({ kentOrigin: 'rightFreeWall', vectorDir: 'rvFreeWallThenLvAway', v1Pattern: 'rS', v1Delta: 'posSmallOrIso', arrudaV1: 'sGtR', exampleSite: 'rightLateral' }),
+  typeC: Object.freeze({ kentOrigin: 'rvSeptum', vectorDir: 'septumRightToLeft', v1Pattern: 'QS', v1Delta: 'neg', arrudaV1: 'isoNeg', exampleSite: 'midseptal' })
+});
+
+/** Maps an Arruda site (or null/undefined) to its Kent V1 class. */
+export function kentTypeForSite(site) {
+  if (!site || !SITES.includes(site)) return 'normal';
+  const group = siteGroup(site);
+  if (group === 'left') return 'typeA';
+  if (group === 'right') return 'typeB';
+  return 'typeC';
+}
+
 // Delta polarity in lead I and aVL (Josephson 2025, ch. 8): negative in both over a
 // left lateral pathway; I isoelectric and aVL isoelectric or slightly positive over a
 // left posterior one; positive elsewhere.

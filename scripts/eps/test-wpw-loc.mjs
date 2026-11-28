@@ -2,7 +2,7 @@
 // Arruda delta wave algorithm, the coronary sinus sequence, the
 // findings before and after ablation, the refractory period cut-off.
 import assert from 'node:assert/strict';
-import { LEADS, LEAD_OPTIONS, SITES, localize, CS_CHANNELS, PHASES, csSequence, ablationFindings, epTimeline, siteGroup, ERP_LIMIT, pathwayRisk } from '../../src/eps/wpw-loc-model.js';
+import { LEADS, LEAD_OPTIONS, SITES, localize, KENT_TYPES, MITRAL_FIBROUS_CLOCK, KENT_PROFILES, kentTypeForSite, CS_CHANNELS, PHASES, csSequence, ablationFindings, epTimeline, siteGroup, ERP_LIMIT, pathwayRisk } from '../../src/eps/wpw-loc-model.js';
 import { WPW_LOC_TEXT } from '../../src/eps/wpw-loc-text.js';
 import { createWpwLocPanel } from '../../src/eps/wpw-loc-panel.js';
 
@@ -96,8 +96,30 @@ for (const lang of ['tr', 'en']) {
   for (const id of CS_CHANNELS) assert.ok(t.cs.channels[id], `${lang} channel ${id}`);
   for (const group of ['left', 'posteroseptal', 'superiorSeptal', 'right']) assert.equal(t.abl.steps[group].length, 4, `${group} ablation steps`);
   assert.ok(t.risk.short && t.risk.long);
+  assert.equal(t.basics.bullets.length, 4, `${lang} basics bullets`);
+  assert.ok(t.basics.bullets.some((b) => /10–12–2/.test(b)), `${lang} 10-12-2 fibrous rule`);
+  assert.ok(t.basics.bullets.some((b) => /QS/.test(b)), `${lang} V1 QS pattern`);
+  for (const kt of KENT_TYPES) assert.ok(t.basics.types[kt]?.name && t.basics.types[kt]?.v1 && t.basics.types[kt]?.summary, `${lang} kent ${kt}`);
   assert.ok(!JSON.stringify(t).includes(String.fromCharCode(0x2014)), 'no em dash');
 }
+
+// Kent bundle origin basics (Normal vs Types A, B and C; 10-12-2 mitral fibrous arc).
+assert.deepEqual(KENT_TYPES, ['normal', 'typeA', 'typeB', 'typeC']);
+assert.deepEqual(MITRAL_FIBROUS_CLOCK, [10, 12, 2]);
+assert.equal(KENT_PROFILES.typeC.kentOrigin, 'rvSeptum');
+assert.equal(KENT_PROFILES.typeC.vectorDir, 'septumRightToLeft');
+assert.equal(KENT_PROFILES.typeC.v1Pattern, 'QS');
+assert.equal(KENT_PROFILES.typeC.v1Delta, 'neg');
+assert.equal(KENT_PROFILES.typeC.arrudaV1, 'isoNeg');
+assert.equal(kentTypeForSite(null), 'normal');
+assert.equal(kentTypeForSite('leftLateral'), 'typeA');
+assert.equal(kentTypeForSite('leftPosterior'), 'typeA');
+assert.equal(kentTypeForSite('rightLateral'), 'typeB');
+assert.equal(kentTypeForSite('rightAnterior'), 'typeB');
+assert.equal(kentTypeForSite('rightPosterior'), 'typeB');
+assert.equal(kentTypeForSite('midseptal'), 'typeC');
+assert.equal(kentTypeForSite('anteroseptal'), 'typeC');
+assert.equal(kentTypeForSite('posteroseptalTricuspid'), 'typeC');
 // Every "means" key the algorithm can emit has a text.
 for (const v1 of pick('v1')) for (const d1 of pick('d1')) for (const d2 of pick('d2')) for (const avf of pick('avf')) for (const d3 of pick('d3')) {
   for (const p of localize({ v1, d1, d2, avf, d3 }).path) assert.ok(WPW_LOC_TEXT.tr.loc.means[p.means] && WPW_LOC_TEXT.en.loc.means[p.means], `means ${p.means}`);
@@ -228,4 +250,25 @@ for (const id of SITES) {
 }
 assert.equal(csSequence('before', 'leftPosterior').earliest, 'cs56');
 assert.deepEqual(csSequence('before', 'leftPosterior').onsets, { cs910: 20, cs78: 10, cs56: 0, cs34: 10, cs12: 20 });
-console.log('PASS wpw-loc: Arruda localization (10 sites, lead I first, step 4 by lead II), EASY-WPW and comparison, CS sequence, no-pathway state, before/after ablation for every site (monitor channels, HV, local V lead), refractory cut-off, texts, panel');
+
+// Kent basics panel interactions & 10-12-2 fibrous arc on both annulus maps.
+panel.setActive(true);
+panel.set({ page: 'loc', leads: {} });
+assert.equal(nodes().filter((n) => n.attributes['data-wpw-fibrous-arc'] === '10-12-2').length, 2, '10-12-2 fibrous arc on both annulus maps');
+assert.equal(nodes().filter((n) => n.attributes['data-wpw-kent-type']).length, 4, 'four Kent activation cards');
+assert.equal(has('data-wpw-kent-bullets').children.length, 4, 'four basics bullets rendered');
+by('data-wpw-kent-type', 'typeC').listeners.click();
+assert.equal(has('data-wpw-kent-detail').attributes['data-kent-selected'], 'typeC');
+assert.match(has('data-wpw-kent-detail').textContent, /QS/);
+has('data-wpw-kent-load').listeners.click();
+assert.equal(has('data-wpw-verdict').attributes['data-site'], 'midseptal', 'loading Type C loads septal Arruda example');
+assert.equal(has('data-wpw-kent-match').attributes['data-matched-type'], 'typeC');
+by('data-wpw-kent-type', 'typeA').listeners.click();
+has('data-wpw-kent-load').listeners.click();
+assert.equal(has('data-wpw-verdict').attributes['data-site'], 'leftLateral', 'loading Type A loads left lateral example');
+assert.equal(has('data-wpw-kent-match').attributes['data-matched-type'], 'typeA');
+by('data-wpw-kent-type', 'normal').listeners.click();
+has('data-wpw-kent-load').listeners.click();
+assert.deepEqual(panel.getState().leads, {}, 'loading normal clears Arruda leads');
+
+console.log('PASS wpw-loc: Kent bundle origin & Type A/B/C V1 basics (10-12-2 fibrous arc, RV septal right-to-left QS), Arruda localization (10 sites, lead I first, step 4 by lead II), EASY-WPW and comparison, CS sequence, no-pathway state, before/after ablation for every site (monitor channels, HV, local V lead), refractory cut-off, texts, panel');

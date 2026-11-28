@@ -134,6 +134,54 @@ export const WPW_LOC_TEXT = {
       short: '250 ms ve altı: yüksek risk özelliği. Yol kısa aralıkla yeniden uyarılabilir; AF sırasında hızlı ventrikül yanıtı olasıdır. Asemptomatik hastada ablasyon lehine bir ölçüttür; semptomatik WPW ise ERP\'den bağımsız ablasyon endikasyonudur.',
       long: '250 ms üstü tek başına düşük risk demek değildir: SPERRI, birden fazla yol ve uyarılabilen AVRT de bakılır; değerlendirme izoproterenol ile yapılır.',
       note: 'ESC 2019 SVT kılavuzunda yüksek risk ölçütleri: AF\'de en kısa preeksite RR (SPERRI) ≤250 ms, yolun ERP\'si ≤250 ms, birden fazla yol ve uyarılabilen yol aracılı taşikardi. Refrakter süre iletim hızı değildir. Derste hastanın yolunun ERP\'si 210 ms idi ve ablasyon yapıldı.'
+    },
+    basics: {
+      title: 'Temelleri gözden geçirme: Kent demetinin kökeni ve V1 morfolojisi (Tip A · B · C)',
+      intro: 'Dört temel ventriküler aktivasyon şeması V1 derivasyonundaki delta dalgasını ve QRS biçimini açıklar. Bir şema seçerek uyarım vektörünü inceleyin veya ilgili Arruda örneğini yükleyin.',
+      bullets: [
+        'WPW Tip C\'de Kent demeti interventriküler septumda yerleşir.',
+        'Mitral anülüsün saat 10–12–2 bölgesi (aortomitral fibröz süreklilik) sert fibröz dokudan oluşur; bu aralıkta Kent demeti bulunmaz.',
+        'Septal Kent demeti septumun sağ ventrikül tarafındadır ve uyarım septum boyunca sağdan sola doğru iletilir.',
+        'Uyarım başlangıçtan itibaren V1 elektrodundan uzaklaştığı için V1\'de negatif delta dalgası = QS paterni görülür.'
+      ],
+      clockTitle: 'Mitral saat 10–12–2 fibröz perdesi',
+      clockCaption: '10–12–2: sert fibröz doku (Kent yok)',
+      clockSeptal: 'Sağ septum: sağdan sola vektör',
+      clockNote: 'Mitral anülüsün ön-üst 10–12–2 kadranı aort kapakla fibröz süreklilik gösterir. Klasik kas yapılı Kent demetleri bu bölgede oluşamaz; üst-orta septal yollar sağ ventrikül septal yüzünden kaynaklanır, posteroseptal yollar ise fibröz gövdenin altındaki kruks ve CS komşuluğunda yer alır.',
+      loadExample: 'Bu tipin Arruda EKG örneğini yükle',
+      clearExample: 'Normal iletim (Arruda seçimini sıfırla)',
+      matchedPrefix: 'Seçili Arruda bölgesi bu sınıfa girer:',
+      source: 'Temel şema: Riku Arai, Kent demeti kökeni dersi (Japon EKG sınıflamasında Tip A sol, Tip B sağ serbest duvar, Tip C septal V1 QS; ablasyon öncesi kesin segment için Arruda ve EASY-WPW adımları kullanılır).',
+      svg: {
+        sa: 'SA', av: 'AV', v1: 'V1', rv: 'RV', lv: 'LV', ivs: 'Septum', kent: 'Kent',
+        noKent: '10–12–2 fibröz', tv: 'Triküspit', mv: 'Mitral', rToL: 'Sağ → Sol'
+      },
+      types: {
+        normal: {
+          name: 'Normal',
+          origin: 'Kent yok',
+          v1: 'V1: dar rS',
+          summary: 'AV düğüm ve His-Purkinje iletimi: septum soldan sağa uyarılır (V1\'e doğru küçük r), ardından kalın sol ventrikül serbest duvarı V1\'den uzağa derin S oluşturur.'
+        },
+        typeA: {
+          name: 'Tip A',
+          origin: 'Sol (mitral kas halkası)',
+          v1: 'V1: pozitif δ, R > S',
+          summary: 'Kent demeti saat 10–12–2 fibröz alanının dışındaki sol serbest duvara girer; preeksitasyon arkadan öne ve sağa, V1\'e doğru yayılır ve baskın R dalgası üretir.'
+        },
+        typeB: {
+          name: 'Tip B',
+          origin: 'Sağ serbest duvar',
+          v1: 'V1: rS (R < S)',
+          summary: 'Kent demeti sağ ventrikül serbest duvarına tutunur; sağ duvar erken uyarılırken ana sol ventrikül kitlesi V1\'den uzağa aktive olur ve kısa başlangıç r sonrası derin S (rS) izlenir.'
+        },
+        typeC: {
+          name: 'Tip C',
+          origin: 'Sağ septum',
+          v1: 'V1: negatif δ = QS',
+          summary: 'Mitral 10–12–2 fibröz olduğu için septal Kent demeti sağ ventrikül tarafındadır; uyarım septumu sağdan sola geçerek V1\'den uzaklaşır, normal r dalgası silinir ve QS oluşur.'
+        }
+      }
     }
   },
   en: {
@@ -265,6 +313,54 @@ export const WPW_LOC_TEXT = {
       short: '250 ms or less: a high-risk feature. The pathway can be re-excited at short intervals; a fast ventricular response during AF is possible. In an asymptomatic patient it favours ablation; symptomatic WPW is an indication for ablation whatever the ERP.',
       long: 'Over 250 ms is not low risk on its own: SPERRI, multiple pathways and inducible AVRT are checked too, with isoproterenol.',
       note: 'High-risk criteria in the ESC 2019 SVT guideline: shortest pre-excited RR in AF (SPERRI) ≤250 ms, pathway ERP ≤250 ms, multiple pathways and inducible pathway-mediated tachycardia. Refractoriness is not conduction speed. In the lecture the patient\'s pathway ERP was 210 ms and it was ablated.'
+    },
+    basics: {
+      title: 'Reviewing the basics: origin of the Kent bundle and V1 morphology (Types A · B · C)',
+      intro: 'Four ventricular activation patterns explain the delta wave and QRS morphology in lead V1. Select a pattern to inspect its excitation vector or load a matching Arruda example.',
+      bullets: [
+        'In WPW type C, the Kent bundle is located in the ventricular septum.',
+        'The 10–12–2 o\'clock region of the mitral annulus (aortomitral fibrous continuity) consists of rigid fibrous tissue, so no Kent bundle is present.',
+        'The septal Kent bundle is on the right ventricular side, and excitation conducts through the septum from right to left.',
+        'Therefore, excitation moves away from V1 from onset and V1 shows a negative delta wave = a QS pattern.'
+      ],
+      clockTitle: 'Mitral 10–12–2 o\'clock fibrous curtain',
+      clockCaption: '10–12–2: rigid fibrous tissue (no Kent)',
+      clockSeptal: 'RV septum: right-to-left vector',
+      clockNote: 'The anteromedial 10–12–2 arc of the mitral annulus is continuous with the aortic root fibrous skeleton. Classic muscular Kent bundles do not cross here; superior and midseptal pathways sit on the right ventricular septal face, while posteroseptal pathways lie inferiorly near the crux and CS.',
+      loadExample: 'Load Arruda ECG example for this type',
+      clearExample: 'Normal conduction (clear Arruda leads)',
+      matchedPrefix: 'Selected Arruda region maps to this class:',
+      source: 'Schematic basis: Riku Arai, Mastering the origin of the Kent bundle (Japanese ECG convention grouping Type A left, Type B right free wall, and Type C septal V1 QS; use Arruda and EASY-WPW below for segment-level localization).',
+      svg: {
+        sa: 'SA', av: 'AV', v1: 'V1', rv: 'RV', lv: 'LV', ivs: 'Septum', kent: 'Kent',
+        noKent: '10–12–2 fibrous', tv: 'Tricuspid', mv: 'Mitral', rToL: 'Right → Left'
+      },
+      types: {
+        normal: {
+          name: 'Normal',
+          origin: 'No Kent',
+          v1: 'V1: narrow rS',
+          summary: 'AV node and His-Purkinje conduction: the septum depolarizes left to right (small r toward V1), followed by the thick LV free wall away from V1 (deep S).'
+        },
+        typeA: {
+          name: 'Type A',
+          origin: 'Left (muscular mitral ring)',
+          v1: 'V1: positive δ, R > S',
+          summary: 'The Kent bundle inserts on the LV free wall outside the 10–12–2 fibrous zone; pre-excitation spreads anteriorly and rightward toward V1, producing a tall R wave.'
+        },
+        typeB: {
+          name: 'Type B',
+          origin: 'Right free wall',
+          v1: 'V1: rS (R < S)',
+          summary: 'The Kent bundle inserts on the RV free wall; local RV pre-excitation fuses with dominant leftward LV activation, yielding a small initial r or slurred onset and deep S (rS) in V1.'
+        },
+        typeC: {
+          name: 'Type C',
+          origin: 'RV septum',
+          v1: 'V1: negative δ = QS',
+          summary: 'Because 10–12–2 of the mitral ring is fibrous, the septal Kent bundle sits on the RV side; excitation crosses the septum right to left away from V1, erasing the r wave into a QS pattern.'
+        }
+      }
     }
   }
 };

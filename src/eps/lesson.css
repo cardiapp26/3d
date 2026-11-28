@@ -420,6 +420,60 @@
 .wpw-cs-detail{display:flex;flex-direction:column;gap:14px;min-width:0}
 @media(max-width:900px){.wpw-cs-layout{grid-template-columns:1fr}}
 
+/* Kent bundle origin & V1 morphology basics (wpw-kent-basics.js). */
+.wpwv-fibrous{fill:none;stroke:#f59e0b;stroke-width:4.5;stroke-dasharray:5 3.5;stroke-linecap:round}
+.wpwv-fibrous-label{fill:#fbbf24;font:600 10px sans-serif;text-anchor:middle}
+.wpw-kent-basics{display:grid;gap:14px;padding-bottom:18px;margin-bottom:4px;border-bottom:1px solid var(--line);min-width:0}
+.wpw-kent-header{display:grid;gap:6px;min-width:0}
+.wpw-kent-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;min-width:0}
+.wpw .wpw-kent-card{display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:10px;border-radius:8px;background:var(--panel-2);color:inherit;text-align:left;min-width:0;cursor:pointer}
+.wpw .wpw-kent-card[aria-pressed=true]{background:#131f38;color:inherit;border-color:#fcd34d;box-shadow:0 0 0 1px #fcd34d inset}
+.wpw .wpw-kent-card[data-matched=true]:not([aria-pressed=true]){border-color:#6ea0e7}
+.wpw-kent-card-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;min-width:0}
+.wpw-kent-card-top strong{font-size:14px;color:#f8fafc}
+.wpw-kent-origin{font-size:11px;color:#94a3b8}
+.wpw .wpw-kent-svg,.wpw .wpw-kent-clock-svg{display:block;width:100%;height:auto;background:#0b101b;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.wpw-kent-v1{font:600 11.5px var(--mono);color:#fcd34d}
+.wpw-kent-detail-bar{display:grid;gap:8px;min-width:0}
+.wpw-kent-detail-bar .svt-verdict{margin:0}
+.wpw-kent-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-width:0}
+.wpw-kent-anatomy{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(210px,.75fr);gap:16px;align-items:start;min-width:0}
+.wpw-kent-bullets{display:grid;gap:8px;min-width:0}
+.wpw-kent-bullets ul{margin:0}
+.wpw-kent-clock-card{display:grid;gap:6px;padding:10px;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;min-width:0}
+.wpw-kent-clock-card strong{font-size:12.5px}
+.wpwk-myo{fill:#16223b;stroke:#7889ab;stroke-width:1.8;stroke-linejoin:round}
+.wpwk-avn{fill:#131b2e;stroke:#93c5fd;stroke-width:1.8}
+.wpwk-sa{fill:#1e293b;stroke:#93c5fd;stroke-width:1.4;stroke-linejoin:round}
+.wpwk-cond line,.wpwk-hps{fill:none;stroke:#7eb6ff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.wpwk-cond polygon{fill:#7eb6ff}
+.wpwk-vec-blue line{stroke:#60a5fa;stroke-width:1.8;stroke-linecap:round}
+.wpwk-vec-blue polygon{fill:#60a5fa}
+.wpwk-vec-blue-strong line{stroke:#38bdf8;stroke-width:2.5;stroke-linecap:round}
+.wpwk-vec-blue-strong polygon{fill:#38bdf8}
+.wpwk-kent-atrial{fill:none;stroke:#fb7185;stroke-width:1.7;stroke-dasharray:3 2;stroke-linecap:round}
+.wpwk-kent-bridge{stroke:#f43f5e;stroke-width:2.6;stroke-linecap:round}
+.wpwk-kent-wave{fill:none;stroke:#fb923c;stroke-width:1.8;stroke-dasharray:3 2;stroke-linecap:round}
+.wpwk-vec-red line{stroke:#fb7185;stroke-width:2.2;stroke-linecap:round}
+.wpwk-vec-red polygon{fill:#fb7185}
+.wpwk-kent-dot{fill:#f43f5e;stroke:#fecdd3;stroke-width:1.5}
+.wpwk-fibrous-cap{fill:none;stroke:#f59e0b;stroke-width:3.5;stroke-dasharray:3.5 2.5;stroke-linecap:round}
+.wpwk-fibrous-tag{fill:#fbbf24;font:600 8px sans-serif;text-anchor:middle}
+.wpwk-v1-node{fill:#172554;stroke:#93c5fd;stroke-width:1.5}
+.wpwk-v1-text{fill:#e0f2fe;font:700 8px sans-serif;text-anchor:middle}
+.wpwk-v1-cone{fill:none;stroke:#93c5fd;stroke-width:1.2;stroke-dasharray:2 2}
+.wpwk-micro{fill:#94a3b8;font:600 8.5px sans-serif}
+.wpwk-center{text-anchor:middle}
+.wpwk-chamber{fill:#9fb0cd;font:600 9px sans-serif;text-anchor:middle}
+.wpwk-clock-num{fill:#cbd5e1;font:700 9.5px var(--mono);text-anchor:middle}
+.wpwk-ecg-blue{fill:none;stroke:#7eb6ff;stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round}
+.wpwk-ecg-red{fill:none;stroke:#fb7185;stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round}
+.wpwk-ecg-tag{fill:#cbd5e1;font:700 9.5px var(--mono);text-anchor:middle}
+.wpwk-ecg-qs{fill:#fcd34d}
+.wpwk-delta-tag{fill:#f3b364;font:700 8.5px var(--mono);text-anchor:middle}
+@media(max-width:960px){.wpw-kent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wpw-kent-anatomy{grid-template-columns:1fr}}
+@media(max-width:560px){.wpw-kent-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.wpw .wpw-kent-card{padding:7px;gap:5px}.wpw-kent-card-top strong{font-size:12px}.wpw-kent-origin{font-size:10px}.wpw-kent-v1{font-size:10px}}
+
 /* Entry to the practice view of a topic tab, and its back bar on the strip (ep-panel.js). */
 .svt-practice { align-self: flex-start; }
 .ep-practice { display: flex; gap: 6px; }

@@ -1,7 +1,8 @@
-import { LEADS, LEAD_OPTIONS, localize, EASY_OPTIONS, easyWpw, PHASES, CS_CHANNELS, csSequence, ablationFindings, epTimeline, ERP_RANGE, pathwayRisk } from './wpw-loc-model.js';
+import { LEADS, LEAD_OPTIONS, localize, EASY_OPTIONS, easyWpw, kentTypeForSite, PHASES, CS_CHANNELS, csSequence, ablationFindings, epTimeline, ERP_RANGE, pathwayRisk } from './wpw-loc-model.js';
 import { WPW_EXAMPLES, visualSvg, renderAnnulusMap, renderPolarity, renderEpMonitor } from './wpw-loc-visual.js';
 import { WPW_LOC_TEXT } from './wpw-loc-text.js';
 import { createBostonGuide } from './ap-boston-guide.js';
+import { createKentBasics } from './wpw-kent-basics.js';
 
 /*
  * WPW visual workbook: three learning pages. (1) the surface ECG algorithm:
@@ -108,9 +109,21 @@ export function createWpwLocPanel(doc, { getLang = () => 'tr' } = {}) {
   }
   const easyReset = button({ 'data-wpw-easy-reset': '' }, () => { state.easy = {}; render(); });
   easyBox.append(easyResult, easyCompare, easyReset, easyMapNote, easySource);
-  loc.c.append(locHint, progress, locLayout, verdict, pathList, locReset, easyBox);
+  const kentBasics = createKentBasics(doc, {
+    getLang: L,
+    onLoadExample(siteId) {
+      if (siteId && WPW_EXAMPLES[siteId]) {
+        state.leads = { ...WPW_EXAMPLES[siteId] };
+        state.csSite = siteId;
+      } else {
+        state.leads = {};
+      }
+      render();
+    }
+  });
   const boston = createBostonGuide(doc, L);
-  loc.c.append(boston.element);
+  loc.c.replaceChildren(kentBasics.element, loc.h, locHint, progress, locLayout, verdict, pathList, locReset, easyBox, boston.element);
+  let lastArrudaSite = null;
 
   // ---- 2. coronary sinus -------------------------------------------------------------------
   const cs = card('cs');
@@ -181,6 +194,11 @@ export function createWpwLocPanel(doc, { getLang = () => 'tr' } = {}) {
     loc.h.textContent = t.loc.title; locHint.textContent = t.loc.hint; locReset.textContent = t.loc.reset;
     const result = localize(state.leads);
     if (result.site) state.csSite = result.site;
+    if (result.site !== lastArrudaSite) {
+      lastArrudaSite = result.site;
+      if (result.site) kentBasics.select(kentTypeForSite(result.site));
+    }
+    kentBasics.render(result.site);
     allLeads.textContent = state.allLeads ? t.page.guided : t.page.allLeads;
     allLeads.setAttribute('aria-pressed', String(state.allLeads));
     for (const [lead, parts] of leadBlocks) {

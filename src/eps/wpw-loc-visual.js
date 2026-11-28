@@ -18,8 +18,8 @@ const POSITIONS = {
   rightAnterior: [118, 52], rightLateral: [60, 131], rightPosterior: [98, 205]
 };
 const LABELS = {
-  tr: { map: 'Kapak düzleminde aksesuar yol bölgeleri', anterior: 'ANTERİOR', posterior: 'POSTERİOR', ta: 'Trikuspit', ma: 'Mitral', example: 'Örneği yükle', delta: 'Delta', schematic: 'Şematik', time: 'Göreli V başlangıcı (ms)', before: 'Preeksitasyon', after: 'Delta kayboldu; LBBB görünür', ecg: 'Şematik EKG, gerçek kayıt değil', monitor: 'Şematik EP kaydı, gerçek kayıt değil', monitorTime: 'Zaman (ms, atriyal aktivasyondan)' },
-  en: { map: 'Accessory pathway regions on the valve plane', anterior: 'ANTERIOR', posterior: 'POSTERIOR', ta: 'Tricuspid', ma: 'Mitral', example: 'Load example', delta: 'Delta', schematic: 'Schematic', time: 'Relative V onset (ms)', before: 'Pre-excitation', after: 'Delta lost; LBBB visible', ecg: 'Schematic ECG, not a recording', monitor: 'Schematic EP recording, not a patient recording', monitorTime: 'Time (ms from atrial onset)' }
+  tr: { map: 'Kapak düzleminde aksesuar yol bölgeleri', anterior: 'ANTERİOR', posterior: 'POSTERİOR', ta: 'Trikuspit', ma: 'Mitral', fibrous: '10–12–2 fibröz (Kent yok)', example: 'Örneği yükle', delta: 'Delta', schematic: 'Şematik', time: 'Göreli V başlangıcı (ms)', before: 'Preeksitasyon', after: 'Delta kayboldu; LBBB görünür', ecg: 'Şematik EKG, gerçek kayıt değil', monitor: 'Şematik EP kaydı, gerçek kayıt değil', monitorTime: 'Zaman (ms, atriyal aktivasyondan)' },
+  en: { map: 'Accessory pathway regions on the valve plane', anterior: 'ANTERIOR', posterior: 'POSTERIOR', ta: 'Tricuspid', ma: 'Mitral', fibrous: '10–12–2 fibrous (no Kent)', example: 'Load example', delta: 'Delta', schematic: 'Schematic', time: 'Relative V onset (ms)', before: 'Pre-excitation', after: 'Delta lost; LBBB visible', ecg: 'Schematic ECG, not a recording', monitor: 'Schematic EP recording, not a patient recording', monitorTime: 'Time (ms from atrial onset)' }
 };
 const s = (doc, tag, attrs = {}, text) => {
   const n = doc.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -36,6 +36,8 @@ export function renderAnnulusMap(doc, svg, { lang, site, sites, onSelect }) {
     s(doc, 'text', { x: 210, y: 270, class: 'wpwv-caption' }, t.posterior),
     s(doc, 'ellipse', { cx: 124, cy: 134, rx: 65, ry: 81, class: 'wpwv-ring' }),
     s(doc, 'ellipse', { cx: 277, cy: 134, rx: 61, ry: 76, class: 'wpwv-ring' }),
+    s(doc, 'path', { d: 'M224.2 96 A61 76 0 0 1 329.8 96', class: 'wpwv-fibrous', 'data-wpw-fibrous-arc': '10-12-2' }),
+    s(doc, 'text', { x: 286, y: 46, class: 'wpwv-fibrous-label' }, t.fibrous),
     s(doc, 'text', { x: 124, y: 132, class: 'wpwv-ring-label' }, t.ta),
     s(doc, 'text', { x: 277, y: 132, class: 'wpwv-ring-label' }, t.ma),
     s(doc, 'path', { d: 'M185 216 Q239 240 305 202 Q333 175 337 151', class: 'wpwv-cs' }),
