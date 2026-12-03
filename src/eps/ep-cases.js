@@ -46,7 +46,7 @@ export const EP_CHANNELS = Object.freeze([
 
 import {
   FLUTTER_CCW, flutterRun, atrialSitePacing, unipolar, hisPvcClip,
-  AH, A_ATYPICAL, A_INF_PS, A_LEFT_LAT, A_NODAL_PACED, A_PJRT, A_TYPICAL, CH_CS_FULL, CH_LEGACY, CH_SVT, HV, afBeat, atrialPacedBeat, ev, fWaves, far, junctionalBeat, merge, mono, pacedBeat, paraHisBeat, sinusBeat, surfaceBeat, svtBeat, svtRun
+  AH, A_ATYPICAL, A_INF_PS, A_LEFT_LAT, A_NODAL_PACED, A_PJRT, A_TYPICAL, CH_CS_FULL, CH_LEGACY, CH_SVT, HV, afBeat, atrialPacedBeat, ev, fWaves, far, junctionalBeat, merge, pacedBeat, paraHisBeat, sinusBeat, surfaceBeat, svtBeat, svtRun
 } from './ep-beats.js';
 import { ref, cal, resolveRef, measure } from './ep-caliper.js';
 import { ADVANCED_DEFS, ADVANCED_CASES } from './ep-cases-advanced.js';
