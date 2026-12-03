@@ -3,7 +3,8 @@
  * continuously and answers stimuli. Tissues (atrium, AV node fast and slow
  * pathways, His-Purkinje, ventricle, accessory pathway) each keep their last
  * activation time and an effective refractory period; the AV node pathways
- * conduct decrementally (shorter recovery, longer AH). A wavefront that
+ * conduct decrementally in both directions (shorter recovery, longer AH, and
+ * a longer VA over the retrograde fast pathway). A wavefront that
  * meets refractory tissue blocks; one that reaches recovered tissue
  * conducts, so echoes and reentry (typical and atypical AVNRT, orthodromic
  * AVRT, PJRT) arise from the timing of the stimuli instead of being
@@ -11,8 +12,10 @@
  * pathways they reach. Focal AT, CTI flutter, AF and scar VT start after
  * rapid capture (substrates.js triggers) and run until cardioversion (focal
  * AT is automatic and resumes after a shock) or an RF lesion removes their
- * substrate. Isoproterenol and atropine (DRUGS) rescale the case's timings
- * while given. Designed teaching timings (ms), not patient physiology.
+ * substrate. Block in the compact node leaves a narrow junctional escape
+ * from the His bundle; without a nodal lesion the backup is a wide
+ * ventricular escape. Isoproterenol and atropine (DRUGS) rescale the case's
+ * timings while given. Designed teaching timings (ms), not patient physiology.
  */
 import { ev, far, mono } from './ep-beats.js';
 import { ORIGINS, LIVE_CASES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, CTI_ENTRAINED, CTI_BLOCK } from './ep-live-substrates.js';
@@ -178,10 +181,8 @@ export function createLiveHeart(caseId = 'normal') {
     if (p.avBlock && data.path) return;
     if (!ready('his', t, p.hpsErp)) return;   // His already activated (collision) or refractory
     // Echo: slow down, fast up (typical) or fast down, slow up (atypical).
-    if (data.path === 'slow' && ready('fp', t, p.fp.retroErp)) {
-      last.fp = t;
-      schedule(t + p.fp.retro, 'atrium', { origin: 'avn-fast' });
-    } else if (data.path === 'fast' && spRetroReady(t)) spRetro(t);
+    if (data.path === 'slow' && ready('fp', t, p.fp.retroErp)) fpRetro(t);
+    else if (data.path === 'fast' && spRetroReady(t)) spRetro(t);
     // aj: time of the junctional A this His came from (reads PR > PP in continuous pacing);
     // path: the nodal pathway it came down ('fast' | 'slow'), drawn by the ladder diagram.
     const aj = data.aJunction ?? null, path = data.path ?? null;
@@ -198,14 +199,31 @@ export function createLiveHeart(caseId = 'normal') {
     schedule(x + p.sp.retro, 'atrium', { origin: 'avn-slow' });
   }
 
-  // Retrograde over the AV node from below (paced, escape, VT or junctional beats).
+  // Retrograde fast-pathway conduction, decremental like the antegrade limb: the
+  // closer its recovery comes to the retrograde ERP, the longer the VA.
+  function fpRetro(x) {
+    const retro = decremental(p.fp.retro, p.fp.retroDec, p.fp.retroTau, p.fp.retroErp, x - last.fp);
+    last.fp = x;
+    schedule(x + retro, 'atrium', { origin: 'avn-fast' });
+  }
+
+  // Retrograde over the AV node from below (paced, VT or junctional beats).
   function avnRetro(hr) {
     if (p.avBlock) return;
     if (ready('fp', hr, p.fp.retroErp)) {
-      last.fp = hr;
       if (p.sp && ready('spBottom', hr, p.sp.erp)) last.spBottom = hr;   // concealed from below
-      schedule(hr + p.fp.retro, 'atrium', { origin: 'avn-fast' });
+      fpRetro(hr);
     } else if (spRetroReady(hr)) spRetro(hr);
+  }
+
+  // Junctional escape below a compact-node lesion: the His fires, a narrow QRS
+  // follows after the HV, and the block above it lets nothing back to the atria.
+  function junctionalEscape(t) {
+    if (!ready('his', t, p.hpsErp)) return;
+    last.his = t;
+    record('his-d', ev('H', t, 0.7, 4, { aj: null, path: null }));
+    record('his-p', ev('H', t, 0.3, 4, { aj: null, path: null }));
+    schedule(t + p.hv, 'ventricle', { origin: 'his', h: t });
   }
 
   // Surface QRS per origin; lead I: positive for a narrow or RV apical (left bundle branch block like)
@@ -228,7 +246,8 @@ export function createLiveHeart(caseId = 'normal') {
     record('his-p', far('V', t + (nearHis ? 0 : 25), 0.5, nearHis ? 6 : 10));
     for (const [ch, dt] of [['cs-910', 15], ['cs-78', 17], ['cs-56', 19], ['cs-34', 21], ['cs-12', 23]]) record(ch, far('V', t + dt, 0.4, 8));
     beats.push({ v: t, h, aJunction, origin, a: lastAtrium });
-    schedule(t + p.escapeCl, 'escape', { token: t });
+    // Backup rhythm if nothing else comes: the His fires p.hv before its QRS, so V-V = junctionalCl.
+    schedule(t + (p.blockLevel === 'node' ? p.junctionalCl - p.hv : p.escapeCl), 'escape', { token: t });
     // Retrograde into the His and AV node (paced, pre-excited and VT beats; escape beats do not conduct back).
     if (origin !== 'his' && origin !== 'escape') schedule(t + (origin === 'rv' ? 70 : origin === 'vt' ? 40 : 30), 'his-retro', { origin });
     if (p.ap && origin !== 'ap' && ready('ap', t, p.ap.erp)) {
@@ -341,7 +360,7 @@ export function createLiveHeart(caseId = 'normal') {
   function lesion(target) {
     let effect = null;
     if (target === 'slow-pathway' && p.sp) { p.sp = null; effect = 'sp'; }
-    else if (target === 'compact-node') { p.avBlock = true; effect = 'av-block'; }
+    else if (target === 'compact-node') { p.avBlock = true; p.blockLevel = 'node'; effect = 'av-block'; }
     else if (target === 'left-lateral' && p.ap?.insertion === 'ap') { p.ap = null; effect = 'ap'; }
     else if (target === 'posteroseptal' && p.ap?.insertion === 'aps') { p.ap = null; effect = 'ap'; }
     else if (target === 'cti') { p.ctiBlock = true; if (p.flutter) { p.flutter = null; active.flutter = false; effect = 'cti'; } }
@@ -365,7 +384,11 @@ export function createLiveHeart(caseId = 'normal') {
       if (d.origin === 'vt') { record('his-d', ev('H', t, 0.45, 4)); record('his-p', ev('H', t, 0.2, 4)); }
       avnRetro(t);
     },
-    escape: (t, d) => { if (last.v === d.token) ventricle(t, { origin: 'escape' }); },
+    escape: (t, d) => {
+      if (last.v !== d.token) return;
+      if (p.blockLevel === 'node') junctionalEscape(t);
+      else ventricle(t, { origin: 'escape' });
+    },
     'at-fire': (t) => { if (!active.at || !p.at) return; activateAtrium(t, p.at.origin); schedule(t + p.at.cl, 'at-fire'); },
     'flutter-fire': (t) => { if (!active.flutter || !p.flutter) return; activateAtrium(t, 'flutter', { force: true, offsets: flutterOffsets() }); schedule(t + p.flutter.tcl, 'flutter-fire'); },
     'flutter-rejoin': (t) => {
@@ -454,14 +477,21 @@ export function createLiveHeart(caseId = 'normal') {
 
 /** Intervals of the latest complete beat, read from the events (ms; null when not present). */
 export function liveIntervals(events) {
-  const times = (ch, type) => (events[ch] || []).filter((e) => e.type === type).map((e) => e.t);
+  const of = (ch, type) => (events[ch] || []).filter((e) => e.type === type);
+  const times = (ch, type) => of(ch, type).map((e) => e.t);
   const lastPair = (list) => (list.length >= 2 ? Math.round(list[list.length - 1] - list[list.length - 2]) : null);
-  const hisA = times('his-d', 'A'), hisH = times('his-d', 'H'), hisV = times('his-d', 'V'), rvV = times('rv', 'V');
+  const hisA = times('his-d', 'A'), hisV = times('his-d', 'V'), rvV = times('rv', 'V');
   const lastV = hisV[hisV.length - 1];
-  const hBefore = hisH.filter((h) => lastV != null && h <= lastV && lastV - h < 150).pop();
-  const aBefore = hisA.filter((a) => hBefore != null && a <= hBefore && hBefore - a < 450).pop();
+  const hEvent = of('his-d', 'H').filter((h) => lastV != null && h.t <= lastV && lastV - h.t < 150).pop();
+  const hBefore = hEvent?.t;
+  // A His that no atrial wavefront brought down (junctional escape or junctional beat: no aj) has no AH.
+  const conducted = hEvent?.aj != null;
+  const aBefore = conducted ? hisA.filter((a) => a <= hBefore && hBefore - a < 450).pop() : undefined;
   const prevV = hisV[hisV.length - 2];
-  const aAfterPrev = hisA.filter((a) => prevV != null && a > prevV && (lastV == null || a < lastV)).shift();
+  // A sinus or paced A after a V is dissociated from it (AV block, VT), never its VA.
+  const notAntegrade = (e) => e.origin !== 'sinus' && !LIVE_SITES.includes(e.origin);
+  const aAfterPrev = of('his-d', 'A').filter(notAntegrade).map((e) => e.t)
+    .filter((a) => prevV != null && a > prevV && (lastV == null || a < lastV)).shift();
   return {
     pp: lastPair(times('hra', 'A')),
     rr: lastPair(rvV),

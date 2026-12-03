@@ -60,9 +60,13 @@ export const CTI_ENTRAINED = Object.freeze(Object.fromEntries(Object.entries(ORI
   return [k, typeof v === 'number' && !['pAmp'].includes(k) ? v + shift : v];
 })));
 
+// fp.retroDec / retroTau: the retrograde fast pathway decrements like the antegrade one (VA
+// lengthens as a ventricular extrastimulus approaches its retrograde ERP, about 40-70 ms
+// before VA block). junctionalCl: His escape cycle below a compact-node lesion (about
+// 40/min); escapeCl: the wide ventricular escape cycle otherwise.
 const BASE = {
-  sinusCl: 800, aErp: 220, vErp: 240, hpsErp: 260, hv: 45, escapeCl: 1700, snSuppression: 250,
-  fp: { ah: 75, dec: 110, tau: 110, erp: 300, retro: 75, retroErp: 300 },
+  sinusCl: 800, aErp: 220, vErp: 240, hpsErp: 260, hv: 45, escapeCl: 1700, junctionalCl: 1500, snSuppression: 250,
+  fp: { ah: 75, dec: 110, tau: 110, erp: 300, retro: 75, retroDec: 70, retroTau: 60, retroErp: 300 },
   sp: null, ap: null, at: null, flutter: null, vt: null, af: null
 };
 const fp = (over) => ({ ...BASE.fp, ...over });

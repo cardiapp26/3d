@@ -81,7 +81,7 @@ const va = run('va-block', rvRun(400));
 assert.ok(va.rows.every((r) => r.va == null), 'no VA at baseline');
 assert.ok(run('va-block', rvRun(500), ['atropine']).rows.every((r) => r.va == null), 'atropine alone does not open it');
 const vaIso = run('va-block', rvRun(500), ['iso']);
-assert.equal(vaIso.rows[0].va, 145);
+assert.equal(vaIso.rows[0].va, 191, 'retrograde fast pathway near its ERP: long VA');
 assert.equal(vaIso.rows[0].retro, 'avn-fast');
 assert.ok(vaIso.sum.vaBlock != null && vaIso.sum.vaBlock < 480);
 

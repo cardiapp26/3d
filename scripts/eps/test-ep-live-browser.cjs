@@ -111,8 +111,8 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-live-run]').click();           // freeze again, step by hand
     await page.evaluate(() => { window.epsLab.live.advance(9000); });
     const iv = await page.evaluate(() => window.epsLab.live.intervals());
-    assert.ok(iv.rr > 330 && iv.rr < 370 && iv.va <= 40, `AVNRT induced: ${JSON.stringify(iv)}`);
-    assert.match(await page.locator('[data-ep-live-intervals]').textContent(), /VA 3\d ms/);
+    assert.ok(iv.rr > 330 && iv.rr < 370 && iv.va <= 50, `AVNRT induced: ${JSON.stringify(iv)}`);
+    assert.match(await page.locator('[data-ep-live-intervals]').textContent(), /VA 4\d ms/);
     // Stop pacing: the stimuli stop at once, the induced tachycardia goes on and the status says so.
     await page.locator('[data-ep-live-run]').click();
     await page.locator('[data-ep-live-action=stop]').click();
@@ -188,7 +188,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-live-run]').click();
     await page.evaluate(() => { window.epsLab.live.advance(8000); });
     const aod = await page.locator('[data-ep-live-maneuver-result]').textContent();
-    assert.match(aod, /VA\(SVT\) \d+ · VA\(dönüş\) \d+ · ΔVA 0 ms.*ΔVA < 10 ms \(VA bağlı\): AVNRT veya ORT lehine/, aod);
+    assert.match(aod, /VA\(SVT\) \d+ · VA\(dönüş\) \d+ · ΔVA \d ms.*ΔVA < 10 ms \(VA bağlı\): AVNRT veya ORT lehine/, aod);
 
     // Protocol: incremental atrial pacing finds the AV block cycle length.
     await page.evaluate(() => window.epsLab.live.setCase('normal'));

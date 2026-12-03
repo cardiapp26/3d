@@ -29,9 +29,9 @@ assert.ok(ahOf(noJump, 8) < 200, `S2 390: fast pathway AH ${ahOf(noJump, 8)}`);
 assert.equal(lastCl(noJump, 9000), 800, 'S2 390: sinus resumes');
 const induced = run('avnrt-typical', train('hra', 370), 9000);
 assert.ok(ahOf(induced, 8) - ahOf(induced, 7) >= 50, `S2 370: AH jump ${ahOf(induced, 7)} -> ${ahOf(induced, 8)}`);
-assert.ok(Math.abs(lastCl(induced, 9000) - 348) <= 5, `AVNRT CL ${lastCl(induced, 9000)}`);
+assert.ok(Math.abs(lastCl(induced, 9000) - 357) <= 5, `AVNRT CL ${lastCl(induced, 9000)}`);
 const avnrt = liveIntervals(induced.events(7000, 9000));
-assert.ok(avnrt.va != null && avnrt.va <= 40, `AVNRT VA ${avnrt.va}`);
+assert.ok(avnrt.va != null && avnrt.va <= 50, `AVNRT VA ${avnrt.va} (septal VA well under 70 ms)`);
 const lastA = (h, ch) => times(h.events(8200, 9000), ch, 'A').pop();
 assert.ok(lastA(induced, 'his-d') < lastA(induced, 'cs-12'), 'AVNRT: concentric (His before distal CS)');
 
@@ -130,12 +130,50 @@ assert.ok(early.status().sp && early.lesions().length === 0, 'RF stopped before 
 const wrong = run('ort-left', train('rv', 250), 8000); wrong.rfStart('posteroseptal', 8000); wrong.advanceTo(13000);
 assert.equal(wrong.lesions()[0].effect, null); assert.ok(lastCl(wrong, 13000) < 400, 'ORT continues after RF at the wrong site');
 const block = run('normal', [], 2000); block.rfStart('compact-node', 2000); block.advanceTo(12000);
-assert.ok(block.status().avBlock && rrs(block, 7000, 12000).every((x) => x === 1700), 'complete AV block, escape at 1700');
-assert.ok(liveIntervals(block.events(10000, 12000)).pp === 800, 'atria continue at the sinus rate');
+// Block in the compact node: narrow junctional escape from the His at 1500 (40/min), HV as in sinus,
+// no AH (no atrial wavefront brought it down) and no retrograde A (the block is above the His).
+assert.ok(block.status().avBlock && rrs(block, 7000, 12000).every((x) => x === 1500), `complete AV block, junctional escape at 1500: ${rrs(block, 7000, 12000)}`);
+const escapes = block.beats().filter((b) => b.v > 7000);
+assert.ok(escapes.length >= 3 && escapes.every((b) => b.origin === 'his' && b.h != null && b.v - b.h === 45 && b.aJunction == null), 'narrow escapes, each preceded by a His (HV 45)');
+const blockIv = liveIntervals(block.events(10000, 12000));
+assert.equal(blockIv.pp, 800, 'atria continue at the sinus rate');
+assert.equal(blockIv.hv, 45, 'escape HV equals the sinus HV');
+assert.equal(blockIv.ah, null, 'no AH for a junctional escape');
+assert.equal(blockIv.va, null, 'a dissociated sinus A after the escape is not read as VA');
+assert.ok(times(block.events(7000, 12000), 'his-d', 'A').length > 0 && block.events(7000, 12000)['his-d'].filter((e) => e.type === 'A').every((e) => e.origin === 'sinus'), 'no retrograde A');
+
+// Retrograde nodal VA is decremental: RV S1 600 + S2 from 400 down to the retrograde fast-pathway ERP,
+// the VA lengthens smoothly (at least 40 ms, no step of a jump) with a concentric sequence, then blocks.
+const s2Retro = (caseId, c) => {
+  const h = run(caseId, train('rv', c), 6500);   // S1 x 8 from 1000 at 600, S2 at about 5600
+  const e = h.events(0, 6500);
+  const sT = times(e, 'rv', 'S').pop();
+  const v = (e.rv || []).find((x) => x.type === 'V' && x.origin === 'rv' && x.t >= sT && x.t < sT + 30);
+  const firstA = (ch) => (e[ch] || []).find((x) => x.type === 'A' && x.t > v.t && x.t < v.t + 350 && x.origin !== 'sinus');
+  return { his: firstA('his-d'), cs12: firstA('cs-12'), v };
+};
+const curve = [];
+for (let c = 400; c >= 250; c -= 10) {
+  const r = s2Retro('normal', c);
+  if (!r.his) break;
+  assert.equal(r.his.origin, 'avn-fast', `S2 ${c}: retrograde over the fast pathway`);
+  assert.ok(r.his.t < r.cs12.t, `S2 ${c}: concentric (His before distal CS)`);
+  curve.push({ c, va: Math.round(r.his.t - r.v.t) });
+}
+assert.ok(curve.length >= 8 && curve[curve.length - 1].c <= 310, `VA conducts down to the retrograde ERP: ${JSON.stringify(curve)}`);
+for (let i = 1; i < curve.length; i++) {
+  const step = curve[i].va - curve[i - 1].va;
+  assert.ok(step >= 0 && step < 50, `smooth decrement, no jump: ${JSON.stringify(curve)}`);
+}
+assert.ok(curve[curve.length - 1].va - curve[0].va >= 40, `nodal VA rises at least 40 ms: ${JSON.stringify(curve)}`);
+assert.ok(!s2Retro('normal', curve[curve.length - 1].c - 10).his, 'VA block below the retrograde ERP');
+// A concealed left lateral pathway keeps a flat VA (eccentric, distal CS first) over the same couplings.
+const apVa = [400, 360, 330, 300].map((c) => { const r = s2Retro('ort-left', c); assert.ok(r.cs12.t < r.his.t, `ORT S2 ${c}: eccentric`); return Math.round(r.cs12.t - r.v.t); });
+assert.ok(Math.max(...apVa) - Math.min(...apVa) <= 5, `pathway VA flat: ${apVa}`);
 
 // Determinism: same case and train, same events.
 assert.deepEqual(run('avnrt-typical', train('hra', 340), 6000).events(0, 6000), run('avnrt-typical', train('hra', 340), 6000).events(0, 6000));
 assert.ok(Object.keys(LIVE_CASES).length >= 4);
 
 for (const f of ['../../src/eps/ep-live-model.js', '../../src/eps/ep-live-panel.js']) assert.ok(!readFileSync(new URL(f, import.meta.url), 'utf8').includes('\u2014'), `${f}: no em dash`);
-console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, ORT, PJRT, WPW and pre-excited AF, focal AT (survives DC), CTI flutter 2:1, scar VT with AV dissociation, RF lesions (slow pathway, CTI, focus, wrong site, compact node block), cardioversion, determinism');
+console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, ORT, PJRT, WPW and pre-excited AF, focal AT (survives DC), CTI flutter 2:1, scar VT with AV dissociation, RF lesions (slow pathway, CTI, focus, wrong site, compact node block with junctional escape), decremental retrograde nodal VA vs flat pathway VA, cardioversion, determinism');

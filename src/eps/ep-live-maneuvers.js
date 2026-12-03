@@ -334,7 +334,8 @@ export function analyzeVaLinking(events, stims, { tolerance = VA_LINK_MS } = {})
   const aReturn = as.find((a) => a > lastStim && !captured(a));
   const vReturn = aReturn != null ? before(vs, aReturn) : null;
   if (vTachy == null || vReturn == null || vReturn < lastStim) return null;
-  const vaTachy = aTachy - vTachy, vaReturn = aReturn - vReturn;
+  // Whole ms, as the console reads them (decremental conduction gives fractional event times).
+  const vaTachy = Math.round(aTachy - vTachy), vaReturn = Math.round(aReturn - vReturn);
   // A return later than one tachycardia cycle after its V is not the tachycardia: pacing ended it.
   const aaTachy = aTachy - (before(as, aTachy) ?? -Infinity);
   if (vaReturn >= aaTachy) return { vaTachy, vaReturn, deltaVa: null, linked: null, verdict: 'terminated' };

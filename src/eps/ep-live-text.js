@@ -28,7 +28,7 @@ export const LIVE_TEXT = {
       jumpOnly: (n) => `${n.label} ${n.coupling} ms'de AH sıçraması: ikili AV nodal fizyoloji. Echo yok: retrograd hızlı yol zayıf. ${n.drug ? `${{ iso: 'İzoproterenol', atropine: 'Atropin' }[n.drug]} ile tekrarlayın (S1 sinüs siklusunun altında).` : 'S3 ekleyin ya da S1 400 deneyin.'}`,
       noDual: () => 'Sıçrama ve echo yok: bu protokolde ikili AV nodal fizyoloji görülmedi. Farklı S1 (ör. 400) ya da S3 deneyin; klinik şüphe sürüyorsa izoproterenol.',
       noVa: (n) => `RV uyarıda retrograd A yok (VA blok): AVNRT ve ortodromik AVRT olasılığı azalır, dışlanmaz.${n.drug ? ` ${{ iso: 'İzoproterenol', atropine: 'Atropin' }[n.drug]} altında tekrar test edin (S1 sinüs siklusunun altında, ör. 500).` : ''}`,
-      vaNodal: (n) => `Retrograd A konsantrik ve His en erken: AV düğüm üzerinden.${n.vaBlock != null ? ` VA blok S2 ${n.vaBlock} ms.` : ''}`,
+      vaNodal: (n) => `Retrograd A konsantrik ve His en erken: AV düğüm üzerinden. S2 kısaldıkça VA düzgün biçimde uzar (dekremental nodal iletim); bloğa kadar sabit kalan VA aksesuar yolu düşündürür.${n.vaBlock != null ? ` VA blok S2 ${n.vaBlock} ms.` : ''}`,
       vaEccentric: () => 'Retrograd A eksantrik, CS distal en erken: sol lateral aksesuar yol lehine. His-refrakter PVC ile doğrulayın.',
       vaSeptalAp: () => 'Retrograd A en erken CS ağzında: posteroseptal aksesuar yol ya da yavaş yol. His-refrakter PVC ile ayırın.',
       drugOn: (n) => `${{ iso: 'İzoproterenol', atropine: 'Atropin' }[n.drug]} başladı, sinüs siklusu ${n.sinusCl} ms. ${n.drug === 'iso' ? 'Atriyum, AV düğüm (antegrad ve retrograd), His-Purkinje, ventrikül ve aksesuar yol refrakterliği kısaldı.' : 'Vagal tonus kalktı: sinüs düğümü ve AV düğüm iletimi kolaylaştı.'} Uyarıyı S1 sinüs siklusunun altında tekrarlayın.`,
@@ -54,11 +54,11 @@ export const LIVE_TEXT = {
     ablation: 'Ablasyon', target: 'Kateter ucu', rfOn: 'RF başlat', rfOff: 'RF durdur',
     rfRunning: (name) => `RF uygulanıyor: ${name}. Lezyon yaklaşık 4 s sürekli RF ile tamamlanır.`,
     targets: {
-      'slow-pathway': 'Yavaş yol (CS ağzı önü)', 'compact-node': 'Kompakt AV düğüm / His', 'left-lateral': 'Sol lateral mitral anulus',
+      'slow-pathway': 'Yavaş yol (CS ağzı önü)', 'compact-node': 'Kompakt AV düğüm', 'left-lateral': 'Sol lateral mitral anulus',
       posteroseptal: 'Posteroseptal (CS ağzı çevresi)', cti: 'Kavotriküspit istmus', 'la-focus': 'Sol atriyal odak (sol üst PV)', 'vt-isthmus': 'VT istmusu (LV skar sınırı)'
     },
     effects: {
-      sp: 'Lezyon: yavaş yol ablate edildi.', 'av-block': 'Lezyon: tam AV blok. Ventriküler kaçış ritmi.', ap: 'Lezyon: aksesuar yol ablate edildi.',
+      sp: 'Lezyon: yavaş yol ablate edildi.', 'av-block': 'Lezyon: düğüm düzeyinde tam AV blok. His\'ten dar QRS\'li kavşak kaçış ritmi (yaklaşık 40/dk, HV sinüsteki gibi), atriyumla dissosiye; yukarıdaki blok geriye iletimi de keser. Kaçış güvenilmez: yedek RV pacing hazır tutulur.', ap: 'Lezyon: aksesuar yol ablate edildi.',
       cti: 'Lezyon: CTI bloğu oluştu.', focus: 'Lezyon: odak ablate edildi.', isthmus: 'Lezyon: VT istmusu ablate edildi.', none: 'Lezyon: bu bölgede hedef doku yok; etki olmadı.'
     },
     intervals: 'Son atım', none: 'yok', frozen: 'Donduruldu: geri sarmak için kaydırın; ölçüm için Kaliper.',
@@ -143,7 +143,7 @@ export const LIVE_TEXT = {
       jumpOnly: (n) => `AH jump at ${n.label} ${n.coupling} ms: dual AV nodal physiology. No echo: a weak retrograde fast pathway. ${n.drug ? `Repeat on ${{ iso: 'isoproterenol', atropine: 'atropine' }[n.drug]} (S1 below the sinus cycle).` : 'Add S3 or try S1 400.'}`,
       noDual: () => 'No jump and no echo: this protocol shows no dual AV nodal physiology. Try another S1 (e.g. 400) or S3; if clinical suspicion remains, isoproterenol.',
       noVa: (n) => `No retrograde A with RV pacing (VA block): AVNRT and orthodromic AVRT become less likely, not excluded.${n.drug ? ` Test again on ${{ iso: 'isoproterenol', atropine: 'atropine' }[n.drug]} (S1 below the sinus cycle, e.g. 500).` : ''}`,
-      vaNodal: (n) => `Concentric retrograde A with the His earliest: over the AV node.${n.vaBlock != null ? ` VA block at S2 ${n.vaBlock} ms.` : ''}`,
+      vaNodal: (n) => `Concentric retrograde A with the His earliest: over the AV node. The VA lengthens smoothly as S2 shortens (decremental nodal conduction); a VA that stays flat down to block suggests an accessory pathway.${n.vaBlock != null ? ` VA block at S2 ${n.vaBlock} ms.` : ''}`,
       vaEccentric: () => 'Eccentric retrograde A, distal CS earliest: favours a left lateral accessory pathway. Confirm with a His-refractory PVC.',
       vaSeptalAp: () => 'Earliest retrograde A at the CS ostium: a posteroseptal accessory pathway or the slow pathway. Separate them with a His-refractory PVC.',
       drugOn: (n) => `${{ iso: 'Isoproterenol', atropine: 'Atropine' }[n.drug]} started, sinus cycle ${n.sinusCl} ms. ${n.drug === 'iso' ? 'Atrial, AV nodal (antegrade and retrograde), His-Purkinje, ventricular and accessory pathway refractoriness shortened.' : 'Vagal tone removed: easier sinus node and AV nodal conduction.'} Pace again with S1 below the sinus cycle.`,
@@ -168,11 +168,11 @@ export const LIVE_TEXT = {
     ablation: 'Ablation', target: 'Catheter tip', rfOn: 'Start RF', rfOff: 'Stop RF',
     rfRunning: (name) => `RF on: ${name}. A lesion needs about 4 s of continuous RF.`,
     targets: {
-      'slow-pathway': 'Slow pathway (anterior to the CS ostium)', 'compact-node': 'Compact AV node / His', 'left-lateral': 'Left lateral mitral annulus',
+      'slow-pathway': 'Slow pathway (anterior to the CS ostium)', 'compact-node': 'Compact AV node', 'left-lateral': 'Left lateral mitral annulus',
       posteroseptal: 'Posteroseptal (around the CS ostium)', cti: 'Cavotricuspid isthmus', 'la-focus': 'Left atrial focus (left superior PV)', 'vt-isthmus': 'VT isthmus (LV scar border)'
     },
     effects: {
-      sp: 'Lesion: slow pathway ablated.', 'av-block': 'Lesion: complete AV block. Ventricular escape rhythm.', ap: 'Lesion: accessory pathway ablated.',
+      sp: 'Lesion: slow pathway ablated.', 'av-block': 'Lesion: complete AV block at the node. A narrow junctional escape from the His (about 40/min, HV as in sinus), dissociated from the atria; the block above it also stops retrograde conduction. The escape is unreliable: keep backup RV pacing ready.', ap: 'Lesion: accessory pathway ablated.',
       cti: 'Lesion: CTI block.', focus: 'Lesion: focus ablated.', isthmus: 'Lesion: VT isthmus ablated.', none: 'Lesion: no target tissue here; no effect.'
     },
     intervals: 'Last beat', none: 'n/a', frozen: 'Frozen: scroll back with the slider; measure with Calipers.',
@@ -247,8 +247,8 @@ export const LIVE_CASE_TEXT = {
     en: { name: 'Normal conduction', hints: ['AH 55–125, HV 35–55 ms; PP = RR, 1:1 AV conduction.', 'No AH jump with atrial extrastimuli; no protocol induces a tachycardia.', 'With RV pacing the retrograde A is concentric: over the AV node.'] }
   },
   'avnrt-typical': {
-    tr: { name: 'Tipik AVNRT (yavaş-hızlı)', hints: ['HRA S1 600 + S2, 10\'ar ms kısaltın: hızlı yol ERP\'sinde (S2 ~370 ms) AH en az 50 ms sıçrar.', 'İnkremental pacing protokolünde (560 ms\'den 10\'ar ms): ~370 ms\'de AH sıçrar, ~350 ms\'den itibaren PR > PP (uyarı yavaş yoldan iner).', 'Sıçramadan sonra tipik AVNRT: VA ≤ 70 ms (burada ~30); A ve V neredeyse eşzamanlı.', 'Retrograd aktivasyon konsantrik: His\'te A en erken, CS proksimalden distale.', 'Ablasyon: yavaş yol (CS ağzının önü); RF sırasında kavşak atımları beklenen bir işarettir.', 'Kompakt düğüm / His bölgesinde RF tam AV bloğa yol açar.', 'Manevralar: His-refrakter PVC etkisiz; V overdrive sonrası V-A-V, PPI−TCL > 115, SA−VA > 85 ms.'] },
-    en: { name: 'Typical AVNRT (slow-fast)', hints: ['HRA S1 600 + S2, shorten by 10 ms: at the fast-pathway ERP (S2 ~370 ms) the AH jumps by at least 50 ms.', 'With the incremental pacing protocol (from 560 ms in 10 ms steps): the AH jumps at ~370 ms and from ~350 ms the PR exceeds the PP (conduction down the slow pathway).', 'After the jump, typical AVNRT: VA ≤ 70 ms (here ~30); A and V almost simultaneous.', 'Concentric retrograde activation: earliest A at the His, CS proximal to distal.', 'Ablation: slow pathway (anterior to the CS ostium); junctional beats during RF are an expected sign.', 'RF at the compact node / His causes complete AV block.', 'Maneuvers: His-refractory PVC has no effect; after V overdrive V-A-V, PPI−TCL > 115, SA−VA > 85 ms.'] }
+    tr: { name: 'Tipik AVNRT (yavaş-hızlı)', hints: ['HRA S1 600 + S2, 10\'ar ms kısaltın: hızlı yol ERP\'sinde (S2 ~370 ms) AH en az 50 ms sıçrar.', 'İnkremental pacing protokolünde (560 ms\'den 10\'ar ms): ~370 ms\'de AH sıçrar, ~350 ms\'den itibaren PR > PP (uyarı yavaş yoldan iner).', 'Sıçramadan sonra tipik AVNRT: VA ≤ 70 ms (burada ~40); A ve V neredeyse eşzamanlı.', 'Retrograd aktivasyon konsantrik: His\'te A en erken, CS proksimalden distale.', 'Ablasyon: yavaş yol (CS ağzının önü); RF sırasında kavşak atımları beklenen bir işarettir.', 'Kompakt düğüm / His bölgesinde RF tam AV bloğa yol açar.', 'Manevralar: His-refrakter PVC etkisiz; V overdrive sonrası V-A-V, PPI−TCL > 115, SA−VA > 85 ms.'] },
+    en: { name: 'Typical AVNRT (slow-fast)', hints: ['HRA S1 600 + S2, shorten by 10 ms: at the fast-pathway ERP (S2 ~370 ms) the AH jumps by at least 50 ms.', 'With the incremental pacing protocol (from 560 ms in 10 ms steps): the AH jumps at ~370 ms and from ~350 ms the PR exceeds the PP (conduction down the slow pathway).', 'After the jump, typical AVNRT: VA ≤ 70 ms (here ~40); A and V almost simultaneous.', 'Concentric retrograde activation: earliest A at the His, CS proximal to distal.', 'Ablation: slow pathway (anterior to the CS ostium); junctional beats during RF are an expected sign.', 'RF at the compact node / His causes complete AV block.', 'Maneuvers: His-refractory PVC has no effect; after V overdrive V-A-V, PPI−TCL > 115, SA−VA > 85 ms.'] }
   },
   'avnrt-jump': {
     tr: { name: 'İkili AV nodal fizyoloji (indüklenmeyen)', hints: ['HRA S1 600 + S2, 10\'ar ms kısaltın: ~370 ms\'de AH en az 50 ms sıçrar (ikili AV nodal fizyoloji).', 'Bazalde echo ve taşikardi yok: retrograd hızlı yol zayıf (uzun retrograd ERP).', 'İzoproterenol altında (S1 500) sıçramadan sonra echo atımları görülür; taşikardi için ikinci ilaç ve daha kısa S1 gerekir.', 'Yalnız sıçrama ablasyon endikasyonu değildir; belgelenmiş klinik taşikardi ile birlikte değerlendirilir.'] },
@@ -287,8 +287,8 @@ export const LIVE_CASE_TEXT = {
     en: { name: 'Reverse typical (clockwise) CTI flutter', hints: ['Rapid atrial pacing (≤ 260 ms) induces it: atrial cycle 240 ms.', 'Broad positive F waves in II, negative in V1.', 'Down the septum from the His to the CS ostium, across the isthmus septal to lateral, up the lateral wall (clockwise on the Ring view).', 'Same circuit: CTI ablation ends this flutter too.', 'PPI−TCL ≤ 30 ms at the proximal CS, HRA and CTI, > 100 ms at the distal CS.'] }
   },
   'va-block': {
-    tr: { name: 'Retrograd VA blok', hints: ['RV pacing ve RV ekstrastimulusta retrograd A yok: VA dissosiyasyon, sinüs P dalgaları kendi hızında sürer.', 'VA iletim yokluğu AVNRT ve ortodromik AVRT olasılığını azaltır, dışlamaz.', 'İzoproterenol altında RV S1 500 ile 1:1 konsantrik VA (~145 ms) ortaya çıkar; daha kısa S2\'de VA blok.', 'Atropin bu modelde retrograd iletimi açmaya yetmez.'] },
-    en: { name: 'Retrograde VA block', hints: ['No retrograde A with RV pacing or RV extrastimuli: VA dissociation, the sinus P waves go on at their own rate.', 'Absent VA conduction makes AVNRT and orthodromic AVRT less likely, not impossible.', 'On isoproterenol, RV S1 500 brings out 1:1 concentric VA (~145 ms); VA block at a shorter S2.', 'In this model atropine alone does not open retrograde conduction.'] }
+    tr: { name: 'Retrograd VA blok', hints: ['RV pacing ve RV ekstrastimulusta retrograd A yok: VA dissosiyasyon, sinüs P dalgaları kendi hızında sürer.', 'VA iletim yokluğu AVNRT ve ortodromik AVRT olasılığını azaltır, dışlamaz.', 'İzoproterenol altında RV S1 500 ile 1:1 konsantrik VA ortaya çıkar; retrograd hızlı yol ERP\'sine yakın çalıştığı için VA uzundur (~190 ms). Daha kısa S2\'de VA blok.', 'Atropin bu modelde retrograd iletimi açmaya yetmez.'] },
+    en: { name: 'Retrograde VA block', hints: ['No retrograde A with RV pacing or RV extrastimuli: VA dissociation, the sinus P waves go on at their own rate.', 'Absent VA conduction makes AVNRT and orthodromic AVRT less likely, not impossible.', 'On isoproterenol, RV S1 500 brings out 1:1 concentric VA; the retrograde fast pathway runs close to its ERP, so the VA is long (~190 ms). VA block at a shorter S2.', 'In this model atropine alone does not open retrograde conduction.'] }
   },
   'sinus-node-disease': {
     tr: { name: 'Sinüs düğümü disfonksiyonu', hints: ['Sinüs hızı yavaş (siklus 1000 ms); AV iletim normal.', 'SNRT protokolü: HRA 600 ms × 30 sonrası ilk sinüs atımı geç gelir.', 'Düzeltilmiş SNRT (SNRT − sinüs siklusu) > 550 ms anormaldir; burada belirgin uzun.', 'Hiçbir protokol taşikardi başlatmaz.'] },
