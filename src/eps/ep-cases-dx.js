@@ -13,6 +13,7 @@ import {
 } from './ep-beats.js';
 import { ref, cal } from './ep-caliper.js';
 import { ORIGINS } from './ep-live-substrates.js';
+import { DX2_DEFS } from './ep-cases-dx2.js';
 
 const DEFS = [];
 const define = (def) => { DEFS.push(def); return def.id; };
@@ -794,5 +795,5 @@ define({
   teachingNumbers: { 'CS 9-10 → His A (ectopy)': PAC_SEQ['his-d'], 'A-V (ectopy)': PAC_AH + HV, 'V-A (junctional)': 70, 'H-H (junctional)': RF_PAC.h[1] - RF_PAC.h[0] }
 });
 
-/** Recording definitions of the handbook strips (merged into the catalog by ep-cases.js). */
-export const DX_DEFS = DEFS;
+/** Recording definitions of the handbook strips with the continued ones of ep-cases-dx2.js (merged into the catalog by ep-cases.js). */
+export const DX_DEFS = [...DEFS, ...DX2_DEFS];

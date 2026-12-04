@@ -209,6 +209,24 @@ async function walkReading(scope) {
       assert.ok((await page.locator('[data-ap-ablation]').textContent()).includes('Prystowsky'));
       assert.ok((await page.locator('canvas.egm-canvas').first().getAttribute('aria-label')).includes('AP'));
     }
+    // Site ranking (phase F39, Handbook 8.5C-D): open a site, rank wrongly, read the deciding features, then RF during ORT.
+    await page.locator('[data-ap-site="ap-site-ante-b"]').click();
+    assert.ok((await page.locator('canvas.egm-canvas').first().getAttribute('aria-label')).includes('Site B'));
+    assert.match(await page.locator('.ep-measures').textContent(), /delta → Map V 30 ms/);
+    for (const [id, v] of [['ap-site-ante-a', '1'], ['ap-site-ante-b', '2'], ['ap-site-ante-c', '3']]) await page.locator(`[data-ap-rank="${id}"]`).selectOption(v);
+    await page.locator('[data-ap-rank-check="ante"]').click();
+    assert.match(await page.locator('[data-ap-rank-feedback="ante"]').textContent(), /Site C/);
+    assert.equal(await page.locator('[data-ap-recording="ap-ps-rf-ort"]').isVisible(), false, 'RF result waits for the check');
+    await page.locator('[data-ap-rank="ap-site-ps-a"]').selectOption('1');
+    await page.locator('[data-ap-rank="ap-site-ps-b"]').selectOption('2');
+    await page.locator('[data-ap-rank-check="ps"]').click();
+    await page.locator('[data-ap-recording="ap-ps-rf-ort"]').click();
+    assert.match(await page.locator('[data-ap-ablation]').textContent(), /700 ms/);
+    // Two left pathways on the manifest case's treatment tab (Tracings 8.5c-iv/v, ep-cases-dx2.js).
+    await page.locator('[data-egm-scenario=ap-two-path-rf1]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /S–V DCS \(after\) 222 ms/);
+    await page.locator('[data-egm-scenario=ap-two-path-rf2]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /delta → Map V -20 ms/);
     await page.locator('[data-ep-case]').selectOption('af-pvi');
 
     await page.locator('[data-ep-pvi-energy] summary').click();
@@ -217,6 +235,6 @@ async function walkReading(scope) {
     assert.match(await page.locator('[data-ep-pvi-energy]').textContent(), /geri dönüşümsüz elektroporasyon/);
     await page.locator('[data-ep-section=svt]').click();
     assert.deepEqual(errors, []);
-    console.log('PASS EPS recordings browser: 47 examples, reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, PA/AH/HV, SNRT/cSNRT, PPI/cPPI, localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text');
+    console.log('PASS EPS recordings browser: 47 examples, reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, PPI/cPPI, localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text');
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

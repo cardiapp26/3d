@@ -8,7 +8,7 @@ import { createTaskPanel } from './ep-task-panel.js';
 import { createOriginPanel } from './ep-origin-panel.js';
 import { createPviPanel } from './ep-pvi-panel.js';
 import { createApAblationPanel } from './ap-ablation-panel.js';
-import { AP_ABLATION_EXAMPLES } from './ap-ablation-recordings.js';
+import { apAblationTitle } from './ap-ablation-recordings.js';
 import { createAtGuide } from './at-markowitz-guide.js';
 import { createPharmaPanel } from './ep-pharma-panel.js';
 import { createEpFullscreen } from './ep-fullscreen.js';
@@ -433,7 +433,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     getLang: () => lang,
     onRecording(recording) { state.sim = recording; view.cursorMs = null; render(); }
   });
-  const apTitle = () => AP_ABLATION_EXAMPLES.find(([id]) => id === state.sim?.id)?.[lang === 'en' ? 2 : 1] || '';
+  const apTitle = () => apAblationTitle(state.sim?.id, lang);
   const atGuide = createAtGuide(doc, () => lang);
   const compareBox = el('div', 'ep-compare-card');
   const mapBox = el('div', 'ep-map');
