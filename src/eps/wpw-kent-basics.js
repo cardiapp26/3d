@@ -173,6 +173,91 @@ export function renderFibrousClock(doc, svg, lang) {
   );
 }
 
+// Left AV groove cross-section after Handbook Figure 8.5a: cavity on the left, epicardium on the
+// right, inside 0 0 240 160. Shapes are schematic; colours are presentation attributes so the
+// section needs no stylesheet of its own.
+export const GROOVE_VARIANTS = Object.freeze(['endo', 'venous', 'epi']);
+const GROOVE_PATHS = Object.freeze({
+  endo: 'M88 60 Q76 78 88 96',
+  venous: 'M112 40 Q132 34 140 56 Q142 78 132 98',
+  epi: 'M112 16 Q214 30 204 92 Q196 140 132 132'
+});
+
+export function renderAvGroove(doc, svg, variant, lang, onPick = () => {}) {
+  const g = WPW_LOC_TEXT[lang].basics.groove;
+  const lbl = g.labels;
+  const label = (x, y, text, anchor = 'start') => s(doc, 'text', { x, y, 'text-anchor': anchor, fill: '#9fb0cd', 'font-size': 8.5, 'font-weight': 600, 'pointer-events': 'none' }, text);
+  svg.replaceChildren(
+    s(doc, 'title', {}, g.svgTitle),
+    s(doc, 'path', { d: 'M112 12 Q182 28 188 80 Q184 126 132 106 L132 98 Q122 86 112 70 Z', fill: '#3b3416', stroke: '#a16207', 'stroke-width': 1, 'data-wpw-groove-part': 'fat' }),
+    s(doc, 'path', { d: 'M84 8 L112 8 L112 66 Q106 72 96 72 L84 72 Z', fill: '#1c2b47', stroke: '#7889ab', 'stroke-width': 1.4, 'data-wpw-groove-part': 'la' }),
+    s(doc, 'rect', { x: 84, y: 72, width: 26, height: 14, rx: 3, fill: '#2a2414', stroke: '#f59e0b', 'stroke-width': 1.2 }),
+    s(doc, 'path', { d: 'M84 86 L118 86 Q130 92 132 104 L132 152 L84 152 Z', fill: '#16223b', stroke: '#7889ab', 'stroke-width': 1.4, 'data-wpw-groove-part': 'lv' }),
+    s(doc, 'path', { d: 'M86 80 Q60 86 36 110', fill: 'none', stroke: '#cbd5e1', 'stroke-width': 3, 'stroke-linecap': 'round', 'data-wpw-groove-part': 'mv' }),
+    s(doc, 'circle', { cx: 140, cy: 52, r: 12, fill: '#1e3a8a', stroke: '#60a5fa', 'stroke-width': 1.4, 'data-wpw-groove-part': 'cs' }),
+    s(doc, 'circle', { cx: 152, cy: 94, r: 7, fill: '#7f1d1d', stroke: '#f87171', 'stroke-width': 1.4, 'data-wpw-groove-part': 'cx' }),
+    s(doc, 'text', { x: 140, y: 55, 'text-anchor': 'middle', fill: '#e0f2fe', 'font-size': 8.5, 'font-weight': 700, 'pointer-events': 'none' }, lbl.cs),
+    label(78, 30, lbl.la, 'end'), label(78, 140, lbl.lv, 'end'), label(14, 126, lbl.mv),
+    label(14, 52, lbl.cavity), label(172, 76, lbl.fat, 'middle'), label(160, 114, lbl.cx, 'middle'), label(236, 152, lbl.epi, 'end')
+  );
+  for (const id of GROOVE_VARIANTS) {
+    const on = id === variant;
+    const path = s(doc, 'path', {
+      d: GROOVE_PATHS[id], fill: 'none', stroke: on ? '#f43f5e' : '#fb7185', 'stroke-width': on ? 3.4 : 1.4,
+      'stroke-dasharray': on ? 'none' : '3 2', opacity: on ? 1 : 0.5, 'stroke-linecap': 'round',
+      cursor: 'pointer', 'data-wpw-groove-path': id, 'data-selected': String(on)
+    });
+    // A wider transparent stroke over each pathway makes the thin line easy to click.
+    const hit = s(doc, 'path', { d: GROOVE_PATHS[id], fill: 'none', stroke: 'transparent', 'stroke-width': 10, 'pointer-events': 'stroke', cursor: 'pointer' });
+    path.addEventListener('click', () => onPick(id));
+    hit.addEventListener('click', () => onPick(id));
+    svg.append(path, hit);
+  }
+}
+
+function createGrooveSection(doc, el) {
+  const row = el('div', 'wpw-kent-anatomy', { 'data-wpw-groove': '' });
+  const col = el('div', 'wpw-kent-bullets');
+  const title = el('strong');
+  const intro = el('p', 'amap-note');
+  const picks = el('div', 'wpw-kent-actions');
+  const buttons = new Map(GROOVE_VARIANTS.map((id) => [id, el('button', 'amap-toggle', { type: 'button', 'data-wpw-groove-variant': id })]));
+  picks.append(...buttons.values());
+  const detail = el('p', 'svt-verdict', { 'data-wpw-groove-detail': '', role: 'status' });
+  const accessTitle = el('strong');
+  const access = el('ul', 'basics-lines', { 'data-wpw-groove-access': '' });
+  const source = el('p', 'amap-source');
+  col.append(title, intro, picks, detail, accessTitle, access, source);
+  const card = el('div', 'wpw-kent-clock-card');
+  const svgTitle = el('strong');
+  const svg = s(doc, 'svg', { viewBox: '0 0 240 160', class: 'wpw-kent-clock-svg', role: 'img', 'data-wpw-groove-svg': '' });
+  card.append(svgTitle, svg);
+  row.append(col, card);
+  let variant = 'endo';
+  let lastLang = 'tr';
+  const pick = (id) => { if (GROOVE_VARIANTS.includes(id)) { variant = id; render(lastLang); } };
+  for (const [id, btn] of buttons) btn.addEventListener('click', () => pick(id));
+  function render(lang) {
+    lastLang = lang;
+    const g = WPW_LOC_TEXT[lang].basics.groove;
+    title.textContent = g.title;
+    intro.textContent = g.intro;
+    for (const [id, btn] of buttons) {
+      btn.textContent = g.variants[id].name;
+      btn.setAttribute('aria-pressed', String(id === variant));
+    }
+    detail.setAttribute('data-variant', variant);
+    detail.textContent = `${g.variants[variant].name}: ${g.variants[variant].note}`;
+    accessTitle.textContent = g.accessTitle;
+    access.replaceChildren(...g.access.map((line) => { const li = el('li'); li.textContent = line; return li; }));
+    source.textContent = g.source;
+    svgTitle.textContent = g.svgTitle.split(':')[0];
+    svg.setAttribute('aria-label', g.svgTitle);
+    renderAvGroove(doc, svg, variant, lang, pick);
+  }
+  return { element: row, render, pick, getVariant: () => variant };
+}
+
 export function createKentBasics(doc, { getLang = () => 'tr', onLoadExample = () => {} } = {}) {
   const el = (tag, cls, attrs = {}) => {
     const n = doc.createElement(tag);
@@ -231,7 +316,8 @@ export function createKentBasics(doc, { getLang = () => 'tr', onLoadExample = ()
   clockCard.append(clockTitle, clockSvg);
   anatomyRow.append(bulletCol, clockCard);
 
-  root.append(header, grid, detailBar, anatomyRow);
+  const groove = createGrooveSection(doc, el);
+  root.append(header, grid, detailBar, anatomyRow, groove.element);
 
   let lastSite = null;
   function render(currentArrudaSite = null) {
@@ -277,6 +363,7 @@ export function createKentBasics(doc, { getLang = () => 'tr', onLoadExample = ()
     sourceNote.textContent = t.source;
     clockSvg.setAttribute('aria-label', t.clockTitle);
     renderFibrousClock(doc, clockSvg, lang);
+    groove.render(lang);
   }
 
   return {
@@ -288,6 +375,8 @@ export function createKentBasics(doc, { getLang = () => 'tr', onLoadExample = ()
         render(lastSite);
       }
     },
-    getSelected: () => selected
+    getSelected: () => selected,
+    selectGroove: groove.pick,
+    getGrooveVariant: groove.getVariant
   };
 }

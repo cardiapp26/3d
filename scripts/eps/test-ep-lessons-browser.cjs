@@ -158,6 +158,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-section=pacemap]').click();
     assert.equal(await page.evaluate(() => location.hash), '#/pacemap');
     assert.equal(await page.locator('[data-pmap]').isVisible(), true, 'pace map view shown');
+    assert.match(await page.locator('[data-pmap-limits]').textContent(), /12 lead|12 derivasyon/, 'pace map limit note (Handbook 8.4A-B)');
     assert.equal(await page.locator('[data-amap]').isHidden(), true);
     await page.locator('[data-pmap-site]').selectOption('origin');
     assert.equal(await page.locator('[data-pmap-verdict]').getAttribute('data-level'), 'good', 'source: excellent match');

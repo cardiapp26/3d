@@ -54,7 +54,35 @@ export function createMappingCard(doc, { onCatheter, onChamber, onToggle, onRese
   const stats = el(doc, 'div', 'eam3d-summary-box', null, { 'data-eam3d-mapping-stats': 'true' });
   const note = el(doc, 'p', 'eam3d-mapping-note');
 
-  card.append(head, catheter.field, chamber.field, system, toggleBtn, bar, stats, note);
+  // Contact point-by-point vs basket vs non-contact array (Handbook 8.8B), text only.
+  const tech = el(doc, 'details', 'eam3d-mapping-tech', null, { 'data-eam3d-mapping-tech': 'true' });
+  const techTitle = el(doc, 'summary');
+  const techTable = el(doc, 'table');
+  const techNote = el(doc, 'p', 'eam3d-mapping-note');
+  tech.append(techTitle, techTable, techNote);
+
+  card.append(head, catheter.field, chamber.field, system, toggleBtn, bar, stats, note, tech);
+
+  // Rebuilt only when the language (and so the text object) changes: sync runs on every mapping tick.
+  let techShown = null;
+  function syncTech(t) {
+    if (t === techShown) return;
+    techShown = t;
+    techTitle.textContent = t.title;
+    // Stacked (method heading, then beats, contact and limit) so it fits the narrow card.
+    const block = ([id, [method, ...values]]) => {
+      const head = el(doc, 'tr', 'eam3d-mapping-tech-head', null, { 'data-eam3d-mapping-tech-row': id });
+      head.appendChild(el(doc, 'th', '', method, { colspan: 2 }));
+      return [head, ...values.map((value, i) => {
+        const tr = el(doc, 'tr', '', null, { 'data-eam3d-mapping-tech-cell': `${id}:${i + 1}` });
+        tr.append(el(doc, 'th', '', t.cols[i + 1]), el(doc, 'td', '', value));
+        return tr;
+      })];
+    };
+    techTable.setAttribute('aria-label', t.cols.join(', '));
+    techTable.replaceChildren(...Object.entries(t.rows).flatMap(block));
+    techNote.textContent = t.note;
+  }
 
   /**
    * @param {{ t: object, catheterId: string, chamber: string, running: boolean, progress: object | null,
@@ -92,6 +120,7 @@ export function createMappingCard(doc, { onCatheter, onChamber, onToggle, onRese
         })
       : text.idle;
     note.textContent = progress && progress.done ? text.done : unstableCycle ? text.afNote : text.how;
+    syncTech(text.tech);
   }
 
   return { card, sync };

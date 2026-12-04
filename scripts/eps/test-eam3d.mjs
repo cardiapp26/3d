@@ -509,4 +509,46 @@ assert.ok(stimOutput('rv-d').threshold < 2 && stimOutput('hra-d').threshold < 3,
 assert.ok(stimOutput('cs-9-10').threshold > stimOutput('hra-d').threshold, 'CS: higher threshold accepted at an unusual site');
 assert.ok(stimOutput('grid-a12').diseased && stimOutput('grid-a12').threshold > 2, 'scar border: diseased myocardium');
 
-console.log('PASS test-eam3d: four-chamber 3D EAM model, catheters, polygraph, stimulation, RF ablation, probabilistic circuit survey, four-wire placement rules and the 2x threshold output');
+// WP57 (Handbook 8.3A, 8.8B): fast pathway ablation history on the AVNRT scenario; mapping technologies table.
+{
+  const { createMappingCard } = await import('../../src/eps/eam3d-mapping-card.js');
+  const en = EAM3D_TEXT.en, tr = EAM3D_TEXT.tr;
+  assert.match(en.scenarioNotes.avnrt, /AH 65 to 180 ms/); assert.match(tr.scenarioNotes.avnrt, /AH 65 ms'den 180 ms'ye/);
+  assert.match(en.scenarioNotes.avnrt, /PR interval lengthen.*AVNRT is impossible.*retrograde nodal conduction.*abolished/s);
+  assert.match(en.scenarioNotes.avnrt, /AV block was a rather frequent complication, so the slow pathway approach is now preferred/);
+  assert.match(tr.scenarioNotes.avnrt, /AV blok oldukça sık.*yavaş yol yaklaşımı tercih edilir/s);
+  for (const lang of ['tr', 'en']) {
+    const tech = EAM3D_TEXT[lang].mappingBox.tech;
+    assert.equal(tech.cols.length, 4, `${lang}: method, beats, contact, limit`);
+    assert.deepEqual(Object.keys(tech.rows), ['point', 'basket', 'noncontact']);
+    for (const cells of Object.values(tech.rows)) assert.equal(cells.length, 4);
+    assert.match(tech.rows.noncontact[3], /3 cm/, `${lang}: non-contact unreliable beyond about 3 cm`);
+    assert.match(tech.rows.basket[0], /64/);
+  }
+  assert.match(en.mappingBox.tech.rows.point[1], /stable for a few minutes/);
+  assert.match(en.mappingBox.tech.rows.basket[1], /One beat/); assert.match(en.mappingBox.tech.rows.noncontact[2], /Not needed/);
+  assert.match(en.mappingBox.tech.note, /sporadic ectopy/);
+  class N {
+    constructor(tag) { this.tag = tag; this.children = []; this.attributes = {}; this.listeners = {}; this.textContent = ''; this.className = ''; }
+    setAttribute(k, v) { this.attributes[k] = String(v); }
+    append(...k) { this.children.push(...k); }
+    appendChild(k) { this.children.push(k); return k; }
+    replaceChildren(...k) { this.children = [...k]; }
+    addEventListener(t, f) { this.listeners[t] = f; }
+  }
+  const all = (n, out = []) => { out.push(n); n.children.forEach((c) => all(c, out)); return out; };
+  const card = createMappingCard({ createElement: (t) => new N(t) }, { onCatheter() {}, onChamber() {}, onToggle() {}, onReset() {} });
+  const view = (t) => ({ t, catheterId: 'pentaray', chamber: 'ra', running: false, progress: null, unstableCycle: false, gradient: '' });
+  card.sync(view(en));
+  const techNode = all(card.card).find((n) => n.attributes['data-eam3d-mapping-tech']);
+  assert.equal(techNode.tag, 'details');
+  const rows = all(techNode).filter((n) => n.attributes['data-eam3d-mapping-tech-row']);
+  assert.deepEqual(rows.map((r) => r.attributes['data-eam3d-mapping-tech-row']), ['point', 'basket', 'noncontact'], 'three mapping technologies in the table');
+  const cell = (key) => all(techNode).find((n) => n.attributes['data-eam3d-mapping-tech-cell'] === key);
+  assert.equal(rows[2].children[0].textContent, en.mappingBox.tech.rows.noncontact[0]);
+  assert.deepEqual(cell('noncontact:2').children.map((c) => c.textContent), ['Tissue contact', 'Not needed'], 'contact row of the non-contact array');
+  card.sync(view(tr));
+  assert.equal(cell('noncontact:2').children[1].textContent, 'Gerekmez', 'table follows the language');
+}
+
+console.log('PASS test-eam3d: four-chamber 3D EAM model, catheters, polygraph, stimulation, RF ablation, probabilistic circuit survey, four-wire placement rules and the 2x threshold output, fast pathway history and the mapping technologies table');

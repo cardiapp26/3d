@@ -103,7 +103,7 @@ export const WPW_LOC_TEXT = {
       steps: {
         left: [
           'Hedef: mitral anülüste en erken yerel V, deltadan önce (çizimde 25 ms); kısa yerel AV ve yol potansiyeli güçlü hedef bulgularıdır.',
-          'Erişim: retrograd aortik yolla sol ventrikülden ya da transseptal yolla sol atriyumdan.',
+          'Erişim: retrograd aortik yolla sol ventrikülden ya da transseptal yolla sol atriyumdan. Retrograd yolda koroner arter, aort kapağı ve mitral altı yapı hasarı, transseptal yolda perforasyon ve tamponad riski vardır; heparin, sol kalpte LA ve LV elektrogramları görüldükten sonra verilir (el kitabı 8.5B).',
           'RF verildikten birkaç saniye içinde delta kaybolur; sol lateral yolda D1 ve aVL\'deki negatif delta gider, sol posteriorda inferior derivasyonlardaki negatif ya da izoelektrik delta.',
           'CS sırası normale döner: önce proksimal, sonra distal; HV normal aralığa (35–55 ms) çıkar.'
         ],
@@ -121,7 +121,7 @@ export const WPW_LOC_TEXT = {
         ],
         right: [
           'Hedef: triküspit anülüste deltadan önce gelen yerel V; Josephson triküspit anülüs yolları için en az 25 ms önerir (çizimde 25 ms). Kısa yerel AV ve yol potansiyeli de hedefi destekler.',
-          'Erişim femoral venden; anülüste temas için uzun ya da yönlendirilebilir kılıf yardımcı olur.',
+          'Erişim femoral venden; anülüs atriyal yüzden haritalanır. Sağ serbest duvarda temas için uzun ya da yönlendirilebilir kılıf ya da superior vena kava yolu yardımcı olur (el kitabı 8.5B).',
           'Başarıda V1\'deki derin S ve delta kaybolur, dar QRS döner.',
           'CS proksimalden başlar: CS sağ serbest duvar yollarını ayırmaz, anülüs haritası gerekir.'
         ]
@@ -152,6 +152,26 @@ export const WPW_LOC_TEXT = {
       clearExample: 'Normal iletim (Arruda seçimini sıfırla)',
       matchedPrefix: 'Seçili Arruda bölgesi bu sınıfa girer:',
       source: 'Temel şema: Riku Arai, Kent demeti kökeni dersi (Japon EKG sınıflamasında Tip A sol, Tip B sağ serbest duvar, Tip C septal V1 QS; ablasyon öncesi kesin segment için Arruda ve EASY-WPW adımları kullanılır).',
+      // Handbook 8.5A (Figure 8.5a, left AV groove) and 8.5B (catheter technique, access risks, heparin).
+      groove: {
+        title: 'Sol AV oluk kesiti: yol nerede seyreder? (el kitabı 8.5A)',
+        intro: 'Yolların anatomisi değişkendir. Çoğu, AV kapak anülüsünü endokarda yakın geçen ince miyokard demetleridir; bazıları AV oluktaki damarlarla, özellikle CS ağzı çevresindeki venöz yapılarla yakın ilişkilidir; epikardiyal doku bantları ara sıra görülür. Hastaların en az %10\'unda birden çok yol vardır. Kesitte bir yol tipi seçin.',
+        svgTitle: 'Sol AV oluk kesiti: LA ve LV miyokardı, mitral kapak, yağ yastığı, koroner sinüs ve sirkumfleks arter',
+        labels: { la: 'LA miyokardı', lv: 'LV miyokardı', mv: 'Mitral kapak', fat: 'Yağ yastığı', cs: 'CS', cx: 'Sirkumfleks', cavity: 'Boşluk', epi: 'Epikard' },
+        variants: {
+          endo: { name: 'Endokardiyal demet', note: 'En sık tip: anülüsü endokarda yakın geçen ince miyokard demeti. Anülüs boyunca aktivasyon haritasıyla tam yeri bulunur ve endokardiyal yüzden ablasyon edilir: transseptal yolla mitral anülüsün üstünden (atriyal yüz), retrograd aortik yolla altından (ventrikül yüzü).' },
+          venous: { name: 'AV oluk venleriyle ilişkili', note: 'Yol AV oluktaki damarlarla, özellikle CS ağzı çevresindeki venöz yapılarla iç içedir. Anülüste deltadan önce gelen belirgin bir nokta bulunamayabilir: CS ve dallarından kayıt alınır, ablasyon ven içinden gerekebilir ve komşu koroner arter dikkat ister (subepikardiyal posteroseptal yol, D2\'de negatif delta).' },
+          epi: { name: 'Epikardiyal bant', note: 'Ara sıra görülen epikardiyal doku bandı: kesitte yağ yastığı ve sirkumfleks arter bu bant ile endokard arasında kalır. Endokardiyal lezyon banda ulaşmayabilir ve en erken sinyal anülüste zayıf kalabilir.' }
+        },
+        accessTitle: 'Sol tarafa erişim, riskler ve heparin (el kitabı 8.5B)',
+        access: [
+          'Retrograd yol: femoral arterden aort kapağını geçerek sol ventriküle; mitral anülüs alttan ya da kapaktan geçerek üstten haritalanır. Risk: proksimal koroner arterler, aort kapağı ve mitral altı yapılar (subvalvüler aparat).',
+          'Transseptal yol: transseptal ponksiyonla (varsa PFO\'dan) sol atriyuma ilerletilen kılıf; mitral anülüsün çoğu üstten kolayca gezilir, bazı yerlerde stabilite zordur ve önceden şekillendirilmiş kılıflar yardımcı olur. Risk: kardiyak perforasyon ve tamponad.',
+          'İki yolda da hasta, sol kalbe erişildikten ve kateterin boşluk içinde olduğu LA ve LV elektrogramlarıyla doğrulandıktan sonra heparinize edilir. Riskler eğitim, dikkatli teknik ve yanlış kateter konumunun hemen fark edilmesiyle azalır.',
+          'Sağ ve septal yollar: triküspit anülüs femoral venden, hemen her zaman kapağın atriyal yüzünden haritalanır (ventrikül yüzünden erişim çok zordur). Sağ serbest duvarda kateter kararsızdır; superior vena kava yolu ya da önceden şekillendirilmiş kılıflar stabiliteyi artırır.'
+        ],
+        source: 'Kaynak: el kitabı 8.5A (yol anatomisi ve sol AV oluk şekli) ve 8.5B (kateter tekniği). Her yol tipinin ablasyon sonucu, el kitabının anatomisinden çıkarılmış öğretim özetidir; kesit şematiktir.'
+      },
       svg: {
         sa: 'SA', av: 'AV', v1: 'V1', rv: 'RV', lv: 'LV', ivs: 'Septum', kent: 'Kent',
         noKent: '10–12–2 fibröz', tv: 'Triküspit', mv: 'Mitral', rToL: 'Sağ → Sol'
@@ -282,7 +302,7 @@ export const WPW_LOC_TEXT = {
       steps: {
         left: [
           'Target: the earliest local V on the mitral annulus, ahead of the delta (25 ms here); a short local AV and a pathway potential are strong target findings.',
-          'Access: into the left ventricle by the retrograde aortic route, or into the left atrium transseptally.',
+          'Access: into the left ventricle by the retrograde aortic route, or into the left atrium transseptally. The retrograde route risks the coronary arteries, the aortic valve and the submitral apparatus, the trans-septal route perforation and tamponade; heparin follows once LA and LV electrograms confirm the left heart (Handbook 8.5B).',
           'Within seconds of RF the delta vanishes: the negative delta in I and aVL with a left lateral pathway, the negative or isoelectric inferior delta with a left posterior one.',
           'The CS sequence returns to normal, proximal then distal; HV returns to the normal range (35–55 ms).'
         ],
@@ -300,7 +320,7 @@ export const WPW_LOC_TEXT = {
         ],
         right: [
           'Target: a local V ahead of the delta on the tricuspid annulus; Josephson advises at least 25 ms for tricuspid annular pathways (25 ms here). A short local AV and a pathway potential also support the target.',
-          'Access from the femoral vein; a long or steerable sheath helps contact on the annulus.',
+          'Access from the femoral vein; the annulus is mapped from its atrial aspect. On the right free wall a long or steerable sheath or a superior vena cava approach helps contact (Handbook 8.5B).',
           'Success removes the deep S and delta in V1 and the narrow QRS returns.',
           'The CS starts proximally: the CS does not separate right free wall pathways, an annular map is needed.'
         ]
@@ -331,6 +351,26 @@ export const WPW_LOC_TEXT = {
       clearExample: 'Normal conduction (clear Arruda leads)',
       matchedPrefix: 'Selected Arruda region maps to this class:',
       source: 'Schematic basis: Riku Arai, Mastering the origin of the Kent bundle (Japanese ECG convention grouping Type A left, Type B right free wall, and Type C septal V1 QS; use Arruda and EASY-WPW below for segment-level localization).',
+      // Handbook 8.5A (Figure 8.5a, left AV groove) and 8.5B (catheter technique, access risks, heparin).
+      groove: {
+        title: 'Left AV groove cross-section: where does the pathway run? (Handbook 8.5A)',
+        intro: 'Pathway anatomy varies. Most are fine strands of myocardium bridging the AV valve annulus near the endocardium; some are intimately related to the vessels in the AV groove, especially the venous structures near the CS os; epicardial bands of tissue are occasionally seen. At least 10% of patients have multiple pathways. Pick a pathway type on the section.',
+        svgTitle: 'Left AV groove cross-section: LA and LV myocardium, mitral valve, fat pad, coronary sinus and circumflex artery',
+        labels: { la: 'LA myocardium', lv: 'LV myocardium', mv: 'Mitral valve', fat: 'Fat pad', cs: 'CS', cx: 'Circumflex', cavity: 'Cavity', epi: 'Epicardium' },
+        variants: {
+          endo: { name: 'Endocardial strand', note: 'The commonest type: a fine strand of myocardium bridging the annulus near the endocardium. Activation mapping along the annulus finds it and it is ablated from the endocardial side: from above the mitral annulus (atrial aspect) by the trans-septal route, from below (ventricular aspect) by the retrograde aortic route.' },
+          venous: { name: 'Related to AV groove veins', note: 'The pathway is intertwined with the vessels in the AV groove, especially the venous structures near the CS os. No clear annular site ahead of the delta may be found: record from the CS and its branches; ablation may be needed from inside the vein and the nearby coronary artery needs care (subepicardial posteroseptal pathway, negative delta in lead II).' },
+          epi: { name: 'Epicardial band', note: 'An occasional epicardial band of tissue: on the section the fat pad and the circumflex artery lie between the band and the endocardium. An endocardial lesion may not reach it and the earliest annular signal may be weak.' }
+        },
+        accessTitle: 'Left-sided access, its risks and heparin (Handbook 8.5B)',
+        access: [
+          'Retrograde route: from the femoral artery across the aortic valve into the left ventricle; the mitral annulus is mapped from below or, through the valve, from above. Risk: the proximal coronary arteries, the aortic valve and the submitral apparatus.',
+          'Trans-septal route: a sheath advanced into the left atrium through a trans-septal puncture (or a patent foramen ovale); most of the mitral annulus is easily explored from above, stability can be difficult at some sites and preshaped sheaths help. Risk: cardiac perforation and tamponade.',
+          'With either route the patient is heparinized once the left heart is reached and an endocavitary position is confirmed by left atrial and ventricular electrograms. Training, careful technique and instant recognition of a wrong catheter position reduce the risks.',
+          'Right-sided and septal pathways: the tricuspid annulus is mapped from the femoral vein, almost always from the atrial aspect of the valve (access from the ventricular aspect is extremely difficult). The catheter is unstable on the right free wall; a superior vena cava approach or preshaped sheaths improve stability.'
+        ],
+        source: 'Source: Handbook 8.5A (pathway anatomy and the left AV groove figure) and 8.5B (catheter technique). The ablation implication of each pathway type is a teaching summary drawn from the Handbook anatomy; the section is schematic.'
+      },
       svg: {
         sa: 'SA', av: 'AV', v1: 'V1', rv: 'RV', lv: 'LV', ivs: 'Septum', kent: 'Kent',
         noKent: '10–12–2 fibrous', tv: 'Tricuspid', mv: 'Mitral', rToL: 'Right → Left'

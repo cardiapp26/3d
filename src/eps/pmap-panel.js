@@ -56,9 +56,10 @@ export function createPaceMapPanel(doc, { getLang = () => 'tr', onOpenEam3d } = 
   const readout = el('dl', 'amap-readout', { 'data-pmap-readout': '' });
   const lesson = el('p', 'amap-lesson', { 'data-pmap-lesson': '' });
   const truth = el('p', 'amap-truth', { 'data-pmap-truth-text': '' });
+  const limits = el('p', 'amap-note', { 'data-pmap-limits': '' });
   const source = el('p', 'amap-source');
   side.append(heading, intro, field('scenario', scenarioSel), templateField, field('site', siteSel), field('output', outputSel), field('ci', ciSel), modeField,
-    toggles, verdict, warn, readout, lesson, truth, source);
+    toggles, verdict, warn, readout, lesson, truth, limits, source);
   root.append(view, side);
 
   const option = (value, text) => { const o = doc.createElement('option'); o.value = value; o.textContent = text; return o; };
@@ -327,6 +328,7 @@ export function createPaceMapPanel(doc, { getLang = () => 'tr', onOpenEam3d } = 
     lesson.textContent = st.lesson;
     truth.textContent = st.truth;
     truth.hidden = !state.truth;
+    limits.textContent = tt.limits;
     source.textContent = tt.source;
     const c = compute();
     renderReading(c);

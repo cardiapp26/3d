@@ -44,6 +44,8 @@ export const EAM3D_TEXT = Object.freeze({
     },
     // Teaching notes under the scenario summary (Handbook 3.5C, 3.5D, 8.68).
     scenarioNotes: {
+      // Handbook 8.3A (fast pathway ablation, Tracings 8.3a-i/ii) and 8.3B (slow pathway zone): history only, not simulated.
+      avnrt: 'Tarihçe (el kitabı 8.3A): AVNRT\'de ilk hedef kompakt AV düğümdü ve kaçınılmaz olarak AV blok yapıyordu. Sonra hızlı yol ablasyonu kullanıldı: hızlı yol genellikle His elektrogramının anteroseptalinde (doğrusu superior) yer alır. Başarılı hızlı yol ablasyonunda iletim yalnız yavaş yoldan geçer: AH ve dolayısıyla PR uzar (kitaptaki örnekte AH 65 ms\'den 180 ms\'ye), AVNRT oluşamaz; retrograd nodal iletim genellikle hızlı yola bağlı olduğu için o da kaybolur. AV blok oldukça sık bir komplikasyon olduğu için bugün yavaş yol yaklaşımı tercih edilir: CS ağzı ile triküspit anülüs arasında, posteriordan başlayıp His potansiyeli görülen noktalardan kaçınarak (el kitabı 8.3B; bu konsoldaki yavaş yol hattı).',
       'atrial-scar-flutter': 'Siklus notu: el kitabına göre gerçek atipik flutter tipik flutterdan daha kısa sikluslu ve daha az kararlıdır; çoğunda siklus 200 ms\'nin altındadır, AF\'ye geçiş ve AF\'den dönüş sıktır. Buradaki devre PVI sonrası LA skarı çevresinde döner; skarda ileti yavaşladığı için modeldeki siklusu (265 ms) tipik flutterdan uzundur. Bu bir öğretim değeridir.',
       'ra-incisional-flutter': 'Atriyotomi, yama veya baffle skarı çevresinde dönen flutter; özellikle doğuştan kalp hastalığı ameliyatından sonra sıktır ve genellikle istmusa (CTI) bağımlı değildir. Skar elektrogram özelliklerinden tanınır: insizyon boyunca çift potansiyel (iki yandaki duvar ayrı zamanlarda uyarılır; HD Grid\'i skar çizgisinin yanına taşıyın). Tedavi: skardan IVC gibi sabit bir engele uzanan blok hattı (skar-IVC hattı). Yalnız CTI hattı bu devreyi sonlandırmaz. Aynı hastada CTI\'ya bağımlı ikinci bir halka (çift halka) bulunabilir; onu CTI\'dan entrainment ile ayrıca sınayın. HD Grid skar-IVC koridorundayken siklustan 20-30 ms kısa burst: PPI-TCL 30 ms veya altı.'
     },
@@ -72,6 +74,17 @@ export const EAM3D_TEXT = Object.freeze({
       reset: 'Haritayı sil',
       idle: 'Henüz nokta alınmadı. Harita modları tüm yüzeyde ideal haritayı gösteriyor.',
       how: 'Kateter duvarda gezer; her kabul edilen atımda temas eden bipoller birer nokta verir. Yüzey yalnızca noktaların çevresinde renklenir, alınmamış bölge gri kalır.',
+      // Handbook 8.8B: contact point-by-point, basket and non-contact array mapping.
+      tech: {
+        title: 'Haritalama teknolojileri: kaç atım, temas, sınır (el kitabı 8.8B)',
+        cols: ['Yöntem', 'Gereken atım', 'Doku teması', 'Sınır'],
+        rows: {
+          point: ['Nokta nokta, elektromanyetik konum (X-ışınsız)', 'Çok atım: ritim en az birkaç dakika kararlı kalmalı', 'Gerekir (kateter ucu)', 'Seyrek tek ektopik atım ve kısa koşular yerelleştirilemeyebilir; uzun süre tolere edilemeyen VT haritalanamaz'],
+          basket: ['Basket kateter (örnek: 8 kolda 64 elektrot)', 'Tek atım: tüm boşluğun aktivasyonu aynı atımda', 'Gerekir', 'Boşluğun karmaşık biçimi nedeniyle tüm elektrotlarda iyi temas zordur'],
+          noncontact: ['Temassız balon dizi', 'Tek atım: endokardiyal potansiyeller boşluk içi alandan matematiksel olarak yeniden oluşturulur', 'Gerekmez', 'Balon kararlı tutulmalı; balon ile endokard arası yaklaşık 3 cm\'yi aşınca elektrogramlar güvenilmez']
+        },
+        note: 'Tek atım haritası, seyrek ektopik atımda ya da kötü tolere edilen taşikardide odağı veya VT çıkışını kuramsal olarak tek atımdan bulur; nokta nokta haritanın gerektirdiği kararlı, süregen ritmi beklemez. Bu konsoldaki PENTARAY ve HD Grid temaslı çok kutuplu kateterlerdir: her atımda birden çok nokta alınır, ama harita yine kararlı ritimde atım atım birikir.'
+      },
       afNote: 'AF\'de siklus kararsız: aktivasyon (LAT) noktaları kabul edilmez, yalnızca voltaj toplanır.',
       done: 'Harita tamamlandı. Aktivasyon ve voltaj modları arasında geçebilir, yeni harita için silebilirsiniz.',
       stats: (s) =>
@@ -312,6 +325,8 @@ export const EAM3D_TEXT = Object.freeze({
     },
     // Teaching notes under the scenario summary (Handbook 3.5C, 3.5D, 8.68).
     scenarioNotes: {
+      // Handbook 8.3A (fast pathway ablation, Tracings 8.3a-i/ii) and 8.3B (slow pathway zone): history only, not simulated.
+      avnrt: 'History (Handbook 8.3A): the compact AV node was the original AVNRT target and necessarily produced AV block. Fast pathway ablation followed: the fast pathway is generally anteroseptal (properly, superior) to the His electrogram. A successful fast pathway ablation leaves conduction solely over the slow pathway: the AH and therefore the PR interval lengthen (AH 65 to 180 ms in the Handbook example) and AVNRT is impossible; retrograde nodal conduction is usually fast pathway dependent and is abolished too. AV block was a rather frequent complication, so the slow pathway approach is now preferred: between the CS os and the tricuspid annulus, starting posteriorly and avoiding sites with a visible His potential (Handbook 8.3B; the slow pathway line of this console).',
       'atrial-scar-flutter': 'Cycle length note: per the handbook, truly atypical flutter tends to have a shorter cycle than typical flutter and to be less stable; most have a cycle length under 200 ms, and transitions to and from AF are frequent. The circuit here turns around a post-PVI LA scar; slow conduction in the scar makes its modelled cycle (265 ms) longer than typical flutter. This is a teaching value.',
       'ra-incisional-flutter': 'Flutter turning around the scar of an atriotomy, an atrial patch or a baffle; common after surgery for congenital heart disease and generally not isthmus (CTI) dependent. The scar is recognised from its electrograms: double potentials along the incision, where the two sides fire at different times (move the HD Grid beside the scar line). Treatment: a line of block from the scar to another fixed obstacle such as the IVC (scar-IVC line). A CTI line alone does not end this circuit. A second, CTI-dependent loop can coexist (dual loop); test it separately by entrainment from the CTI. With the HD Grid in the scar-IVC corridor, burst 20-30 ms faster than the cycle: PPI-TCL is 30 ms or less.'
     },
@@ -340,6 +355,17 @@ export const EAM3D_TEXT = Object.freeze({
       reset: 'Clear map',
       idle: 'No points yet. The map modes show the ideal map over the whole surface.',
       how: 'The catheter roves over the wall; on every accepted beat each bipole in contact gives one point. The surface is coloured only around acquired points, the rest stays grey.',
+      // Handbook 8.8B: contact point-by-point, basket and non-contact array mapping.
+      tech: {
+        title: 'Mapping technologies: beats needed, contact, limit (Handbook 8.8B)',
+        cols: ['Method', 'Beats needed', 'Tissue contact', 'Limit'],
+        rows: {
+          point: ['Point-by-point, electromagnetic location (no X-rays)', 'Many beats: the rhythm must stay stable for a few minutes at least', 'Needed (catheter tip)', 'Sporadic single ectopic beats and short runs may not be localized; VT that is not tolerated for long cannot be mapped'],
+          basket: ['Basket catheter (example: 64 electrodes on 8 splines)', 'One beat: the whole chamber is activated on the array in the same beat', 'Needed', 'The complex shape of the chamber makes good contact with every electrode difficult'],
+          noncontact: ['Non-contact balloon array', 'One beat: endocardial potentials are reconstructed mathematically from the endocavitary field', 'Not needed', 'The balloon must stay stable; electrograms are unreliable when the balloon is more than about 3 cm from the endocardium']
+        },
+        note: 'Single-beat mapping can in theory find a focus or a VT exit from one beat in sporadic ectopy or poorly tolerated tachycardia, without the stable, sustained rhythm that point-by-point mapping needs. The PENTARAY and HD Grid of this console are multipolar contact catheters: each beat gives several points, but the map still builds up beat by beat in a stable rhythm.'
+      },
       afNote: 'The cycle is unstable in AF: activation (LAT) points are refused, only voltage is collected.',
       done: 'Map complete. Switch between activation and voltage, or clear it to map again.',
       stats: (s) =>

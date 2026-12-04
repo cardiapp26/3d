@@ -68,6 +68,8 @@ export const PMAP_TEXT = {
         truth: 'Devre: giriş (E, yavaş) ile çıkış (X) arasındaki isthmus, skar çevresinden geri döner. Bystander kanal çıkış tarafına bağlı çıkmaz sokak. Bitişik demet isthmusa dokunur ama bağlı değil; skarın ince olduğu yerden (Y) hemen çıkar.'
       }
     },
+    // Handbook 8.4A (pace-mapping: all 12 leads, Tracings 8.4a-iii to vi; QRS vs P wave) and 8.4B (homing in vs pinpointing).
+    limits: 'Sınır (el kitabı 8.4A-B): kaynağa yakınlık ancak paced EKG 12 derivasyonun hepsinde taşikardiye benzediğinde söylenebilir. Kitaptaki örnekte kateter kaynağa ilerlerken önce ekstremite derivasyonları uyar, prekordiyaller uymaz; sonra 12 derivasyonun 11\'i uyar ve fark en çok V1\'dedir; küçük bir düzeltmeyle 12/12 uyum kaynağa çok yakın olunduğunu gösterir. QRS ayrıntısı P dalgası ayrıntısından çok daha kolay ayırt edildiği için pace mapping ventrikül taşikardilerinde atriyal taşikardilerden daha yararlıdır: P dalgası morfolojisi yerleri daha zayıf ayırır. Pace mapping süregen taşikardi gerektirmez ve bölgeye yaklaştırır; odağı tam yerinde göstermek için genellikle aktivasyon haritalaması gerekir. Okumadaki "Uymayan derivasyonlar" satırı aynı derivasyon derivasyon kontrolüdür.',
     source: 'Kavramlar: pace mapping ilkeleri ve tuzakları (J. Cooper, aritmi eğitim video dizisi): sanal elektrot ve çıkış, eşikte pacing, eşleşme aralığı, füzyon ve temas, papiller kas, fasiküler kaynak, skarda bystander, çoklu çıkış ve fonksiyonel blok. Izgara, QRS ve sayılar öğretim için tasarlanmıştır.'
   },
   en: {
@@ -133,6 +135,8 @@ export const PMAP_TEXT = {
         truth: 'Circuit: the isthmus between the entrance (E, slow) and the exit (X), returning around the scar. The bystander channel is a dead end on the exit side. The adjacent strand touches the isthmus but is not connected; it leaves at once where the scar is thin (Y).'
       }
     },
+    // Handbook 8.4A (pace-mapping: all 12 leads, Tracings 8.4a-iii to vi; QRS vs P wave) and 8.4B (homing in vs pinpointing).
+    limits: 'Limit (Handbook 8.4A-B): proximity to the source cannot be inferred until the paced ECG resembles the tachycardia in all 12 leads. In the Handbook example, as the catheter advances toward the focus the limb leads match first while the precordial leads remain a poor match; then 11 of 12 leads match, the mismatch most noticeable in V1; a minor adjustment gives 12 of 12, suggesting very close proximity. Because QRS details are more easily distinguished than P-wave details, pace-mapping is more useful in ventricular than in atrial tachycardias: P-wave morphology separates sites less well. Pace-mapping needs no sustained tachycardia and homes in on the region; activation mapping is usually required to pinpoint the focus. The "Leads that differ" line of the reading is the same lead-by-lead check.',
     source: 'Concepts: pace mapping principles and pitfalls (J. Cooper, arrhythmia education video series): virtual electrode and output, pacing at threshold, coupling interval, fusion and contact, papillary muscle, fascicular source, bystanders in scar, multiple exits and functional block. Grid, QRS and numbers are designed for teaching.'
   }
 };

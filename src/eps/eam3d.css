@@ -759,6 +759,43 @@
   color: #94a3b8;
 }
 
+/* Mapping technologies table (Handbook 8.8B) under the mapping card. */
+.eam3d-mapping-tech summary {
+  cursor: pointer;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.eam3d-mapping-tech table {
+  width: 100%;
+  margin-top: 4px;
+  border-collapse: collapse;
+  font-size: 10px;
+  line-height: 1.35;
+  color: #cbd5e1;
+}
+
+.eam3d-mapping-tech th,
+.eam3d-mapping-tech td {
+  padding: 3px 4px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #1e293b;
+}
+
+.eam3d-mapping-tech th {
+  width: 34%;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.eam3d-mapping-tech .eam3d-mapping-tech-head th {
+  padding-top: 6px;
+  color: #e2e8f0;
+  font-weight: 700;
+}
+
 /* Bottom Stimulator Bar */
 .eam3d-stimbar {
   grid-area: stim;

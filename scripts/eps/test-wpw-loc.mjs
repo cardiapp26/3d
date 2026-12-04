@@ -275,4 +275,34 @@ by('data-wpw-kent-type', 'normal').listeners.click();
 has('data-wpw-kent-load').listeners.click();
 assert.deepEqual(panel.getState().leads, {}, 'loading normal clears Arruda leads');
 
-console.log('PASS wpw-loc: Kent bundle origin & Type A/B/C V1 basics (10-12-2 fibrous arc, RV septal right-to-left QS), Arruda localization (10 sites, lead I first, step 4 by lead II), EASY-WPW and comparison, CS sequence, no-pathway state, before/after ablation for every site (monitor channels, HV, local V lead), refractory cut-off, texts, panel');
+// Left AV groove section and left-sided access risks (Handbook 8.5A-B, WP57 / ch8-16).
+for (const lang of ['tr', 'en']) {
+  const g = WPW_LOC_TEXT[lang].basics.groove;
+  assert.match(g.intro, /%10|10%/, `${lang}: at least 10% have multiple pathways`);
+  assert.equal(Object.keys(g.variants).join(), 'endo,venous,epi', `${lang}: three pathway variants`);
+  for (const v of Object.values(g.variants)) assert.ok(v.name && v.note.length > 80, `${lang}: variant name and ablation implication`);
+  assert.match(g.svgTitle, lang === 'en' ? /fat pad.*coronary sinus.*circumflex/ : /yağ yastığı.*koroner sinüs.*sirkumfleks/, `${lang}: CS, circumflex, fat pad`);
+  assert.equal(g.access.length, 4, `${lang}: retrograde, trans-septal, heparin, right side`);
+  const access = g.access.join(' ');
+  assert.match(access, lang === 'en' ? /coronary arteries, the aortic valve and the submitral apparatus/ : /koroner arterler, aort kapağı ve mitral altı/, `${lang}: retrograde aortic risks`);
+  assert.match(access, lang === 'en' ? /perforation and tamponade/ : /perforasyon ve tamponad/, `${lang}: trans-septal risk`);
+  assert.match(access, lang === 'en' ? /heparinized.*left atrial and ventricular electrograms/ : /LA ve LV elektrogramlarıyla.*heparinize/, `${lang}: heparin after LA/LV EGMs`);
+  assert.match(access, lang === 'en' ? /superior vena cava/ : /superior vena kava/, `${lang}: SVC approach for the right free wall`);
+  assert.match(WPW_LOC_TEXT[lang].abl.steps.left[1], /heparin/, `${lang}: left access step names heparin`);
+  assert.match(WPW_LOC_TEXT[lang].abl.steps.right[1], /superior vena/, `${lang}: right access step names the SVC approach`);
+}
+const grooveDetail = () => has('data-wpw-groove-detail');
+assert.equal(nodes().filter((n) => n.attributes['data-wpw-groove-variant']).length, 3, 'three groove variant buttons');
+assert.equal(grooveDetail().attributes['data-variant'], 'endo', 'endocardial strand selected first');
+assert.equal(has('data-wpw-groove-access').children.length, 4);
+assert.equal(nodes().filter((n) => n.attributes['data-wpw-groove-part']).length, 6, 'LA, LV, mitral valve, fat pad, CS and circumflex drawn');
+by('data-wpw-groove-variant', 'venous').listeners.click();
+assert.equal(grooveDetail().attributes['data-variant'], 'venous');
+assert.match(grooveDetail().textContent, /CS/);
+assert.equal(by('data-wpw-groove-variant', 'venous').attributes['aria-pressed'], 'true');
+assert.equal(by('data-wpw-groove-path', 'venous').attributes['data-selected'], 'true');
+by('data-wpw-groove-path', 'epi').listeners.click();
+assert.equal(grooveDetail().attributes['data-variant'], 'epi', 'clicking a pathway on the section selects it');
+assert.match(grooveDetail().textContent, /sirkumfleks/);
+
+console.log('PASS wpw-loc: left AV groove section (endocardial, venous, epicardial) with access risks and heparin, Kent bundle origin & Type A/B/C V1 basics (10-12-2 fibrous arc, RV septal right-to-left QS), Arruda localization (10 sites, lead I first, step 4 by lead II), EASY-WPW and comparison, CS sequence, no-pathway state, before/after ablation for every site (monitor channels, HV, local V lead), refractory cut-off, texts, panel');

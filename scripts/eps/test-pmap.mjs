@@ -75,4 +75,15 @@ for (const lang of ['tr', 'en']) {
   }
   for (const k of ['good', 'close', 'poor', 'none']) assert.ok(t.verdict[k]);
 }
-console.log('PASS pmap: source match and fall-off, output in smooth myocardium, coupling interval, fusion, papillary tip / contact / high output, fascicular incomplete match and earliest Purkinje potential, scar exit / bystander / isthmus sinus vs VT / high output strand / paired VT at short coupling, TR/EN texts');
+// Handbook 8.4A-B (WP57 / ch8-12): all 12 leads before proximity, 11/12 with V1 mismatch, P wave less
+// discriminating than QRS (more useful in VT than AT), pace-mapping homes in, activation mapping pinpoints.
+{
+  const tr = PMAP_TEXT.tr.limits, en = PMAP_TEXT.en.limits;
+  assert.match(en, /all 12 leads/); assert.match(tr, /12 derivasyonun hepsinde/);
+  assert.match(en, /11 of 12.*V1.*12 of 12/s); assert.match(tr, /11'i.*V1.*12\/12/s);
+  assert.match(en, /more useful in ventricular than in atrial tachycardias/); assert.match(tr, /ventrikül taşikardilerinde atriyal taşikardilerden daha yararlı/);
+  assert.match(en, /P-wave/); assert.match(tr, /P dalgası/);
+  assert.match(en, /homes in.*activation mapping is usually required to pinpoint/s); assert.match(tr, /aktivasyon haritalaması gerekir/);
+  assert.ok(/Leads that differ/.test(en) && /Uymayan derivasyonlar/.test(tr), 'points at the per-lead mismatch line');
+}
+console.log('PASS pmap: source match and fall-off, output in smooth myocardium, coupling interval, fusion, papillary tip / contact / high output, fascicular incomplete match and earliest Purkinje potential, scar exit / bystander / isthmus sinus vs VT / high output strand / paired VT at short coupling, TR/EN texts, P wave vs QRS pace-map limit (Handbook 8.4A-B)');

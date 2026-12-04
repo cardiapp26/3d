@@ -131,4 +131,15 @@ assert.ok(!/3B|3D/.test(intro.textContent), 'no 3D wording left');
 panel.setVisible(false);
 assert.equal(panel.map.isActive(), false, 'hidden panel stops taking clicks');
 
-console.log('PASS ep-pvi: immutable lesion state, entrance block read from events per vein, sinus only after all four rings, baseline clip and texts consistent, 2D lesion map (layout, clicks only while active, keyboard, reset), panel strips follow the map');
+// Energy card: other sources of Handbook 8.8A (WP57 / ch8-21) next to RF, cryo and PFA.
+{
+  const all = (n, out = []) => { out.push(n); (n.children || []).forEach((c) => all(c, out)); return out; };
+  const history = all(panel.element).find((n) => n.attributes && n.attributes['data-ep-pvi-history'] !== undefined);
+  assert.ok(history, 'energy card has the other-sources paragraph');
+  for (const re of [/Nd-YAG lazer/, /Mikrodalga/, /-40 °C/, /balon pulmoner ven ağzını/]) assert.match(history.textContent, re);
+  const en = createPviPanel(doc, { getLang: () => 'en', onRecording: () => {} });
+  const enHistory = all(en.element).find((n) => n.attributes && n.attributes['data-ep-pvi-history'] !== undefined);
+  for (const re of [/Nd-YAG laser.*optical contact/s, /Microwave.*without tissue contact.*heats the shaft/s, /0 to -20 °C.*below -40 °C/s, /fluid-filled balloon.*ring lesion/s]) assert.match(enHistory.textContent, re);
+}
+
+console.log('PASS ep-pvi: immutable lesion state, entrance block read from events per vein, sinus only after all four rings, baseline clip and texts consistent, 2D lesion map (layout, clicks only while active, keyboard, reset), panel strips follow the map, energy card with the Handbook 8.8A sources');
