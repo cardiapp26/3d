@@ -7,6 +7,8 @@ import { LADDER } from './ep-live-stim.js';
 import { RESTITUTION } from './ep-live-substrates.js';
 // Sinus node protocols (SNRT series, TRT, not measurable; SACT): their own module, merged into LIVE_TEXT below.
 import { SN_TEXT } from './ep-live-text-sn.js';
+// Guided minimum protocol (Handbook pp. 51-52): its own module, merged into LIVE_TEXT as `guide`.
+import { GUIDE_TEXT } from './ep-live-text-guide.js';
 
 // Shortening of the atrial and ventricular ERP at S1 400 against 600 (RESTITUTION), in per cent.
 const SHORTER_AT_400 = Math.round((RESTITUTION.k * (RESTITUTION.ref - 400) / RESTITUTION.ref) * 100);
@@ -340,7 +342,7 @@ const avSum = (lang, x) => [x.avbcl ? INC[lang].avBlock(x) : INC[lang].avNone(x)
 const INC = {
   tr: {
     avLevel: { AH: 'AH blok (A var, H yok: düğümde)', HV: 'HV blok (H var, QRS yok: His altında)' }, vaLevel: { node: 'retrograd His var, A yok: blok düğümde', hps: 'retrograd His de yok: blok His-Purkinje sisteminde, düğümün altında' },
-    avRow: (r) => `S1 ${r.cl}: ${r.block ? `${INC.tr.avLevel[r.level]}, ${r.blocked}/${r.captured} atım` : `1:1, AH ${r.ah}, HV ${r.hv}, PR ${r.pr}${r.prOverPp ? ' > PP' : ''}`}`,
+    avRow: (r) => `S1 ${r.cl}: ${r.block ? `${INC.tr.avLevel[r.level]}, ${r.blocked}/${r.captured} atım` : r.pre && r.ah == null ? '1:1 preeksite (aksesuar yol üzerinden, His QRS içinde)' : `1:1, AH ${r.ah}, HV ${r.hv}, PR ${r.pr}${r.prOverPp ? ' > PP' : ''}`}`,
     vaRow: (r) => `RV ${r.cl}: ${!r.captured ? 'okunacak atım yok' : !r.conducted ? `VA yok (${INC.tr.vaLevel[r.level]})` : r.block ? `VA blok, ${r.captured - r.conducted}/${r.captured} atım (${INC.tr.vaLevel[r.level]})` : `1:1 VA ${r.va}${r.vh != null && r.ha != null ? ` (VH ${r.vh} + HA ${r.ha})` : ''}${r.sequence ? `, ${SEQ.tr[r.sequence]}` : ''}`}`,
     avBlock: (x) => (x.level === 'HV' ? `${x.avbcl} ms'de HV blok: H var, QRS yok; blok His'in altında (infra-His). İnkremental pacingde hıza bağlı His altı blok anormaldir, His-Purkinje hastalığını gösterir; olağan blok AV düğümdedir (AH blok, el kitabı 2.8).`
       : `AV blok siklusu (AV WCL): ${x.avbcl} ms; AH blok: A var, H yok, blok AV düğümde (Wenckebach).`),
@@ -354,7 +356,7 @@ const INC = {
   },
   en: {
     avLevel: { AH: 'AH block (an A without an H: in the node)', HV: 'HV block (an H without a QRS: below the His)' }, vaLevel: { node: 'a retrograde His but no A: block in the node', hps: 'no retrograde His either: block in the His-Purkinje system, below the node' },
-    avRow: (r) => `S1 ${r.cl}: ${r.block ? `${INC.en.avLevel[r.level]}, ${r.blocked}/${r.captured} beats` : `1:1, AH ${r.ah}, HV ${r.hv}, PR ${r.pr}${r.prOverPp ? ' > PP' : ''}`}`,
+    avRow: (r) => `S1 ${r.cl}: ${r.block ? `${INC.en.avLevel[r.level]}, ${r.blocked}/${r.captured} beats` : r.pre && r.ah == null ? '1:1 pre-excited (over the accessory pathway, His within the QRS)' : `1:1, AH ${r.ah}, HV ${r.hv}, PR ${r.pr}${r.prOverPp ? ' > PP' : ''}`}`,
     vaRow: (r) => `RV ${r.cl}: ${!r.captured ? 'no beat to read' : !r.conducted ? `no VA (${INC.en.vaLevel[r.level]})` : r.block ? `VA block, ${r.captured - r.conducted}/${r.captured} beats (${INC.en.vaLevel[r.level]})` : `1:1 VA ${r.va}${r.vh != null && r.ha != null ? ` (VH ${r.vh} + HA ${r.ha})` : ''}${r.sequence ? `, ${SEQ.en[r.sequence]}` : ''}`}`,
     avBlock: (x) => (x.level === 'HV' ? `HV block at ${x.avbcl} ms: an H without a QRS; the block is below the His (infra-His). Rate-dependent block below the His during incremental pacing is abnormal and points to His-Purkinje disease; the usual block is in the AV node (AH block, Handbook 2.8).`
       : `AV block cycle length (AV WCL): ${x.avbcl} ms; AH block: an A without an H, block in the AV node (Wenckebach).`),
@@ -479,7 +481,7 @@ export const LIVE_TEXT = {
     ].filter(Boolean).join(' '),
     sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'ölçülmedi'} ms${x.jump ? ` · AH sıçraması S2 ${x.jump}` : ''}${x.echo ? ` · echo S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.tr[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · taşikardi S2 ${x.induced} (protokol durdu)` : ''}`, refractoryNote('tr', x)),
     sumSnrt: (x) => `${SN_TEXT.tr.sumSnrt(x)} ${NORMS.tr.caveat}`, sumSact: (x) => `${SN_TEXT.tr.sumSact(x)} ${NORMS.tr.caveat}`,
-    protocolRunning: 'Protokol sürüyor; oynatma hızını artırabilirsiniz.', vt12: VT12.tr,
+    protocolRunning: 'Protokol sürüyor; oynatma hızını artırabilirsiniz.', vt12: VT12.tr, guide: GUIDE_TEXT.tr,
     delivered: (txt) => `Verildi: ${txt}`, rampTag: (step) => `, rampa −${step} ms/aralık`, vtPace: VT_PACE.tr, shocked: 'Senkronize DC şok verildi.', stopped: 'Uyarı durduruldu.', stoppedRhythm: (bpm) => `Uyarı durdu ama ritim sürüyor (~${bpm}/dk): pacing ile başlayan taşikardi kendi kendine devam eder. Sonlandırmak için hızlı pacing (burst, ATP) ya da kardiyoversiyon uygulayın.`,
     circuitBtn: 'Halka (LAO)', circuitHint: 'Sağ atriyumu LAO açısından, triküspit halkaya karşıdan gösterir: flutter devresi ve DII aynı renklerle.',
     circuit: {
@@ -625,7 +627,7 @@ export const LIVE_TEXT = {
     ].filter(Boolean).join(' '),
     sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'not reached'} ms${x.jump ? ` · AH jump at S2 ${x.jump}` : ''}${x.echo ? ` · echo at S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.en[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · tachycardia at S2 ${x.induced} (protocol stopped)` : ''}`, refractoryNote('en', x)),
     sumSnrt: (x) => `${SN_TEXT.en.sumSnrt(x)} ${NORMS.en.caveat}`, sumSact: (x) => `${SN_TEXT.en.sumSact(x)} ${NORMS.en.caveat}`,
-    protocolRunning: 'Protocol running; you can raise the playback speed.', vt12: VT12.en,
+    protocolRunning: 'Protocol running; you can raise the playback speed.', vt12: VT12.en, guide: GUIDE_TEXT.en,
     delivered: (txt) => `Delivered: ${txt}`, rampTag: (step) => `, ramp −${step} ms per interval`, vtPace: VT_PACE.en, shocked: 'Synchronized DC shock delivered.', stopped: 'Pacing stopped.', stoppedRhythm: (bpm) => `Pacing stopped but the rhythm continues (~${bpm}/min): a tachycardia started by pacing runs on by itself. Terminate it with rapid pacing (burst, ATP) or cardioversion.`,
     circuitBtn: 'Ring (LAO)', circuitHint: 'Shows the right atrium in LAO, en face on the tricuspid annulus: the flutter circuit and lead II in the same colours.',
     circuit: {

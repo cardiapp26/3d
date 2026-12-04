@@ -24,6 +24,7 @@ import {
 } from './ep-live-maneuvers.js';
 import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, markJumps, summarizeProgrammed, analyzeVtPacing, STIM_DEFAULTS } from './ep-live-stim.js';
 import { createProtocolBox } from './ep-live-protocols.js';
+import { createGuideBox } from './ep-live-protocol-guide.js';
 import { CALIPER_SNAP_MS, SATURATION_MV, noCaliper, snapTime, placeCaliper, peakToPeak } from './ep-user-caliper.js';
 import { readFlag, writeFlag } from './view-prefs.js';
 import { buildLadder, drawLadder, LADDER_STYLE } from './ep-ladder.js';
@@ -170,6 +171,8 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   // Automated protocols (ep-live-protocols.js).
   const protocols = createProtocolBox(doc, { el, option: (v, txt) => option(v, txt), text: T, heart: () => heart, now: () => simNow, site: () => siteSel.value,
     drugs: () => state.drugs, wake: () => { if (!state.running) freeze(false); } });
+  // Guided minimum diagnostic study (ep-live-protocol-guide.js, Handbook pp. 51-52): order choice, six steps, results sheet.
+  const guide = createGuideBox(doc, { el, text: T, heart: () => heart, now: () => simNow, caseId: () => state.caseId, wake: () => { if (!state.running) freeze(false); } });
   // Induced VT: 12-lead snapshot, V1 terminal name and comparison with the clinical VT (ep-live-vt12.js, Handbook 7.3).
   const vt12 = createVt12Box(doc, { lang: L, text: () => T().vt12, read: () => ({ vtActive: heart.status().vtActive, rr: liveIntervals(heart.events(simNow - 2500, simNow)).rr }) });
   // Workstation layout: the monitor fills the screen; case, stimulator, maneuvers, protocols and RF sit in the console beside it.
@@ -178,7 +181,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const circuitView = createFlutterView(doc, { text: () => ({ ...T().circuit, sites: T().sites }) });
   monitor.append(bar, tools, canvas, ladderCanvas, readout, info);
   const deck = el('aside', 'ep-live-console');
-  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, stimBox, drugBox, manBox, protocols.element, vt12.element, ablBox);
+  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, stimBox, drugBox, manBox, protocols.element, guide.element, vt12.element, ablBox);
   root.append(monitor, deck);
 
   const spanMs = () => {
@@ -191,7 +194,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     state.caseId = LIVE_CASES[id] ? id : 'normal';
     heart = createLiveHeart(state.caseId);
     simNow = 0; lastTrim = 0; state.back = 0; state.caliper = noCaliper(); state.caliperCh = null; state.status = '';
-    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null, vtPace: null }); vt12.reset(); protocols.reset();
+    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null, vtPace: null }); vt12.reset(); protocols.reset(); guide.reset();
     advance(2500);   // open on a few sinus beats
     if (!state.running) state.frozenAt = simNow;
     render();
@@ -205,6 +208,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     if (simNow - lastTrim > 5000) { heart.trim(simNow - KEEP_MS); lastTrim = simNow; }
     tickManeuver();
     protocols.tick();
+    guide.tick();
     tickProgrammed();
     topUpContinuous();
     tickBolus();
@@ -644,6 +648,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     renderAblation();
     renderManeuver();
     protocols.render();
+    guide.render();
     renderProgrammed();
     renderDrugs();
     rateSel.replaceChildren(...RATES.map((v) => option(String(v), v === 0.25 ? '¼×' : v === 0.5 ? '½×' : `${v}×`)));
@@ -733,6 +738,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     maneuverText: () => state.maneuverText,
     vt12: () => vt12.state(), setClinicalVt: (id) => vt12.setClinical(id),
     protocol: () => protocols.state(),
+    guide: () => guide.state(),
     circuit: () => circuitView.state(),
     replayCircuit: () => circuitView.replayNow(),
     circuitDemo: (cmd, t) => circuitView.demo(cmd, t),

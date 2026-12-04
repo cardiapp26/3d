@@ -382,16 +382,18 @@ export function analyzeStep(kind, events, step) {
     // Handbook 2.8: the level of rate-dependent block, in the node (an A without an H: AH block) or below it
     // (an H without a QRS: HV block). A step is read in its steady state: its first beat is the change from the cycle
     // before (in the first step a long-short sequence from the spontaneous rhythm, which can meet a long bundle ERP).
+    // A pre-excited beat without a visible His went down an accessory pathway (Handbook 5.4): conducted, not AH block.
+    const deltas = tOf(events, 'ecg-ii', 'delta');
     const beats = step.stims.slice(1).filter((s) => capture(s)).map((s) => {
-      const h = hisOf(s);
-      if (!h) return { level: 'AH' };
+      const h = hisOf(s), pre = deltas.some((d) => d > s.t && d <= s.t + Math.min(step.cl, 250));
+      if (!h) return pre ? { level: null, pre, ah: null } : { level: 'AH' };
       const v = surfaceV.find((x) => x >= h.t && x <= h.t + HV_WINDOW);
-      if (v == null) return { level: 'HV', ah: conducted(s) };
-      return { level: null, ah: conducted(s), hv: Math.round(v - h.t), pr: Math.round(v - s.t) };
+      if (v == null) return pre ? { level: null, pre, ah: conducted(s) } : { level: 'HV', ah: conducted(s) };
+      return { level: null, pre, ah: conducted(s), hv: Math.round(v - h.t), pr: Math.round(v - s.t) };
     });
     const ok = beats.filter((b) => !b.level), last = ok[ok.length - 1], blocked = beats.filter((b) => b.level);
     return {
-      cl: step.cl, captured: beats.length, block: blocked.length > 0, level: blocked[0]?.level ?? null, blocked: blocked.length,
+      cl: step.cl, captured: beats.length, block: blocked.length > 0, level: blocked[0]?.level ?? null, blocked: blocked.length, pre: beats.filter((b) => b.pre).length,
       ah: last?.ah ?? null, hv: last?.hv ?? null, pr: last?.pr ?? null, maxAh: Math.max(0, ...ok.map((b) => b.ah)),
       // Stimulus to QRS longer than the pacing cycle with 1:1 conduction.
       prOverPp: ok.some((b) => b.pr != null && b.pr > step.cl)

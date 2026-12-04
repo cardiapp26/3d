@@ -706,6 +706,31 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-live-circuit]').click();
     assert.equal(await page.locator('[data-ep-live-circuit-view]').isVisible(), false, 'ring off');
 
+    // Guided minimum diagnostic study (Handbook pp. 51-52): the order from the clinical stem with the rationale, six steps, the
+    // results sheet filled and, with the ventricle first in the VA block case, "VA absent: AVRT/AVNRT unlikely" after step 3.
+    await page.evaluate(() => window.epsLab.live.setCase('va-block'));
+    assert.match(await page.locator('[data-ep-live-guide-stem]').textContent(), /SVT/);
+    await page.locator('[data-ep-live-guide-order=a]').click();
+    assert.match(await page.locator('[data-ep-live-guide-feedback]').textContent(), /(ventrikül uyarımıyla başlar|starts with ventricular stimulation).*(AF riski|atrial fibrillation)/);
+    await page.locator('[data-ep-live-guide-order=v]').click();
+    assert.match(await page.locator('[data-ep-live-guide-feedback]').textContent(), /^(Doğru|Right)/);
+    await page.locator('[data-ep-live-guide-run]').click();
+    assert.equal(await page.evaluate(() => window.epsLab.live.guide().status), 'running');
+    assert.equal(await page.locator('[data-ep-live-guide-step=intervals]').getAttribute('data-state'), 'done', 'basic intervals read at once');
+    await page.locator('[data-ep-live-run]').click();
+    const mid = await page.evaluate(() => { const live = window.epsLab.live; for (let i = 0; i < 100 && !live.guide().notes.length; i++) live.advance(5000); return live.guide(); });
+    assert.ok(mid.done.includes('vext') && !mid.done.includes('vabcl') && mid.notes.length === 1, `note after step 3 ${JSON.stringify(mid.done)}`);
+    assert.match(await page.locator('[data-ep-live-guide-notes]').textContent(), /^(VA yok: AVRT\/AVNRT olası değil \(3\. adımdan sonra\)|VA absent: AVRT\/AVNRT unlikely \(after step 3\))/);
+    await page.evaluate(() => { window.epsLab.live.advance(600000); });
+    assert.equal(await page.evaluate(() => window.epsLab.live.guide().status), 'done');
+    const guideLines = await page.locator('[data-ep-live-guide-sheet] li').evaluateAll((els) => els.map((e) => [e.getAttribute('data-done'), e.textContent]));
+    assert.equal(guideLines.length, 6);
+    assert.ok(guideLines.every(([done, text]) => done === 'true' && !/undefined|null|NaN/.test(text)), JSON.stringify(guideLines));
+    assert.match(guideLines[2][1], /S1 600: VERP \d+ ms .*(VA iletim yok|no VA conduction)/);
+    assert.ok(await page.locator('[data-ep-live-guide-addons] li').count() >= 1, 'add-on maneuvers listed');
+    assert.equal(await page.locator('[data-ep-live-guide-steps] li[data-state=done]').count(), 6);
+    await page.locator('[data-ep-live-run]').click();
+
     // AF mapping: Space plays and pauses the activation / phase map (a focused button is not pressed); no playback on the DF map.
     await page.locator('[data-ep-section=afmap]').click();
     await page.waitForFunction(() => window.epsLab.panel.afmap.getState().active);
@@ -721,7 +746,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.panel.afmap.getState().playing), false, 'DF map: nothing to play');
 
     assert.deepEqual(errors, []);
-    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, crista functional block only during flutter, atypical perimitral flutter off the RA ring, EN, locked on a hidden case, sinus origin); incremental pacing to 300 ms, VA WCL 330 ms (node), HV block at 440 ms in His-Purkinje disease; SNRT series 800-350 with TRT and not measurable without overdrive, SACT 75 ms');
+    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, crista functional block only during flutter, atypical perimitral flutter off the RA ring, EN, locked on a hidden case, sinus origin); incremental pacing to 300 ms, VA WCL 330 ms (node), HV block at 440 ms in His-Purkinje disease; SNRT series 800-350 with TRT and not measurable without overdrive, SACT 75 ms; guided minimum protocol (order feedback, six steps, results sheet filled, VA absent after step 3 in the VA block case)');
   } finally {
     await browser.close();
   }

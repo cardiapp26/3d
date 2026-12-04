@@ -18,6 +18,7 @@ import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, summar
 import { LIVE_TEXT, LIVE_CASE_TEXT } from '../../src/eps/ep-live-text.js';
 import { SINUS_NODE, suppressionWeight } from '../../src/eps/ep-live-model.js';
 import { SNRT_PLAN, TRT_TOLERANCE, SACT_PLAN, SACT_TOLERANCE, placeSact, sactResponse } from '../../src/eps/ep-live-maneuvers.js';
+import { GUIDE_STEPS, GUIDE_ORDERS, GUIDE_STEM, STEM_ORDER, EXTRA, INTERVAL_RANGE, stemOf, orderFeedback, guidePhases, createGuideRun, guideSheet, guideAddOns, createGuideBox } from '../../src/eps/ep-live-protocol-guide.js';
 import { standardEpsRecording, standardEpsMeasurements, STANDARD_EPS_TEXT, STANDARD_EPS_EXAMPLES } from '../../src/eps/eps-standard-recordings.js';
 import { simulate, simMeasures, defaultChoices, SIM_CASES, SIM_SITES, SIM_VOD_VARIANTS, VOD_VARIANT_CASES } from '../../src/eps/ep-maneuver-sim.js';
 import { EP_SIM_TEXT, EP_COMPARE, EP_MANEUVERS, EP_CLIP_TEXT } from '../../src/eps/ep-case-text.js';
@@ -705,8 +706,129 @@ for (const lang of ['tr', 'en']) {
   assert.deepEqual([st.rows[0].a1a2, st.rows[0].response, st.rows.at(-1).capture], [724, 'compensatory', false]);
 }
 
+// ---- F44 (WP44, CH2-11): guided minimum diagnostic EP study (Handbook pp. 51-52): six steps in the handbook's order,
+// ventricular first in suspected SVT and atrial first in suspected VT with the rationale as feedback, a results sheet that
+// fills on every live substrate, "VA absent: AVRT/AVNRT unlikely" after step 3 in the VA block case, add-on maneuvers. ----
+{
+  assert.deepEqual([...GUIDE_STEPS], ['intervals', 'snrt', 'vext', 'vabcl', 'aext', 'avbcl'], 'the handbook list, ventricular studies first');
+  assert.deepEqual([...GUIDE_ORDERS.a], ['intervals', 'snrt', 'aext', 'avbcl', 'vext', 'vabcl']);
+  assert.deepEqual(guidePhases('v').map((p) => `${p.step}${p.s1 ?? ''}`), ['intervals', 'snrt', 'vext600', 'vext400', 'vabcl', 'aext600', 'aext400', 'avbcl'], 'extrastimuli at 600 and 400 ms');
+  assert.deepEqual({ ...INTERVAL_RANGE.ah }, { 0: 55, 1: 125 }); assert.deepEqual([...INTERVAL_RANGE.pa, ...INTERVAL_RANGE.hv], [25, 55, 35, 55], 'Handbook p. 236');
+  assert.deepEqual([EXTRA.s2[600], EXTRA.s2[400], EXTRA.limit], [400, 380, 200]);
+  assert.ok(Object.keys(GUIDE_STEM).every((id) => LIVE_CASES[id]), 'stems name live cases');
+  assert.deepEqual(['normal', 'avnrt-typical', 'flutter-cti', 'wpw-left', 'vt-scar', 'sinus-node-disease'].map(stemOf), ['svt', 'svt', 'atrial', 'ap', 'vt', 'brady']);
+  assert.deepEqual([orderFeedback('svt', 'v').verdict, orderFeedback('svt', 'a').verdict, orderFeedback('atrial', 'a').verdict, orderFeedback('vt', 'a').verdict, orderFeedback('vt', 'v').verdict, orderFeedback('brady', 'a').verdict],
+    ['right', 'wrong', 'wrong', 'right', 'wrong', 'either']);
+  for (const lang of ['tr', 'en']) {
+    const g = LIVE_TEXT[lang].guide;
+    assert.ok(Object.keys(STEM_ORDER).every((k) => g.stems[k]) && GUIDE_STEPS.every((k) => g.steps[k].name && g.steps[k].measures));
+    // Choosing atrial first in a suspected-SVT stem gives the handbook's rationale.
+    assert.match(g.feedback(orderFeedback('svt', 'a')), lang === 'tr' ? /ventrikül uyarımıyla başlar: Atriyal uyarım SVT'yi.*AF riski.*VA iletimi tamamen yoksa AV reentri ve AVNRT çok olası değildir/ : /ventricular stimulation: Atrial stimulation induces SVT.*atrial fibrillation.*VA conduction is completely absent, AV reentry and AVNRT are very unlikely/);
+    assert.match(g.feedback(orderFeedback('vt', 'a')), lang === 'tr' ? /^Doğru: VT şüphesinde önce atriyal/ : /^Right: atrial studies first in suspected VT/);
+    assert.match(g.feedback(orderFeedback('brady', 'v')), lang === 'tr' ? /iki sıra da kabul edilebilir/ : /either order is acceptable/);
+    assert.match(g.steps.snrt.measures, /800, 600, 500, 400.*350.*CSNRT/); assert.match(g.steps.avbcl.measures, /300.*AH.*HV/);
+  }
+
+  // The study on a live heart, in 100 ms slices as the panel runs it; `watch` sees the state after every slice.
+  const study = (c, order = STEM_ORDER[stemOf(c)] ?? 'v', watch = null) => {
+    const h = createLiveHeart(c); let t = 3000; h.advanceTo(t);
+    const run = createGuideRun({ heart: h, order, jet: Boolean(h.param('jet')) });
+    while (run.state().status === 'running' && t < 3e6) { t += 100; h.advanceTo(t); if (run.tick(t) && watch) watch(run.state()); if (t % 5000 === 0) h.trim(t - 45000); }
+    return run.state();
+  };
+  const bad = /undefined|null|NaN|\[object/;
+  const studies = {};
+  for (const c of Object.keys(LIVE_CASES)) {
+    const st = studies[c] = study(c);
+    assert.equal(st.status, 'done', `${c}: the study ends`);
+    assert.deepEqual(st.done, [...GUIDE_STEPS], `${c}: every step done`);
+    for (const lang of ['tr', 'en']) {
+      const page = guideSheet(LIVE_TEXT[lang].guide, stemOf(c), st);
+      assert.equal(page.lines.length, 6);
+      for (const l of page.lines) assert.ok(l.done && l.text.length > 20 && !bad.test(l.text), `${c} ${lang} ${l.step}: filled "${l.text}"`);
+      assert.ok(page.addOns.length >= 1 && page.addOns.every((a) => !bad.test(a)), `${c} ${lang}: add-ons`);
+      assert.ok(page.lines.every((l) => !l.text.includes(String.fromCharCode(0x2014))));
+    }
+  }
+  // Normal heart: the values of the separate protocols, graded against Handbook p. 236.
+  const n = studies.normal.results;
+  assert.deepEqual([n.intervals.rhythm, n.intervals.cl, n.intervals.ah.grade, n.intervals.hv.value, n.intervals.pa.grade, n.intervals.qrs], ['sinus', 800, 'normal', 45, 'normal', 'narrow']);
+  assert.ok(!n.snrt.summary.abnormal && n.snrt.summary.csnrt < 550);
+  assert.deepEqual([n.vext[600].summary.erp, n.vext[400].summary.erp, n.vext[600].summary.vaBlock, n.vabcl.summary.vabcl], [230, 220, 290, 330], 'VERP, retrograde ERP, VA WCL');
+  assert.deepEqual([n.aext[600].summary.aerp, n.aext[600].summary.avnErp, n.aext[600].summary.avnFrp, n.aext[400].summary.aerp, n.avbcl.summary.avbcl], [210, 290, 403, 200, null], 'AERP, AV nodal ERP and FRP, AV WCL < 300');
+  assert.match(LIVE_TEXT.tr.guide.sheet.vabcl(n), /^VA WCL 330 ms \(blok düğümde\)/);
+  assert.match(LIVE_TEXT.en.guide.sheet.avbcl(n), /^1:1 AV down to 300 ms \(AV WCL < 300 ms\)/);
+  // VA block, ventricle first: no VA at both RV drives and the note right after step 3, before incremental V pacing.
+  let early = null;
+  const vb = study('va-block', 'v', (st) => { if (!early && st.notes.length) early = st; });
+  assert.deepEqual(early.notes, [{ key: 'noVa', after: 'vext', stepIndex: 3 }]);
+  assert.ok(early.done.includes('vext') && !early.done.includes('vabcl'), 'the note comes after step 3');
+  assert.ok(vb.results.vext[600].summary.noVa && vb.results.vext[400].summary.noVa && vb.results.vabcl.summary.noVa);
+  assert.match(guideSheet(LIVE_TEXT.tr.guide, 'svt', vb).notes[0], /^VA yok: AVRT\/AVNRT olası değil \(3\. adımdan sonra\)/);
+  assert.match(guideSheet(LIVE_TEXT.en.guide, 'svt', vb).notes[0], /^VA absent: AVRT\/AVNRT unlikely \(after step 3\)/);
+  assert.ok(guideAddOns('svt', vb.results).keys.includes('iso'), 'isoproterenol or atropine when VA is absent at baseline');
+  assert.deepEqual(studies.normal.notes, [], 'VA present: no note');
+  assert.deepEqual(studies['avnrt-echo'].notes, [], 'VA at the RV extrastimuli: no note even if incremental pacing shows none');
+  // Atrial first (suspected VT): the order of the steps and the add-ons.
+  const vt = studies['vt-scar'];
+  assert.equal(vt.order, 'a'); assert.ok(guideAddOns('vt', vt.results).keys.includes('vt'));
+  assert.deepEqual(guideAddOns('brady', studies['sinus-node-disease'].results).keys, ['sact']);
+  assert.ok(studies['sinus-node-disease'].results.snrt.summary.csnrtLong, 'sinus node disease: long CSNRT');
+  assert.deepEqual([studies['hps-disease'].results.avbcl.summary.avbcl, studies['hps-disease'].results.avbcl.summary.level], [440, 'HV']);
+  // Dual AV nodal physiology induced at every S2 of the echo zone, shocked each time and the run goes on to the AERP.
+  const av = studies['avnrt-typical'].results.aext[600].summary;
+  assert.deepEqual([av.jump, av.inducedAt[0].at, av.aerp], [370, 370, 210]);
+  assert.ok(studies['avnrt-typical'].results.vext[600].summary.driveInduced, 'an RV drive that itself starts AVNRT is reported, not read');
+  // JET: a resting rhythm faster than the drives: not run, with the reason.
+  assert.equal(studies.jet.results.vext[600].summary.skipped, 'noOverdrive');
+  assert.match(LIVE_TEXT.en.guide.sheet.avbcl(studies.jet.results), /not run; the resting rhythm \(cycle 400 ms\) is faster than the first cycle of the train \(560 ms\)/);
+  // Manifest pathway: incremental atrial pacing conducts over the pathway (pre-excited beats are not AH block).
+  assert.deepEqual([studies['wpw-left'].results.avbcl.summary.avbcl, studies['wpw-left'].results.avbcl.summary.preexcited], [null, true]);
+  assert.match(LIVE_TEXT.tr.guide.sheet.intervals(studies['ort-manifest-ps'].results), /AH ölçülemedi \(preeksitasyon: His QRS içinde\)/);
+
+  // Console box: the order first, then the six steps, the sheet and the add-ons.
+  const nodes = [];
+  const node = (tag) => {
+    const x = { tag, children: [], attributes: {}, listeners: {}, textContent: '', hidden: false, disabled: false };
+    x.setAttribute = (k, v) => { x.attributes[k] = v; }; x.getAttribute = (k) => x.attributes[k]; x.append = (...c) => x.children.push(...c); x.replaceChildren = (...c) => { x.children = c; };
+    x.addEventListener = (k, f) => { x.listeners[k] = f; }; nodes.push(x); return x;
+  };
+  const el = (tag, cls, attrs = {}) => { const x = node(tag); for (const [k, v] of Object.entries(attrs)) x.setAttribute(k, v); return x; };
+  const heart = createLiveHeart('va-block'); let now = 3000; heart.advanceTo(now);
+  const box = createGuideBox({ createElement: node }, { el, text: () => LIVE_TEXT.en, heart: () => heart, now: () => now, caseId: () => 'va-block', wake: () => {} });
+  box.render();
+  const find = (k, v = '') => nodes.find((x) => x.attributes[k] === v);
+  find('data-ep-live-guide-run').listeners.click();
+  assert.equal(box.state().status, 'idle', 'no start before the order is chosen');
+  assert.match(find('data-ep-live-guide-feedback').textContent, /Choose the order first/);
+  find('data-ep-live-guide-order', 'a').listeners.click();
+  assert.match(find('data-ep-live-guide-feedback').textContent, /^In this setting the handbook starts with ventricular stimulation/);
+  find('data-ep-live-guide-order', 'v').listeners.click();
+  assert.match(find('data-ep-live-guide-feedback').textContent, /^Right: in suspected SVT/);
+  find('data-ep-live-guide-run').listeners.click();
+  while (box.state().status === 'running' && now < 3e6) { now += 100; heart.advanceTo(now); box.tick(); }
+  assert.equal(box.state().status, 'done');
+  const sheet = find('data-ep-live-guide-sheet');
+  assert.equal(sheet.children.length, 6);
+  assert.ok(sheet.children.every((li) => li.attributes['data-done'] === 'true'));
+  assert.match(sheet.children[2].textContent, /^3\. Ventricular extrastimuli: S1 600: VERP \d+ ms .*no VA conduction \| S1 400/);
+  assert.match(find('data-ep-live-guide-notes').textContent, /^VA absent: AVRT\/AVNRT unlikely/);
+  assert.ok(find('data-ep-live-guide-steps').children.every((li) => li.attributes['data-state'] === 'done'));
+  assert.ok(find('data-ep-live-guide-addons').children.length >= 1);
+}
+// Incremental atrial pacing over a manifest pathway (ep-live-maneuvers.js): pre-excited beats are conducted, not AH block.
+{
+  const h = createLiveHeart('wpw-left');
+  const steps = planProtocol('avbcl', { start: 2000 });
+  for (const x of steps) h.stimulate(x.stims);
+  h.advanceTo(steps.at(-1).end + 100);
+  const rows = steps.map((x) => analyzeStep('avbcl', h.events(0, 1e9), x));
+  assert.ok(rows.every((r) => !r.block && r.pre > 0), 'pre-excited 1:1 down to 300 ms');
+  assert.equal(LIVE_TEXT.en.rowAvbcl(rows.find((r) => r.ah == null)).replace(/^S1 \d+/, 'S1'), 'S1: 1:1 pre-excited (over the accessory pathway, His within the QRS)');
+}
+
 assert.ok(!readFileSync(new URL('../../src/eps/ep-live-maneuvers.js', import.meta.url), 'utf8').includes('\u2014'), 'no em dash');
-for (const f of ['ep-live-protocols.js', 'ep-live-text.js', 'ep-live-text-sn.js', 'ep-live-substrates.js']) {
+for (const f of ['ep-live-protocols.js', 'ep-live-text.js', 'ep-live-text-sn.js', 'ep-live-substrates.js', 'ep-live-protocol-guide.js', 'ep-live-text-guide.js']) {
   assert.ok(!readFileSync(new URL(`../../src/eps/${f}`, import.meta.url), 'utf8').includes(String.fromCharCode(0x2014)), `no em dash in ${f}`);
 }
-console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text), RV rows with VH and HA columns and the VA jump site (dual pathway vs His-Purkinje), Delta HA only after V-A-V, V overdrive dissociation (A-A = TCL during pacing, AVRT excluded; AVNRT lower common pathway variant), VT induction protocol (6 stages, stops at the inducing stage in scar VT, not inducible in a normal heart; polymorphic run after triple extrastimuli is not VT; specificity grades); F42 incremental pacing: 300 ms floor, VA WCL 330 (300-350) with HA delay and nodal block, retrograde ERP longer at a faster drive, no VA / fixed eccentric VA / concentric to eccentric, HV block 2:1 at 440 ms in His-Purkinje disease, AH block in the normal node, protocol box; F43 sinus node: SNRT series 800-350 (longest CSNRT at 500 ms, TRT, normal within all limits, sinus node disease beyond all; not measurable without overdrive or when the first return is not sinus), SACT 75 ms from single HRA S2 in sinus rhythm (no reset, zone of reset, interpolation and echo by the sums), Tracing 2.2b card, protocol box');
+console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text), RV rows with VH and HA columns and the VA jump site (dual pathway vs His-Purkinje), Delta HA only after V-A-V, V overdrive dissociation (A-A = TCL during pacing, AVRT excluded; AVNRT lower common pathway variant), VT induction protocol (6 stages, stops at the inducing stage in scar VT, not inducible in a normal heart; polymorphic run after triple extrastimuli is not VT; specificity grades); F42 incremental pacing: 300 ms floor, VA WCL 330 (300-350) with HA delay and nodal block, retrograde ERP longer at a faster drive, no VA / fixed eccentric VA / concentric to eccentric, HV block 2:1 at 440 ms in His-Purkinje disease, AH block in the normal node, protocol box; F43 sinus node: SNRT series 800-350 (longest CSNRT at 500 ms, TRT, normal within all limits, sinus node disease beyond all; not measurable without overdrive or when the first return is not sinus), SACT 75 ms from single HRA S2 in sinus rhythm (no reset, zone of reset, interpolation and echo by the sums), Tracing 2.2b card, protocol box; F44 guided minimum protocol: six steps in the handbook order, V-first / A-first feedback with the rationale, results sheet filled on every live substrate (TR/EN), VA absent after step 3 in the VA block case, inductions shocked and the run goes on, no overdrive skipped, add-ons, box; pre-excited incremental pacing');
