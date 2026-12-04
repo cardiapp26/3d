@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fromFrame, toFrame } from './mesh-utils.js';
+import { createTissueMaterial } from './heart-materials.js';
 
 // The atlas has no anterior mitral or anterior tricuspid leaflet node.
 // These leaflets close that gap on the measured annular arc the existing
@@ -223,12 +224,7 @@ function addLeaflet({ ring, leafletMeshes, papillaryMeshes, id, name, sourceName
   const sheet = leafletGeometry(arc, edge, frame);
   const chords = chordGeometries(arc, edge, papillaryHeads(papillaryMeshes, frame), frame);
   const geometry = chords.length ? mergeGeometries([sheet, ...chords]) : sheet;
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    color: 0xf4efe4,
-    roughness: 0.65,
-    metalness: 0,
-    side: THREE.DoubleSide
-  }));
+  const mesh = new THREE.Mesh(geometry, createTissueMaterial(0xe7e0d2, 'valve'));
   mesh.name = name;
   mesh.userData = {
     id,

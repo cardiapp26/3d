@@ -1314,3 +1314,228 @@ main:has(> .view-controls){container-type:inline-size}
   .app-toast { top: calc(var(--site-header-h, 56px) + 8px); bottom: auto; left: 12px; right: 12px; text-align: center; transform: translateY(-10px); }
   .app-toast.visible { transform: translateY(0); }
 }
+
+/* Optional dark studio stage for higher specular and rim depth on the 3D heart. */
+main.studio-dark:not(.fluoroscopy-active) {
+  background: radial-gradient(ellipse at 50% 44%, #25272b 0%, #15161a 56%, #0b0c0f 100%);
+  color: #e4e8e6;
+}
+main.studio-dark:not(.fluoroscopy-active) .viewer-bottom,
+main.studio-dark:not(.fluoroscopy-active) #scene-note {
+  color: #98a49e;
+}
+main.studio-dark:not(.fluoroscopy-active) .myo-control,
+main.studio-dark:not(.fluoroscopy-active) .viewport-hud-controls,
+main.studio-dark:not(.fluoroscopy-active) .view-controls,
+main.studio-dark:not(.fluoroscopy-active) .scene-context {
+  background: rgba(24, 27, 31, 0.88);
+  border-color: rgba(255, 255, 255, 0.13);
+  color: #dce3df;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.42);
+}
+main.studio-dark:not(.fluoroscopy-active) .myo-btn {
+  background: rgba(36, 41, 47, 0.92);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #e4ebe7;
+}
+main.studio-dark:not(.fluoroscopy-active) .myo-control output {
+  color: #a8b5ae;
+}
+main.studio-dark:not(.fluoroscopy-active) .hud-btn {
+  background: rgba(34, 38, 44, 0.94);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #dce6e0;
+}
+main.studio-dark:not(.fluoroscopy-active) .hud-btn:hover {
+  background: rgba(52, 60, 68, 0.96);
+  border-color: #d99a3a;
+  color: #ffffff;
+}
+main.studio-dark:not(.fluoroscopy-active) .hud-btn[aria-pressed="true"] {
+  background: #c98424;
+  border-color: #e2a74c;
+  color: #111316;
+}
+main.studio-dark:not(.fluoroscopy-active) .view-controls button {
+  color: #c5d0ca;
+}
+main.studio-dark:not(.fluoroscopy-active) .view-controls button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+main.studio-dark:not(.fluoroscopy-active) .view-controls .selected {
+  background: rgba(217, 138, 31, 0.24);
+  color: #f5c77a;
+}
+main.studio-dark:not(.fluoroscopy-active) .view-controls kbd,
+main.studio-dark:not(.fluoroscopy-active) .myo-btn kbd,
+main.studio-dark:not(.fluoroscopy-active) .cycle-panel kbd {
+  background: rgba(12, 14, 18, 0.85);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #b6c2bc;
+}
+main.studio-dark:not(.fluoroscopy-active) .carm-dock-btn,
+main.studio-dark:not(.fluoroscopy-active) .view-controls .fluoro-dock-btn {
+  color: #dce6e0 !important;
+}
+main.studio-dark:not(.fluoroscopy-active) .cycle-panel {
+  background: rgba(22, 25, 29, 0.92);
+  border-color: rgba(255, 255, 255, 0.13);
+  color: #dce4e0;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+main.studio-dark:not(.fluoroscopy-active) .cycle-play-btn,
+main.studio-dark:not(.fluoroscopy-active) .cycle-flow-btn,
+main.studio-dark:not(.fluoroscopy-active) .cycle-preset-btn,
+main.studio-dark:not(.fluoroscopy-active) .cycle-rhythm-select,
+main.studio-dark:not(.fluoroscopy-active) .cycle-collapse-btn {
+  background: rgba(36, 41, 47, 0.94);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #e2eae5;
+}
+main.studio-dark:not(.fluoroscopy-active) .cycle-preset-btn.active {
+  background: #c98424;
+  border-color: #e2a74c;
+  color: #111316;
+}
+main.studio-dark:not(.fluoroscopy-active) .cycle-badge,
+main.studio-dark:not(.fluoroscopy-active) .cycle-phase-tag,
+main.studio-dark:not(.fluoroscopy-active) .flow-legend {
+  background: rgba(36, 41, 47, 0.9);
+  border-color: rgba(255, 255, 255, 0.13);
+  color: #cdd7d1;
+}
+main.studio-dark:not(.fluoroscopy-active) .cycle-label,
+main.studio-dark:not(.fluoroscopy-active) .flow-dot-label,
+main.studio-dark:not(.fluoroscopy-active) #cycle-bpm-val {
+  color: #c3cec8;
+}
+
+/* General 3-plane Slice View HUD */
+.view-controls .slice-dock-btn { color: #1a4d3f; font-weight: 600; }
+.view-controls .slice-dock-btn.active { background: #1d4237; color: #4ef2b7; font-weight: 600; }
+.view-controls .slice-dock-btn.active kbd { background: #122d25; color: #7cf4c7; border-color: #275748; }
+.slice-bar {
+  position: absolute;
+  top: 14px;
+  right: 64px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  max-width: calc(100% - 310px);
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border: 1px solid #d5dfd4;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  font-size: 11px;
+  color: #24473d;
+}
+.slice-axes {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: #edf2eb;
+  flex-shrink: 0;
+}
+.slice-axis-btn {
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #536b60;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s;
+}
+.slice-axis-btn:hover { background: rgba(36, 79, 67, 0.1); color: #1a3e34; }
+.slice-axis-btn.active { background: #244f43; color: #ffffff; }
+.slice-slider-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 1;
+  min-width: 0;
+}
+.slice-slider-group input[type=range] {
+  width: 96px;
+  margin: 0;
+}
+.slice-readout {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: #4b6358;
+  min-width: 72px;
+  text-align: right;
+  white-space: nowrap;
+}
+.slice-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.slice-icon-btn {
+  width: 24px;
+  height: 24px;
+  border: 1px solid #cfdcd3;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #244f43;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: all 0.12s ease;
+}
+.slice-icon-btn:hover { background: #edf4ec; border-color: #3d7966; color: #16362d; }
+.slice-icon-btn[aria-pressed="true"] { background: #244f43; border-color: #1c3d34; color: #ffffff; }
+@media (max-width: 1100px) {
+  .slice-bar {
+    top: 56px;
+    left: 16px;
+    right: 64px;
+    max-width: none;
+    flex-wrap: wrap;
+    padding: 5px 7px;
+    gap: 6px;
+  }
+  .slice-slider-group input[type=range] { width: 84px; }
+}
+main.studio-dark:not(.fluoroscopy-active) .view-controls .slice-dock-btn { color: #dce6e0; }
+main.studio-dark:not(.fluoroscopy-active) .view-controls .slice-dock-btn.active { background: rgba(217, 138, 31, 0.28); color: #f7cd84; }
+main.studio-dark:not(.fluoroscopy-active) .slice-bar {
+  background: rgba(22, 25, 29, 0.92);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #dce4e0;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+main.studio-dark:not(.fluoroscopy-active) .slice-axes { background: rgba(255, 255, 255, 0.06); }
+main.studio-dark:not(.fluoroscopy-active) .slice-axis-btn { color: #b9c5bf; }
+main.studio-dark:not(.fluoroscopy-active) .slice-axis-btn:hover { background: rgba(255, 255, 255, 0.1); color: #ffffff; }
+main.studio-dark:not(.fluoroscopy-active) .slice-axis-btn.active { background: #c98424; color: #111316; }
+main.studio-dark:not(.fluoroscopy-active) .slice-readout { color: #c5d0ca; }
+main.studio-dark:not(.fluoroscopy-active) .slice-icon-btn {
+  background: rgba(36, 41, 47, 0.94);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #dce6e0;
+}
+main.studio-dark:not(.fluoroscopy-active) .slice-icon-btn:hover {
+  background: rgba(54, 62, 70, 0.96);
+  border-color: #d99a3a;
+  color: #ffffff;
+}
+main.studio-dark:not(.fluoroscopy-active) .slice-icon-btn[aria-pressed="true"] {
+  background: #c98424;
+  border-color: #e2a74c;
+  color: #111316;
+}

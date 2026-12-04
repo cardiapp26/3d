@@ -50,22 +50,24 @@ import { vesselTrimPlane, sharedRim, septalPairs, hisBundleEnd, coronarySinusOst
 import { measureLeftBundle, measureRightBundle } from './conduction-paths.js';
 import { applyLayerDefaults, LEAFLET_VISIBILITY_IDS, LESSON_TISSUE_OPACITY, VEIN_VISIBILITY_IDS } from './layer-defaults.js';
 import { segmentationLabelFor, visibleSegmentationLabels, createSegmentationLegend } from './segmentation-view.js';
+import { createTissueMaterial, tissueProfileFor, createStudioLighting, SELECTION_HIGHLIGHT } from './heart-materials.js';
+import { SLICE_AXES, SLICE_CAP_IDS, computeSliceBounds, slicePlaneFor, sliceCameraPose, createSliceCaps } from './slice-view.js';
 
 // All reference anatomy is loaded from one local atlas and shares one normalization.
 export function createHeart(container, onSelect = () => {}, onHover = () => {}, onAngleChange = () => {}, options = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(35, 1, .05, 100);
   camera.position.set(0, .5, 9.3);
-  const headlight = new THREE.PointLight(0xfff8ee, 2.2, 16, 1.2);
-  camera.add(headlight);
   scene.add(camera);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, options.pixelRatioCap || 2));
   renderer.setClearColor(0xffffff, 0);
   renderer.localClippingEnabled = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.04;
   container.appendChild(renderer.domElement);
+  const studioLighting = createStudioLighting({ scene, camera, renderer });
+  let studioDark = false;
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.minDistance = 0.02;
@@ -91,17 +93,13 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
         camera.position.addScaledVector(forward, push);
         cameraTarget.copy(camera.position);
         lookTarget.copy(controls.target);
-      } else if (dist > 1.4 && controls.target.distanceTo(orbitHome) > 0.05 && !userPanned && !rvotOn() && !fig3Sliced()) {
+      } else if (dist > 1.4 && controls.target.distanceTo(orbitHome) > 0.05 && !userPanned && !rvotOn() && !fig3Sliced() && !sliceOn()) {
         // Rotation drifts back to the current view's centre (the module's framing) until the user pans.
         controls.target.lerp(orbitHome, 0.05);
         lookTarget.copy(controls.target);
       }
     }
   });
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x65524c, 2.1));
-  for (const [position, color, intensity] of [[[3,5,6],0xfff3e6,2.6],[[-5,2,1],0xdaeaf4,.9],[[1,4,-4],0xffffff,1.3]]) {
-    const light = new THREE.DirectionalLight(color,intensity); light.position.set(...position); scene.add(light);
-  }
   const heart = new THREE.Group(); scene.add(heart);
   const layers = Object.fromEntries(['chambers','vessels','coronaries','valves','conduction','flow','icns'].map(id=>{const g=new THREE.Group();heart.add(g);return [id,g];}));
   const valveIds = ['lcc', 'rcc', 'ncc', 'pulmonary-valve', 'mitral', 'tricuspid', 'mitral-annulus', 'tricuspid-annulus', 'rv-papillary', 'lv-papillary'];
@@ -128,6 +126,42 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
   const cameraTarget=camera.position.clone(), lookTarget=new THREE.Vector3();
   let rootHeight=.7;
   const wallCuts={lv:0,rv:0,la:0,ra:0};
+  // General 3-plane slice view (Axial / Coronal / Sagittal) with inward wall-band caps.
+  const sliceState={enabled:false,axis:'axial',position:0.52,flip:false};
+  let sliceBounds=null,sliceInfo=null,sliceCaps=null,sliceCapKey='';
+  const sliceOn=()=>sliceState.enabled&&mode!=='micro'&&mode!=='defects'&&!fluoroscopy&&!rvotOn()&&!fig3Sliced();
+  function recomputeSlicePlane(){
+    if(!sliceBounds)return;
+    sliceInfo=slicePlaneFor({axis:sliceState.axis,position:sliceState.position,flip:sliceState.flip,bounds:sliceBounds});
+  }
+  function updateSliceCaps(force=false){
+    const on=sliceOn()&&Boolean(sliceInfo)&&Boolean(sliceCaps);
+    sliceCaps?.setVisible(on);
+    if(!on)return;
+    const visKey=SLICE_CAP_IDS.filter(id=>(meshMap.get(id)||[]).some(m=>drawn(m))).join(',');
+    const key=`${sliceState.axis}|${sliceState.position.toFixed(4)}|${sliceState.flip}|${beating}|${visKey}`;
+    if(!force&&!beating&&key===sliceCapKey)return;
+    sliceCapKey=key;
+    const items=SLICE_CAP_IDS.flatMap(id=>(meshMap.get(id)||[]).filter(m=>drawn(m)&&!m.userData.followsId).map(mesh=>{
+      const clipPlanes=[];
+      if(vesselTrims.has(mesh.name))clipPlanes.push(vesselTrims.get(mesh.name));
+      if(id==='ivc')clipPlanes.push(ivcPlane);
+      if(id==='aorta'&&rootWindow)clipPlanes.push(rootPlane);
+      return {mesh,id,clipPlanes};
+    }));
+    sliceCaps.update({plane:sliceInfo.plane,planePoint:sliceInfo.planePoint,basis:sliceInfo.basis,items});
+  }
+  function frameSliceView(smooth=true){
+    const pose=sliceCameraPose({axis:sliceState.axis,flip:sliceState.flip,center:sliceBounds?.center||fitCenter});
+    lookTarget.copy(pose.target);
+    cameraTarget.copy(pose.position);
+    transition=smooth;
+    container.dataset.cameraSettled=String(!smooth);
+    markHome();
+    if(!smooth){camera.position.copy(cameraTarget);controls.target.copy(lookTarget);controls.update();}
+    emitAngleChange();
+    requestRender();
+  }
   // RVOT superior section state (RV mode); see buildRvotSection.
   let rvotSection=false,rvotSegment=null,rvotData=null,rvotPainted='',rvotVariant='present',rvotCamera='superior';
   // Posterior camera (Figs. 11-12 A-B): the uncut heart from behind, pulmonary root in place.
@@ -191,7 +225,10 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
   const rootPlane=new THREE.Plane(new THREE.Vector3(0,-1,0),rootHeight);
   const decoder=new DRACOLoader().setDecoderPath('/draco/');
   const loader=new GLTFLoader().setDRACOLoader(decoder);
-  function material(color) {return new THREE.MeshStandardMaterial({color,roughness:.65,metalness:0,side:THREE.DoubleSide});}
+  function material(color, profile = 'myocardium') {
+    if (profile === 'plain') return new THREE.MeshStandardMaterial({ color, roughness: .65, metalness: 0, side: THREE.DoubleSide });
+    return createTissueMaterial(color, profile);
+  }
   function register(mesh,id){
     mesh.userData.id=id;
     meshes.push(mesh);
@@ -346,10 +383,12 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
       }
       if (layer === 'conduction') {
         m.visible = visibility.conduction !== false && visibility[id] !== false;
+        m.material.clippingPlanes = sliceOn() && sliceInfo ? [sliceInfo.plane] : [];
         continue;
       }
       if (layer === 'icns') {
         m.visible = visibility.icns !== false && visibility[id] !== false && (!m.userData.sublayer || visibility[m.userData.sublayer] !== false);
+        m.material.clippingPlanes = sliceOn() && sliceInfo ? [sliceInfo.plane] : [];
         continue;
       }
       if (layer === 'thorax') {
@@ -386,11 +425,8 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
         const regions=(ventricleRegions||(id==='rv'&&(rvotOn()||fig2On()||fig3On())))&&chamber?.chamber===id&&!fluoroscopy;
         if(m.material.vertexColors!==regions){m.material.vertexColors=regions;m.material.color.set(regions?0xffffff:m.userData.color);m.material.needsUpdate=true;}
       }
-      m.material.clippingPlanes=rvotOn()&&rvotCamera==='posterior'&&id==='pa'?[rvotPaTrim]:fig3Sliced()&&FIG3_IDS.includes(id)?[fig3Plane]:rvotCut()&&rvotData&&RVOT_SECTION_IDS.includes(id)?[rvotData.plane]:mode==='defects'?[]:vesselTrims.has(m.name)?[vesselTrims.get(m.name)]:id==='aorta'&&rootWindow?[rootPlane]:id==='ivc'?[ivcPlane]:wallCuts[id]>0&&wallPlanes.has(id)?[wallPlanes.get(id).plane]:[];
-      if(layer==='coronaries'){
-        m.material.roughness=0.65;
-        m.material.metalness=0;
-      }
+      const baseClips=rvotOn()&&rvotCamera==='posterior'&&id==='pa'?[rvotPaTrim]:fig3Sliced()&&FIG3_IDS.includes(id)?[fig3Plane]:rvotCut()&&rvotData&&RVOT_SECTION_IDS.includes(id)?[rvotData.plane]:mode==='defects'?[]:vesselTrims.has(m.name)?[vesselTrims.get(m.name)]:id==='aorta'&&rootWindow?[rootPlane]:id==='ivc'?[ivcPlane]:wallCuts[id]>0&&wallPlanes.has(id)?[wallPlanes.get(id).plane]:[];
+      m.material.clippingPlanes=sliceOn()&&sliceInfo?[...baseClips,sliceInfo.plane]:baseClips;
     }
     heart.visible=mode!=='micro';micro.visible=mode==='micro';
     updateSegmentationLegend();
@@ -406,8 +442,8 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
         m.material.emissiveIntensity=isSelected?1.3:isHovered?1.05:0.7;
         continue;
       }
-      m.material.emissive.setHex(isSelected?0x27634f:isHovered?0x2a5664:0x000000);
-      m.material.emissiveIntensity=isSelected?.35:isHovered?.25:0;
+      m.material.emissive.setHex(isSelected?SELECTION_HIGHLIGHT.selected.color:isHovered?SELECTION_HIGHLIGHT.hovered.color:0x000000);
+      m.material.emissiveIntensity=isSelected?SELECTION_HIGHLIGHT.selected.intensity:isHovered?SELECTION_HIGHLIGHT.hovered.intensity:0;
     }
     if(catheterPickables)for(const m of catheterPickables){
       if(!m.material.emissive)continue;
@@ -469,9 +505,9 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
   for(let row=0;row<3;row++)for(let col=0;col<3;col++){
     const x=(col-1)*1.4+(row%2)*.15,y=(row-1)*.72;
     for(const [pos,size,color] of [[[x,y,0],[.83,.27,.27],0xba7771],[[x,y,.26],[.20,.10,.045],0x775d81]]){
-      const m=new THREE.Mesh(new THREE.SphereGeometry(1,32,20),material(color));m.position.set(...pos);m.scale.set(...size);m.userData.micro=true;m.userData.provenance='schematic';micro.add(m);register(m,'micro');
+      const m=new THREE.Mesh(new THREE.SphereGeometry(1,32,20),material(color,'plain'));m.position.set(...pos);m.scale.set(...size);m.userData.micro=true;m.userData.provenance='schematic';micro.add(m);register(m,'micro');
     }
-    const disc=new THREE.Mesh(new THREE.BoxGeometry(.035,.43,.43),material(0xc5b17d));disc.position.set(x+.64,y,0);micro.add(disc);disc.userData.micro=true;disc.userData.provenance='schematic';register(disc,'micro');
+    const disc=new THREE.Mesh(new THREE.BoxGeometry(.035,.43,.43),material(0xc5b17d,'plain'));disc.position.set(x+.64,y,0);micro.add(disc);disc.userData.micro=true;disc.userData.provenance='schematic';register(disc,'micro');
   }
   const loading=document.createElement('div');loading.className='model-loading';loading.textContent='Loading registered cardiac anatomy…';container.append(loading);
   const ready=loader.loadAsync(ATLAS_URL).then(gltf=>{
@@ -487,7 +523,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
       const geometry=obj.geometry.clone().applyMatrix4(obj.matrixWorld);
       geometry.translate(-center.x,-center.y,-center.z);geometry.scale(scale,scale,scale);
       if(part.id==='la')smoothLaNormals(geometry);
-      const mesh=new THREE.Mesh(geometry,material(part.color));mesh.name=part.sourceName;mesh.userData={...part, provenance: 'atlas'};layers[part.layer].add(mesh);register(mesh,part.id);
+      const mesh=new THREE.Mesh(geometry,material(part.color,tissueProfileFor(part)));mesh.name=part.sourceName;mesh.userData={...part, provenance: 'atlas'};layers[part.layer].add(mesh);register(mesh,part.id);
     }
     disposeScene(gltf.scene);decoder.dispose();
     // LAA scaled toward its neck to a mean-like length (owner's request; before any measurement).
@@ -526,6 +562,9 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     thorax.build();
     grafts.build();grafts.setGraft(activeGraft);
     computeVesselTrims();
+    sliceBounds=computeSliceBounds(['lv','rv','la','ra','aorta','pa'].flatMap(id=>(meshMap.get(id)||[]).filter(m=>!m.userData.followsId)));
+    sliceCaps=createSliceCaps({parent:heart});
+    recomputeSlicePlane();
     modelReady=true;
     epLandmarks.init();
     for (const label of epLandmarks.labels) sceneLabels.add({ ...label, when: () => mode === 'ablation' && KOCH_LABEL_STEPS.includes(ablationStep) && !fluoroscopy });
@@ -557,7 +596,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
   function buildCoumadinRidge() {
     const ridge = createCoumadinRidge({ laMesh: meshMap.get('la')?.[0], veins: meshMap.get('pv') || [] });
     if (!ridge) return;
-    const mesh = new THREE.Mesh(ridge.geometry, material(0xa84a44));
+    const mesh = new THREE.Mesh(ridge.geometry, material(0x9a2e2c, 'myocardium'));
     mesh.name = 'Left lateral ridge (Coumadin ridge, schematic)';
     mesh.userData = { id: 'coumadin-ridge', layer: 'chambers', provenance: 'schematic', sourceName: mesh.name, path: ridge.path.map(p => p.toArray()), veins: ridge.veins };
     layers.chambers.add(mesh);
@@ -569,7 +608,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
   let cristaSulcus = null;
   function buildCristaTerminalis() {
     const crista = createCristaTerminalis({ raMeshes: meshMap.get('ra') || [], svcMeshes: meshMap.get('svc') || [], ivcOstium: inferiorCavalOstium(meshMap.get('ra')?.[0]) });
-    const mesh = new THREE.Mesh(crista.geometry, material(0xa3443d));
+    const mesh = new THREE.Mesh(crista.geometry, material(0x942927, 'myocardium'));
     mesh.name = 'Crista terminalis (schematic ridge on the RA endocardium)';
     mesh.userData = { id: 'crista-terminalis', layer: 'chambers', provenance: 'schematic', sourceName: mesh.name, path: crista.path.map(p => p.toArray()), landmarks: Object.fromEntries(Object.entries(crista.landmarks).map(([k, v]) => [k, v.toArray()])), sulcus: crista.sulcus.toArray() };
     layers.chambers.add(mesh);
@@ -728,9 +767,9 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     const arch = meshes.find(m => m.name === 'Aortic arch');
     if (!arch) return;
     for (const b of buildArchBranches(arch.geometry)) {
-      const mesh = new THREE.Mesh(b.geometry, material(0xc18068));
+      const mesh = new THREE.Mesh(b.geometry, material(0x9c362e, 'artery'));
       mesh.name = `${b.en} (schematic)`;
-      mesh.userData = { id: b.id, layer: 'vessels', color: 0xc18068, provenance: 'schematic', sourceName: mesh.name, followsId: 'aorta', origin: b.origin.toArray(), end: b.end.toArray(), radius: b.radius, parentId: b.parent };
+      mesh.userData = { id: b.id, layer: 'vessels', color: 0x9c362e, provenance: 'schematic', sourceName: mesh.name, followsId: 'aorta', origin: b.origin.toArray(), end: b.end.toArray(), radius: b.radius, parentId: b.parent };
       arch.parent.add(mesh);
       register(mesh, b.id);
     }
@@ -739,7 +778,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
   // Moderator band: RV muscle bundle around the RBB, septum to the anterior papillary base.
   function buildModeratorBand(septal, papillary, rvCenter) {
     const band = createModeratorBand({ septal, papillary, rvCenter });
-    const mesh = new THREE.Mesh(band.geometry, material(0xa3443d));
+    const mesh = new THREE.Mesh(band.geometry, material(0x942725, 'myocardium'));
     mesh.name = 'Moderator band (schematic, along the measured RBB)';
     mesh.userData = { id: 'moderator-band', layer: 'chambers', provenance: 'schematic', sourceName: mesh.name, path: band.path.map(p => p.toArray()) };
     layers.chambers.add(mesh);
@@ -754,14 +793,14 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     const raMeshes = meshMap.get('ra') || [];
     const cristaPath = crista.userData.path.map(p => new THREE.Vector3(...p));
     const valve = createEustachianValve({ raMeshes, ivcOstium: new THREE.Vector3(...crista.userData.landmarks.ivcOstium), csOstium: csMouth.posteriorLip });
-    const valveMesh = new THREE.Mesh(valve.geometry, material(0xd9b8a0));
+    const valveMesh = new THREE.Mesh(valve.geometry, material(0xeee7da, 'valve'));
     valveMesh.name = 'Eustachian valve (schematic fold of the IVC orifice)';
     valveMesh.userData = { id: 'eustachian-valve', layer: 'chambers', provenance: 'schematic', sourceName: valveMesh.name, base: valve.base.map(p => p.toArray()), edge: valve.edge.map(p => p.toArray()) };
     layers.chambers.add(valveMesh);
     register(valveMesh, 'eustachian-valve');
     sceneLabels.add({ mesh: valveMesh, tone: 'crista', text: { tr: 'Östaki kapağı', en: 'Eustachian valve' }, when: () => mode === 'ra' && !fluoroscopy });
     const net = createChiariNetwork({ raMeshes, valveEdge: valve.edge, cristaPath });
-    const netMesh = new THREE.Mesh(net.geometry, material(0xeadbc8));
+    const netMesh = new THREE.Mesh(net.geometry, material(0xf3ede1, 'valve'));
     netMesh.name = 'Chiari network (schematic variant strands)';
     netMesh.userData = { id: 'chiari-network', layer: 'chambers', provenance: 'schematic', sourceName: netMesh.name, strands: net.strands.map(st => st.map(p => p.toArray())) };
     layers.chambers.add(netMesh);
@@ -1388,6 +1427,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     rvThorax?.setVisible(fig3On());
     rvThorax?.setSliced(fig3Sliced());
     updateFig3Caps();
+    updateSliceCaps();
     if(fluoroscopy && mode!=='micro')renderSwapped(projectionMaterial);
     else if(segmentationShown())renderSwapped(labelMaterial);
     else renderer.render(scene,camera);
@@ -1398,10 +1438,17 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     segmentation=Boolean(value);
     applyState();
   }
+  function setStudioDark(value){
+    studioDark=Boolean(value);
+    studioLighting.setDark(studioDark && !fluoroscopy);
+    renderer.toneMappingExposure=fluoroscopy?1.05:studioDark?1.08:1.04;
+    requestRender();
+  }
   function setFluoroscopy(value){
     fluoroscopy=Boolean(value);
     renderer.setClearColor(fluoroscopy?0xc9c9c9:0xffffff,fluoroscopy?1:0);
-    renderer.toneMappingExposure=1.05;
+    studioLighting.setDark(studioDark && !fluoroscopy);
+    renderer.toneMappingExposure=fluoroscopy?1.05:studioDark?1.08:1.04;
     applyState();
   }
   return {ready,
@@ -1487,7 +1534,21 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
       requestRender();
     },
     setWallCut,
-    setView,setAngioProjection,getAngioAngles,setFluoroscopy,
+    setSliceView({enabled,axis,position,flip,frame=false}={}){
+      if(enabled!==undefined)sliceState.enabled=Boolean(enabled);
+      if(axis&&SLICE_AXES.includes(axis))sliceState.axis=axis;
+      if(position!==undefined&&Number.isFinite(Number(position)))sliceState.position=THREE.MathUtils.clamp(Number(position),0.02,0.98);
+      if(flip!==undefined)sliceState.flip=Boolean(flip);
+      recomputeSlicePlane();
+      applyState();
+      updateSliceCaps(true);
+      if(frame&&sliceOn())frameSliceView(true);
+      requestRender();
+      return {enabled:sliceState.enabled,active:sliceOn(),axis:sliceState.axis,position:sliceState.position,flip:sliceState.flip,offsetMm:sliceInfo?.offsetMm??0,cap:sliceCaps?.getSummary()||null};
+    },
+    getSliceView(){return {enabled:sliceState.enabled,active:sliceOn(),axis:sliceState.axis,position:sliceState.position,flip:sliceState.flip,offsetMm:sliceInfo?.offsetMm??0,cap:sliceCaps?.getSummary()||null};},
+    frameSliceView,
+    setView,setAngioProjection,getAngioAngles,setFluoroscopy,setStudioDark,getStudioDark:()=>studioDark,
     setCoronaryContrast(value){coronaryContrast=THREE.MathUtils.clamp(Number(value)||0,0,1);requestRender();},
     /** Show a bypass graft ('lima' | 'svg-om' | 'svg-pda') or none (null). */
     setGraft(id){activeGraft=GRAFTS[id]?id:null;if(modelReady)grafts.setGraft(activeGraft);requestRender();},
@@ -1656,13 +1717,20 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
         wallCuts[id]=0;
         updateWallPlane(id);
       }
+      sliceState.enabled=false;
+      sliceState.axis='axial';
+      sliceState.position=0.52;
+      sliceState.flip=false;
+      recomputeSlicePlane();
+      sliceCaps?.setVisible(false);
       renderer.setClearColor(0xffffff,0);
-      renderer.toneMappingExposure=1.05;
+      studioLighting.setDark(studioDark);
+      renderer.toneMappingExposure=studioDark?1.08:1.04;
       applyState();
       setView('anterior');
       requestRender();
     },
-    getState(){return {defects:septalDefects.getState(),mitralFocus,kochFocus,mode,graft:activeGraft,system,rootWindow,fluoroscopy,segmentation,visibility:{...visibility},valves:visibility.valves,veins:visibility.veins,conduction:visibility.conduction,flow:Boolean(visibility.flow),bloodFlowLowPower:bloodFlow?bloodFlow.getLowPower():false,angio:getAngioAngles(),wallCuts:{...wallCuts},selected,normalization:{center:center.toArray(),scale},structures:meshes.filter(m=>!m.userData.micro).map(m=>({name:m.name,id:m.userData.leaflet?m.userData.id+'-'+m.userData.leaflet:m.userData.id,valveId:m.userData.id,layer:m.userData.layer,provenance:m.userData.provenance||(m.userData.layer==='conduction'?'schematic':'atlas'),visible:m.visible,vertices:m.geometry.attributes.position.count,bounds:{min:new THREE.Box3().setFromObject(m).min.toArray(),max:new THREE.Box3().setFromObject(m).max.toArray()},clipping:m.material.clippingPlanes?m.material.clippingPlanes.length:0,matrix:m.matrixWorld.toArray()}))};},
-    dispose(){septalDefects.dispose();mitralScallops.dispose();sceneLabels.dispose();disposed=true;cancelAnimationFrame(frame);observer.disconnect();controls.dispose();decoder.dispose();for(const [event,handler] of [['pointermove',pointerMove],['pointerdown',pointerDown],['pointerup',pointerUp],['pointerleave',pointerLeave]])renderer.domElement.removeEventListener(event,handler);for(const mat of projectionMaterials.values())mat.dispose();projectionMaterials.clear();for(const mat of labelMaterials.values())mat.dispose();labelMaterials.clear();segLegend.dispose();if(bloodFlow)bloodFlow.dispose();disposeScene(scene);renderer.dispose();renderer.domElement.remove();loading.remove();}
+    getState(){return {defects:septalDefects.getState(),mitralFocus,kochFocus,mode,graft:activeGraft,system,rootWindow,fluoroscopy,segmentation,studioDark,sliceView:{enabled:sliceState.enabled,active:sliceOn(),axis:sliceState.axis,position:sliceState.position,flip:sliceState.flip,offsetMm:sliceInfo?.offsetMm??0},visibility:{...visibility},valves:visibility.valves,veins:visibility.veins,conduction:visibility.conduction,flow:Boolean(visibility.flow),bloodFlowLowPower:bloodFlow?bloodFlow.getLowPower():false,angio:getAngioAngles(),wallCuts:{...wallCuts},selected,normalization:{center:center.toArray(),scale},structures:meshes.filter(m=>!m.userData.micro).map(m=>({name:m.name,id:m.userData.leaflet?m.userData.id+'-'+m.userData.leaflet:m.userData.id,valveId:m.userData.id,layer:m.userData.layer,provenance:m.userData.provenance||(m.userData.layer==='conduction'?'schematic':'atlas'),visible:m.visible,vertices:m.geometry.attributes.position.count,bounds:{min:new THREE.Box3().setFromObject(m).min.toArray(),max:new THREE.Box3().setFromObject(m).max.toArray()},clipping:m.material.clippingPlanes?m.material.clippingPlanes.length:0,matrix:m.matrixWorld.toArray()}))};},
+    dispose(){septalDefects.dispose();mitralScallops.dispose();sceneLabels.dispose();sliceCaps?.dispose();disposed=true;cancelAnimationFrame(frame);observer.disconnect();controls.dispose();decoder.dispose();for(const [event,handler] of [['pointermove',pointerMove],['pointerdown',pointerDown],['pointerup',pointerUp],['pointerleave',pointerLeave]])renderer.domElement.removeEventListener(event,handler);for(const mat of projectionMaterials.values())mat.dispose();projectionMaterials.clear();for(const mat of labelMaterials.values())mat.dispose();labelMaterials.clear();segLegend.dispose();if(bloodFlow)bloodFlow.dispose();studioLighting.dispose();disposeScene(scene);renderer.dispose();renderer.domElement.remove();loading.remove();}
   };
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tubeComponents } from './coronary-branches.js';
+import { createTissueMaterial } from './heart-materials.js';
 
 /*
  * Schematic posterior descending artery (PDA). The atlas RCA ends past the
@@ -123,7 +124,7 @@ export function buildSchematicPda(getMeshes) {
   const geometry = mergeGeometries(parts.map(g => g.toNonIndexed()), false);
   parts.forEach(g => g.dispose());
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xe3a66c, roughness: 0.65, metalness: 0, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(geometry, createTissueMaterial(0xd67c48, 'artery'));
   mesh.name = 'Posterior descending artery (schematic)';
   mesh.userData = {
     id: 'pda', layer: 'coronaries', system: 'right', provenance: 'schematic', nativeCoronary: true,

@@ -200,6 +200,24 @@ app.innerHTML = `
         <span id="hover-badge" class="hover-badge" hidden></span>
       </div>
     </div>
+    <div id="slice-bar" class="slice-bar" role="region" aria-label="${getTranslation('sliceTitle')}" hidden>
+      <div class="slice-axes" role="group" aria-label="${getTranslation('sliceBtn')}">
+        <button type="button" class="slice-axis-btn active" data-slice-axis="axial" aria-pressed="true" data-i18n="sliceAxial">${getTranslation('sliceAxial')}</button>
+        <button type="button" class="slice-axis-btn" data-slice-axis="coronal" aria-pressed="false" data-i18n="sliceCoronal">${getTranslation('sliceCoronal')}</button>
+        <button type="button" class="slice-axis-btn" data-slice-axis="sagittal" aria-pressed="false" data-i18n="sliceSagittal">${getTranslation('sliceSagittal')}</button>
+      </div>
+      <div class="slice-slider-group">
+        <button id="slice-step-down" class="slice-icon-btn" type="button" title="${getTranslation('sliceStepDownTitle')}" aria-label="${getTranslation('sliceStepDownTitle')}">↓</button>
+        <input id="slice-position" type="range" min="4" max="96" value="52" step="1" aria-label="${getTranslation('sliceSliderLabel')}">
+        <button id="slice-step-up" class="slice-icon-btn" type="button" title="${getTranslation('sliceStepUpTitle')}" aria-label="${getTranslation('sliceStepUpTitle')}">↑</button>
+        <output id="slice-readout" class="slice-readout" title="${getTranslation('sliceSliderLabel')}">52% · +0 mm</output>
+      </div>
+      <div class="slice-actions">
+        <button id="slice-flip" class="slice-icon-btn" type="button" title="${getTranslation('sliceFlipTitle')}" aria-label="${getTranslation('sliceFlipTitle')}" aria-pressed="false">⇄</button>
+        <button id="slice-frame" class="slice-icon-btn" type="button" title="${getTranslation('sliceFrameTitle')}" aria-label="${getTranslation('sliceFrameTitle')}">◎</button>
+        <button id="slice-close" class="slice-icon-btn" type="button" title="${getTranslation('sliceCloseTitle')}" aria-label="${getTranslation('sliceCloseTitle')}">×</button>
+      </div>
+    </div>
     <div id="viewport" aria-label="Interactive 3D heart. Drag to rotate, scroll to zoom."></div>
 
     <div class="viewport-hud-controls" aria-label="${getTranslation('viewportControlsLabel')}">
@@ -214,6 +232,10 @@ app.innerHTML = `
         <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
       </button>
       <button id="viewport-reset" class="hud-btn btn-view-reset" type="button" title="${getTranslation('resetBtn')} (0)" aria-label="${getTranslation('resetBtn')}">↺</button>
+      <button id="viewport-studio-dark" class="hud-btn btn-studio-dark" type="button" title="${getTranslation('studioDarkTitle')}" aria-label="${getTranslation('studioDarkTitle')}" aria-pressed="false">
+        <svg class="icon-moon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
     </div>
 
     <div class="view-controls" aria-label="Camera presets">
@@ -226,6 +248,7 @@ app.innerHTML = `
       <button id="fluoro-toggle-dock" class="fluoro-dock-btn" title="${getTranslation('fluoroDockTitle')}" aria-pressed="false">☢ <span data-i18n="fluoroDockBtn">${getTranslation('fluoroDockBtn')}</span> <kbd>X</kbd></button>
       <button id="fluoro-contours-toggle" class="fluoro-contours-btn" title="${getTranslation('fluoroContoursTitle')}" aria-pressed="true" hidden><span data-i18n="fluoroContours">${getTranslation('fluoroContours')}</span></button>
       <button id="segmentation-toggle" class="segmentation-btn" type="button" title="${getTranslation('segmentationTitle')}" aria-pressed="false"><span class="seg-btn-icon" aria-hidden="true"></span><span class="seg-btn-label" data-i18n="segmentationBtn">${getTranslation('segmentationBtn')}</span> <kbd>G</kbd></button>
+      <button id="slice-toggle" class="slice-dock-btn" type="button" title="${getTranslation('sliceTitle')}" aria-pressed="false">✂ <span data-i18n="sliceBtn">${getTranslation('sliceBtn')}</span> <kbd>K</kbd></button>
       </div>
     </div>
     <div id="cycle-panel" class="cycle-panel">
@@ -1559,6 +1582,7 @@ fluoroContoursBtn?.addEventListener('click', () => {
 function setFluoroscopyActive(active) {
   fluoroActive = Boolean(active);
   if (fluoroActive && segmentationActive) setSegmentationActive(false);
+  if (fluoroActive && sliceActive) setSliceActive(false);
   heart?.setFluoroscopy(fluoroActive);
   if (fluoroDockBtn) {
     fluoroDockBtn.setAttribute('aria-pressed', String(fluoroActive));
@@ -1585,6 +1609,104 @@ function setSegmentationActive(active) {
   segmentationBtn?.setAttribute('aria-pressed', String(segmentationActive));
 }
 segmentationBtn?.addEventListener('click', () => setSegmentationActive(!segmentationActive));
+
+// General 3-plane slice view (Axial / Coronal / Sagittal) with inward wall caps.
+const sliceToggleBtn = document.querySelector('#slice-toggle');
+const sliceBarEl = document.querySelector('#slice-bar');
+const sliceSliderEl = document.querySelector('#slice-position');
+const sliceReadoutEl = document.querySelector('#slice-readout');
+const sliceFlipBtn = document.querySelector('#slice-flip');
+const sliceFrameBtn = document.querySelector('#slice-frame');
+const sliceCloseBtn = document.querySelector('#slice-close');
+const sliceStepDownBtn = document.querySelector('#slice-step-down');
+const sliceStepUpBtn = document.querySelector('#slice-step-up');
+const sliceAxisBtns = [...document.querySelectorAll('[data-slice-axis]')];
+let sliceActive = false;
+
+function syncSliceUI(state = heart?.getSliceView()) {
+  if (!state) return;
+  sliceActive = Boolean(state.enabled);
+  if (sliceBarEl) sliceBarEl.hidden = !sliceActive;
+  if (sliceToggleBtn) {
+    sliceToggleBtn.setAttribute('aria-pressed', String(sliceActive));
+    sliceToggleBtn.classList.toggle('active', sliceActive);
+  }
+  const pct = Math.round((state.position ?? 0.52) * 100);
+  if (sliceSliderEl && Number(sliceSliderEl.value) !== pct) sliceSliderEl.value = String(pct);
+  if (sliceReadoutEl) {
+    const sign = state.offsetMm > 0 ? '+' : '';
+    sliceReadoutEl.textContent = `${pct}% · ${sign}${state.offsetMm ?? 0} mm`;
+  }
+  if (sliceFlipBtn) sliceFlipBtn.setAttribute('aria-pressed', String(Boolean(state.flip)));
+  sliceAxisBtns.forEach(btn => {
+    const on = btn.dataset.sliceAxis === state.axis;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+}
+
+function setSliceActive(active, { axis, position, flip, frame } = {}) {
+  const next = Boolean(active);
+  if (next && fluoroActive) setFluoroscopyActive(false);
+  const patch = { enabled: next };
+  if (axis) patch.axis = axis;
+  if (position !== undefined) patch.position = position;
+  if (flip !== undefined) patch.flip = flip;
+  if (frame !== undefined) patch.frame = frame;
+  const state = heart?.setSliceView(patch);
+  syncSliceUI(state);
+}
+
+function stepSlicePosition(deltaPct) {
+  if (!sliceActive || !heart) return;
+  const cur = heart.getSliceView();
+  const next = Math.min(0.96, Math.max(0.04, (cur.position ?? 0.52) + deltaPct / 100));
+  syncSliceUI(heart.setSliceView({ position: next }));
+}
+
+sliceToggleBtn?.addEventListener('click', () => {
+  if (mode === 'defects' || mode === 'micro') return;
+  setSliceActive(!sliceActive, { frame: !sliceActive });
+});
+sliceAxisBtns.forEach(btn => {
+  btn.addEventListener('click', () => setSliceActive(true, { axis: btn.dataset.sliceAxis, frame: true }));
+});
+sliceSliderEl?.addEventListener('input', e => {
+  const pos = Number(e.target.value) / 100;
+  syncSliceUI(heart?.setSliceView({ enabled: true, position: pos }));
+});
+sliceFlipBtn?.addEventListener('click', () => {
+  const cur = heart?.getSliceView();
+  if (!cur) return;
+  syncSliceUI(heart.setSliceView({ flip: !cur.flip, frame: true }));
+});
+sliceFrameBtn?.addEventListener('click', () => heart?.frameSliceView(true));
+sliceCloseBtn?.addEventListener('click', () => setSliceActive(false));
+sliceStepDownBtn?.addEventListener('click', () => stepSlicePosition(-2));
+sliceStepUpBtn?.addEventListener('click', () => stepSlicePosition(2));
+
+// Optional dark studio stage for higher specular/rim depth on the 3D heart.
+const studioDarkBtn = document.querySelector('#viewport-studio-dark');
+let studioDarkActive = false;
+function setStudioDarkActive(active, persist = true) {
+  studioDarkActive = Boolean(active);
+  heart?.setStudioDark(studioDarkActive);
+  document.querySelector('main')?.classList.toggle('studio-dark', studioDarkActive);
+  if (studioDarkBtn) {
+    studioDarkBtn.setAttribute('aria-pressed', String(studioDarkActive));
+    const moon = studioDarkBtn.querySelector('.icon-moon');
+    const sun = studioDarkBtn.querySelector('.icon-sun');
+    if (moon) moon.style.display = studioDarkActive ? 'none' : 'block';
+    if (sun) sun.style.display = studioDarkActive ? 'block' : 'none';
+  }
+  if (persist) {
+    try { localStorage.setItem('cardia_studio_dark', studioDarkActive ? '1' : '0'); } catch (_) {}
+  }
+}
+studioDarkBtn?.addEventListener('click', () => setStudioDarkActive(!studioDarkActive));
+try {
+  if (localStorage.getItem('cardia_studio_dark') === '1') setStudioDarkActive(true, false);
+} catch (_) {}
 
 function updateJoystickFromCamera(angles) {
   const { laoRao, craCau, laoRaoStr, craCauStr, label } = angles;
@@ -1828,6 +1950,7 @@ function resetAll() {
 
   setFluoroscopyActive(false);
   setSegmentationActive(false);
+  setSliceActive(false);
 
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('selected', b.dataset.view === 'anterior'));
   document.querySelectorAll('[data-angio]').forEach(b => b.classList.remove('active'));
@@ -2066,6 +2189,34 @@ function updateLanguageUI() {
     fluoroDock.title = getTranslation('fluoroDockTitle');
   }
   if (segmentationBtn) segmentationBtn.title = getTranslation('segmentationTitle');
+  if (studioDarkBtn) {
+    studioDarkBtn.title = getTranslation('studioDarkTitle');
+    studioDarkBtn.setAttribute('aria-label', getTranslation('studioDarkTitle'));
+  }
+  if (sliceToggleBtn) sliceToggleBtn.title = getTranslation('sliceTitle');
+  if (sliceBarEl) sliceBarEl.setAttribute('aria-label', getTranslation('sliceTitle'));
+  if (sliceFlipBtn) {
+    sliceFlipBtn.title = getTranslation('sliceFlipTitle');
+    sliceFlipBtn.setAttribute('aria-label', getTranslation('sliceFlipTitle'));
+  }
+  if (sliceFrameBtn) {
+    sliceFrameBtn.title = getTranslation('sliceFrameTitle');
+    sliceFrameBtn.setAttribute('aria-label', getTranslation('sliceFrameTitle'));
+  }
+  if (sliceCloseBtn) {
+    sliceCloseBtn.title = getTranslation('sliceCloseTitle');
+    sliceCloseBtn.setAttribute('aria-label', getTranslation('sliceCloseTitle'));
+  }
+  if (sliceStepDownBtn) {
+    sliceStepDownBtn.title = getTranslation('sliceStepDownTitle');
+    sliceStepDownBtn.setAttribute('aria-label', getTranslation('sliceStepDownTitle'));
+  }
+  if (sliceStepUpBtn) {
+    sliceStepUpBtn.title = getTranslation('sliceStepUpTitle');
+    sliceStepUpBtn.setAttribute('aria-label', getTranslation('sliceStepUpTitle'));
+  }
+  if (sliceSliderEl) sliceSliderEl.setAttribute('aria-label', getTranslation('sliceSliderLabel'));
+  if (sliceReadoutEl) sliceReadoutEl.title = getTranslation('sliceSliderLabel');
 
   const selectEl = document.querySelector('#structure-select');
   if (selectEl) {
@@ -2245,6 +2396,14 @@ window.addEventListener('keydown', e => {
     toggleFluoroscopy();
   } else if (key === 'g' || key === 'G') {
     setSegmentationActive(!segmentationActive);
+  } else if (key === 'k' || key === 'K') {
+    if (mode !== 'defects' && mode !== 'micro') setSliceActive(!sliceActive, { frame: !sliceActive });
+  } else if (sliceActive && key === 'ArrowUp') {
+    e.preventDefault();
+    stepSlicePosition(2);
+  } else if (sliceActive && key === 'ArrowDown') {
+    e.preventDefault();
+    stepSlicePosition(-2);
   } else if (key === 'o' || key === 'O') {
     setCameraPreset('root');
   } else if (key === '0') {
@@ -2264,6 +2423,8 @@ window.addEventListener('keydown', e => {
   } else if (key === 'Escape') {
     if (document.querySelector('main')?.classList.contains('is-fullscreen-fallback')) {
       toggleFullscreen();
+    } else if (sliceActive) {
+      setSliceActive(false);
     }
   } else if (key === 'n' || key === 'N' || key === 'ArrowRight') {
     if (lessons[mode]) nextLandmark();
