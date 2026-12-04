@@ -7,7 +7,7 @@ import { prepare, drawPipeline, drawAmplifier, drawTissue, drawSignals, drawExtr
 const SPECS = {
   angle: [0, 180, 1], spacing: [1, 10, 0.5], contact: [0, 1, 0.05], virtualAngle: [0, 180, 1],
   mains: [0, 0.5, 0.01], mismatch: [0, 1, 0.05],
-  hp: [0.5, 1, 2, 4, 8, 16, 30, 70, 100], lp: [120, 240, 500, 1000], notch: [0, 50, 60],
+  hp: [0.5, 1, 2, 4, 8, 16, 30, 70, 100], lp: [20, 40, 120, 240, 500, 1000], notch: [0, 50, 60],
   sampleRate: [250, 500, 1000, 2000, 4000], bits: [8, 12, 16], gain: [1, 2, 4, 8, 16], antiAlias: [true, false]
 };
 const RANGE_KEYS = ['angle', 'spacing', 'contact', 'virtualAngle', 'mains', 'mismatch'];
@@ -33,7 +33,7 @@ function formatMetric(key, value) {
 export function createRecordingPanel(doc, { getLang = () => 'tr' } = {}) {
   const t = () => RECORDING_TEXT[getLang() === 'en' ? 'en' : 'tr'];
   const lt = () => t().lessons[state.mode];
-  const state = { ...DEFAULT_RECORDING_STATE, ...LESSONS[0].base, ...VIEW_DEFAULTS, mode: LESSONS[0].id };
+  const state = { ...DEFAULT_RECORDING_STATE, ...VIEW_DEFAULTS, ...LESSONS[0].base, marks: [], mode: LESSONS[0].id };
   const progress = Object.fromEntries(LESSONS.map((l) => [l.id, new Set()]));
   const observed = Object.fromEntries(LESSONS.map((l) => [l.id, new Set()]));
   const answers = {};
@@ -208,7 +208,8 @@ export function createRecordingPanel(doc, { getLang = () => 'tr' } = {}) {
 
   /* ----- State transitions ----- */
   function baseline(id) {
-    return { ...DEFAULT_RECORDING_STATE, ...lessonById(id).base, ...VIEW_DEFAULTS, marks: [], mode: id };
+    // A lesson base may set its own display scale or zoom (small His potentials).
+    return { ...DEFAULT_RECORDING_STATE, ...VIEW_DEFAULTS, ...lessonById(id).base, marks: [], mode: id };
   }
   function setLesson(id) {
     if (state.mode === id) return;
@@ -259,7 +260,7 @@ export function createRecordingPanel(doc, { getLang = () => 'tr' } = {}) {
   /* ----- Text and DOM refresh ----- */
   function refreshLessonText() {
     const l = lesson(), copy = lt(), index = LESSONS.indexOf(l);
-    kicker.textContent = `${t().lesson} ${index + 1}${t().of}${LESSONS.length} · ${t().ref}: ${copy.ref}`;
+    kicker.textContent = `${t().lesson} ${index + 1}${t().of}${LESSONS.length} · ${copy.refLabel || t().ref}: ${copy.ref}`;
     lessonTitle.textContent = copy.title;
     concept.textContent = copy.concept;
     pointsList.replaceChildren(...copy.points.map((p) => { const li = node('li'); li.textContent = p; return li; }));

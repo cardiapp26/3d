@@ -4,7 +4,7 @@
  * Voltages share one mV-per-row scale within the signal plot so amplitude
  * changes are never hidden by per-channel autoscaling.
  */
-import { EVENT_MS, ADC_FULL_SCALE, bipolarAmplitudeByAngle } from './recording-model.js';
+import { EVENT_MS, ADC_FULL_SCALE, HANDBOOK_EVENTS, HIS_WINDOW, bipolarAmplitudeByAngle } from './recording-model.js';
 
 const C = {
   bg: '#090d16', tissue: '#121a2c', grid: '#1d2a48', axis: '#202e4f', axisMinor: '#151e32',
@@ -50,13 +50,16 @@ export function drawPipeline(c, s, r, t) {
   const { ctx, w, h } = c;
   const L = t.lang === 'en';
   const clipped = r.metrics.clippedPercent > 0;
+  // Handbook 1.4B artifacts flag the digital filter too: notch ringing, stimulus turned EGM-like.
+  const ringing = r.warnings.includes('notch-ringing'), stimLike = r.warnings.includes('stimulus-like-egm');
+  const filterNote = ringing ? `notch ${s.notch} · ringing!` : stimLike ? (L ? 'S looks like EGM!' : 'S, EGM gibi!') : s.notch ? `notch ${s.notch}` : '';
   const stages = [
     { title: L ? 'Electrode' : 'Elektrot', sub: s.recordingType === 'bipolar' ? 'U1 − U2' : 'U1 − WCT' },
     { title: L ? 'Diff. amplifier' : 'Diferansiyel amp.', sub: 'CMRR' },
     { title: L ? 'Pre-gain' : 'Ön kazanç', sub: `×${s.gain}`, bad: clipped, note: clipped ? (L ? 'clipping!' : 'kırpılma!') : `±${(ADC_FULL_SCALE / s.gain).toFixed(2)} mV` },
     { title: 'Anti-alias', sub: s.antiAlias ? `${Math.round(s.sampleRate * 0.4)} Hz` : (L ? 'off' : 'kapalı'), off: !s.antiAlias, bad: !s.antiAlias && s.sampleRate < 1000 },
     { title: 'ADC', sub: `${s.sampleRate} Hz · ${s.bits} bit`, note: `${2 ** s.bits} ${L ? 'levels' : 'seviye'}`, bad: s.sampleRate < 1000 },
-    { title: L ? 'Digital filter' : 'Dijital filtre', sub: `${s.hp}–${s.lp} Hz`, note: s.notch ? `notch ${s.notch}` : '', bad: s.hp >= 70 || s.lp <= 120 },
+    { title: L ? 'Digital filter' : 'Dijital filtre', sub: `${s.hp}–${s.lp} Hz`, note: filterNote, bad: s.hp >= 70 || s.lp <= 120 || ringing },
     { title: L ? 'Display' : 'Ekran', sub: `${s.display} mV/${L ? 'row' : 'satır'}`, note: L ? 'drawing only' : 'yalnız çizim' }
   ];
   const gap = 10, boxW = Math.max(70, (w - 24 - gap * (stages.length - 1)) / stages.length), boxH = Math.min(78, h - 46);
@@ -269,9 +272,25 @@ export function drawSignals(c, s, r, lesson, t, plotRef) {
       }
     }
   });
+  drawEventTags(ctx, s, x, from, to, top, bottom);
   for (const [ms, color] of [[s.cursor, '#a6adbc'], ...s.marks.map((m) => [m, C.electrode])]) {
     if (ms < from || ms > to) continue;
     ctx.strokeStyle = color; ctx.lineWidth = 1; line(ctx, x(ms), top, x(ms), bottom);
+  }
+}
+
+/** Handbook scenarios: tag A, H, V and S above the traces and shade the His window. */
+function drawEventTags(ctx, s, x, from, to, top, bottom) {
+  const events = HANDBOOK_EVENTS[s.scenario];
+  if (!events) return;
+  if (events.his && HIS_WINDOW[0] >= from && HIS_WINDOW[1] <= to) {
+    ctx.fillStyle = 'rgba(245,202,112,.08)'; ctx.fillRect(x(HIS_WINDOW[0]), top, x(HIS_WINDOW[1]) - x(HIS_WINDOW[0]), bottom - top);
+  }
+  ctx.font = '600 10px system-ui';
+  for (const [key, event] of Object.entries(events)) {
+    if (event.at < from || event.at > to) continue;
+    const name = key === 'his' ? 'H' : key.toUpperCase().slice(0, 1);
+    label(ctx, name, x(event.at) - 3, top - 5, key === 'stim' ? C.warn : C.amber);
   }
 }
 

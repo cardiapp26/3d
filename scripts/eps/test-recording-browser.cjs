@@ -5,7 +5,7 @@
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '/Users/yh/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const assert = require('node:assert/strict');
 const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://127.0.0.1:5173').replace(/\/$/, '')}/eps`).replace(/\/$/, '');
-const LESSONS = ['chain', 'filter', 'noise', 'unipolar', 'bipolar', 'spacing', 'omni', 'nearfield'];
+const LESSONS = ['chain', 'filter', 'noise', 'artifacts', 'unipolar', 'bipolar', 'spacing', 'omni', 'nearfield'];
 
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -83,7 +83,25 @@ const LESSONS = ['chain', 'filter', 'noise', 'unipolar', 'bipolar', 'spacing', '
     assert.equal(await lab.locator('[data-recording-check=stim]').isDisabled(), true);
     assert.equal(await stepDone(3), 'true', 'source fixed without notch completes final step');
 
-    // Lesson 4: unipolar QS for focus and breakthrough.
+    // Handbook 1.4B lesson: notch buries the small His in ringing; 20 Hz LPF makes S look like an EGM.
+    await mode('artifacts');
+    assert.match(await lab.locator('.recording-kicker').textContent(), /Kaynak: El kitabı 1\.4B/);
+    assert.equal((await state()).display, 1, 'lesson base sets its own display scale');
+    assert.ok((await metrics()).hisFiltered > 90, 'normal band keeps the His share');
+    await control('notch').selectOption('50');
+    const notched = await metrics();
+    assert.ok(notched.hisFiltered < 0.3 * notched.hisRaw, 'notch drops His share below 30 % of raw');
+    assert.equal(await lab.locator('[data-recording-warning=notch-ringing]').isVisible(), true);
+    assert.equal(await stepDone(1), 'true', 'notch step completes from the metric');
+    await apply(2);
+    assert.equal(await control('lp').inputValue(), '20');
+    assert.ok((await metrics()).stimWidth > 15, '20 Hz LPF widens the stimulus');
+    assert.equal(await lab.locator('[data-recording-warning=stimulus-like-egm]').isVisible(), true);
+    await apply(3);
+    assert.equal(await stepDone(3), 'true', 'restoring LPF completes the lesson');
+    assert.equal(await lab.locator('[data-recording-warning=stimulus-like-egm]').count(), 0);
+
+    // Lesson 5: unipolar QS for focus and breakthrough.
     await mode('unipolar');
     await control('scenario').selectOption('focus');
     assert.equal((await metrics()).morphRaw, 'QS');
@@ -166,6 +184,6 @@ const LESSONS = ['chain', 'filter', 'noise', 'unipolar', 'bipolar', 'spacing', '
       console.log('PASS recording production offline: cached EPS route reloads and laboratory remains interactive');
     }
     assert.deepEqual(errors, []);
-    console.log('PASS recording browser: eight guided lessons, state-detected steps, clipping/display, LPF, noise checklist, unipolar QS, blindness and deep source, omni search/invariance, shared-local loss, quiz, calipers, TR/EN, restart, hidden animation, Space and mobile layout');
+    console.log('PASS recording browser: nine guided lessons (handbook notch and 20 Hz LPF artifacts), state-detected steps, clipping/display, LPF, noise checklist, unipolar QS, blindness and deep source, omni search/invariance, shared-local loss, quiz, calipers, TR/EN, restart, hidden animation, Space and mobile layout');
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

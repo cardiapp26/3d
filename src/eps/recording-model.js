@@ -17,8 +17,27 @@ export const DEFAULT_RECORDING_STATE = Object.freeze({
 });
 export const RECORDING_SCENARIOS = Object.freeze([
   { id: 'passing' }, { id: 'focus' }, { id: 'breakthrough' },
-  { id: 'purkinje' }, { id: 'collision' }, { id: 'shared-local' }, { id: 'deep' }
+  { id: 'purkinje' }, { id: 'collision' }, { id: 'shared-local' }, { id: 'deep' },
+  { id: 'his-hum' }, { id: 'paced-atrium' }
 ]);
+// Handbook 1.4B, Tracing 1.4b-ii: a His-channel beat (A, small His, V) and an
+// atrial-paced beat (stimulus S, then local A). The book gives no amplitudes or
+// intervals; every value below is a teaching value chosen for visibility
+// (A and V 2.4 mV p-p, a small His of 70 µV p-p, local A to His 55 ms, HV 45 ms,
+// a 1 ms pacing pulse kept inside the ADC range).
+export const HANDBOOK_EVENTS = Object.freeze({
+  'his-hum': Object.freeze({
+    a: Object.freeze({ at: EVENT_MS - 100, amp: 1.2, width: 4 }),
+    his: Object.freeze({ at: EVENT_MS - 45, amp: 0.035, width: 2 }),
+    v: Object.freeze({ at: EVENT_MS, amp: 1.2, width: 4 })
+  }),
+  'paced-atrium': Object.freeze({
+    stim: Object.freeze({ at: EVENT_MS - 60, amp: 1.5, pulse: 1 }),
+    a: Object.freeze({ at: EVENT_MS, amp: 0.8, width: 4 })
+  })
+});
+export const HIS_WINDOW = Object.freeze([HANDBOOK_EVENTS['his-hum'].his.at - 8, HANDBOOK_EVENTS['his-hum'].his.at + 8]);
+const QUIET_WINDOW = Object.freeze([EVENT_MS + 40, EVENT_MS + 140]); // after the last sharp event
 // Deep/epicardial source below the sampled plane (Haq Fig. 7 concept): offset
 // 4 mm upstream and 15 mm deep, spread 1 mm/ms. Arrival and amplitude differ
 // only slightly between close electrodes, more between widely spaced ones.
@@ -36,7 +55,7 @@ function normalize(options) {
   return {
     angle: clamp(o.angle, 0, 180, d.angle), virtualAngle: clamp(o.virtualAngle, 0, 180, d.virtualAngle),
     spacing: clamp(o.spacing, 1, 10, d.spacing), contact: clamp(o.contact, 0, 1, d.contact),
-    hp: clamp(o.hp, 0.05, 100, d.hp), lp: clamp(o.lp, 120, 1000, d.lp),
+    hp: clamp(o.hp, 0.05, 100, d.hp), lp: clamp(o.lp, 20, 1000, d.lp),
     notch: allowed('notch', [0, 50, 60]), mains: clamp(o.mains, 0, 0.5, d.mains),
     mismatch: clamp(o.mismatch, 0, 1, d.mismatch), sampleRate: allowed('sampleRate', [250, 500, 1000, 2000, 4000]),
     bits: allowed('bits', [8, 12, 16]), gain: clamp(o.gain, 1, 16, d.gain),
@@ -99,8 +118,20 @@ export function digitize(samples, { inputFs = INTERNAL_FS, sampleRate = 2000, bi
   return { samples: result, sampleRate: fs, step: step / amplification, clippedPercent: count ? clipped * 100 / count : 0 };
 }
 
+/** One handbook component at time t; a pacing pulse is a 1 ms rectangle. */
+function eventAt(t, key, event) {
+  if (key === 'stim') return t >= event.at && t < event.at + event.pulse ? event.amp : 0;
+  return event.amp * passing(t, event.at, event.width);
+}
+function handbookAt(t, scenario, only = null) {
+  let sum = 0;
+  for (const [key, event] of Object.entries(HANDBOOK_EVENTS[scenario])) if (!only || only === key) sum += eventAt(t, key, event);
+  return sum;
+}
+
 function localAt(t, x, y, scenario) {
   const cv = 0.5; // 0.5 mm/ms, synthetic planar conduction speed
+  if (HANDBOOK_EVENTS[scenario]) return handbookAt(t - x / cv, scenario);
   if (scenario === 'shared-local') return passing(t, EVENT_MS);
   if (scenario === 'focus' || scenario === 'breakthrough') {
     // Identical surface QS examples intentionally demonstrate that QS cannot
@@ -166,6 +197,54 @@ function apertureAverage(signal, width) {
     const past = integral[low] * (1 - fraction) + integral[Math.min(low + 1, integral.length - 1)] * fraction;
     return (integral[i] - past) / width;
   });
+}
+
+/* ---------- Handbook filter-artifact readouts (Tracing 1.4b-ii) ---------- */
+const slice = (samples, fs, [from, to]) => samples.slice(Math.max(0, Math.ceil(from * fs / 1000)), Math.floor(to * fs / 1000) + 1);
+/** A noiseless component through the same anti-alias, ADC rate and digital filters (no quantization, no gain). */
+function processPart(samples, state, overrides = {}) {
+  const acquired = digitize(samples, { ...state, bits: 24, gain: 1 });
+  const filters = { hp: state.hp, lp: state.lp, notch: state.notch, ...overrides };
+  return filterSignal(acquired.samples, { fs: state.sampleRate, ...filters });
+}
+/** Duration (ms) over which |signal| stays at or above 25 % of its own peak inside the window. */
+function eventWidth(samples, fs, window) {
+  const part = slice(samples, fs, window);
+  const peak = part.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  if (!(peak > 1e-9)) return null;
+  const above = part.map((v, i) => Math.abs(v) >= 0.25 * peak ? i : -1).filter((i) => i >= 0);
+  return (above.at(-1) - above[0] + 1) * 1000 / fs;
+}
+const share = (part, total) => { const whole = pp(total); return whole > 0 ? Math.min(100, 100 * pp(part) / whole) : null; };
+
+/**
+ * His share: the part of the p-p seen in the His window that is the His itself
+ * (linear decomposition), in the raw input and after processing. Ringing: p-p
+ * of the processed noiseless EGM in a quiet window after the last sharp event,
+ * with and without the notch. Stimulus and A widths after processing.
+ */
+function handbookMetrics(state, times, raw, processed) {
+  const events = HANDBOOK_EVENTS[state.scenario];
+  if (!events) return {};
+  const fs = state.sampleRate;
+  const part = (only) => times.map((t) => handbookAt(t, state.scenario, only));
+  const local = part(null);
+  const ringing = pp(slice(processPart(local, state), fs, QUIET_WINDOW));
+  const ringingNoNotch = pp(slice(processPart(local, state, { notch: 0 }), fs, QUIET_WINDOW));
+  const out = { ringing, ringingNoNotch };
+  if (events.his) {
+    const his = part('his');
+    out.hisRaw = share(slice(his, INTERNAL_FS, HIS_WINDOW), slice(local, INTERNAL_FS, HIS_WINDOW));
+    out.hisFiltered = share(slice(processPart(his, state), fs, HIS_WINDOW), slice(processPart(local, state), fs, HIS_WINDOW));
+  }
+  if (events.stim) {
+    const { stim, a } = events, stimWindow = [stim.at - 5, stim.at + 55], aWindow = [a.at - 20, a.at + 50];
+    const stimPart = part('stim'), aPart = part('a');
+    out.stimWidthRaw = eventWidth(stimPart, INTERNAL_FS, stimWindow);
+    out.stimWidth = eventWidth(processPart(stimPart, state), fs, stimWindow);
+    out.aWidth = eventWidth(processPart(aPart, state), fs, aWindow);
+  }
+  return out;
 }
 
 function spectrum(signal, fs) {
@@ -264,13 +343,18 @@ export function simulateRecording(options = {}) {
   if (state.lp > state.sampleRate * 0.45) warnings.push('bandwidth-limited');
   if (acquisition.clippedPercent > 0) warnings.push('clipping');
   if (state.mismatch > 0) warnings.push('reference-imbalance');
+  const handbook = handbookMetrics(state, times, traces.raw, processed);
+  // Teaching thresholds: ringing at least 3 times the notch-free value (and >= 0.05 mV),
+  // and a stimulus wider than 15 ms (plan acceptance for Tracing 1.4b-ii).
+  if (state.notch > 0 && handbook.ringing > Math.max(0.05, 3 * handbook.ringingNoNotch)) warnings.push('notch-ringing');
+  if (handbook.stimWidth > 15) warnings.push('stimulus-like-egm');
   return {
     state, times, traces, spectrum: spectrum(processed, state.sampleRate),
     metrics: {
       rawPp: pp(traces.raw), filteredPp: pp(traces.filtered), bipolarPp: pp(traces.bipolar),
       omniPp: omniAvailable ? pp(traces.omni) : null, tripolarPp: pp(traces.tripolar),
       rawLat, filteredLat, latShift: rawLat == null || filteredLat == null ? null : filteredLat - rawLat,
-      clippedPercent: acquisition.clippedPercent, noiseRms
+      clippedPercent: acquisition.clippedPercent, noiseRms, ...handbook
     },
     geometry: { lagMs: dx / 0.5, angle: state.angle, spacing: state.spacing, x2: dx, y2: dy, direction: direction * 180 / Math.PI },
     warnings,

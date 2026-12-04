@@ -4,7 +4,7 @@ const f = (v, d = 2) => Number.isFinite(v) ? v.toFixed(d) : '∅';
 
 export const RECORDING_TEXT = {
   tr: {
-    lang: 'tr', tab: 'EGM Kayıt', title: 'EGM Kayıt Laboratuvarı', eyebrow: 'DOKUDAN EKRANA · 8 DERS',
+    lang: 'tr', tab: 'EGM Kayıt', title: 'EGM Kayıt Laboratuvarı', eyebrow: 'DOKUDAN EKRANA · 9 DERS',
     intro: 'Ekrandaki EGM kalbin ham sinyali değildir: alınır, büyütülür, sayısallaştırılır, filtrelenir. Her derste doku sabit kalır; yalnızca kayıt koşulunu değiştirir ve sinyalin neden değiştiğini görürsün.',
     basics: 'EGM Temelleri', mapping: 'Aktivasyon haritası', substrate: 'Substrat haritası',
     source: 'Kaynak: Haq ve ark. Electrogram recording. IPEJ 2026 · CC BY 4.0',
@@ -26,11 +26,11 @@ export const RECORDING_TEXT = {
       orientation: 'Yön eğrisi · bipolar genlik ve bipol-dalga açısı',
       loop: 'Ortogonal voltaj döngüsü · Bx / By (mV) · ok: omni yönü, kesikli: sanal bipol'
     },
-    scenarios: { passing: 'Geçen dalga', focus: 'Yüzeyel odak', breakthrough: 'Yüzeye çıkış (breakthrough)', purkinje: 'Keskin iletim potansiyeli', collision: 'Çarpışan dalgalar', 'shared-local': 'Ortak yerel aktivasyon', deep: 'Derin (epikardiyal) kaynak' },
+    scenarios: { passing: 'Geçen dalga', focus: 'Yüzeyel odak', breakthrough: 'Yüzeye çıkış (breakthrough)', purkinje: 'Keskin iletim potansiyeli', collision: 'Çarpışan dalgalar', 'shared-local': 'Ortak yerel aktivasyon', deep: 'Derin (epikardiyal) kaynak', 'his-hum': 'His kanalı: küçük His ve uğultu', 'paced-atrium': 'Atriyal pacing: uyarı (S) ve yerel A' },
     labels: { recordingType: 'Kayıt girişi', angle: 'Bipol-dalga açısı (°)', spacing: 'Elektrot aralığı (mm)', contact: 'İkinci elektrodun dokuyla teması', virtualAngle: 'Sanal bipol açısı (°)', hp: 'Yüksek geçiren, HPF (Hz)', lp: 'Alçak geçiren, LPF (Hz)', notch: 'Şebeke notch (Hz)', mains: 'Şebeke gürültüsü (mV)', mismatch: 'Girişler arası dengesizlik', sampleRate: 'ADC örnekleme (Hz)', bits: 'ADC çözünürlüğü (bit)', gain: 'Analog ön kazanç (×)', antiAlias: 'ADC öncesi anti-alias', display: 'Görüntü ölçeği (mV/satır)', zoom: 'Zaman büyütme', time: 'Zaman imleci (ms)' },
     traces: { raw: 'Ham giriş', filtered: 'İşlenmiş (filtre sonrası)', sampled: 'ADC çıkışı', u1: 'U1 (unipolar)', u2: 'U2 (unipolar)', bipolar: 'B = U1 − U2', fieldX: 'Bx (klik çifti 1)', fieldY: 'By (klik çifti 2)', omni: 'Omni, en büyük', virtual: 'Sanal bipol', far: 'Uzak alan bileşeni', multipolar: 'Komşu ortalaması çıkarılmış', tripolar: 'T = E2 − ½(E1 + E3)' },
-    metrics: { clippedPercent: 'ADC’de kırpılan örnek', adcStep: 'ADC basamağı', levels: 'ADC seviye sayısı', nyquist: 'Nyquist frekansı', rawPp: 'Ham genlik (p-p)', filteredPp: 'İşlenmiş genlik (p-p)', sharpRaw: 'Keskin potansiyel, ham', sharpFiltered: 'Keskin potansiyel, işlenmiş', rawLat: 'LAT, ham', filteredLat: 'LAT, işlenmiş', latShift: 'LAT kayması', noiseRms: 'Kayıttaki gürültü (RMS)', morphRaw: 'Morfoloji, ham', morphFiltered: 'Morfoloji, işlenmiş', u1Pp: 'U1 yerel genlik', u2Pp: 'U2 yerel genlik', bipolarPp: 'Bipolar genlik', lagMs: 'Dalganın U1→U2 gecikmesi', deepUni: 'Derin potansiyel, U1', deepBi: 'Derin potansiyel, bipolar', bxPp: 'Bx genlik', byPp: 'By genlik', virtualPp: 'Sanal bipol genlik', omniPp: 'Omni genlik', direction: 'Omni yönü (klike göre)', farU1: 'U1’deki uzak alan', tripolarPp: 'Tripolar genlik', multipolarPp: 'Komşu çıkarımı genlik' },
-    warnings: { 'nonplanar-source': 'Merkezdeki radyal kaynakta düzlemsel dalga varsayımı geçersiz: omni sonuç hesaplanmaz (∅).', 'deep-source': 'Derin kaynak düzlemsel değildir: omni sonuç hesaplanmaz.', 'planar-assumption': 'Omnipolar: tek, düzlemsel dalga ve yalnızca klik düzlemi varsayılır.', contact: 'İkinci elektrodun katkısı azaldı: bipolar sinyal tek kutup ağırlıklı.', collision: 'Dalga çarpışması: tek yön ve hız varsayımı geçersiz.', 'shared-local-loss': 'Ortak bileşen çıkarılırken gerçek yerel aktivasyon da kayboldu.', aliasing: 'Anti-alias kapalı: Nyquist üstü içerik yanlış frekansta görünebilir.', 'bandwidth-limited': 'ADC bant genişliği seçili LPF’nin altında; sonraki filtre kayıp içeriği geri getiremez.', clipping: 'Ön kazanç ADC aralığını aştı. Kırpılan bilgi görüntü ölçeğiyle geri gelmez.', 'reference-imbalance': 'Gürültü iki girişte eşit değil; ortak mod reddi eksik.' },
+    metrics: { clippedPercent: 'ADC’de kırpılan örnek', adcStep: 'ADC basamağı', levels: 'ADC seviye sayısı', nyquist: 'Nyquist frekansı', rawPp: 'Ham genlik (p-p)', filteredPp: 'İşlenmiş genlik (p-p)', sharpRaw: 'Keskin potansiyel, ham', sharpFiltered: 'Keskin potansiyel, işlenmiş', rawLat: 'LAT, ham', filteredLat: 'LAT, işlenmiş', latShift: 'LAT kayması', noiseRms: 'Kayıttaki gürültü (RMS)', morphRaw: 'Morfoloji, ham', morphFiltered: 'Morfoloji, işlenmiş', u1Pp: 'U1 yerel genlik', u2Pp: 'U2 yerel genlik', bipolarPp: 'Bipolar genlik', lagMs: 'Dalganın U1→U2 gecikmesi', deepUni: 'Derin potansiyel, U1', deepBi: 'Derin potansiyel, bipolar', bxPp: 'Bx genlik', byPp: 'By genlik', virtualPp: 'Sanal bipol genlik', omniPp: 'Omni genlik', direction: 'Omni yönü (klike göre)', farU1: 'U1’deki uzak alan', tripolarPp: 'Tripolar genlik', multipolarPp: 'Komşu çıkarımı genlik', hisRaw: 'His payı, ham', hisFiltered: 'His payı, işlenmiş', ringing: 'Sessiz segmentte ringing', stimWidthRaw: 'S genişliği, ham', stimWidth: 'S genişliği, işlenmiş', aWidth: 'A genişliği, işlenmiş' },
+    warnings: { 'nonplanar-source': 'Merkezdeki radyal kaynakta düzlemsel dalga varsayımı geçersiz: omni sonuç hesaplanmaz (∅).', 'deep-source': 'Derin kaynak düzlemsel değildir: omni sonuç hesaplanmaz.', 'planar-assumption': 'Omnipolar: tek, düzlemsel dalga ve yalnızca klik düzlemi varsayılır.', contact: 'İkinci elektrodun katkısı azaldı: bipolar sinyal tek kutup ağırlıklı.', collision: 'Dalga çarpışması: tek yön ve hız varsayımı geçersiz.', 'shared-local-loss': 'Ortak bileşen çıkarılırken gerçek yerel aktivasyon da kayboldu.', aliasing: 'Anti-alias kapalı: Nyquist üstü içerik yanlış frekansta görünebilir.', 'bandwidth-limited': 'ADC bant genişliği seçili LPF’nin altında; sonraki filtre kayıp içeriği geri getiremez.', clipping: 'Ön kazanç ADC aralığını aştı. Kırpılan bilgi görüntü ölçeğiyle geri gelmez.', 'reference-imbalance': 'Gürültü iki girişte eşit değil; ortak mod reddi eksik.', 'notch-ringing': 'Notch keskin her bileşenin ardından salınım (ringing) ekliyor; küçük His bu salınımın içinde seçilmiyor.', 'stimulus-like-egm': 'LPF çok düşük: pacing uyarısı (S) yuvarlanıp 15 ms’den genişledi ve EGM’ye benziyor; yakalama ya da yerel aktivasyon sanılabilir.' },
     checklist: [
       { id: 'stim', title: 'Pace yapılmıyorken stimülatörü elektrottan ayır', why: 'Bir elektroda bağlı akım kaynağı, akım vermese bile girişleri dengesizleştirir (Şekil 1).' },
       { id: 'interconnect', title: 'Kateter-bağlantı kutusu ara kablosunu değiştir', why: 'Tekrarlanan sterilizasyon blendajı bozar; inatçı gürültüyü çoğu zaman bu çözer.' },
@@ -125,6 +125,38 @@ export const RECORDING_TEXT = {
         quiz: [
           { q: 'Ablasyon kateterinin distal elektroduna pacing stimülatörü bağlanınca, pace yapılmazken bile distal bipolar kanal gürültülendi. Neden?', options: ['Stimülatör sürekli akım veriyor', 'Akım kaynağı girişleri dengesizleştirdi; ortak gürültü farka dönüştü', 'Filtre ayarı değişti'], answer: 1, why: 'Ortak mod reddi simetriye bağlıdır. Stimülatörü ayırmak dengeyi geri getirir (Şekil 1).' },
           { q: '60 Hz gürültüye karşı ilk tercih?', options: ['Notch’u hemen açmak', 'Gürültü kaynağını bulup gidermek', 'HPF’yi 100 Hz yapmak'], answer: 1, why: 'Notch fizyolojik bantta çalışır ve morfolojiyi değiştirir; kaynak çözülmezse son çaredir (Şekil 4, Tablo 1).' }
+        ]
+      },
+      artifacts: {
+        title: 'Yanlış filtre: kaybolan His, EGM’ye benzeyen uyarı', refLabel: 'Kaynak', ref: 'El kitabı 1.4B · Trase 1.4b-i ve 1.4b-ii',
+        concept: 'İntrakardiyak kanallarda zamanlama gerçek morfolojiden önemlidir: HPF 30–50 Hz, LPF yaklaşık 400–500 Hz kullanılır. Notch filtresi şebeke frekansını siler (Avrupa ve Türkiye’de 50 Hz, Kuzey Amerika’da 60 Hz). Bu frekans intrakardiyak sinyalin önemli bir bileşeni olduğu için notch kaçınılmaz olarak bozar. Normal ayara notch eklenince uğultu azalır ama küçük His silinebilir ve her keskin bileşenin ardından ringing beliriyor; 20 Hz LPF ise atriyal pacing uyarılarını elektrograma benzetir (Trase 1.4b-ii).',
+        points: [
+          'Notch açılınca uğultu kaybolur ama A ve V’nin ardından şebeke frekansında sönümlenen bir salınım (ringing) başlar. Küçük His bu salınımın içinde ayırt edilemez.',
+          'Bu modelde His’in kendi genliği az değişir; kaybolma, A’nın ardından gelen ringing’in His penceresini doldurmasından gelir. “His payı”, His penceresinde (H ± 8 ms) görülen p-p genliğin His’in kendisinden gelen kısmıdır (gürültüsüz EGM üzerinde).',
+          '1 ms’lik pacing uyarısı yüksek frekanslıdır. 20 veya 40 Hz LPF onu onlarca ms süren yuvarlak bir defleksiyona çevirir; genişliği A’ya yaklaşır ve yakalama ya da yerel aktivasyon sanılabilir.',
+          'Yüzey EKG başka bant ister (yaklaşık 0,05–200 Hz): P ve T yavaş dalgalardır ve 30 Hz HPF onları siler (Trase 1.4b-i).'
+        ],
+        pearl: 'En iyi sinyal, elektronik düzeltmeyle değil, dikkatli hasta hazırlığı ve gürültü kaynağının giderilmesiyle elde edilir (El kitabı 1.4B). His arıyorsan notch’u kapat; S’nin ardındaki defleksiyonu yorumlamadan önce LPF’yi oku.',
+        steps: [
+          { do: 'Normal ayarda (30–500 Hz, notch kapalı) His kanalına 0,5 mV/satır ölçekte bak.', see: 'A ile V arasında küçük, keskin His (yaklaşık 70 µV p-p) seçiliyor; üstünde hafif 50 Hz uğultu var. His payı yaklaşık %100.' },
+          { do: 'Notch’u 50 Hz aç.', see: 'Uğultu kayboldu, ama A ve V’nin ardından 50 Hz salınım (ringing) başladı. His payı hamın %30’unun altına indi: His ringing’e gömüldü (Trase 1.4b-ii, sol).' },
+          { do: 'Atriyal pacing örneğine geç, notch’u kapat, LPF’yi 20 Hz yap.', see: '1 ms’lik S artık 15 ms’den geniş, yuvarlak bir defleksiyon; genişliği A’ya yakın. Bu bir yakalama A’sı değil, filtrelenmiş uyarıdır (Trase 1.4b-ii, sağ).' },
+          { do: 'LPF’yi 500 Hz’e geri aç.', see: 'S yeniden dar bir çizgi, A kendi biçiminde. Ayarı düzeltmek artefaktı kaldırdı; yorumdan önce filtre bandını oku.' }
+        ],
+        live: (s, m) => {
+          const band = `Bant ${s.hp}–${s.lp} Hz${s.notch ? `, notch ${s.notch} Hz` : ', notch kapalı'}.`;
+          if (s.scenario === 'paced-atrium') {
+            const look = m.stimWidth > 15 ? ' LPF düşük: S yuvarlandı ve A’ya benziyor; yakalama sanma.' : ' S dar bir çizgi; A’dan kolayca ayrılıyor.';
+            return `${band} S ham ${f(m.stimWidthRaw, 1)} ms, işlenmiş ${f(m.stimWidth, 1)} ms; A ${f(m.aWidth, 1)} ms.${look}`;
+          }
+          const his = ` His payı %${f(m.hisFiltered, 0)} (ham %${f(m.hisRaw, 0)}).`;
+          if (!s.notch) return `${band}${his} Hafif uğultu görünüyor ama His A ile V arasında seçiliyor.`;
+          const hum = s.notch === 50 ? 'Uğultu bastırıldı' : 'Uğultu duruyor (şebeke 50 Hz)';
+          return `${band} ${hum}; sessiz segmentte ringing ${f(m.ringing)} mV.${his} His ringing’in içinde kayboldu.`;
+        },
+        quiz: [
+          { q: 'Normal ayarlara 50 Hz notch eklenince küçük His kayboldu. En iyi açıklama?', options: ['His bloğu gelişti', 'Notch fizyolojik bantta çalışır; His’i bozar ve keskin bileşenlerin ardından ringing ekler', 'HPF fazla düşük'], answer: 1, why: 'El kitabı 1.4B: 50/60 Hz intrakardiyak sinyalin önemli bir bileşenidir; notch uğultuyu azaltır ama His’i siler ve ringing ekler (Trase 1.4b-ii).' },
+          { q: 'LPF 20 Hz iken her pacing uyarısının ardından yuvarlak bir defleksiyon görülüyor. Yakalama A’sı mı?', options: ['Evet, yerel atriyal aktivasyondur', 'Olmayabilir; filtrelenmiş uyarı EGM’ye benzer. LPF’yi normale açıp yeniden bak', 'Uzak alan V’dir'], answer: 1, why: 'Yüksek frekanslar silinince S yuvarlanır ve elektrograma benzer (Trase 1.4b-ii, sağ). Yorumdan önce filtre ayarını oku.' }
         ]
       },
       unipolar: {
@@ -257,7 +289,7 @@ export const RECORDING_TEXT = {
     }
   },
   en: {
-    lang: 'en', tab: 'EGM Recording', title: 'EGM Recording Laboratory', eyebrow: 'FROM TISSUE TO SCREEN · 8 LESSONS',
+    lang: 'en', tab: 'EGM Recording', title: 'EGM Recording Laboratory', eyebrow: 'FROM TISSUE TO SCREEN · 9 LESSONS',
     intro: 'The EGM on screen is not the raw signal from the heart: it is acquired, amplified, digitized and filtered. In each lesson the tissue stays fixed; you change only the recording condition and see why the signal changes.',
     basics: 'EGM basics', mapping: 'Activation map', substrate: 'Substrate map',
     source: 'Source: Haq et al. Electrogram recording. IPEJ 2026 · CC BY 4.0',
@@ -279,11 +311,11 @@ export const RECORDING_TEXT = {
       orientation: 'Orientation curve · bipolar amplitude versus bipole-wave angle',
       loop: 'Orthogonal voltage loop · Bx / By (mV) · arrow: omni direction, dashed: virtual bipole'
     },
-    scenarios: { passing: 'Passing wave', focus: 'Superficial focus', breakthrough: 'Surface breakthrough', purkinje: 'Sharp conduction potential', collision: 'Colliding waves', 'shared-local': 'Shared local activation', deep: 'Deep (epicardial) source' },
+    scenarios: { passing: 'Passing wave', focus: 'Superficial focus', breakthrough: 'Surface breakthrough', purkinje: 'Sharp conduction potential', collision: 'Colliding waves', 'shared-local': 'Shared local activation', deep: 'Deep (epicardial) source', 'his-hum': 'His channel: small His with hum', 'paced-atrium': 'Atrial pacing: stimulus (S) and local A' },
     labels: { recordingType: 'Recording input', angle: 'Bipole-wave angle (°)', spacing: 'Electrode spacing (mm)', contact: 'Second electrode tissue contact', virtualAngle: 'Virtual bipole angle (°)', hp: 'High-pass, HPF (Hz)', lp: 'Low-pass, LPF (Hz)', notch: 'Mains notch (Hz)', mains: 'Mains interference (mV)', mismatch: 'Input imbalance', sampleRate: 'ADC sampling (Hz)', bits: 'ADC resolution (bit)', gain: 'Analog pre-gain (×)', antiAlias: 'Pre-ADC anti-alias', display: 'Display scale (mV/row)', zoom: 'Time zoom', time: 'Time cursor (ms)' },
     traces: { raw: 'Raw input', filtered: 'Processed (filtered)', sampled: 'ADC output', u1: 'U1 (unipolar)', u2: 'U2 (unipolar)', bipolar: 'B = U1 − U2', fieldX: 'Bx (clique pair 1)', fieldY: 'By (clique pair 2)', omni: 'Omni, maximal', virtual: 'Virtual bipole', far: 'Far-field component', multipolar: 'Neighbor mean subtracted', tripolar: 'T = E2 − ½(E1 + E3)' },
-    metrics: { clippedPercent: 'ADC samples clipped', adcStep: 'ADC step', levels: 'ADC levels', nyquist: 'Nyquist frequency', rawPp: 'Raw amplitude (p-p)', filteredPp: 'Processed amplitude (p-p)', sharpRaw: 'Sharp potential, raw', sharpFiltered: 'Sharp potential, processed', rawLat: 'LAT, raw', filteredLat: 'LAT, processed', latShift: 'LAT shift', noiseRms: 'Noise in recording (RMS)', morphRaw: 'Morphology, raw', morphFiltered: 'Morphology, processed', u1Pp: 'U1 local amplitude', u2Pp: 'U2 local amplitude', bipolarPp: 'Bipolar amplitude', lagMs: 'Wave delay U1→U2', deepUni: 'Deep potential, U1', deepBi: 'Deep potential, bipolar', bxPp: 'Bx amplitude', byPp: 'By amplitude', virtualPp: 'Virtual bipole amplitude', omniPp: 'Omni amplitude', direction: 'Omni direction (to clique)', farU1: 'Far field in U1', tripolarPp: 'Tripolar amplitude', multipolarPp: 'Neighbor subtraction amplitude' },
-    warnings: { 'nonplanar-source': 'The planar-wave assumption is invalid at a central radial source: omni result unavailable (∅).', 'deep-source': 'A deep source is not planar: omni result unavailable.', 'planar-assumption': 'Omnipolar: one planar wave within the clique plane is assumed.', contact: 'Reduced second-electrode contribution: the bipolar is dominated by one pole.', collision: 'Wave collision: a single direction and velocity assumption is invalid.', 'shared-local-loss': 'Shared-component subtraction also removed genuine local activation.', aliasing: 'Anti-alias off: content above Nyquist can appear at a false frequency.', 'bandwidth-limited': 'ADC bandwidth is below the selected LPF; later filtering cannot recover lost content.', clipping: 'Pre-gain exceeded the ADC range. Display scaling cannot restore clipped information.', 'reference-imbalance': 'Noise differs between inputs; common-mode rejection is incomplete.' },
+    metrics: { clippedPercent: 'ADC samples clipped', adcStep: 'ADC step', levels: 'ADC levels', nyquist: 'Nyquist frequency', rawPp: 'Raw amplitude (p-p)', filteredPp: 'Processed amplitude (p-p)', sharpRaw: 'Sharp potential, raw', sharpFiltered: 'Sharp potential, processed', rawLat: 'LAT, raw', filteredLat: 'LAT, processed', latShift: 'LAT shift', noiseRms: 'Noise in recording (RMS)', morphRaw: 'Morphology, raw', morphFiltered: 'Morphology, processed', u1Pp: 'U1 local amplitude', u2Pp: 'U2 local amplitude', bipolarPp: 'Bipolar amplitude', lagMs: 'Wave delay U1→U2', deepUni: 'Deep potential, U1', deepBi: 'Deep potential, bipolar', bxPp: 'Bx amplitude', byPp: 'By amplitude', virtualPp: 'Virtual bipole amplitude', omniPp: 'Omni amplitude', direction: 'Omni direction (to clique)', farU1: 'Far field in U1', tripolarPp: 'Tripolar amplitude', multipolarPp: 'Neighbor subtraction amplitude', hisRaw: 'His share, raw', hisFiltered: 'His share, processed', ringing: 'Ringing in quiet segment', stimWidthRaw: 'S width, raw', stimWidth: 'S width, processed', aWidth: 'A width, processed' },
+    warnings: { 'nonplanar-source': 'The planar-wave assumption is invalid at a central radial source: omni result unavailable (∅).', 'deep-source': 'A deep source is not planar: omni result unavailable.', 'planar-assumption': 'Omnipolar: one planar wave within the clique plane is assumed.', contact: 'Reduced second-electrode contribution: the bipolar is dominated by one pole.', collision: 'Wave collision: a single direction and velocity assumption is invalid.', 'shared-local-loss': 'Shared-component subtraction also removed genuine local activation.', aliasing: 'Anti-alias off: content above Nyquist can appear at a false frequency.', 'bandwidth-limited': 'ADC bandwidth is below the selected LPF; later filtering cannot recover lost content.', clipping: 'Pre-gain exceeded the ADC range. Display scaling cannot restore clipped information.', 'reference-imbalance': 'Noise differs between inputs; common-mode rejection is incomplete.', 'notch-ringing': 'The notch adds ringing after every sharp component; the small His cannot be picked out of it.', 'stimulus-like-egm': 'LPF is very low: the pacing stimulus (S) is rounded, wider than 15 ms and resembles an EGM; it can be mistaken for capture or local activation.' },
     checklist: [
       { id: 'stim', title: 'Disconnect the stimulator from the electrode when not pacing', why: 'A current source attached to one electrode unbalances the inputs even without delivering current (Fig. 1).' },
       { id: 'interconnect', title: 'Replace the catheter-to-junction-box interconnect', why: 'Repeated resterilization degrades shielding; this often fixes intractable noise.' },
@@ -378,6 +410,38 @@ export const RECORDING_TEXT = {
         quiz: [
           { q: 'With a pacing stimulator connected to the distal ablation electrode, the distal bipolar became noisy even without pacing. Why?', options: ['The stimulator delivers current continuously', 'The current source unbalanced the inputs; common noise became differential', 'The filter changed'], answer: 1, why: 'Common-mode rejection depends on symmetry. Disconnecting the stimulator restores balance (Fig. 1).' },
           { q: 'First choice against 60 Hz interference?', options: ['Turn on the notch immediately', 'Find and remove the noise source', 'Set HPF to 100 Hz'], answer: 1, why: 'The notch acts inside the physiologic band and changes morphology; it is a last resort (Fig. 4, Table 1).' }
+        ]
+      },
+      artifacts: {
+        title: 'Wrong filter: a vanishing His, a stimulus that looks like an EGM', refLabel: 'Source', ref: 'Handbook 1.4B · Tracings 1.4b-i and 1.4b-ii',
+        concept: 'In intracardiac channels timing matters more than true morphology: high-pass 30–50 Hz and low-pass around 400–500 Hz are used. A notch filter removes the mains frequency (50 Hz in Europe and Türkiye, 60 Hz in North America). Because that frequency is an important component of intracardiac signals, a notch inevitably distorts them. Adding a notch to normal settings reduces the hum but can eliminate the small His and adds ringing after every sharp component; a 20 Hz LPF makes atrial pacing spikes resemble electrograms (Tracing 1.4b-ii).',
+        points: [
+          'With the notch on, the hum disappears, but a decaying oscillation at mains frequency (ringing) follows A and V. The small His cannot be distinguished inside it.',
+          'In this model the His itself changes little; it is lost because ringing after the A fills the His window. “His share” is the part of the p-p seen in the His window (H ± 8 ms) that comes from the His itself (on the noise-free EGM).',
+          'A 1 ms pacing stimulus is high-frequency. A 20 or 40 Hz LPF turns it into a rounded deflection lasting tens of ms; its width approaches that of the A and it can be mistaken for capture or local activation.',
+          'The surface ECG needs a different band (about 0.05–200 Hz): P and T are slow waves and a 30 Hz HPF eliminates them (Tracing 1.4b-i).'
+        ],
+        pearl: 'The best signals come from careful patient instrumentation and removing noise sources, not from correcting deficiencies electronically (Handbook 1.4B). When looking for a His, turn the notch off; read the LPF before interpreting the deflection after S.',
+        steps: [
+          { do: 'At normal settings (30–500 Hz, notch off) look at the His channel at 0.5 mV/row.', see: 'A small, sharp His (about 70 µV p-p) stands out between A and V, with mild 50 Hz hum on top. His share is about 100%.' },
+          { do: 'Turn the notch on at 50 Hz.', see: 'The hum is gone, but 50 Hz ringing now follows A and V. His share fell below 30% of raw: the His is buried in ringing (Tracing 1.4b-ii, left).' },
+          { do: 'Switch to atrial pacing, turn the notch off and set LPF to 20 Hz.', see: 'The 1 ms S is now a rounded deflection wider than 15 ms, close to the width of the A. This is not a captured A but a filtered stimulus (Tracing 1.4b-ii, right).' },
+          { do: 'Open LPF back to 500 Hz.', see: 'S is a narrow line again and the A keeps its own shape. Correcting the setting removed the artifact; read the filter band before interpreting.' }
+        ],
+        live: (s, m) => {
+          const band = `Band ${s.hp}–${s.lp} Hz${s.notch ? `, notch ${s.notch} Hz` : ', notch off'}.`;
+          if (s.scenario === 'paced-atrium') {
+            const look = m.stimWidth > 15 ? ' LPF is low: S is rounded and resembles the A; do not call it capture.' : ' S is a narrow line, easily told apart from the A.';
+            return `${band} S raw ${f(m.stimWidthRaw, 1)} ms, processed ${f(m.stimWidth, 1)} ms; A ${f(m.aWidth, 1)} ms.${look}`;
+          }
+          const his = ` His share ${f(m.hisFiltered, 0)}% (raw ${f(m.hisRaw, 0)}%).`;
+          if (!s.notch) return `${band}${his} Mild hum is visible, but the His stands out between A and V.`;
+          const hum = s.notch === 50 ? 'Hum suppressed' : 'Hum remains (mains is 50 Hz)';
+          return `${band} ${hum}; ringing in the quiet segment ${f(m.ringing)} mV.${his} The His is lost in the ringing.`;
+        },
+        quiz: [
+          { q: 'After adding a 50 Hz notch to normal settings the small His disappeared. Best explanation?', options: ['His block developed', 'The notch acts inside the physiologic band; it distorts the His and adds ringing after sharp components', 'The HPF is too low'], answer: 1, why: 'Handbook 1.4B: 50/60 Hz is an important component of intracardiac signals; the notch reduces hum but eliminates the His and adds ringing (Tracing 1.4b-ii).' },
+          { q: 'With LPF at 20 Hz a rounded deflection follows every pacing stimulus. Is it a captured A?', options: ['Yes, it is local atrial activation', 'Not necessarily; a filtered stimulus resembles an EGM. Open the LPF to normal and look again', 'It is far-field V'], answer: 1, why: 'With high frequencies removed, S is rounded and resembles an electrogram (Tracing 1.4b-ii, right). Read the filter settings before interpreting.' }
         ]
       },
       unipolar: {

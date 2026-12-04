@@ -1,7 +1,8 @@
 /**
  * Guided lessons of the EGM recording laboratory, in the order of Haq et al.,
  * Electrogram recording (IPEJ 2026): chain, filters, noise, unipolar, bipolar,
- * spacing/orientation, omnipolar, near-field discrimination.
+ * spacing/orientation, omnipolar, near-field discrimination. One lesson
+ * (filter artifacts) follows the Handbook, section 1.4B and Tracing 1.4b-ii.
  * Each lesson fixes a clean teaching baseline, shows only its own traces and
  * controls, and lists experiment steps whose completion is read from the
  * simulated state and metrics (never from a click alone, except "observe").
@@ -70,7 +71,14 @@ export const METRICS = {
   direction: { get: (r) => r.meta.omniAvailable ? omniAngle(r) : null, unit: '°', digits: 0 },
   farU1: { get: (r) => span(r, 'far', 0, 600), unit: 'mV', digits: 2 },
   tripolarPp: { get: (r) => span(r, 'tripolar', ...LOCAL), unit: 'mV', digits: 2 },
-  multipolarPp: { get: (r) => span(r, 'multipolar', ...LOCAL), unit: 'mV', digits: 2 }
+  multipolarPp: { get: (r) => span(r, 'multipolar', ...LOCAL), unit: 'mV', digits: 2 },
+  // Handbook filter-artifact readouts (null outside their scenario).
+  hisRaw: { get: (r) => r.metrics.hisRaw, unit: '%', digits: 0 },
+  hisFiltered: { get: (r) => r.metrics.hisFiltered, unit: '%', digits: 0 },
+  ringing: { get: (r) => r.metrics.ringing, unit: 'mV', digits: 2 },
+  stimWidthRaw: { get: (r) => r.metrics.stimWidthRaw, unit: 'ms', digits: 1 },
+  stimWidth: { get: (r) => r.metrics.stimWidth, unit: 'ms', digits: 1 },
+  aWidth: { get: (r) => r.metrics.aWidth, unit: 'ms', digits: 1 }
 };
 
 /** Reconstructed maximal direction folded into the 0–180° virtual-bipole range. */
@@ -135,6 +143,23 @@ export const LESSONS = [
       { apply: { notch: 60 }, done: (s) => s.notch === 60 && s.mismatch > 0 && s.mains > 0 },
       { apply: { notch: 50 }, done: (s) => s.notch === 50 && s.mismatch > 0 && s.mains > 0 },
       { apply: { notch: 0, mismatch: 0 }, done: (s, m, done) => done.has(0) && s.notch === 0 && s.mismatch === 0 }
+    ]
+  },
+  {
+    // Handbook 1.4B, Tracing 1.4b-ii: a notch buries the small His in ringing;
+    // a 20 Hz LPF turns the atrial pacing stimulus into an EGM-like deflection.
+    id: 'artifacts', diagram: 'pipeline', extra: null,
+    traces: ['raw', 'filtered'],
+    controls: ['notch', 'lp', 'hp'],
+    scenarios: ['his-hum', 'paced-atrium'],
+    base: { ...QUIET, scenario: 'his-hum', recordingType: 'unipolar', mains: 0.01, sampleRate: 4000, hp: 30, lp: 500, display: 1, zoom: 2 },
+    metrics: ['hisRaw', 'hisFiltered', 'ringing', 'stimWidthRaw', 'stimWidth', 'aWidth'],
+    warnings: ['notch-ringing', 'stimulus-like-egm'],
+    steps: [
+      { apply: { scenario: 'his-hum', notch: 0, lp: 500, display: 0.5 }, observe: true },
+      { apply: { scenario: 'his-hum', notch: 50 }, done: (s, m) => s.scenario === 'his-hum' && s.notch > 0 && m.hisFiltered < 0.3 * m.hisRaw },
+      { apply: { scenario: 'paced-atrium', notch: 0, lp: 20, display: 0.5 }, done: (s, m) => s.scenario === 'paced-atrium' && m.stimWidth > 15 },
+      { apply: { scenario: 'paced-atrium', notch: 0, lp: 500 }, done: (s, m, done) => done.has(2) && s.scenario === 'paced-atrium' && s.notch === 0 && s.lp >= 240 }
     ]
   },
   {

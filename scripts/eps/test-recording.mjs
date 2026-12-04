@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   DEFAULT_RECORDING_STATE, RECORDING_SCENARIOS, INTERNAL_FS, EVENT_MS,
-  simulateRecording, filterSignal, digitize, bipolarAmplitudeByAngle
+  simulateRecording, filterSignal, digitize, bipolarAmplitudeByAngle, HANDBOOK_EVENTS
 } from '../../src/eps/recording-model.js';
 import { LESSONS, computeMetrics, omniAngle } from '../../src/eps/recording-lessons.js';
 import { RECORDING_TEXT } from '../../src/eps/recording-text.js';
@@ -143,5 +143,42 @@ const invalid = simulateRecording({ angle: NaN, contact: Infinity, spacing: -99,
 assert.equal(invalid.state.angle, DEFAULT_RECORDING_STATE.angle);
 assert.equal(invalid.state.spacing, 1); assert.equal(invalid.state.gain, 16);
 assert.ok(Object.values(invalid.traces).every((values) => values.every(Number.isFinite)));
-assert.equal(RECORDING_SCENARIOS.length, 7);
-console.log('PASS recording: deterministic sampled mV/ms traces, finite bipolar geometry, vector omnipolar reconstruction, spatial subtraction and shared-local loss, causal HP/LP/notch response and LAT, quantization, irreversible clipping, pre-ADC anti-aliasing and input bounds');
+assert.equal(RECORDING_SCENARIOS.length, 9);
+
+// Handbook 1.4B, Tracing 1.4b-ii: notch buries the small His in ringing; a 20 Hz LPF makes S look like an EGM.
+const artifacts = LESSONS.find((l) => l.id === 'artifacts');
+assert.ok(artifacts && artifacts.scenarios.includes('his-hum') && artifacts.scenarios.includes('paced-atrium'), 'artifact lesson offers both handbook scenarios');
+const hb = (options) => simulateRecording({ ...artifacts.base, ...options });
+const hisNormal = hb({ scenario: 'his-hum' }), hisNotch = hb({ scenario: 'his-hum', notch: 50 }), hisWrongNotch = hb({ scenario: 'his-hum', notch: 60 });
+const hisEvent = HANDBOOK_EVENTS['his-hum'].his;
+assert.ok(2 * hisEvent.amp < 0.1, 'teaching His is small (under 100 µV p-p)');
+assert.ok(hisNormal.metrics.hisFiltered > 0.9 * hisNormal.metrics.hisRaw, 'normal 30-500 Hz band keeps the His share');
+assert.ok(hisNotch.metrics.hisFiltered < 0.3 * hisNotch.metrics.hisRaw, `notch drops His share below 30 % of raw (${hisNotch.metrics.hisFiltered.toFixed(1)} %)`);
+assert.ok(hisWrongNotch.metrics.hisFiltered < 0.3 * hisWrongNotch.metrics.hisRaw, 'a 60 Hz notch rings too');
+assert.ok(hisNotch.metrics.ringing > 3 * hisNotch.metrics.ringingNoNotch && hisNotch.metrics.ringing > 0.05, 'ringing after sharp components with the notch on');
+assert.ok(hisNotch.warnings.includes('notch-ringing') && !hisNormal.warnings.includes('notch-ringing'));
+assert.ok(rms(hisNotch.traces.filtered.slice(4000)) < rms(hisNormal.traces.filtered.slice(4000)), 'notch removes the steady late hum');
+const pacedNormal = hb({ scenario: 'paced-atrium' }), paced20 = hb({ scenario: 'paced-atrium', lp: 20 }), paced40 = hb({ scenario: 'paced-atrium', lp: 40 });
+assert.equal(paced20.state.lp, 20, 'LPF 20 Hz is selectable');
+assert.equal(simulateRecording({ lp: 5 }).state.lp, 20, 'LPF lower bound 20 Hz');
+assert.ok(pacedNormal.metrics.stimWidthRaw <= 1.5 && pacedNormal.metrics.stimWidth < 5, 'normal band keeps the stimulus a narrow spike');
+assert.ok(paced20.metrics.stimWidth > 15, `20 Hz LPF widens S beyond 15 ms (${paced20.metrics.stimWidth} ms)`);
+assert.ok(paced20.metrics.stimWidth >= 0.5 * paced20.metrics.aWidth && paced20.metrics.stimWidth <= 1.5 * paced20.metrics.aWidth, 'filtered S width comparable to the A');
+assert.ok(paced40.metrics.stimWidth > 15, '40 Hz LPF also widens S');
+assert.ok(paced20.warnings.includes('stimulus-like-egm') && !pacedNormal.warnings.includes('stimulus-like-egm'));
+assert.equal(hisNormal.metrics.stimWidth, undefined, 'stimulus readouts only in the paced scenario');
+assert.equal(base.metrics.hisRaw, undefined, 'handbook readouts absent in other scenarios');
+const hisMetrics = computeMetrics(hisNotch, hisNotch.state);
+assert.equal(artifacts.steps[1].done(hisNotch.state, hisMetrics), true, 'notch step completes from the metric');
+assert.equal(artifacts.steps[2].done(paced20.state, computeMetrics(paced20, paced20.state)), true, '20 Hz step completes from the width');
+for (const lang of ['tr', 'en']) {
+  const copy = RECORDING_TEXT[lang];
+  assert.equal(copy.lessons.artifacts.steps.length, artifacts.steps.length, `${lang} artifact steps`);
+  for (const key of artifacts.metrics) assert.ok(copy.metrics[key], `${lang} metric label ${key}`);
+  for (const key of artifacts.warnings) assert.ok(copy.warnings[key], `${lang} warning ${key}`);
+  for (const id of artifacts.scenarios) assert.ok(copy.scenarios[id], `${lang} scenario ${id}`);
+  assert.match(copy.lessons.artifacts.live(hisNotch.state, hisMetrics), /ringing/);
+  assert.match(copy.lessons.artifacts.ref, /1\.4B/);
+  for (const l of LESSONS) assert.ok(copy.lessons[l.id], `${lang} text for lesson ${l.id}`);
+}
+console.log('PASS recording: deterministic sampled mV/ms traces, finite bipolar geometry, vector omnipolar reconstruction, spatial subtraction and shared-local loss, causal HP/LP/notch response and LAT, quantization, irreversible clipping, pre-ADC anti-aliasing, input bounds, handbook notch ringing and 20 Hz LPF stimulus artifacts');
