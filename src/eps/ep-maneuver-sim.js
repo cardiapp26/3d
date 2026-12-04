@@ -41,7 +41,14 @@ export const SIM_MANEUVERS = Object.freeze(['his-pvc', 'v-overdrive', 'para-his'
 export const SIM_SITES = Object.freeze(['rv-apex', 'rv-base']);
 export const SIM_PARAHIS_OUTPUTS = Object.freeze(['standard', 'direct-a', 'pure-his']);
 /** His-PVC timing: stimulus relative to the His (H) of the target beat, ms. */
-export const HIS_PVC_RANGE = Object.freeze({ min: -60, max: 50, step: 5 });
+export const HIS_PVC_RANGE = Object.freeze({ min: -80, max: 50, step: 5 });
+/**
+ * Earliest His-refractory stimulus. An RV apical PVC needs time to reach the
+ * His, so up to about 50 ms before the expected H it still cannot conduct
+ * retrogradely over the His (handbook ch. 6, footnote p. 135-136). The H must
+ * stay where it was: a PVC that moves the H is not His-refractory.
+ */
+export const HIS_PVC_EARLIEST = -50;
 /** A PVC later than this after the H meets refractory ventricle (no capture). */
 const PVC_LATEST = HV - 10;
 
@@ -71,13 +78,13 @@ function hisPvc(model, timing) {
     const events = merge(base, svtBeat(v3, model.a, options), svtBeat(v3 + tcl, model.a, options), { rv: [ev('S', s, 0.5, 2)] });
     return { events, markers, calipers, windowMs: v3 + tcl + 260, feedback: { capture: false, hisRefractory: true }, result: 'invalidCapture', reason: 'pvcNoCapture' };
   }
-  if (timing < 0) {
-    // His not yet refractory: the PVC can reach the atrium over the His; any A change is uninterpretable.
+  if (timing < HIS_PVC_EARLIEST) {
+    // Too early: the PVC can reach and advance the His, so any A change is uninterpretable.
     const pull = 20;
     const events = merge(base, { rv: [ev('S', s, 0.5, 2), ev('V', s + 8, 0.9)] },
       svtBeat(v3 + tcl - pull, model.a, options),
       Object.fromEntries(Object.entries(model.a).map(([ch, dt]) => [ch, [ev('A', v3 + dt - pull, ch === 'abl-d' ? 0.35 : 0.7)]])),
-      { 'his-d': [ev('V', v3 - pull + 5, 0.9)] });
+      { 'his-d': [ev('H', v3 - HV - pull, 0.7, 4), ev('V', v3 - pull + 5, 0.9)] });
     return { events, markers, calipers, windowMs: v3 + tcl + 260, feedback: { capture: true, hisRefractory: false }, result: 'insufficientEvidence', reason: 'hisNotRefractory' };
   }
   // Valid His-refractory PVC: the committed H and V of this beat stay; the A moves by `pull`.

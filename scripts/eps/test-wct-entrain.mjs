@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { WCT_EXAMPLES, WCT_TEXT, WCT_SOURCE, wctRecording, wctMeasurements } from '../../src/eps/wct-entrain-recordings.js';
 import { resolveRef } from '../../src/eps/ep-caliper.js';
 import { buildLadder, inferLadderEvents } from '../../src/eps/ep-ladder.js';
+import { epRecording, measure } from '../../src/eps/ep-cases.js';
+import { EP_CLIP_TEXT } from '../../src/eps/ep-case-text.js';
 
 for (const [id] of WCT_EXAMPLES) {
   const recording = wctRecording(id);
@@ -46,6 +48,22 @@ assert.equal(scarM['PPI−TCL'], 10, 'PPI - TCL <= 30 ms: in the circuit');
 assert.ok(Math.abs(scarM['S-QRS − MDP-QRS']) <= 20, 'S-QRS matches EGM-QRS: not a bystander');
 const ratio = scarM['S-QRS'] / scarM.TCL;
 assert.ok(ratio >= 0.3 && ratio <= 0.5, `S-QRS / TCL ${ratio}: central isthmus`);
+// Handbook ch. 7: the HV rule is for myocardial VT; bundle branch reentry is the named exception.
+assert.match(WCT_TEXT['wct-vt-vs-svt'].tr, /miyokardiyal VT için/);
+assert.match(WCT_TEXT['wct-vt-vs-svt'].tr, /[Dd]al bloğu reentrisi/);
+assert.match(WCT_TEXT['wct-vt-vs-svt'].en, /applies to myocardial VT/);
+assert.match(WCT_TEXT['wct-vt-vs-svt'].en, /bundle branch reentry/);
+// The bbr-vt text agrees with its own recording: VT HV 95 against sinus 85, no "shorter" claim.
+{
+  const val = (r, label) => measure(r, r.calipers.find((c) => c.label === label));
+  const hvVt = val(epRecording('bbr-vt'), 'HV (VT)'), hvSinus = val(epRecording('bbr-sinus'), 'HV');
+  assert.ok(hvVt > hvSinus, 'BBR: VT HV longer than sinus here');
+  for (const lang of ['tr', 'en']) {
+    const text = EP_CLIP_TEXT['bbr-vt'][lang].evidence;
+    assert.ok(text.includes(`${hvVt} ms`) && text.includes(`${hvSinus} ms`), `bbr-vt ${lang}: numbers match the strip`);
+    assert.ok(!/kısadır veya benzerdir|similar to or shorter/.test(text), `bbr-vt ${lang}: no "shorter" claim`);
+  }
+}
 for (const id of ['wct-vt-vs-svt', 'scar-vt-entrain']) for (const lang of ['tr', 'en']) assert.ok(!/gizli/i.test(WCT_TEXT[id][lang]), `${id} ${lang}: "concealed", not "gizli"`);
 
 console.log(`PASS wct-entrain: ${WCT_EXAMPLES.length} recordings verified with event-derived calipers and ladder`);

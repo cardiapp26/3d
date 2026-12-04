@@ -4,7 +4,7 @@
 // same recording, and every generated strip is measurable and inside its window.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SIM_CASES, SIM_MANEUVERS, SIM_SITES, SIM_PARAHIS_OUTPUTS, HIS_PVC_RANGE, simulate, simMeasures, defaultChoices, choiceKey } from '../../src/eps/ep-maneuver-sim.js';
+import { SIM_CASES, SIM_MANEUVERS, SIM_SITES, SIM_PARAHIS_OUTPUTS, HIS_PVC_RANGE, HIS_PVC_EARLIEST, simulate, simMeasures, defaultChoices, choiceKey } from '../../src/eps/ep-maneuver-sim.js';
 import { EP_SIM_TEXT } from '../../src/eps/ep-case-text.js';
 import { resolveRef } from '../../src/eps/ep-cases.js';
 
@@ -32,13 +32,30 @@ assert.ok(grid.length > 150, `${grid.length} choice sets exercised`);
 const a = simulate({ caseId: 'ap-left-lateral', maneuver: 'his-pvc', timing: 15 });
 assert.deepEqual(simulate({ caseId: 'ap-left-lateral', maneuver: 'his-pvc', timing: 15 }), a, 'same choices, same recording');
 assert.equal(a.id, `sim:${choiceKey(a.choices)}`);
-assert.notDeepEqual(simulate({ caseId: 'ap-left-lateral', maneuver: 'his-pvc', timing: -30 }).events, a.events, 'timing changes the recording');
+assert.notDeepEqual(simulate({ caseId: 'ap-left-lateral', maneuver: 'his-pvc', timing: -60 }).events, a.events, 'timing changes the recording');
 
 // His-refractory PVC: the window decides validity; only a valid PVC reads participation.
 const hisPvc = (caseId, timing) => simulate({ caseId, maneuver: 'his-pvc', timing });
 for (const caseId of Object.keys(SIM_CASES)) {
-  assert.equal(hisPvc(caseId, -30).result, 'insufficientEvidence', `${caseId}: stimulus before H is not His-refractory`);
-  assert.equal(hisPvc(caseId, -30).feedback.hisRefractory, false);
+  // Handbook ch. 6: an RV apical PVC up to ~50 ms before the expected H cannot reach the His in time.
+  for (const timing of [0, -30, HIS_PVC_EARLIEST]) {
+    const r = hisPvc(caseId, timing);
+    assert.equal(r.result, 'valid', `${caseId} H${timing}: His-refractory window`);
+    assert.equal(r.feedback.hisRefractory, true);
+    assert.equal(r.reason, hisPvc(caseId, 15).reason, `${caseId} H${timing}: same reading as after the H`);
+    // The H of the target beat does not move.
+    const s = resolveRef(r, { ch: 'rv', type: 'S', occ: 0 });
+    assert.ok(r.events['his-d'].some((e) => e.type === 'H' && e.t - s.t === -timing), `${caseId} H${timing}: H in place`);
+  }
+  for (const timing of [HIS_PVC_EARLIEST - 5, -60, HIS_PVC_RANGE.min]) {
+    const early = hisPvc(caseId, timing);
+    assert.equal(early.result, 'insufficientEvidence', `${caseId} H${timing}: too early, His not refractory`);
+    assert.equal(early.feedback.hisRefractory, false);
+    assert.equal(early.reason, 'hisNotRefractory');
+    // The His was reached: no H at its expected time.
+    const s = resolveRef(early, { ch: 'rv', type: 'S', occ: 0 });
+    assert.ok(!early.events['his-d'].some((e) => e.type === 'H' && e.t - s.t === -timing), `${caseId} H${timing}: H moved`);
+  }
   assert.equal(hisPvc(caseId, 45).result, 'invalidCapture', `${caseId}: stimulus in refractory ventricle does not capture`);
   assert.equal(hisPvc(caseId, 45).feedback.capture, false);
   const valid = hisPvc(caseId, 15);
@@ -52,6 +69,9 @@ for (const caseId of Object.keys(SIM_CASES)) {
   assert.ok(priorH && s.t - priorH.t === 15);
 }
 assert.equal(hisPvc('ap-left-lateral', 15).reason, 'aAdvanced');
+assert.equal(hisPvc('ap-left-lateral', -30).reason, 'aAdvanced', 'book plan: -30 ms advances the A over the pathway');
+assert.equal(hisPvc('avnrt-typical', -30).reason, 'aUnchanged', 'book plan: -30 ms leaves AVNRT unchanged');
+assert.equal(hisPvc('avnrt-typical', -60).result, 'insufficientEvidence');
 assert.equal(hisPvc('avnrt-typical', 15).reason, 'aUnchanged');
 assert.equal(hisPvc('pjrt', 15).reason, 'aDelayed', 'decremental pathway delays the A');
 assert.equal(hisPvc('focal-at', 15).reason, 'aUnchanged');

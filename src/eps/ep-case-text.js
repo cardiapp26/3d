@@ -612,12 +612,12 @@ export const EP_CLIP_TEXT = Object.freeze({
     tr: {
       title: 'Geniş QRS taşikardi: her V\'den önce H ve RB',
       neutral: `LBBB tipi geniş QRS taşikardi, TCL 320 ms. Her V\'den önce H ve RB potansiyeli var mı, atriyal dizi bağımsız mı: kendiniz okuyun.`,
-      evidence: 'Her V\'yi H ve ardından RB potansiyeli önceler; VT sırasında HV sinüstekinden kısadır veya benzerdir ve atriyum dissosiyedir. Devre His-Purkinje makroreentrisidir: antegrad sağ dal, retrograd sol dal (R26, R27). Miyokardiyal VT\'de H genellikle V içinde kaybolur; tek kayıt kesinleştirmez.'
+      evidence: 'Her V\'yi H ve ardından RB potansiyeli önceler ve HV vurudan vuruya sabittir; atriyum dissosiyedir. VT sırasındaki HV sinüstekinden kısa, eşit veya uzun olabilir (sıklıkla uzun; burada 95 ms\'ye karşı sinüste 85 ms): His kateterinin dal ayrımına göre yeri ve sağ dal iletim süresi belirler. Bu yüzden "HV sinüs HV\'sine eşit ya da uzunsa aberran SVT" kuralı dal bloğu reentrisinde geçerli değildir. Devre His-Purkinje makroreentrisidir: antegrad sağ dal, retrograd sol dal (R26, R27). Miyokardiyal VT\'de H genellikle V içinde kaybolur; tek kayıt kesinleştirmez.'
     },
     en: {
       title: 'Wide QRS tachycardia: H and RB before every V',
       neutral: `An LBBB-type wide QRS tachycardia, TCL 320 ms. Is every V preceded by an H and an RB potential, and is the atrial sequence independent: read it yourself.`,
-      evidence: 'Every V is preceded by an H and then an RB potential; the HV during VT is similar to or shorter than sinus and the atrium is dissociated. The circuit is His-Purkinje macroreentry: antegrade right bundle, retrograde left bundle (R26, R27). In myocardial VT the H is usually buried in the V; one recording is never final.'
+      evidence: 'Every V is preceded by an H and then an RB potential, with an HV that is stable beat to beat; the atrium is dissociated. The HV during VT may be shorter than, equal to or longer than sinus (often longer; here 95 ms against 85 ms in sinus), depending on where the His catheter sits relative to the bundle branch split and on right bundle conduction time. So the rule "HV equal to or longer than the sinus HV means aberrant SVT" does not hold in bundle branch reentry. The circuit is His-Purkinje macroreentry: antegrade right bundle, retrograde left bundle (R26, R27). In myocardial VT the H is usually buried in the V; one recording is never final.'
     }
   },
   'bbr-hh-vv': {
@@ -664,7 +664,7 @@ export const EP_SIM_TEXT = Object.freeze({
       aUnchanged: 'His refrakterken verilen PVC A zamanlamasını değiştirmedi: bu siklusta yol katılımı gösterilmedi. Negatif yanıt AP\'yi dışlamaz.',
       aAdvanced: 'His refrakterken A ilerledi ve sonraki siklus da ilerledi: retrograd yol katılımı lehine güçlü kanıt.',
       aDelayed: 'His refrakterken A gecikti ve siklus uzadı: decremental retrograd yolun katılımı lehine.',
-      hisNotRefractory: 'Uyarı H\'den önce geldi: His henüz refrakter değil, yanıt His üzerinden gelmiş olabilir. A değişse de tanısal değil; uyarıyı H\'den sonraya alın.',
+      hisNotRefractory: 'Uyarı beklenen H\'den 50 ms\'den daha erken geldi: impuls His\'e ulaşıp onu öne aldı (H yeri değişti), yanıt His üzerinden gelmiş olabilir. A değişse de tanısal değil. RV apeksinden verilen PVC, H ile eş zamanlı ya da en çok yaklaşık 50 ms önce gelirse His\'e zamanında ulaşamaz ve His-refrakter sayılır; koşul H\'nin yerinden oynamamasıdır.',
       pvcNoCapture: 'Uyarı ventrikül refrakterken geldi ve yakalamadı. Tanısal değil; uyarıyı öne alın.',
       VAV: 'Son pacing atımından sonra V-A-V dizisi. PPI-TCL ve SA-VA olaylardan ölçüldü; klasik değerler (PPI-TCL > 115 ms, SA-VA > 85 ms atipik AVNRT lehine) septal AP-ORT karşılaştırmasından gelir, bütün zonlara kesin eşik değildir (R12). İki pacing yerini karşılaştırmak diferansiyel RV pacing\'dir.',
       AAV: 'Pacing sonrası A-A-V dizisi: fokal AT lehine. Pseudo-A-A-V (uzun VA ile son retrograd A\'nın yanlış sayılması) tuzağına dikkat.',
@@ -688,7 +688,7 @@ export const EP_SIM_TEXT = Object.freeze({
       aUnchanged: 'The PVC delivered while the His is refractory left the atrial timing unchanged: no pathway participation shown in this cycle. A negative response does not exclude a pathway.',
       aAdvanced: 'With the His refractory the A advanced and the next cycle advanced with it: strong evidence of retrograde pathway participation.',
       aDelayed: 'With the His refractory the A was delayed and the cycle lengthened: favors participation of a decremental retrograde pathway.',
-      hisNotRefractory: 'The stimulus came before the H: the His is not yet refractory and the response may have used the His. Even if the A changes it is not diagnostic; move the stimulus after the H.',
+      hisNotRefractory: 'The stimulus came more than 50 ms before the expected H: the impulse reached and advanced the His (the H moved), so the response may have used the His. Even if the A changes it is not diagnostic. An RV apical PVC delivered with the H or up to about 50 ms before it cannot reach the His in time and counts as His-refractory; the condition is that the H does not move.',
       pvcNoCapture: 'The stimulus fell in refractory ventricle and did not capture. Not diagnostic; deliver it earlier.',
       VAV: 'A V-A-V sequence after the last paced beat. PPI-TCL and SA-VA are measured from the events; the classic values (PPI-TCL > 115 ms, SA-VA > 85 ms favoring atypical AVNRT) come from the septal AP-ORT comparison and are not strict cutoffs for every zone (R12). Comparing two pacing sites is differential RV pacing.',
       AAV: 'An A-A-V sequence after pacing: favors focal AT. Beware the pseudo-A-A-V trap (a long VA making the last retrograde A look like a second A).',
