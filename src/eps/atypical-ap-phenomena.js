@@ -199,6 +199,7 @@ recordings['ep-supernormality'] = {
   calipers: [
     cal('P-P (Sinüs)', ref('ecg-ii', 'P', 0), ref('ecg-ii', 'P', 1), 'ecg-ii'),
     cal('P1-P2 (PAC)', ref('ecg-ii', 'P', 1), ref('ecg-ii', 'P', 2), 'ecg-ii'),
+    cal('H1H2', ref('his-d', 'H', 1), ref('his-d', 'H', 2), 'his-d'),   // the coupling that reaches the bundle (gap check, Handbook 2.6A)
     cal('HV', ref('his-d', 'H', 2), ref('his-d', 'V', 2), 'his-d')
   ],
   derivedMeasurements: []
@@ -218,6 +219,34 @@ export function atypicalPhenomenaMeasurements(recording) {
   return values;
 }
 
+/**
+ * Before calling it supernormal (Handbook 2.6A-B, pp. 43-46): the gap phenomenon, a change in the preceding
+ * cycle length and peeling back refractoriness explain most 'paradoxical' conduction; true supernormality is a
+ * basic-laboratory finding, very hard to prove clinically. Each item ends with the reading on this strip
+ * (H1H2 410 ms against the 800 ms sinus H-H, constant preceding P-P, no tachycardia or PVC).
+ */
+export const SUPERNORMAL_CAVEAT = Object.freeze({
+  tr: Object.freeze({
+    title: 'Süpernormal demeden önce (el kitabı 2.6A-B, s. 43-46)',
+    items: Object.freeze([
+      'Boşluk (gap) fenomeni, beklenmedik iletimin açık ara en sık açıklamasıdır: proksimal yapıdaki (AV düğüm) gecikme, daha kısa bir kuplajın distal yapıya daha uzun bir kuplajla ulaşmasını sağlayabilir; bu yüzden P1-P2 değil H1H2 ölçülür. Burada erken atımın AH\'si 25 ms uzar ve H1H2 410 ms olur; ama sağ dal 800 ms\'lik sinüs H-H\'sinde bloke kaldığı için gap bu iletimi açıklamaz.',
+      'Önceki siklus uzunluğundaki bir değişiklik refrakterliği kısaltır; bu son derece sık bir açıklamadır (Trase 2.4a). Burada erken atımdan önceki siklus sinüs siklusuyla aynıdır (P-P 800 ms).',
+      'Refrakterliğin geri çekilmesi (peeling back): taşikardi sırasında kendini sürdüren dal bloğu bir ventriküler erken atımla sonlanabilir (Trase 6.5b). Burada taşikardi ve ventriküler erken atım yoktur.',
+      'Gerçek süpernormal iletim temel laboratuvarda tanımlanmış, klinik pratikte kanıtlanması çok zor bir fenomendir: repolarizasyon sırasında (faz III) uyarılabilirliğin ve iletimin daha iyi olduğu kısa bir pencere. Ancak öteki açıklamalar dışlandıktan sonra düşünülür.'
+    ])
+  }),
+  en: Object.freeze({
+    title: 'Before calling it supernormal (Handbook 2.6A-B, pp. 43-46)',
+    items: Object.freeze([
+      'The gap phenomenon is by far the most common explanation of apparently paradoxical conduction: delay in a proximal structure (the AV node) can let a shorter coupling interval reach the distal structure with a longer one, so the H1H2 is measured, not the P1-P2. Here the premature beat\'s AH lengthens by 25 ms and the H1H2 is 410 ms; but the right bundle stays blocked at the 800 ms sinus H-H, so a gap does not explain this conduction.',
+      'A change in the preceding cycle length shortens refractoriness; this is an extremely common explanation (Tracings 2.4a). Here the cycle before the premature beat equals the sinus cycle (P-P 800 ms).',
+      'Peeling back refractoriness: a self-sustained bundle branch block during tachycardia can be terminated by a premature ventricular complex (Tracing 6.5b). Here there is no tachycardia and no premature ventricular complex.',
+      'True supernormal conduction is a phenomenon described in the basic laboratory and very difficult to prove in clinical practice: a brief window during repolarization (phase III) in which excitability and conduction are improved. It is considered only after the other explanations are excluded.'
+    ])
+  })
+});
+const withCaveat = (text, lang) => `${text} ${SUPERNORMAL_CAVEAT[lang].title}: ${SUPERNORMAL_CAVEAT[lang].items.join(' ')}`;
+
 export const ATYPICAL_PHENOMENA_TEXT = Object.freeze({
   'ap-mahaim': {
     tr: 'Mahaim (atriyofasiküler) yol ve M potansiyeli (Ho 2019, Şekil 11-20 ve 12-22; Sternick): Atriyofasiküler yol çoğunlukla lateral triküspit anulustan çıkar, sağ dalın distaline ya da yakınına girer; yalnız antegrad ve dekremental iletir. Sinüs ritminde preeksitasyon çok az ya da hiç olmayabilir, atriyal pacing ile ortaya çıkar. Antidromik taşikardide uyarı yoldan sağ dala iner (LBBB morfolojisi), sağ dal, His ve AV düğümden geri çıkar: His V başlangıcından sonra gelir (burada V-H 15 ms), atriyal aktivasyon konsantriktir. Ablasyon kateteri lateral triküspit anulusta, atriyal giriş yerinde, A ile V arasında keskin bir Mahaim potansiyeli (M, His benzeri potansiyel) kaydeder (burada M-V 40 ms). Ablasyon genellikle bu atriyal giriş yerinde yapılır.',
@@ -230,8 +259,8 @@ export const ATYPICAL_PHENOMENA_TEXT = Object.freeze({
     source: ATYPICAL_PHENOMENA_SOURCE
   },
   'ep-supernormality': {
-    tr: 'Süpernormal iletim (Ho 2019, Şekil 22-1 ve 22-2): Süpernormalite, toparlanmanın sonundaki kısa bir pencerede, normalde eşik altında kalacak bir uyarının beklenmedik biçimde iletilmesi ya da uyarım yapmasıdır. Bu pencerede membran potansiyeli dinlenim düzeyine henüz tam inmemiştir, eşiğe daha yakındır; bu yüzden daha zayıf bir uyarı yeter. Temel ritim sağ dal bloklu sinüs ritmidir (P-P 800 ms). Repolarizasyonun sonuna denk gelen erken bir atriyal atım (P1-P2 380 ms) sağ dalın süpernormal penceresine düşer ve sağ dal bu atımı iletir: QRS daralır. HV uzamaz (45 ms); bu, daralmanın sol dalda eşit gecikmeden kaynaklanmadığını gösterir. Daha erken ya da daha geç gelen atımlar sağ dal bloğuyla iletilir.',
-    en: 'Supernormal conduction (Ho 2019, figs 22-1 and 22-2): supernormality is a brief period at the end of recovery during which an otherwise subthreshold impulse unexpectedly conducts or excites. In that window the membrane has not yet returned fully to its resting level and lies closer to threshold, so a weaker stimulus suffices. The underlying rhythm is sinus with right bundle branch block (P-P 800 ms). A premature atrial beat at the end of repolarization (P1-P2 380 ms) falls into the supernormal window of the right bundle and the right bundle conducts it: the QRS narrows. The HV does not lengthen (45 ms), which shows the narrowing is not due to an equal delay in the left bundle. Earlier or later beats conduct with right bundle branch block.',
+    tr: withCaveat('Süpernormal iletim (Ho 2019, Şekil 22-1 ve 22-2): Süpernormalite, toparlanmanın sonundaki kısa bir pencerede, normalde eşik altında kalacak bir uyarının beklenmedik biçimde iletilmesi ya da uyarım yapmasıdır. Bu pencerede membran potansiyeli dinlenim düzeyine henüz tam inmemiştir, eşiğe daha yakındır; bu yüzden daha zayıf bir uyarı yeter. Temel ritim sağ dal bloklu sinüs ritmidir (P-P 800 ms). Repolarizasyonun sonuna denk gelen erken bir atriyal atım (P1-P2 380 ms) sağ dalın süpernormal penceresine düşer ve sağ dal bu atımı iletir: QRS daralır. HV uzamaz (45 ms); bu, daralmanın sol dalda eşit gecikmeden kaynaklanmadığını gösterir. Daha erken ya da daha geç gelen atımlar sağ dal bloğuyla iletilir.', 'tr'),
+    en: withCaveat('Supernormal conduction (Ho 2019, figs 22-1 and 22-2): supernormality is a brief period at the end of recovery during which an otherwise subthreshold impulse unexpectedly conducts or excites. In that window the membrane has not yet returned fully to its resting level and lies closer to threshold, so a weaker stimulus suffices. The underlying rhythm is sinus with right bundle branch block (P-P 800 ms). A premature atrial beat at the end of repolarization (P1-P2 380 ms) falls into the supernormal window of the right bundle and the right bundle conducts it: the QRS narrows. The HV does not lengthen (45 ms), which shows the narrowing is not due to an equal delay in the left bundle. Earlier or later beats conduct with right bundle branch block.', 'en'),
     source: ATYPICAL_PHENOMENA_SOURCE
   }
 });

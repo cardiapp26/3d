@@ -82,6 +82,11 @@ const LESSONS = ['chain', 'filter', 'noise', 'bands', 'artifacts', 'unipolar', '
     assert.ok((await metrics()).noiseRms < noisy * 0.01, 'stimulator disconnect restores balance');
     assert.equal(await lab.locator('[data-recording-check=stim]').isDisabled(), true);
     assert.equal(await stepDone(3), 'true', 'source fixed without notch completes final step');
+    // Skin preparation for the surface electrodes (Handbook 1.4B): lowers the mains noise of the model.
+    assert.match(await lab.locator('.recording-checklist').textContent(), /kaçak akım.*cildi dikkatle hazırla/s, 'skin preparation and leakage current items');
+    const mainsBefore = (await state()).mains;
+    await lab.locator('[data-recording-check=skin]').click();
+    assert.ok((await state()).mains < mainsBefore, 'skin preparation reduces mains noise');
 
     // Handbook 1.4b-i lesson: surface and intracardiac channels need different bands.
     await mode('bands');

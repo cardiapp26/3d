@@ -16,6 +16,7 @@ import { SINUS_TEXT, SINUS_CASE_TEXT } from './ep-live-text-sinus.js';   // sinu
 import { AF_CASE_TEXT } from './ep-live-text-af.js';   // AF during an SVT study, AF on the catheters (Handbook 1.2A, 3.6)
 import { AVJ_CASE_TEXT, AVJ_TEXT } from './ep-live-text-avj.js';   // permanent AF, AV junction ablation and pacing (Handbook 8.2A-B)
 import { CTI_LINE_TEXT, CTI_DIRS_TEXT } from './ep-live-text-cti.js';   // segmental isthmus line, Halo flip, LRA pacing (Handbook 8.6A)
+import { PREP_TEXT } from './ep-live-text-prep.js';   // practical cards: preparation, sedation, PVS, cardioversion (Handbook 1.2B, 2.1C, ch. 7)
 // Refractory readings against the expected values (Handbook ch. 9 p. 236): their own module.
 import { NORMS, refractoryNote } from './ep-live-text-norms.js';
 export { refractoryNote };
@@ -457,7 +458,7 @@ export const LIVE_TEXT = {
     ].filter(Boolean).join(' '),
     sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'ölçülmedi'} ms${x.jump ? ` · AH sıçraması S2 ${x.jump}` : ''}${x.echo ? ` · echo S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.tr[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · taşikardi S2 ${x.induced} (protokol durdu)` : ''}`, refractoryNote('tr', x)),
     sumSnrt: (x) => `${SN_TEXT.tr.sumSnrt(x)} ${NORMS.tr.caveat}`, sumSact: (x) => `${SN_TEXT.tr.sumSact(x)} ${NORMS.tr.caveat}`,
-    protocolRunning: 'Protokol sürüyor; oynatma hızını artırabilirsiniz.', vt12: VT12.tr, guide: GUIDE_TEXT.tr, out: STIM_OUT_TEXT.tr,
+    protocolRunning: 'Protokol sürüyor; oynatma hızını artırabilirsiniz.', vt12: VT12.tr, guide: GUIDE_TEXT.tr, out: STIM_OUT_TEXT.tr, prep: PREP_TEXT.tr,
     delivered: (txt) => `Verildi: ${txt}`, rampTag: (step) => `, rampa −${step} ms/aralık`, vtPace: VT_PACE.tr, stoppedSinus: SINUS_TEXT.tr.stoppedSinus, shocked: 'Senkronize DC şok verildi.', stopped: 'Uyarı durduruldu.', stoppedRhythm: (bpm) => `Uyarı durdu ama ritim sürüyor (~${bpm}/dk): pacing ile başlayan taşikardi kendi kendine devam eder. Sonlandırmak için hızlı pacing (burst, ATP) ya da kardiyoversiyon uygulayın.`,
     circuitBtn: 'Halka (LAO)', circuitHint: 'Sağ atriyumu LAO açısından, triküspit halkaya karşıdan gösterir: flutter devresi ve DII aynı renklerle.',
     circuit: {
@@ -604,7 +605,7 @@ export const LIVE_TEXT = {
     ].filter(Boolean).join(' '),
     sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'not reached'} ms${x.jump ? ` · AH jump at S2 ${x.jump}` : ''}${x.echo ? ` · echo at S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.en[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · tachycardia at S2 ${x.induced} (protocol stopped)` : ''}`, refractoryNote('en', x)),
     sumSnrt: (x) => `${SN_TEXT.en.sumSnrt(x)} ${NORMS.en.caveat}`, sumSact: (x) => `${SN_TEXT.en.sumSact(x)} ${NORMS.en.caveat}`,
-    protocolRunning: 'Protocol running; you can raise the playback speed.', vt12: VT12.en, guide: GUIDE_TEXT.en, out: STIM_OUT_TEXT.en,
+    protocolRunning: 'Protocol running; you can raise the playback speed.', vt12: VT12.en, guide: GUIDE_TEXT.en, out: STIM_OUT_TEXT.en, prep: PREP_TEXT.en,
     delivered: (txt) => `Delivered: ${txt}`, rampTag: (step) => `, ramp −${step} ms per interval`, vtPace: VT_PACE.en, stoppedSinus: SINUS_TEXT.en.stoppedSinus, shocked: 'Synchronized DC shock delivered.', stopped: 'Pacing stopped.', stoppedRhythm: (bpm) => `Pacing stopped but the rhythm continues (~${bpm}/min): a tachycardia started by pacing runs on by itself. Terminate it with rapid pacing (burst, ATP) or cardioversion.`,
     circuitBtn: 'Ring (LAO)', circuitHint: 'Shows the right atrium in LAO, en face on the tricuspid annulus: the flutter circuit and lead II in the same colours.',
     circuit: {

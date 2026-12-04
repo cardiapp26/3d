@@ -34,6 +34,7 @@ import { createFlutterView } from './ep-flutter-view.js';
 import { entrainmentAt } from './ep-flutter-circuit.js';
 import { createVt12Box } from './ep-live-vt12.js';
 import { createAblationBox } from './ep-live-ablation-ui.js';
+import { createPrepCards } from './ep-live-prep-ui.js';
 
 const PX_PER_MM = 3.78;            // CSS pixels per millimetre (96 dpi)
 const STOP_CHECK_MS = 3000, INDUCED_RR_MS = 520;   // a rate above about 115/min 3 s after pacing stopped
@@ -96,6 +97,8 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const quizResult = el('p', 'ep-pace-result', { 'aria-live': 'polite' });
   quiz.append(quizQ, quizChoices, quizResult);
   const hintsBox = el('ul', 'ep-live-hints', { 'data-ep-live-hint-list': '' });
+  // Practical cards before a run: preparation, sedation, PVS (ep-live-prep-ui.js, Handbook 1.2B, 2.1C, ch. 7).
+  const prep = createPrepCards(doc, { el, text: () => T().prep });
   const canvas = el('canvas', 'ep-live-canvas', { role: 'img' });
   const bar = el('div', 'ep-view');
   const runBtn = el('button', 'ep-size', { type: 'button', 'data-ep-live-run': '' });
@@ -180,7 +183,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const circuitView = createFlutterView(doc, { text: () => ({ ...T().circuit, sites: T().sites }) });
   monitor.append(bar, tools, canvas, ladderCanvas, readout, info);
   const deck = el('aside', 'ep-live-console');
-  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, stimBox, drugBox, manBox, protocols.element, guide.element, vt12.element, ablation.element);
+  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, prep.element, stimBox, drugBox, manBox, protocols.element, guide.element, vt12.element, ablation.element);
   root.append(monitor, deck);
 
   const spanMs = () => {
@@ -624,7 +627,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     open3dBtn.textContent = lang === 'en' ? '3D map' : '3B harita';
     caseSelect.replaceChildren(...(state.hidden ? [option('hidden', t.hidden)] : []), ...Object.keys(LIVE_CASES).map((id) => option(id, caseText(id).name)));
     caseSelect.value = state.hidden ? 'hidden' : state.caseId;
-    renderQuiz(); vt12.render();
+    renderQuiz(); vt12.render(); prep.render();
     ablation.render();
     renderManeuver();
     protocols.render();
@@ -676,7 +679,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     circuitView.render();
     stimTitle.textContent = t.stim;
     for (const [span, key] of fieldLabels) span.textContent = t[key] || key;
-    paceBtn.textContent = t.pace; burstBtn.textContent = t.burst; rampBtn.textContent = t.ramp; pausePaceBtn.textContent = t.pacePause; stopBtn.textContent = t.stop; shockBtn.textContent = t.shock;
+    paceBtn.textContent = t.pace; burstBtn.textContent = t.burst; rampBtn.textContent = t.ramp; pausePaceBtn.textContent = t.pacePause; stopBtn.textContent = t.stop; shockBtn.textContent = t.shock; shockBtn.title = t.prep.shockTip;
     hint.textContent = t.hint;
     const amp = state.caliperOn ? caliperAmp() : null;
     info.textContent = state.caliperOn ? `${t.caliperRead(state.caliper)}${amp == null ? '' : ` · ${t.amp(CHANNEL_LABEL[state.caliperCh] || state.caliperCh, amp)}`}` : !state.running ? t.frozen : state.status;

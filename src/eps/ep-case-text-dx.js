@@ -610,11 +610,31 @@ const CTI_LINE_CARD = Object.freeze({
   ] }
 });
 
+/**
+ * Pre-excited AF: the handbook's risk markers next to the newer ESC 2019 cut-off and the whole-recording search
+ * (Handbook 6.8A, p. 145; Tracing 6.8a, p. 146; phase F61). The strip's SPERRI is the 220 ms teaching value.
+ */
+const PREEXCITED_AF_CARD = Object.freeze({
+  tr: { title: 'Preeksitasyonlu AF: en kısa RR ve risk (el kitabı 6.8A, Trase 6.8a)', head: ['', 'Ne okunur', 'Bu şerit'], rows: [
+    ['El kitabının en yüksek risk ölçütü', 'AF\'de en kısa RR 200 ms\'nin altında ya da aksesuar yol ERP\'si 250 ms\'nin altında; kateter ablasyonu yaygınlaşmadan önce EP çalışmasında ölçülürdü', 'SPERRI 220 ms: el kitabının 200 ms sınırının üstünde'],
+    ['Daha yeni eşik', 'ESC 2019 SVT kılavuzu SPERRI ve AP ERP için 250 ms veya altını yüksek risk özelliği sayar: çelişki değil, daha yeni bir eşik; bu kart öneri sınıfı vermez', '250 ms veya altında: yeni eşiğe göre yüksek risk özelliği'],
+    ['Bütün kaydı tara', 'Trase 6.8a\'da basılı kesitteki en kısa RR yaklaşık 250 ms, ama hastanın kaydının başka yerlerinde 200 ms\'nin altında aralıklar var: en kısa RR bütün kayıtta aranır', 'Yaklaşık 2 s\'lik tek bir pencere: tek başına yetmez'],
+    ['Sık desen', 'Az ya da hiç preeksite olmayan QRS dizileri, daha tam preeksite QRS dizileriyle sık sık yer değiştirir', 'Değişken preeksitasyon ve bir dar (füzyon) atım']
+  ] },
+  en: { title: 'Pre-excited AF: shortest RR and risk (Handbook 6.8A, Tracing 6.8a)', head: ['', 'What to read', 'This strip'], rows: [
+    ['The handbook\'s highest-risk marker', 'Shortest RR in AF below 200 ms, or an accessory pathway ERP below 250 ms; measured at EP study before catheter ablation became widespread', 'SPERRI 220 ms: above the handbook\'s 200 ms limit'],
+    ['Newer cut-off', 'The ESC 2019 SVT guideline counts a SPERRI or AP ERP of 250 ms or less as a high-risk feature: a newer cut-off, not a contradiction; this card gives no class of recommendation', 'At or below 250 ms: a high-risk feature by the newer cut-off'],
+    ['Scan the whole recording', 'In Tracing 6.8a the shortest RR in the printed segment is around 250 ms, but elsewhere the patient had intervals below 200 ms: the shortest RR is searched across the whole recording', 'A single window of about 2 s: not enough on its own'],
+    ['Common pattern', 'Runs of QRS complexes with little or no pre-excitation often alternate with runs of more fully pre-excited complexes', 'Variable pre-excitation and one narrow (fusion) beat']
+  ] }
+});
+
 /** Comparison cards of the handbook strips, by recording id (ep-case-text.js merges them into EP_COMPARE). */
 export const DX_COMPARE = Object.freeze({
   ...Object.fromEntries(['at-csos', 'ap-ips-svt', 'pjrt-svt'].map((id) => [id, CS_OSTIUM_CARD])),
   ...Object.fromEntries(['bbr-vt', 'bbr-hh-vv', 'bbr-induction', 'bbr-perturb'].map((id) => [id, BBR_CRITERIA_CARD])),
   ...Object.fromEntries(['ap-lm-byst-avnrt', 'ap-p2p'].map((id) => [id, PREEXCITED_CARD])),
   ...Object.fromEntries(['cti-cs-pacing-before', 'cti-cs-pacing-after', 'cti-lowlat-pacing-after'].map((id) => [id, CTI_LINE_CARD])),
-  'wct-rspv-at': WCT_AT_STEPS_CARD
+  'wct-rspv-at': WCT_AT_STEPS_CARD,
+  'af-preexcited': PREEXCITED_AF_CARD
 });

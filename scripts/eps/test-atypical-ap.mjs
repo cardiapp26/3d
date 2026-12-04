@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { ATYPICAL_PHENOMENA_EXAMPLES, ATYPICAL_PHENOMENA_TEXT, atypicalPhenomenaRecording, atypicalPhenomenaMeasurements } from '../../src/eps/atypical-ap-phenomena.js';
+import { ATYPICAL_PHENOMENA_EXAMPLES, ATYPICAL_PHENOMENA_TEXT, SUPERNORMAL_CAVEAT, atypicalPhenomenaRecording, atypicalPhenomenaMeasurements } from '../../src/eps/atypical-ap-phenomena.js';
 import { resolveRef } from '../../src/eps/ep-caliper.js';
 import { buildLadder, inferLadderEvents } from '../../src/eps/ep-ladder.js';
 
@@ -68,5 +68,23 @@ assert.equal(snM.HV, 45, 'HV unchanged in the narrow beat');
 const widths = sn.events['ecg-ii'].filter((e) => e.type === 'V').map((e) => e.sigma);
 assert.ok(widths[2] < widths[1] && widths[2] < widths[3], 'only the premature beat is narrow');
 assert.ok(!/daha negatif/.test(ATYPICAL_PHENOMENA_TEXT['ep-supernormality'].tr), 'supernormal period: closer to threshold, not a threshold below rest');
+
+// Before calling it supernormal (Handbook 2.6A-B, pp. 43-46, phase F61): gap, preceding cycle, peeling back, and
+// true supernormality as hard to prove; the same four items in both languages, each read on this strip.
+assert.equal(snM.H1H2, 410, 'H1H2 410 ms: the coupling that reaches the right bundle');
+assert.ok(snM.H1H2 < snM['P-P (Sinüs)'], 'the bundle blocks at the longer sinus H-H, so a gap does not explain the conduction');
+assert.equal(SUPERNORMAL_CAVEAT.tr.items.length, 4);
+assert.equal(SUPERNORMAL_CAVEAT.en.items.length, SUPERNORMAL_CAVEAT.tr.items.length, 'same number of items in both languages');
+assert.match(SUPERNORMAL_CAVEAT.tr.title, /el kitabı 2\.6A-B/);
+assert.match(SUPERNORMAL_CAVEAT.en.title, /Handbook 2\.6A-B/);
+for (const [lang, terms] of [
+  ['tr', [/gap.*en sık.*H1H2 410 ms/s, /Önceki siklus.*Trase 2\.4a.*P-P 800/s, /peeling back.*Trase 6\.5b/s, /temel laboratuvarda.*kanıtlanması çok zor.*faz III/s]],
+  ['en', [/gap phenomenon.*most common.*H1H2 is 410 ms/s, /preceding cycle length.*Tracings 2\.4a.*P-P 800/s, /Peeling back.*Tracing 6\.5b/s, /basic laboratory.*very difficult to prove.*phase III/s]]
+]) {
+  terms.forEach((term, i) => assert.match(SUPERNORMAL_CAVEAT[lang].items[i], term, `${lang} caveat ${i}: ${term}`));
+  const text = ATYPICAL_PHENOMENA_TEXT['ep-supernormality'][lang];
+  assert.ok(text.includes(SUPERNORMAL_CAVEAT[lang].title) && SUPERNORMAL_CAVEAT[lang].items.every((item) => text.includes(item)), `${lang}: the caveat is part of the recording text`);
+  assert.ok(!text.includes(String.fromCharCode(0x2014)), `${lang}: no em dash`);
+}
 
 console.log(`PASS atypical-ap: ${ATYPICAL_PHENOMENA_EXAMPLES.length} recordings verified with event-derived calipers and ladder`);

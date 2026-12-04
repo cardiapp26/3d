@@ -45,6 +45,9 @@ async function walkReading(scope) {
     // Handbook 5.8A-B: the rate-dependent pathway strip carries the nomenclature and the Mahaim eponym note.
     await page.locator('[data-svt-example-item="ap-decremental-av"]').click();
     assert.match(await page.locator('[data-svt-interpretation]').textContent(), /fasikülo-ventriküler|fasciculoventricular/);
+    // Handbook 2.6A-B (phase F61): the supernormality strip lists gap, preceding cycle and peeling back first.
+    await page.locator('[data-svt-example-item="ep-supernormality"]').click();
+    assert.match(await page.locator('[data-svt-interpretation]').textContent(), /(Süpernormal demeden önce|Before calling it supernormal).*(H1H2 410 ms|H1H2 is 410 ms).*(peeling back|Peeling back)/s);
     // Handbook Figure 9b and 6.8B/E: the catalog strips show their evidence text.
     await page.locator('[data-svt-example-item="wct-rspv-at"]').click();
     assert.match(await page.locator('[data-svt-interpretation]').textContent(), /sağ üst pulmoner ven|right upper pulmonary vein/);

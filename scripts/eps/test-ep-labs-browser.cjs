@@ -298,6 +298,13 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('.ep-measures').textContent(), /CS 1-2 → His A 50 ms/, 'eccentric A measured');
     assert.match(await page.locator('.egm-text').textContent(), /6\.8E/, 'pathway-to-pathway evidence');
     await page.locator('[data-ep-evidence]').click();
+    // Phase F61 (Handbook 6.8A, Tracing 6.8a): pre-excited AF card, the book's 200 ms against ESC 2019's 250 ms.
+    await page.locator('[data-egm-scenario=af-preexcited]').click();
+    assert.equal(await page.locator('.ep-compare-card').isHidden(), true, 'pre-excited AF card hidden before the evidence');
+    await page.locator('[data-ep-evidence]').click();
+    assert.equal(await page.locator('.ep-compare-card tr').count(), 5, 'pre-excited AF card: header and four rows');
+    assert.match(await page.locator('.ep-compare-card').textContent(), /200 ms'nin altında.*ESC 2019.*bütün kayıtta/s, 'pre-excited AF thresholds and whole-recording search');
+    await page.locator('[data-ep-evidence]').click();
     await page.locator('[data-ep-case]').selectOption('focal-at');
     await page.locator('[data-egm-scenario=wct-rspv-at]').click();
     assert.match(await page.locator('.ep-measures').textContent(), /CS 5-6 → CS 1-2 \(tachycardia\) 7 ms/, 'flat CS spread measured');

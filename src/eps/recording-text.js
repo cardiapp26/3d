@@ -37,8 +37,9 @@ export const RECORDING_TEXT = {
       { id: 'stim', title: 'Pace yapılmıyorken stimülatörü elektrottan ayır', why: 'Bir elektroda bağlı akım kaynağı, akım vermese bile girişleri dengesizleştirir (Şekil 1).' },
       { id: 'interconnect', title: 'Kateter-bağlantı kutusu ara kablosunu değiştir', why: 'Tekrarlanan sterilizasyon blendajı bozar; inatçı gürültüyü çoğu zaman bu çözer.' },
       { id: 'cable', title: 'Sinyal kablolarını kısalt, yerden kaldır, güç kablolarını dik çaprazla', why: 'Uzun ve paralel kablolar anten gibi davranır, kapasitif ve endüktif karışma yaratır.' },
-      { id: 'ground', title: 'Tek noktadan topraklama; AC cihazları ayrı topraklı askıya', why: 'Toprak döngüsünü önler, şebeke kuplajını azaltır.' },
+      { id: 'ground', title: 'Tek noktadan topraklama; AC cihazları ayrı topraklı askıya', why: 'Toprak döngüsünü önler, şebeke kuplajını azaltır. Her cihaz kaçak akım için kontrol edilmeli, düzgün topraklanmalı ve blendajlı olmalıdır (el kitabı 1.4B).' },
       { id: 'unused', title: 'Kullanılmayan jumper ve konnektörleri çıkar ya da tam oturt', why: 'Boşta kalan pin anten gibi gürültü toplar.' },
+      { id: 'skin', title: 'Yüzey elektrotları için cildi dikkatle hazırla', why: 'Yüksek ve dengesiz deri-elektrot empedansı şebeke gürültüsünü yüzey derivasyonlarına ve onlardan türetilen WCT’ye, yani unipolar kanalların referansına taşır (el kitabı 1.4B). Bu modelde şebeke gürültüsünü azaltır.' },
       { id: 'surface', title: 'Kateterden önce yüzey EKG’yi notch kapalıyken incele', why: 'WCT unipolar kanalların referansıdır; gevşek bir yüzey elektrodu iki kaydı birden bozar. (Bu modelde bilgi amaçlı.)' }
     ],
     lessons: {
@@ -352,8 +353,9 @@ export const RECORDING_TEXT = {
       { id: 'stim', title: 'Disconnect the stimulator from the electrode when not pacing', why: 'A current source attached to one electrode unbalances the inputs even without delivering current (Fig. 1).' },
       { id: 'interconnect', title: 'Replace the catheter-to-junction-box interconnect', why: 'Repeated resterilization degrades shielding; this often fixes intractable noise.' },
       { id: 'cable', title: 'Shorten signal cables, keep them off the floor, cross power cables perpendicularly', why: 'Long or parallel cables act as antennae and promote capacitive and inductive crosstalk.' },
-      { id: 'ground', title: 'Single-point ground; AC devices on a separate earth-grounded boom', why: 'Avoids ground loops and reduces mains coupling.' },
+      { id: 'ground', title: 'Single-point ground; AC devices on a separate earth-grounded boom', why: 'Avoids ground loops and reduces mains coupling. Every device should be checked for current leakage and be properly earthed and shielded (Handbook 1.4B).' },
       { id: 'unused', title: 'Remove or fully seat unused jumpers and connectors', why: 'An unplugged pin behaves as an antenna.' },
+      { id: 'skin', title: 'Prepare the skin carefully for the surface electrodes', why: 'A high, unequal skin-electrode impedance carries mains noise into the surface leads and into WCT built from them, the reference of the unipolar channels (Handbook 1.4B). In this model it reduces the mains noise.' },
       { id: 'surface', title: 'Inspect the surface ECG with the notch off before catheters go in', why: 'WCT is the unipolar reference; one loose surface lead contaminates both recordings. (Informational in this model.)' }
     ],
     lessons: {

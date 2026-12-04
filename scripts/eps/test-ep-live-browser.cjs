@@ -101,6 +101,16 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('[data-app-disclaimer]').textContent(), /teaching only/);
     await page.locator('[data-app-lang-option=tr]').click();
     assert.equal(await page.locator('[data-ep-live-action=shock]').textContent(), 'Kardiyoversiyon');
+    // Practical cards before a run (Handbook 1.2B, 2.1C, ch. 7) and the cardioversion tooltip (7.3D), both languages.
+    assert.deepEqual(await page.locator('[data-ep-live-prep-card]').evaluateAll((d) => d.map((n) => n.getAttribute('data-ep-live-prep-card'))), ['prep', 'sedation', 'pvs']);
+    assert.match(await page.locator('[data-ep-live-prep-card=prep] summary').textContent(), /el kitabı 1\.2B/);
+    assert.match(await page.locator('[data-ep-live-prep-card=pvs]').textContent(), /\(iv\) Tedavinin etkinliğini/);
+    assert.match(await page.locator('[data-ep-live-action=shock]').getAttribute('title'), /senkronize kardiyoversiyon.*midazolam/s);
+    await page.locator('[data-app-lang-option=en]').click();
+    assert.match(await page.locator('[data-ep-live-prep-card=sedation] summary').textContent(), /Handbook 1\.2B, 2\.1C/);
+    assert.equal(await page.locator('[data-ep-live-prep-card=pvs] li').count(), 7, 'PVS card: seven items');
+    assert.match(await page.locator('[data-ep-live-action=shock]').getAttribute('title'), /synchronized cardioversion.*midazolam/s);
+    await page.locator('[data-app-lang-option=tr]').click();
 
     // Freeze to step deterministically; S1 600 × 8 + S2 370 from HRA induces AVNRT.
     await page.locator('[data-ep-live-run]').click();

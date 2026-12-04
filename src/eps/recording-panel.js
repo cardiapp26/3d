@@ -21,6 +21,7 @@ const CHECKLIST_EFFECTS = {
   cable: (s) => ({ mains: Math.round(s.mains * 50) / 100 }),
   ground: (s) => ({ mains: Math.round(s.mains * 40) / 100 }),
   unused: (s) => ({ mains: Math.round(s.mains * 70) / 100 }),
+  skin: (s) => ({ mains: Math.round(s.mains * 60) / 100 }),   // surface electrode skin preparation (Handbook 1.4B); factor is a teaching value
   surface: () => ({})
 };
 const pad = (n) => String(n).padStart(2, '0');
