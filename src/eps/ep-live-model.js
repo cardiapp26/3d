@@ -15,12 +15,14 @@
  * substrate. Block in the compact node leaves a narrow junctional escape
  * from the His bundle; without a nodal lesion the backup is a wide
  * ventricular escape. Isoproterenol and atropine (DRUGS) rescale the case's
- * timings while given. Designed teaching timings (ms), not patient physiology.
+ * timings while given; an adenosine bolus (BOLUS) blocks the AV node for a
+ * window and leaves the accessory pathway alone. Designed teaching timings
+ * (ms), not patient physiology.
  */
 import { ev, far, mono } from './ep-beats.js';
-import { ORIGINS, LIVE_CASES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, CTI_ENTRAINED, CTI_BLOCK } from './ep-live-substrates.js';
+import { ORIGINS, LIVE_CASES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, CTI_ENTRAINED, CTI_BLOCK } from './ep-live-substrates.js';
 
-export { LIVE_CASES, ABLATION_TARGETS, RF_LESION_MS, DRUGS };
+export { LIVE_CASES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS };
 const DRUG_FIELDS = [...new Set(Object.values(DRUGS).flatMap((d) => Object.keys(d)))];
 export const LIVE_CHANNELS = Object.freeze(['ecg-i', 'ecg-ii', 'ecg-v1', 'hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'abl-d', 'rv']);
 // Pacing sites: the high right atrium, every coronary sinus bipole (proximal 9-10 to distal 1-2),
@@ -35,6 +37,9 @@ export const LIVE_SITES = Object.freeze(['hra', 'cs-prox', 'cs-78', 'cs-56', 'cs
 export const SITE_CHANNEL = Object.freeze({ hra: 'hra', 'cs-prox': 'cs-910', 'cs-78': 'cs-78', 'cs-56': 'cs-56', 'cs-34': 'cs-34', 'cs-dist': 'cs-12', cti: 'abl-d', rv: 'rv' });
 const ATRIAL_CHANNELS = ['hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'abl-d'];
 const CS_PAIRS = ['cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12'];
+// Handbook 5.1: the more the pathway beat leads the His-Purkinje one, the more ventricle it takes.
+// Full pre-excitation once it leads by PRE_FULL_MS or no His wave is on its way (teaching value).
+const PRE_FULL_MS = 80;
 
 /**
  * Activation sequence of an origin. A mid coronary sinus bipole (7-8, 5-6, 3-4)
@@ -91,6 +96,12 @@ export function createLiveHeart(caseId = 'normal') {
   const p = JSON.parse(JSON.stringify(base));
   p.avBlock = false;
   const drugs = Object.fromEntries(Object.keys(DRUGS).map((d) => [d, false]));
+  let bolus = null;   // the latest bolus window: start (ramp in), from-to (nodal block), end (ramp out over)
+  // AV nodal refractoriness under a bolus: infinite (block) in the window; on the ramps longer for
+  // antegrade conduction only, so a node-dependent tachycardia stops on an antegrade nodal block
+  // and its last event is an A (Handbook 6.2A-B).
+  const nodalFactor = (t) => (!bolus || t < bolus.start || t >= bolus.end ? 1 : t >= bolus.from && t < bolus.to ? Infinity : bolus.rampFactor);
+  const nodeErp = (erp, t, retro = false) => { const f = nodalFactor(t); return erp * (retro && f !== Infinity ? 1 : f); };
   // Drug-sensitive values from the case's own, for the elements still present (an ablated one stays gone).
   function applyDrugs() {
     for (const path of DRUG_FIELDS) {
@@ -168,8 +179,8 @@ export function createLiveHeart(caseId = 'normal') {
 
   function avnAnte(t) {
     if (p.avBlock) return;
-    const fpReady = ready('fp', t, p.fp.erp);
-    const spReady = p.sp && ready('spTop', t, p.sp.erp);
+    const fpReady = ready('fp', t, nodeErp(p.fp.erp, t));
+    const spReady = p.sp && ready('spTop', t, nodeErp(p.sp.erp, t));
     let ah, path;
     if (fpReady) {
       ah = decremental(p.fp.ah, p.fp.dec, p.fp.tau, p.fp.erp, t - last.fp); path = 'fast';
@@ -188,7 +199,7 @@ export function createLiveHeart(caseId = 'normal') {
     if (p.avBlock && data.path) return;
     if (!ready('his', t, p.hpsErp)) return;   // His already activated (collision) or refractory
     // Echo: slow down, fast up (typical), fast down, slow up (atypical) or slow down, up a second slow limb (slow-slow).
-    if (data.path === 'slow' && ready('fp', t, p.fp.retroErp)) fpRetro(t);
+    if (data.path === 'slow' && ready('fp', t, nodeErp(p.fp.retroErp, t, true))) fpRetro(t);
     else if (data.path === 'slow' && limbRetroReady(t)) limbRetro(t, true);
     else if (data.path === 'fast' && spRetroReady(t)) spRetro(t);
     // aj: time of the junctional A this His came from (reads PR > PP in continuous pacing);
@@ -201,7 +212,7 @@ export function createLiveHeart(caseId = 'normal') {
   }
 
   // Retrograde slow-pathway conduction: its lower end recovered and no antegrade wave still in it.
-  const spRetroReady = (x) => Boolean(p.sp?.retro) && ready('spBottom', x, p.sp.retroErp) && x - last.spAnte >= p.sp.ah + 50;
+  const spRetroReady = (x) => Boolean(p.sp?.retro) && ready('spBottom', x, nodeErp(p.sp.retroErp, x, true)) && x - last.spAnte >= p.sp.ah + 50;
   function spRetro(x) {
     last.spBottom = x; last.spTop = x + p.sp.retro;
     schedule(x + p.sp.retro, 'atrium', { origin: 'avn-slow' });
@@ -210,7 +221,7 @@ export function createLiveHeart(caseId = 'normal') {
   // Retrograde over the second slow limb (slow-slow AVNRT), exiting at the CS ostium. After an
   // antegrade slow-pathway wave the lower common pathway also conceals into the fast pathway
   // (its retrograde conduction fails), which keeps it refractory for the returning A.
-  const limbRetroReady = (x) => Boolean(p.sp?.retroLimb) && ready('sp2', x, p.sp.retroLimb.erp);
+  const limbRetroReady = (x) => Boolean(p.sp?.retroLimb) && ready('sp2', x, nodeErp(p.sp.retroLimb.erp, x, true));
   function limbRetro(x, concealFast = false) {
     last.sp2 = x;
     if (concealFast) last.fp = x;
@@ -228,7 +239,7 @@ export function createLiveHeart(caseId = 'normal') {
   // Retrograde over the AV node from below (paced, VT or junctional beats).
   function avnRetro(hr) {
     if (p.avBlock) return;
-    if (ready('fp', hr, p.fp.retroErp)) {
+    if (ready('fp', hr, nodeErp(p.fp.retroErp, hr, true))) {
       if (p.sp && ready('spBottom', hr, p.sp.erp)) last.spBottom = hr;   // concealed from below
       fpRetro(hr);
     } else if (spRetroReady(hr)) spRetro(hr);
@@ -252,14 +263,21 @@ export function createLiveHeart(caseId = 'normal') {
     ap: { lag: 30, sigma: 16, v1: 0.6, i: -0.45 }, vt: { lag: 15, sigma: 18, v1: 0.8, i: -0.5 },
     rvr: { lag: 0, sigma: 16, v1: -0.5, i: 0.7 }   // paced shape; the RV electrogram sits at QRS onset
   };
+  // Degree of pre-excitation of a pathway beat at t (0.2-1): its lead over the His-Purkinje beat still on its way.
+  function preexcitation(t) {
+    const next = queue.map((q) => (q.kind === 'his' && q.data.path ? q.t + p.hv : q.kind === 'ventricle' && q.data.origin === 'his' ? q.t : null)).filter((x) => x != null);
+    return next.length ? Math.min(1, Math.max(0.2, (Math.min(...next) - t) / PRE_FULL_MS)) : 1;
+  }
   function ventricle(t, { origin, h = null, aJunction = null }, force = false) {
     if (!force && !ready('v', t, p.vErp)) return false;
     last.v = t;
     const q = QRS[origin] || QRS.rv;
-    if (origin === 'ap') record('ecg-ii', mono('delta', t, 0.3, 7));
-    record('ecg-ii', ev('V', t + q.lag, origin === 'vt' ? -0.8 : 0.9, q.sigma));
-    record('ecg-i', ev('V', t + q.lag, q.i, q.sigma));
-    record('ecg-v1', ev('V', t + q.lag, q.v1, q.sigma));
+    const pre = origin === 'ap' ? preexcitation(t) : null;
+    if (pre != null) record('ecg-ii', ev('delta', t, 0.1 + 0.3 * pre, 4 + 4.4 * pre, { mono: true, pre: Math.round(pre * 100) / 100 }));
+    const sigma = pre != null ? 12 + 6 * pre : q.sigma;   // the more pre-excited, the wider
+    record('ecg-ii', ev('V', t + q.lag, origin === 'vt' ? -0.8 : 0.9, sigma));
+    record('ecg-i', ev('V', t + q.lag, q.i, sigma));
+    record('ecg-v1', ev('V', t + q.lag, q.v1, sigma));
     record('rv', ev('V', origin === 'rv' || origin === 'rvr' ? t : t + (origin === 'vt' ? 40 : 5), 0.9, 5, { origin }));
     const nearHis = origin === 'his';
     record('his-d', far('V', t + (nearHis ? 0 : 25), nearHis ? 0.9 : 0.6, nearHis ? 6 : 10));
@@ -273,7 +291,7 @@ export function createLiveHeart(caseId = 'normal') {
     if (origin === 'rvr') return true;
     if (origin !== 'his' && origin !== 'escape') schedule(t + (origin === 'rv' ? 70 : origin === 'vt' ? 40 : 30), 'his-retro', { origin });
     if (p.ap && origin !== 'ap' && ready('ap', t, p.ap.erp)) {
-      const retro = p.ap.retroDec ? decremental(p.ap.retro, p.ap.retroDec, p.ap.retroTau, p.ap.erp, t - last.ap) : p.ap.retro;
+      const retro = (p.ap.retroDec ? decremental(p.ap.retro, p.ap.retroDec, p.ap.retroTau, p.ap.erp, t - last.ap) : p.ap.retro) + (origin === 'rv' ? p.ap.rvDelay ?? 0 : 0);
       last.ap = t;
       schedule(t + retro, 'atrium', { origin: p.ap.origin });
     }
@@ -491,6 +509,15 @@ export function createLiveHeart(caseId = 'normal') {
       return true;
     },
     drugs: () => ({ ...drugs }),
+    /** Give a bolus drug of BOLUS at time t; returns its window (a new bolus replaces the last), or null. */
+    giveBolus(name, t) {
+      const b = BOLUS[name];
+      if (!b) return null;
+      const start = t + b.onset, from = start + b.ramp, to = from + b.block;
+      bolus = Object.freeze({ name, t, start, from, to, end: to + b.ramp, rampFactor: b.rampFactor });
+      return bolus;
+    },
+    bolus: () => bolus,
     /** Current value of a drug-sensitive parameter ('sinusCl', 'fp.retroErp' ...), or null. */
     param(path) { const [a, b] = path.split('.'); const v = b ? p[a]?.[b] : p[a]; return v ?? null; },
     rf: () => (rf ? { ...rf } : null),
@@ -537,4 +564,65 @@ export function liveIntervals(events) {
     // VA only for an A that follows the V closely enough to be its retrograde (or tachycardia) A.
     va: aAfterPrev != null && lastV != null && aAfterPrev - prevV < 0.7 * (lastV - prevV) ? Math.round(aAfterPrev - prevV) : null
   };
+}
+
+const BOLUS_TACHY_RR = 520;   // a ventricular cycle below this (about 115/min) counts as a tachycardia
+const isTachyA = (e) => e.type === 'A' && e.origin !== 'sinus' && !LIVE_SITES.includes(e.origin);
+/** First atrial activation on the His channel within `max` ms after t (its origin tells the retrograde route). */
+const aAfter = (events, t, max) => (events['his-d'] || []).find((e) => e.type === 'A' && e.t > t && e.t - t <= max) || null;
+/** Delta wave reading: its degree (0-1) and H-delta (delta onset minus His; negative: H after the delta), null without an H. */
+function deltaReading(events, d) {
+  const h = (events['his-d'] || []).filter((e) => e.type === 'H' && Math.abs(e.t - d.t) < 80).sort((a, b) => Math.abs(a.t - d.t) - Math.abs(b.t - d.t))[0];
+  return { pre: d.pre ?? null, hDelta: h ? Math.round(d.t - h.t) : null };
+}
+
+/** A tachycardia running when the bolus came: its last cycle, or null. Paced beats do not count. */
+function tachyBefore(vs, win) {
+  const before = vs.filter((v) => v.t < win.start && v.t >= win.start - 3000).map((v) => v.t);
+  const rr = before.slice(1).map((t, i) => t - before[i]);
+  return rr.length >= 2 && rr.every((x) => x < BOLUS_TACHY_RR) ? rr[rr.length - 1] : null;
+}
+
+/** Tachycardia through the bolus: went on with more A than V in the block, or stopped (and on which event). */
+function readTachy(events, win, vs, tcl) {
+  const inBlock = (e) => e.t >= win.from && e.t < win.to;
+  const aBlock = (events['his-d'] || []).filter((e) => isTachyA(e) && inBlock(e)).length;
+  const vBlock = vs.filter(inBlock).length;
+  if (aBlock >= 2 && aBlock > vBlock) return { kind: 'continues', tcl: Math.round(tcl), aBlock, vBlock };
+  const ts = vs.map((v) => v.t).filter((t) => t >= win.start - 3000);
+  let i = 0;
+  while (i + 1 < ts.length && ts[i + 1] - ts[i] < 1.4 * tcl) i++;
+  const lastV = ts[i];
+  const lastA = (events['his-d'] || []).some((e) => isTachyA(e) && e.t > lastV && e.t - lastV < 0.9 * tcl);
+  return { kind: 'terminated', tcl: Math.round(tcl), last: lastA ? 'A' : 'V', at: Math.round(lastV) };
+}
+
+/**
+ * What an adenosine bolus showed (Handbook 5.1B, 5.2C, 6.2), read from the events from at least
+ * 3 s before its start to its end: 'terminated' (last: the last visible tachycardia event, 'A' or
+ * 'V'), 'continues' (the tachycardia went on through AV nodal block), 'retro' (retrograde origin of
+ * the paced ventricular beats before and during the block, null: VA block), 'preexcitation' (delta
+ * degree and H-delta before and at the largest delta in the block) or 'av-block' (longest RR).
+ */
+export function readBolus(events, win) {
+  const vs = (events.rv || []).filter((e) => e.type === 'V' && e.origin !== 'rv' && e.origin !== 'rvr');
+  const tcl = tachyBefore(vs, win);
+  if (tcl != null) return readTachy(events, win, vs, tcl);
+  const paced = (events.rv || []).filter((e) => e.type === 'V' && e.origin === 'rv');
+  const pacedBlock = paced.filter((e) => e.t >= win.from && e.t < win.to);
+  if (pacedBlock.length) {
+    const prior = paced.filter((e) => e.t < win.start).pop();
+    const route = (v) => aAfter(events, v.t, 350)?.origin ?? null;
+    return { kind: 'retro', before: prior ? route(prior) : null, during: route(pacedBlock[pacedBlock.length - 1]) };
+  }
+  const deltas = (events['ecg-ii'] || []).filter((e) => e.type === 'delta');
+  const dBefore = deltas.filter((e) => e.t < win.start).pop();
+  const dBlock = deltas.filter((e) => e.t >= win.from && e.t < win.to).sort((a, b) => (b.pre ?? 0) - (a.pre ?? 0))[0];
+  if (dBefore && dBlock) {
+    const b = deltaReading(events, dBefore), d = deltaReading(events, dBlock);
+    return { kind: 'preexcitation', preBefore: b.pre, preDuring: d.pre, hdBefore: b.hDelta, hdDuring: d.hDelta };
+  }
+  const all = (events.rv || []).filter((e) => e.type === 'V' && e.t >= win.start - 1000 && e.t <= win.end).map((e) => e.t);
+  const pause = all.length > 1 ? Math.max(...all.slice(1).map((t, i) => t - all[i])) : null;
+  return { kind: 'av-block', pause: pause != null ? Math.round(pause) : null };
 }

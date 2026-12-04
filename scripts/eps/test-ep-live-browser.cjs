@@ -331,6 +331,19 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.evaluate(() => window.epsLab.live.setCase('normal'));
     assert.equal(await page.locator('[data-ep-live-drug=iso]').getAttribute('aria-pressed'), 'false', 'a new case starts without drugs');
     assert.equal(await page.locator('[data-ep-live-coach] li').count(), 0);
+    // Adenosine bolus (Handbook 5.1B): in WPW the window brings maximal pre-excitation and loses the H, the coach reads it once it wears off.
+    await page.evaluate(() => window.epsLab.live.setCase('wpw-left'));
+    assert.equal(await page.locator('[data-ep-live-bolus=adenosine]').textContent(), 'Adenozin bolusu');
+    await page.locator('[data-ep-live-bolus=adenosine]').click();
+    assert.equal(await page.locator('[data-ep-live-bolus=adenosine]').getAttribute('aria-pressed'), 'true', 'bolus window open');
+    assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /^Adenozin bolusu: yaklaşık 1 s sonra AV düğüm yavaşlar/);
+    await page.evaluate(() => { window.epsLab.live.advance(6000); });
+    assert.equal((await page.evaluate(() => window.epsLab.live.intervals())).hv, null, 'no H inside the block');
+    await page.evaluate(() => { window.epsLab.live.advance(6000); });
+    assert.equal(await page.locator('[data-ep-live-bolus=adenosine]').getAttribute('aria-pressed'), 'false', 'bolus window closed');
+    assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /preeksitasyon derecesi %70 iken blokta %100.*H görülmedi.*5\.1B/);
+    assert.ok((await page.evaluate(() => window.epsLab.live.intervals())).hv != null, 'H back after the window');
+    assert.ok(await page.locator('[data-ep-live-case] option[value=ort-left-nodal]').count(), 'case ort-left-nodal');
 
     // Ring (LAO): the flutter circuit beside lead II, in the console; locked on a hidden case.
     const freezeLive = async (on) => { if ((await page.evaluate(() => window.epsLab.live.getState().running)) === on) await page.locator('[data-ep-live-run]').click(); };
@@ -444,7 +457,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.panel.afmap.getState().playing), false, 'DF map: nothing to play');
 
     assert.deepEqual(errors, []);
-    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, isthmus line and block check, clockwise flutter, EN, locked on a hidden case, sinus origin)');
+    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, isthmus line and block check, clockwise flutter, EN, locked on a hidden case, sinus origin)');
   } finally {
     await browser.close();
   }

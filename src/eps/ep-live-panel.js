@@ -7,14 +7,15 @@
  * freeze and review of the last 30 s (slider or page by page), sweep speed,
  * per-channel gain, pacing artifacts that saturate the paced bipole, interval
  * readout and calipers with a time and peak-to-peak reading, isoproterenol and
- * atropine with a coach commenting on each run (ep-live-coach.js), RF ablation at a chosen catheter-tip target, and a
+ * atropine with a coach commenting on each run (ep-live-coach.js), an adenosine bolus read
+ * when its AV nodal block wears off (readBolus: last event, retrograde route, pre-excitation), RF ablation at a chosen catheter-tip target, and a
  * hidden-case diagnosis quiz with expert hints. The strip is drawn by
  * drawEgm on the visible window.
  */
 import { drawEgm, timeAtX, channelAtY } from './ep-egm.js';
 import { withStimArtifacts } from './ep-waveform.js';
 import { EP_CHANNELS } from './ep-cases.js';
-import { LIVE_CASES, LIVE_CHANNELS, LIVE_SITES, ABLATION_TARGETS, DRUGS, RF_LESION_MS, createLiveHeart, planTrain, liveIntervals } from './ep-live-model.js';
+import { LIVE_CASES, LIVE_CHANNELS, LIVE_SITES, ABLATION_TARGETS, DRUGS, RF_LESION_MS, createLiveHeart, planTrain, liveIntervals, readBolus } from './ep-live-model.js';
 import { notesAfterRun, noteForDrug, addNotes } from './ep-live-coach.js';
 import { LIVE_TEXT, LIVE_CASE_TEXT } from './ep-live-text.js';
 import {
@@ -39,6 +40,8 @@ const GAINS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];   // display gain steps per ch
 const CHANNEL_LABEL = Object.fromEntries(EP_CHANNELS.map((ch) => [ch.id, ch.label]));
 const DRUG_IDS = Object.keys(DRUGS);
 const noDrugs = () => Object.fromEntries(DRUG_IDS.map((d) => [d, false]));
+const BOLUS_READ_MS = 1500;   // the bolus is read this long after its effect is over
+const BOLUS_NOTE = { terminated: 'bolusEnded', continues: 'bolusGoesOn', retro: 'bolusRetro', preexcitation: 'bolusPre', 'av-block': 'bolusAvBlock' };
 // Animation frame helpers that also load outside a browser (unit tests).
 const nextFrame = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : 0);
 const cancelFrame = (id) => { if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id); };
@@ -56,7 +59,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const state = { caseId: 'avnrt-typical', active: false, running: true, speed: 25, rate: 1, back: 0, frozenAt: null, pauseAt: null, caliperOn: false, caliper: noCaliper(), status: '', waves: readFlag('waves'), ladder: readFlag('ladder'), links: readFlag('links'), circuit: false,
     hidden: false, quizOpen: false, answer: null, showHints: false, rfOn: false, rfTarget: 'slow-pathway', lesion: '',
     maneuver: null, maneuverText: '', protocol: null, protocolKind: 'avbcl', protocolRows: [], protocolSummary: '',
-    prog: null, progRows: [], progSummary: null, cont: null, gains: {}, gainCh: 'all', caliperCh: null, drugs: noDrugs(), coach: [] };
+    prog: null, progRows: [], progSummary: null, cont: null, gains: {}, gainCh: 'all', caliperCh: null, drugs: noDrugs(), coach: [], bolus: null };
   let heart = createLiveHeart(state.caseId);
   let simNow = 0, lastWall = null, raf = 0, lastTrim = 0, drawn = null;
 
@@ -143,6 +146,8 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const drugTitle = el('h4', 'ep-pace-title');
   const drugActions = el('div', 'ep-pace-actions');
   const drugBtns = DRUG_IDS.map((id) => { const b = el('button', 'ep-pace-retry', { type: 'button', 'data-ep-live-drug': id }); drugActions.append(b); return b; });
+  const bolusBtn = el('button', 'ep-pace-retry', { type: 'button', 'data-ep-live-bolus': 'adenosine' });
+  drugActions.append(bolusBtn);
   const coachList = el('ul', 'ep-live-hints ep-live-coach', { 'data-ep-live-coach': '', 'aria-live': 'polite' });
   const coachEmpty = el('p', 'ep-pace-note');
   drugBox.append(drugTitle, drugActions, coachList, coachEmpty);
@@ -191,7 +196,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     state.caseId = LIVE_CASES[id] ? id : 'normal';
     heart = createLiveHeart(state.caseId);
     simNow = 0; lastTrim = 0; state.back = 0; state.caliper = noCaliper(); state.caliperCh = null; state.status = '';
-    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', protocol: null, protocolRows: [], protocolSummary: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [] });
+    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', protocol: null, protocolRows: [], protocolSummary: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null });
     advance(2500);   // open on a few sinus beats
     if (!state.running) state.frozenAt = simNow;
     render();
@@ -207,6 +212,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     tickProtocol();
     tickProgrammed();
     topUpContinuous();
+    tickBolus();
     // A completed lesion ends the RF application and reports its effect.
     const rf = heart.rf();
     if (state.rfOn && rf && rf.effect !== undefined) {
@@ -215,6 +221,17 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
       state.lesion = T().effects[rf.effect || 'none'];
       renderAblation();
     }
+  }
+
+  // ---- Adenosine bolus: given now, read by the coach once its AV nodal block has worn off ----
+  function giveBolus() { state.bolus = heart.giveBolus('adenosine', simNow); state.coach = addNotes(state.coach, [{ key: 'bolusGiven', drug: 'adenosine' }]); renderDrugs(); }
+  function tickBolus() {
+    const b = state.bolus;
+    if (!b || simNow < b.end + BOLUS_READ_MS) return;
+    const r = readBolus(heart.events(b.start - 3000, simNow), b);
+    state.bolus = null;
+    state.coach = addNotes(state.coach, [{ ...r, key: BOLUS_NOTE[r.kind], drug: 'adenosine' }]);
+    renderDrugs();
   }
 
   // ---- Maneuvers ----
@@ -492,6 +509,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     state.coach = addNotes(state.coach, [noteForDrug(id, on, heart.param('sinusCl'))]);
     renderDrugs();
   }));
+  bolusBtn.addEventListener('click', giveBolus);
   manButtons.forEach((b, i) => b.addEventListener('click', () => startManeuver(['his-pvc', 'v-od', 'a-od'][i])));
   protoSel.addEventListener('change', () => { state.protocolKind = protoSel.value; state.protocolRows = []; state.protocolSummary = ''; renderProtocol(); });
   protoBtn.addEventListener('click', () => { if (state.protocol) { heart.stopPacing(); finishProtocol(); } else startProtocol(); });
@@ -650,6 +668,8 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     const t = T();
     drugTitle.textContent = t.drugTitle;
     drugBtns.forEach((b, i) => { b.textContent = t.drugs[DRUG_IDS[i]]; b.setAttribute('aria-pressed', String(state.drugs[DRUG_IDS[i]])); });
+    Object.assign(bolusBtn, { textContent: t.bolus, title: t.bolusTitle });
+    bolusBtn.setAttribute('aria-pressed', String(Boolean(state.bolus)));
     coachList.replaceChildren(...state.coach.map((n) => { const li = el('li'); li.textContent = t.coach[n.key](n); return li; }));
     coachList.hidden = !state.coach.length;
     coachEmpty.textContent = state.coach.length ? '' : t.coachEmpty;
@@ -766,7 +786,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     circuit: () => circuitView.state(),
     replayCircuit: () => circuitView.replayNow(),
     circuitDemo: (cmd, t) => circuitView.demo(cmd, t),
-    coach: () => ({ drugs: { ...state.drugs }, notes: state.coach.map((n) => ({ ...n })), sinusCl: heart.param('sinusCl') }),
+    coach: () => ({ drugs: { ...state.drugs }, notes: state.coach.map((n) => ({ ...n })), sinusCl: heart.param('sinusCl'), bolus: state.bolus }),
     programmed: () => ({ running: Boolean(state.prog), rows: markJumps(state.progRows), summary: state.progSummary, continuous: state.cont ? { ...state.cont } : null }),
     getState: () => ({ caseId: state.caseId, hidden: state.hidden, answer: state.answer, running: state.running, speed: state.speed, now: simNow, rfOn: state.rfOn, caliper: state.caliperOn ? { ...state.caliper, ch: state.caliperCh, amp: caliperAmp() } : null, waves: state.waves, ladder: state.ladder, links: state.links,
       back: state.back, gains: { ...state.gains }, gainCh: state.gainCh }),

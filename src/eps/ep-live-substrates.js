@@ -75,7 +75,8 @@ const fp = (over) => ({ ...BASE.fp, ...over });
  * Cases. sp.retro: slow-pathway retrograde time (atypical AVNRT); sp.retroLimb:
  * a second, retrograde-only slow limb (slow-slow AVNRT); ap.insertion:
  * 'ap' (left lateral) or 'aps' (posteroseptal); ap.retroDec/retroTau: a
- * decremental retrograde pathway (PJRT); at / flutter / af: triggered by
+ * decremental retrograde pathway (PJRT); ap.rvDelay: extra retrograde time
+ * from the RV apex to a distant pathway; at / flutter / af: triggered by
  * rapid atrial capture (count captures at a cycle of at most triggerCl);
  * vt: triggered by two ventricular captures coupled at most triggerCl.
  * ppiExtra: the return cycle beyond the TCL after entrainment from a site
@@ -98,6 +99,11 @@ export const LIVE_CASES = Object.freeze({
   // S2 inside the fast-pathway ERP (~370 ms) induces it. The handbook gives no numbers.
   'avnrt-slow-slow': { ...BASE, fp: fp({ erp: 380, retroErp: 700 }), sp: { ah: 223, dec: 90, tau: 50, erp: 250, retroLimb: { retro: 115, erp: 250 } } },
   'ort-left': { ...BASE, fp: fp({ erp: 250, dec: 120, tau: 130 }), ap: { insertion: 'ap', origin: 'ap-left', ante: false, retro: 70, erp: 180, anteDelay: 25 } },
+  // Concealed left lateral pathway with brisk retrograde AV nodal conduction (Handbook 5.2C): from
+  // the RV apex the wave reaches the left lateral annulus late (ap.rvDelay, a teaching value), so
+  // the node gets to the atria first and the paced VA is concentric. Slowing the node (an RV S2
+  // meeting nodal decrement, or an adenosine bolus) unmasks the eccentric pathway sequence.
+  'ort-left-nodal': { ...BASE, fp: fp({ erp: 250, dec: 120, tau: 130 }), ap: { insertion: 'ap', origin: 'ap-left', ante: false, retro: 90, rvDelay: 70, erp: 180, anteDelay: 25 } },
   pjrt: { ...BASE, fp: fp({ erp: 250, dec: 120, tau: 130, retroErp: 700 }), ap: { insertion: 'aps', origin: 'ap-ps', ante: false, retro: 190, retroDec: 60, retroTau: 90, erp: 200, anteDelay: 25 } },
   'wpw-left': { ...BASE, ap: { insertion: 'ap', origin: 'ap-left', ante: true, retro: 70, erp: 240, anteDelay: 25 }, af: { triggerCl: 250, triggerCount: 6, min: 130, max: 210 } },
   'at-focal': { ...BASE, fp: fp({ retroErp: 220 }), at: { cl: 380, origin: 'la-focus', triggerCl: 330, triggerCount: 4 } },
@@ -122,6 +128,17 @@ export const DRUGS = Object.freeze({
   iso: Object.freeze({ sinusCl: 0.7, aErp: 0.9, vErp: 0.9, hpsErp: 0.92, 'fp.ah': 0.75, 'fp.erp': 0.8, 'fp.retroErp': 0.65, 'sp.ah': 0.85, 'sp.erp': 0.8, 'sp.retroErp': 0.8, 'ap.erp': 0.85, 'at.cl': 0.85 }),
   atropine: Object.freeze({ sinusCl: 0.75, 'fp.ah': 0.85, 'fp.erp': 0.85, 'fp.retroErp': 0.75, 'sp.erp': 0.9, 'sp.retroErp': 0.85 })
 });
+
+/**
+ * Bolus drugs: a transient effect with a window, not a switch. Adenosine slows and then blocks
+ * AV nodal conduction, antegrade and retrograde, and leaves the accessory pathway alone
+ * (Handbook 5.1B, 5.2C); AV node-dependent tachycardias stop by nodal block (Handbook 6.2).
+ * Teaching values (the handbook gives no times): the effect starts `onset` ms after the
+ * injection, nodal refractoriness is `rampFactor` times longer for `ramp` ms, the node blocks
+ * for `block` ms, then recovers through the same ramp. A peripheral bolus in a patient arrives
+ * later than here; its sinus slowing is not modelled.
+ */
+export const BOLUS = Object.freeze({ adenosine: Object.freeze({ onset: 1000, ramp: 1500, block: 6000, rampFactor: 2 }) });
 
 /** RF targets and the substrate element each one eliminates. */
 export const ABLATION_TARGETS = Object.freeze(['slow-pathway', 'compact-node', 'left-lateral', 'posteroseptal', 'cti', 'la-focus', 'vt-isthmus']);
