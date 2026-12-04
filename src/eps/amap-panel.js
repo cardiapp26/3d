@@ -1,9 +1,10 @@
 import {
   GRID, HOLES, CTI, REFERENCES, SCENARIOS, COLORS, activationTimes, windowPreset, localTimes, readMap,
-  colourIndex, cellOf, cellKey, sampledCells
+  colourIndex, cellOf, cellKey, sampledCells, ROVING
 } from './amap-model.js';
 import { AMAP_TEXT } from './amap-text.js';
 import { createAtFourSteps } from './at-markowitz-guide.js';
+import { createRovingCard } from './amap-roving-card.js';
 
 /*
  * Activation mapping panel (the Mapping tab): the colour map of the
@@ -54,7 +55,9 @@ export function createMappingPanel(doc, { getLang = () => 'tr', onOpenEam3d } = 
   const playbackNote = el('p', 'amap-note');
   const fourSteps = createAtFourSteps(doc, L);
   fourSteps.element.className = 'basics-card at-steps';
-  view.append(guide, transport, liveStatus, mapCanvas, legend, point, anatomy, playbackNote, timeCanvas, fourSteps.element);
+  // Roving catheter sites (Handbook 8.4B) are numbered on the map of their scenario.
+  const roving = createRovingCard(doc, L, { onChange: () => drawMap(compute()) });
+  view.append(guide, transport, liveStatus, mapCanvas, legend, point, anatomy, playbackNote, timeCanvas, roving.element, fourSteps.element);
   let timer = null;
   let geometry = null;
   const stop = () => { if (timer != null) globalThis.clearInterval(timer); timer = null; state.playing = false; };
@@ -269,8 +272,22 @@ export function createMappingPanel(doc, { getLang = () => 'tr', onOpenEam3d } = 
       }
       ctx.setLineDash([]);
     }
+    if (state.scenario === ROVING.scenario) drawRovingSites(ctx, px, py, cs);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     mapCanvas.setAttribute('aria-label', `${T().heading}: ${T().scenarios[state.scenario].name}`);
+  }
+
+  // Catheter shaft (tip to proximal bipole) and the site number at the tip; the chosen site in white.
+  function drawRovingSites(ctx, px, py, cs) {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const site of ROVING.sites) {
+      const on = site.id === roving.selected(), [tx, ty] = site.tip, [sx, sy] = site.shaft;
+      ctx.strokeStyle = on ? '#ffffff' : '#9fabc7'; ctx.lineWidth = on ? 3 : 2;
+      ctx.beginPath(); ctx.moveTo(px(tx + 0.5), py(ty + 0.5)); ctx.lineTo(px(sx + 0.5), py(sy + 0.5)); ctx.stroke();
+      ctx.fillStyle = on ? '#ffffff' : '#1e293b';
+      ctx.beginPath(); ctx.arc(px(tx + 0.5), py(ty + 0.5), cs * 0.45, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = on ? '#0b101b' : '#e8ebf3'; ctx.fillText(site.id, px(tx + 0.5), py(ty + 0.5));
+    }
   }
 
   function drawTimeline(c) {
@@ -428,6 +445,8 @@ export function createMappingPanel(doc, { getLang = () => 'tr', onOpenEam3d } = 
     truth.hidden = !state.truth;
     source.textContent = t.source;
     fourSteps.render();
+    roving.element.hidden = state.scenario !== ROVING.scenario;
+    roving.render();
     renderReading(c);
     renderLegend(c);
     drawMap(c);

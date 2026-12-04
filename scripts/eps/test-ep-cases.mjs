@@ -81,7 +81,7 @@ for (const id of EP_RECORDING_IDS) {
     assert.ok(bodies.every((b) => !/^\s|Sentetik kayıt|Synthetic strip/.test(b)), `${id} ${lang}: no per-clip disclaimer`);
   }
 }
-assert.equal(EP_RECORDING_IDS.length, 86, '86 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants, the twenty handbook strips (ep-cases-dx.js, with the Tracing 3.4 progressive fusion strip of F32, the criterion 3 strip of F33, the crista double-potential and Tracing 3.5 atypical flutter strips of F34, the two slow pathway RF warning strips of F36), the five handbook 7.4C/7.4D strips of the advanced cases and the Tracing 3.2 burst acceleration strip (F31)');
+assert.equal(EP_RECORDING_IDS.length, 87, '87 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants, the twenty handbook strips (ep-cases-dx.js, with the Tracing 3.4 progressive fusion strip of F32, the criterion 3 strip of F33, the crista double-potential and Tracing 3.5 atypical flutter strips of F34, the two slow pathway RF warning strips of F36), the five handbook 7.4C/7.4D strips of the advanced cases the Tracing 3.2 burst acceleration strip (F31) and the Tracing 8.4b-iii RF acceleration and termination strip (F38)');
 
 // Cases: separate axes and citations; text and clips in every section they claim.
 for (const c of EP_CASES) {
@@ -333,7 +333,7 @@ const nextAs = atVop.events.hra.filter((e) => e.type === 'A' && e.t > lastPacedV
 const nextV = atVop.events['his-d'].filter((e) => e.type === 'V').map((e) => e.t).find((t) => t > lastPacedV.t + 100);
 assert.ok(nextAs.length >= 2 && nextAs[0] < nextV && nextAs[1] < nextV, 'A-A-V: two atrial events before the first V');
 assert.match(EP_CLIP_TEXT['at-vop'].tr.text, /V-A-V/, 'contrasts the V-A-V response');
-assert.ok(!epClips('focal-at', 'treatment').length && EP_CASE_TEXT['focal-at'].tr.endpoint.includes('tedavi klibi yoktur'), 'no treatment clip is claimed');
+assert.ok(epClips('focal-at', 'treatment').join() === 'at-rf-accel-term' && EP_CASE_TEXT['focal-at'].tr.endpoint.includes('8.4B') && EP_CASE_TEXT['focal-at'].en.endpoint.includes('8.4B'), 'the one treatment strip (Handbook 8.4B, F38) is named by the endpoint');
 
 // Zones: every case's pathwayZone has zone text, and the risk notes exist in both languages.
 for (const c of EP_CASES) {
@@ -612,4 +612,4 @@ for (const lang of ['tr', 'en']) {
 for (const file of ['../../src/eps/ep-cases.js', '../../src/eps/ep-case-text.js', '../../src/eps/ep-cases-dx.js', '../../src/eps/ep-case-text-dx.js', '../../src/eps/ep-egm.js']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log('PASS ep-cases: 86 recordings with event-measured calipers, handbook strips (His extrasystole, para-Hisian RV apex, infra-His VA jump, two-for-one, LBBB/RBBB in AVRT with the local VA pitfall, AVNRT with 2:1 infra-His block), AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');
+console.log('PASS ep-cases: 87 recordings with event-measured calipers, handbook strips (His extrasystole, para-Hisian RV apex, infra-His VA jump, two-for-one, LBBB/RBBB in AVRT with the local VA pitfall, AVNRT with 2:1 infra-His block), AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');

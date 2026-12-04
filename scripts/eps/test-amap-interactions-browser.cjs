@@ -33,5 +33,18 @@ await page.locator('[data-amap-scenario]').selectOption('slow-scar');await page.
 assert.match(await page.locator('[data-amap-live-status]').textContent(),/Focal/);
 await page.locator('[data-ep-section=live]').click();assert.equal(await page.evaluate(()=>window.epsLab.panel.mapping.getState().playing),false);
 await page.locator('[data-ep-section=mapping]').click();await page.locator('[data-amap-full]').click();assert.equal(await page.locator('[data-amap-motion]').inputValue(),'lat');
-assert.deepEqual(errors,[]);console.log('PASS mapping UI: selection, playback, pause, full map, invalid window, EN, hidden-tab stop, mobile overflow, resize, live reentry cycles, speed, physical wavefront independent of LAT, focal spread');
+// Roving catheter site selection (phase F38, Handbook 8.4B): card on the focal right atrial map only, traces per site, graded choice.
+await page.locator('[data-amap-scenario]').selectOption('slow-scar');assert.equal(await page.locator('[data-amap-roving]').isVisible(),false,'roving card only on its scenario');
+await page.locator('[data-amap-scenario]').selectOption('focal-ra');assert.equal(await page.locator('[data-amap-roving]').isVisible(),true);
+assert.equal(await page.locator('[data-amap-site]').count(),4);assert.equal(await page.locator('[data-amap-site-verdict]').isVisible(),false,'no verdict before a choice');
+await page.locator('[data-amap-site="1"]').click();assert.equal(await page.locator('[data-amap-traces] polyline').count(),4,'P, Map D, Map P, Uni');assert.match(await page.locator('[data-amap-site-measure]').textContent(),/cavity potential/);
+await page.locator('[data-amap-site="4"]').click();await page.locator('[data-amap-choose]').click();
+assert.equal(await page.locator('[data-amap-site-verdict]').getAttribute('data-grade'),'incorrect');assert.equal(await page.locator('[data-amap-check=distalFirst]').getAttribute('data-ok'),'true');assert.equal(await page.locator('[data-amap-check=sharpQS]').getAttribute('data-ok'),'false');
+await page.locator('[data-amap-site="2"]').click();assert.equal(await page.locator('[data-amap-site-verdict]').isVisible(),false,'a new site clears the verdict');
+assert.deepEqual(await page.locator('[data-amap-beat]').evaluateAll(n=>n.map(x=>x.dataset.amapBeat)),['catheter','tachycardia'],'catheter beat then the tachycardia beat');
+await page.locator('[data-amap-choose]').click();assert.equal(await page.locator('[data-amap-site-verdict]').getAttribute('data-grade'),'incorrect');assert.equal(await page.locator('[data-amap-check=tachycardia]').getAttribute('data-ok'),'false');assert.equal(await page.locator('[data-amap-check=sharpQS]').getAttribute('data-ok'),'true');
+await page.locator('[data-amap-site="3"]').click();await page.locator('[data-amap-choose]').click();assert.equal(await page.locator('[data-amap-site-verdict]').getAttribute('data-grade'),'correct');
+assert.equal(await page.locator('[data-amap-site-verdict] [data-ok=false]').count(),0);assert.match(await page.locator('[data-amap-site-note]').textContent(),/directly beneath/);
+await page.evaluate(()=>window.epsLab.setLang('tr'));assert.match(await page.locator('[data-amap-choose]').textContent(),/RF ver/);assert.match(await page.locator('[data-amap-site-verdict]').textContent(),/Doğru yer/);
+assert.deepEqual(errors,[]);console.log('PASS mapping UI: selection, playback, pause, full map, invalid window, EN, hidden-tab stop, mobile overflow, resize, live reentry cycles, speed, physical wavefront independent of LAT, focal spread, roving catheter site selection (4 sites, traces, catheter ectopy pitfall, graded choice, TR/EN)');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});

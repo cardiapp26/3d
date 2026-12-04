@@ -167,6 +167,52 @@ define({
 }
 
 // ---------------------------------------------------------------------------
+// Activation mapping and RF of a left atrial tachycardia (Handbook 8.4B,
+// Tracings 8.4b-ii/iii, phase F38), on the focal AT case: the distal CS
+// records the earliest A of the standard catheters (A*, the reference); the
+// ablation catheter 1 cm above the posterolateral mitral annulus records a
+// sharp A before A* with a far-field V, the distal bipole before the proximal
+// and a sharp negative unipolar A. RF there gives immediate irregular
+// acceleration, then termination, and sinus rhythm follows. The handbook
+// gives no intervals for the AT: the cycle lengths, the ABL lead over A*,
+// the bipole gap and the time to termination are teaching values.
+// ---------------------------------------------------------------------------
+{
+  const SEQ = Object.freeze({ 'abl-d': -18, 'abl-p': -10, 'cs-12': 0, 'cs-56': 20, 'cs-910': 40, 'his-d': 50, hra: 70 });
+  const AMP = Object.freeze({ 'abl-d': 0.9, 'abl-p': 0.6, 'his-d': 0.35 });
+  // One AT beat whose CS 1-2 A (A*) is at t, conducted with the given AH; far-field V on both ABL bipoles.
+  const beat = (t, ah) => {
+    const v = t + SEQ['his-d'] + ah + HV;
+    return merge(
+      Object.fromEntries(Object.entries(SEQ).map(([ch, dt]) => [ch, [ev('A', t + dt, AMP[ch] ?? 0.75)]])),
+      { 'abl-uni': [mono('U', t + SEQ['abl-d'], -0.8, 6)], 'ecg-ii': [mono('P', t + 5, 0.18, 10)], 'abl-d': [far('V', v + 15, 0.3)], 'abl-p': [far('V', v + 15, 0.25)] },
+      svtBeat(v, {})
+    );
+  };
+  // Sinus beat after the termination: the lesioned site records a small, late A (wave arriving, rS unipolar).
+  const sinus = (t0) => merge(without(sinusBeat(t0), ['abl-d']), {
+    'abl-d': [ev('A', t0 + 85, 0.25)], 'abl-p': [ev('A', t0 + 80, 0.2)], 'abl-uni': [mono('U', t0 + 77, 0.2, 4), mono('U', t0 + 90, -0.3, 7)]
+  });
+  const before = [150, 550, 950, 1350], during = [1690, 1990, 2320, 2610], rfOn = 1450, sinusT = 3350;
+  define({
+    id: 'at-rf-accel-term', caseId: 'focal-at', section: 'treatment', windowMs: 3800,
+    channels: ['ecg-ii', 'ecg-v1', 'hra', 'his-d', 'cs-910', 'cs-56', 'cs-12', 'abl-p', 'abl-d', 'abl-uni'],
+    events: merge(...before.map((t) => beat(t, 100)), ...during.map((t) => beat(t, 120)), sinus(sinusT)),
+    markers: [
+      { t: rfOn, label: { tr: 'RF açık', en: 'RF on' } },
+      { t: during.at(-1) + 160, label: { tr: 'AT sonlandı', en: 'AT terminated' } }
+    ],
+    calipers: [
+      cal('ABL d → A* (CS 1-2)', ref('abl-d', 'A', 0), ref('cs-12', 'A', 0), 'cs-12'),
+      cal('ABL d → ABL p', ref('abl-d', 'A', 0), ref('abl-p', 'A', 0), 'abl-p'),
+      cal('TCL (önce)', ref('cs-12', 'A', 0), ref('cs-12', 'A', 1)),
+      cal('A-A (RF)', ref('cs-12', 'A', 6), ref('cs-12', 'A', 7))
+    ],
+    teachingNumbers: { 'ABL d → A* (CS 1-2)': 18, 'ABL d → ABL p': 8, 'TCL (önce)': 400, 'A-A (RF)': 290 }
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Left posterior fascicular VT (R21-R25). RBBB-like, superior axis,
 // relatively narrow QRS with AV dissociation; at the left posterior septum
 // a diastolic Purkinje potential (P1, base to apex) and a presystolic one

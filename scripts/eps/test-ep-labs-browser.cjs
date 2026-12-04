@@ -329,6 +329,17 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(accelMeasures, /S1-S1 210 ms/, 'burst cycle');
     assert.match(accelMeasures, /A-A \(sonra\) 380 ms/, 'accelerated AT');
     assert.match(accelMeasures, /AH 2 170 ms/, 'Wenckebach AH lengthening');
+    // Tracing 8.4b-iii (phase F38, Handbook 8.4B): the focal AT treatment strip, ABL before A*, distal before proximal, RF acceleration.
+    await page.locator('[data-ep-section=treatment]').click();
+    await page.locator('[data-ep-case]').selectOption('focal-at');
+    assert.equal((await page.locator('[data-egm-scenario=at-rf-accel-term]').textContent()).trim(), 'RF: hızlanma, sonlanma', 'RF strip button label');
+    await page.locator('[data-egm-scenario=at-rf-accel-term]').click();
+    const rfMeasures = await page.locator('.ep-measures').textContent();
+    assert.match(rfMeasures, /ABL d → A\* \(CS 1-2\) 18 ms/, 'ABL earlier than the distal CS reference');
+    assert.match(rfMeasures, /ABL d → ABL p 8 ms/, 'distal bipole first');
+    assert.match(rfMeasures, /A-A \(RF\) 290 ms/, 'acceleration during RF');
+    assert.match(await page.locator('.egm-text').textContent(), /8\.4b-ii/, 'handbook tracing cited');
+    await page.locator('[data-ep-section=diagnosis]').click();
     await page.locator('[data-ep-case]').selectOption('ap-left-lateral');
     await page.locator('[data-egm-scenario=avrt-cl-var]').click();
     const avrtMeasures = await page.locator('.ep-measures').textContent();

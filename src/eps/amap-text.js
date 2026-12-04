@@ -55,6 +55,28 @@ export const AMAP_TEXT = {
         truth: 'Odak: sağ atriyum üst septal bölge, SVC yanı. Sol atriyumdaki skar alanları iletimi yavaşlatır; bir atım bitmeden sonraki başlar.'
       }
     },
+    // Roving catheter exercise (Handbook 8.4B, Fig 8.4b, Tracings 8.4b-i/iii; amap-model.js ROVING).
+    roving: {
+      title: 'Gezici kateter: ablasyon yerini seçin (el kitabı 8.4B)',
+      intro: 'Fokal AT (sağ atriyum yüksek lateral) sürerken haritalama kateteri dört yerde kayıt alır; yerler haritada numaralıdır. Her yerde distal bipol (Map D), proksimal bipol (Map P) ve uçtan unipolar sinyal (Uni) yüzey P başlangıcına (referans) göre ölçülür. Uygun ablasyon yeri: (i) lokal elektrogram diğer bütün aktiviteden (öbür endokardiyal elektrogramlar ve yüzey EKG) önce gelir, (ii) kateterin her hareketi elektrogramı geciktirir, (iii) unipolar sinyal keskin negatif bir sapmayla başlar.',
+      site: (id) => `Yer ${id}`,
+      choose: 'Bu yerde RF ver',
+      reference: 'P başlangıcı',
+      beat: { tachycardia: (cl) => `Taşikardi vurusu (siklus ${cl} ms)`, catheter: (c) => `Kateter dokununca gelen vuru (kuplaj ${c} ms), P biçimi farklı` },
+      uni: { QS: 'keskin QS', rS: 'küçük pozitif başlangıç, sonra keskin negatif (rS)', cavity: 'sığ, yaygın QS (kavite potansiyeli)' },
+      measure: (d, p, u) => `Map D → P başlangıcı ${d} ms · Map P → P başlangıcı ${p} ms · Uni: ${u}`,
+      checks: { earliest: 'En erken: P başlangıcından önce ve her hareketle gecikir', distalFirst: 'Distal bipol proksimalden önce', sharpQS: 'Unipolar keskin QS', tachycardia: 'Taşikardinin kendi vurusu (kateter ektopisi değil)' },
+      correct: 'Doğru yer: lokal sinyal en erken, distal bipol proksimalden önce, unipolar keskin QS ve okunan vuru taşikardinin kendisi.',
+      wrong: 'Bu yer ablasyon için uygun değil. Karşılanmayan ölçüt:',
+      sites: {
+        1: 'Elektrogram başlangıcı referansla aynı zamanda (0 ms), proksimal bipol distal ile eş zamanlı. Unipolar sığ, yaygın bir QS: bu "kavite potansiyeli" bütün odacığın aktivasyonunu zayıf temasla yansıtır. Odaktan uzak bir yer.',
+        2: 'Kateter dokunduğu anda gelen vuru üç ölçütü de karşılar (Map D -20 ms, distal önce, keskin QS) ama erkendir (kuplaj 240 ms, siklus 330 ms) ve P biçimi farklıdır: kateterin tetiklediği ektopi. Sonraki taşikardi vurusunda bu yer P başlangıcından 16 ms sonra, unipolar rS. Aktivasyon haritalamanın bu zaafı özellikle sürekli olmayan taşikardide karışıklık yaratır.',
+        3: 'Bipoller daha da erken; distal bipol proksimalden (8 ms) ve referanstan (20 ms) belirgin önce. Unipolar keskin negatif sapmayla başlar: endokardiyal aktivasyonun tümü elektrottan uzaklaşır, yani aktivasyon doğrudan elektrodun altında başlar.',
+        4: 'İki bipol de referanstan önce (-12 ve -4 ms): bu yer 1. yerden odağa yakındır ve keskin unipolar da yakınlığı gösterir. Ama unipolar küçük bir pozitif sapmayla başlar: endokardiyal aktivasyon önce odaktan elektroda doğru gelir. Yer iyileştirilebilir.'
+      },
+      rf: 'Uygun yerde RF fokal AT ya da VT\'yi çoğu kez önce hızlandırır, sonra sonlandırır (el kitabı Trase 8.4b-ii ve 8.4b-iii); fokal AT olgusunun Tedavi sekmesindeki şerit bunu gösterir.',
+      source: 'El kitabı 8.4B (Şekil 8.4b, Trase 8.4b-i ve 8.4b-iii). Zamanlar ızgaranın kendi aktivasyon zamanlarıdır; P başlangıcının odaktan 20 ms sonra gelmesi ve 240 ms kuplaj öğretim değeridir.'
+    },
     source: 'Kavramlar: aktivasyon haritalamanın temelleri, tuzaklar ve pencere seçimi (J. Cooper, aritmi eğitim video dizisi); De Ponti ve MGH pencere yöntemleri. Izgara ve sayılar öğretim için tasarlanmıştır.'
   },
   en: {
@@ -106,6 +128,28 @@ export const AMAP_TEXT = {
         lesson: 'Conduction is slow around scar; activating both atria takes longer than the cycle. With a symmetric window the focus looks late and distant areas early; several red areas and false early-meets-late borders appear. Shift the window, try De Ponti and MGH: none assigns every point to its own beat. Mapping the right atrium only clarifies the map here. Watch on the timeline which beat enters the window.',
         truth: 'Focus: upper septal right atrium beside the SVC. Scar in the left atrium slows conduction; the next beat starts before the last one ends.'
       }
+    },
+    // Roving catheter exercise (Handbook 8.4B, Fig 8.4b, Tracings 8.4b-i/iii; amap-model.js ROVING).
+    roving: {
+      title: 'Roving catheter: choose the ablation site (Handbook 8.4B)',
+      intro: 'During the focal AT (high lateral right atrium) the mapping catheter records at four sites, numbered on the map. At each site the distal bipole (Map D), the proximal bipole (Map P) and the unipolar signal from the tip (Uni) are timed against the surface P onset (the reference). A suitable ablation site is one where (i) the local electrogram precedes any other evidence of activity (other endocardial electrograms or the surface ECG), (ii) any movement of the catheter results in a later electrogram and (iii) the unipolar electrogram shows a sharp initial negative deflection.',
+      site: (id) => `Site ${id}`,
+      choose: 'Deliver RF here',
+      reference: 'P onset',
+      beat: { tachycardia: (cl) => `Tachycardia beat (cycle ${cl} ms)`, catheter: (c) => `Beat on catheter contact (coupling ${c} ms), different P` },
+      uni: { QS: 'sharp QS', rS: 'small initial positive, then sharp negative (rS)', cavity: 'shallow, slurred QS (cavity potential)' },
+      measure: (d, p, u) => `Map D → P onset ${d} ms · Map P → P onset ${p} ms · Uni: ${u}`,
+      checks: { earliest: 'Earliest: before the P onset and later on any movement', distalFirst: 'Distal bipole before the proximal', sharpQS: 'Sharp QS unipolar', tachycardia: 'A beat of the tachycardia itself (not catheter ectopy)' },
+      correct: 'The right site: the local signal is earliest, the distal bipole precedes the proximal, the unipolar is a sharp QS and the beat read is the tachycardia itself.',
+      wrong: 'Not a suitable ablation site. Criterion not met:',
+      sites: {
+        1: 'The electrogram onset equals the reference in timing (0 ms) and the proximal bipole equals the distal. The unipolar is a shallow, slurred QS: this "cavity potential" reflects activation over the whole chamber with rather poor contact. A site far from the focus.',
+        2: 'The beat at the moment of catheter contact meets all three criteria (Map D -20 ms, distal first, sharp QS) but it is premature (coupling 240 ms, cycle 330 ms) with a different P: ectopy induced by the catheter. On the next tachycardia beat this site is 16 ms after the P onset, with an rS unipolar. This shortcoming of activation mapping causes confusion especially in non-sustained tachycardia.',
+        3: 'The bipoles are earlier still and the distal bipole is clearly earlier than the proximal (8 ms) and the reference (20 ms). The unipolar starts with a sharp negative deflection: all endocardial activation travels away from the electrode, so activation begins directly beneath it.',
+        4: 'Both bipoles precede the reference (-12 and -4 ms): this site is closer to the focus than site 1, and the sharp unipolar also indicates proximity. But the unipolar begins with a small positive deflection: endocardial activation first travels toward the electrode from the focus. The location could be improved on.'
+      },
+      rf: 'At a suitable site RF often accelerates a focal AT or VT and then terminates it (Handbook Tracings 8.4b-ii and 8.4b-iii); the strip on the Treatment tab of the focal AT case shows this.',
+      source: 'Handbook 8.4B (Fig 8.4b, Tracings 8.4b-i and 8.4b-iii). Timings are the grid\'s own activation times; the P onset 20 ms after the focus fires and the 240 ms coupling are teaching values.'
     },
     source: 'Concepts: activation mapping basics, pitfalls and window selection (J. Cooper, arrhythmia education video series); De Ponti and MGH window methods. Grid and numbers are designed for teaching.'
   }

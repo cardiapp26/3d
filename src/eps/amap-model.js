@@ -237,3 +237,69 @@ export function readMap(lat) {
 
 export const cellOf = (k) => [k % GRID.w, Math.floor(k / GRID.w)];
 export const cellKey = key;
+
+/*
+ * Roving catheter exercise (Handbook 8.4B, Fig 8.4b, Tracings 8.4b-i/iii):
+ * the mapping catheter tip (distal bipole, Map D) and a point further up the
+ * shaft (proximal bipole, Map P) lie on two pixels of the focal right atrial
+ * scenario; the unipolar signal (Uni) is read at the tip. Timings are the
+ * grid's own activation times against the surface P onset (the reference).
+ * A suitable ablation site: (i) the local electrogram precedes all other
+ * activity (here the P onset and the proximal bipole), (ii) any movement
+ * makes it later (every neighbouring pixel activates later) and (iii) the
+ * unipolar signal starts with a sharp negative deflection (QS). Poor contact
+ * gives the shallow, slurred QS cavity potential; a pixel with an earlier
+ * neighbour gives a small initial positive deflection (rS). Catheter-induced
+ * ectopy can meet all three criteria on its own beat.
+ */
+// Teaching value: the surface P begins 20 ms after the focus fires (Tracing 8.4b-i reads ~20 ms before the QRS for a VT exit).
+export const P_ONSET_MS = 20;
+// Sites in the order offered to the learner; book: site C (far, poor contact), catheter bump, site A (best), site B (closer).
+// bump.coupling: the catheter-induced beat comes 240 ms after the previous tachycardia beat (TCL 330; teaching value).
+export const ROVING = Object.freeze({
+  scenario: 'focal-ra',
+  sites: Object.freeze([
+    { id: '1', tip: [2, 8], shaft: [3, 7], contact: 'poor' },
+    { id: '2', tip: [11, 3], shaft: [11, 5], contact: 'good', bump: { coupling: 240 } },
+    { id: '3', tip: [2, 3], shaft: [2, 5], contact: 'good' },
+    { id: '4', tip: [3, 4], shaft: [5, 4], contact: 'good' }
+  ].map(Object.freeze))
+});
+
+// One beat at a site from a source pixel: Map D, Map P against the P onset, the unipolar shape and whether every neighbour is later.
+function rovingBeat(t, site, source, kind, coupling) {
+  const time = spread(t, source), tip = time[key(...site.tip)];
+  const later = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [site.tip[0] + dx, site.tip[1] + dy])
+    .filter(([x, y]) => x >= 0 && y >= 0 && x < GRID.w && y < GRID.h && Number.isFinite(time[key(x, y)]))
+    .every(([x, y]) => time[key(x, y)] > tip);
+  const uni = site.contact === 'poor' ? 'cavity' : later ? 'QS' : 'rS';
+  return { kind, coupling, mapD: Math.round(tip - P_ONSET_MS), mapP: Math.round(time[key(...site.shaft)] - P_ONSET_MS), uni, later };
+}
+
+/**
+ * Beats recorded at a roving site: the tachycardia beat, or for the bump site
+ * the catheter-induced beat (from the tip, premature, different P) followed
+ * by the next tachycardia beat. The first beat is the one the learner reads.
+ */
+export function rovingSite(id) {
+  const site = ROVING.sites.find((s) => s.id === id);
+  if (!site) return null;
+  const scenario = SCENARIOS[ROVING.scenario], t = tissue(scenario);
+  const tachy = rovingBeat(t, site, scenario.origin, 'tachycardia', scenario.tcl);
+  const beats = site.bump ? [rovingBeat(t, site, site.tip, 'catheter', site.bump.coupling), tachy] : [tachy];
+  return { ...site, beats };
+}
+
+/**
+ * Site selection rule (Handbook 8.4B) on the first beat read at the site:
+ * earliest (before the P onset and later on any movement), distal bipole
+ * before the proximal, sharp QS unipolar, and a tachycardia beat (not
+ * catheter-induced ectopy). correct only when all four hold.
+ */
+export function judgeSite(id) {
+  const site = rovingSite(id);
+  if (!site) return null;
+  const b = site.beats[0];
+  const checks = { earliest: b.mapD < 0 && b.later, distalFirst: b.mapD < b.mapP, sharpQS: b.uni === 'QS', tachycardia: b.kind === 'tachycardia' };
+  return { id, beat: b, checks, correct: Object.values(checks).every(Boolean) };
+}

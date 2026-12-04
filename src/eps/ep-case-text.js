@@ -244,8 +244,8 @@ export const EP_CASE_TEXT = Object.freeze({
     en: { name: 'PJRT (decremental retrograde pathway)', endpoint: 'Loss of the decremental retrograde pathway; the long RP differential (atypical AVNRT, AT) rests on maneuvers (R4).' }
   },
   'focal-at': {
-    tr: { name: 'Fokal atriyal taşikardi (krista)', endpoint: 'Odak aktivitesinin kaybı; bu katalogda tedavi klibi yoktur, olgu tanı ve manevra ayrımı için eklenmiştir (R9, R10).' },
-    en: { name: 'Focal atrial tachycardia (cristal)', endpoint: 'Loss of the focus; this catalog carries no treatment clip for it, the case exists for the diagnostic and maneuver contrast (R9, R10).' }
+    tr: { name: 'Fokal atriyal taşikardi (krista)', endpoint: 'Odak aktivitesinin kaybı. Tanı ve manevra ayrımı krista odağı üzerinden yapılır; tedavi şeridi el kitabının sol atriyal AT örneğidir (8.4B): distal CS referansına göre aktivasyon haritalaması ve RF\'de önce hızlanma, sonra sonlanma (R9, R10).' },
+    en: { name: 'Focal atrial tachycardia (cristal)', endpoint: 'Loss of the focus. The diagnostic and maneuver contrast uses the cristal focus; the treatment strip is the handbook\'s left atrial AT example (8.4B): activation mapping against the distal CS reference and, on RF, acceleration then termination (R9, R10).' }
   },
   'ap-parahisian': {
     tr: { name: 'Superior paraseptal (para-Hisian) concealed AP', endpoint: 'AP retrograd iletiminin kaybı ile normal ileti sisteminin ayrı değerlendirilmesi: işlem sonrası AH/HV korunmuştur. İleti sistemine komşuluk AV blok riski taşır; RF/kriyo seçimi burada kavramsaldır (R5).' },
