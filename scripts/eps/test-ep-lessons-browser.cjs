@@ -155,9 +155,19 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('[data-basics-level]').getAttribute('data-level'), 'infraHis');
     assert.match(await page.locator('[data-basics-node=h]').getAttribute('class'), /is-seen/);
     assert.match(await page.locator('[data-basics-node=v]').getAttribute('class'), /is-missing/);
-    await page.locator('[data-basics-dual]').click();
+    await page.locator('[data-basics-variant=dual]').click();
+    assert.equal(await page.locator('[data-basics-variant=dual]').getAttribute('aria-pressed'), 'true');
     await page.locator('[data-basics-a1a2]').fill('300');
     assert.match(await page.locator('[data-basics-card=decremental] .amap-readout').textContent(), /yavaş/, 'slow pathway at 300 ms');
+    // Refractory periods: RRP > FRP > ERP; non-decremental tissue hides the RRP and has ERP = FRP.
+    const chipsOf = async () => page.locator('[data-basics-card=decremental] .amap-readout').evaluate((dl) => Object.fromEntries([...dl.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling.textContent])));
+    const dec = await chipsOf();
+    const n = (v) => Number.parseInt(v, 10);
+    assert.ok(n(dec.RRP) > n(dec['FRP (en kısa H1H2)']) && n(dec['FRP (en kısa H1H2)']) > n(dec.ERP), JSON.stringify(dec));
+    await page.locator('[data-basics-variant=nondecremental]').click();
+    const nd = await chipsOf();
+    assert.ok(!('RRP' in nd) && nd.ERP === nd['FRP (en kısa H1H2)'], JSON.stringify(nd));
+    await page.locator('[data-basics-variant=dual]').click();
     for (const sel of ['[data-basics-poles-canvas]', '[data-basics-filter-canvas]', '[data-basics-catheter-canvas]', '[data-basics-block-canvas]', '[data-basics-curve-canvas]']) {
       assert.ok(await page.locator(sel).evaluate((c) => c.width > 0), `${sel} drawn`);
     }

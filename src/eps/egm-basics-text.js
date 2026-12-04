@@ -31,10 +31,10 @@ export const BASICS_TEXT = {
       title: 'Dört kateter, ne kaydeder',
       pick: 'Bir katetere dokunun',
       items: {
-        hra: { name: 'HRA', where: 'Yüksek sağ atriyum', lines: ['Erken atriyal potansiyel (A).', 'Sinüs nodunun kendisini değil, yakın bölgesini kaydeder.', 'Atriyal pacing.'] },
-        his: { name: 'HIS', where: 'Koch üçgeni tepesi, triküspit septal anulus', lines: ['A, H, V sırası. H süresi yaklaşık 15-25 ms.', 'Anlamlı His için A ve V\'nin birlikte görünmesi gerekir.', 'AH ve HV, blok seviyesi.'] },
-        cs: { name: 'CS', where: 'Koroner sinüs, AV oluk', lines: ['Sol atriyum (A) ve sol ventrikül (V) birlikte.', 'Sinüste proksimalden distale aktivasyon.', 'Sol atriyal sıra, sol aksesuar yol.'] },
-        rv: { name: 'RVA', where: 'Sağ ventrikül apeksi', lines: ['Ventriküler potansiyel (V).', 'Ventriküler pacing.', 'VA iletimi.'] }
+        hra: { name: 'HRA', where: 'Yüksek sağ atriyum', lines: ['Erken atriyal potansiyel (A).', 'Sinüs nodunun kendisini değil, yakın bölgesini kaydeder.', 'Atriyal pacing.', 'Tasarım: 5-6 F kuadripolar, 5-5-5 mm; distal çift temas halinde pace eder, proksimal çift kaydeder.', 'Retrograd nodal iletimde HRA A\'sı His A\'sından genellikle en az 30 ms sonra gelir.'] },
+        his: { name: 'HIS', where: 'Koch üçgeni tepesi, triküspit septal anulus', lines: ['A, H, V sırası. His proksimal çiftte A büyük; His distal çift H\'yi ve komşu ventrikülü daha iyi görür.', 'His elektrogram süresi (HBE, ilk bileşenden sonuncuya) 30 ms\'nin altındadır (10 mm bipol, toplam His iletimi). Hafif His içi gecikme çentikli veya fragmente His verir, PR pek değişmez; belirgin gecikmede His ikiye ayrılır (split His).', 'His kanalındaki V, His\'e komşu dokudandır; en erken ventrikül aktivasyonu RV apeksindedir.', 'Anlamlı His için A ve V\'nin birlikte görünmesi gerekir. AH ve HV, blok seviyesi.', 'Tasarım: 5-6 F kuadripolar 2-2-2 mm (His ve sağ dal ayrıntısı için 2 mm aralıklı dekapolar).'] },
+        cs: { name: 'CS', where: 'Koroner sinüs, AV oluk', lines: ['Sol atriyum (A) ve sol ventrikül (V) birlikte: her bipolde keskin A ve ardından daha küçük V.', 'Sinüste proksimalden (9-10) distale (1-2) aktivasyon.', 'Sol atriyal sıra, sol aksesuar yol.', 'Tasarım: dekapolar 2-8-2 mm, yaklaşık 1 cm arayla beş yakın bipol.'] },
+        rv: { name: 'RVA', where: 'Sağ ventrikül apeksi', lines: ['Ventriküler potansiyel (V): en erken ventrikül aktivasyonu.', 'Ventriküler pacing: standart yer RV apeksidir, uyarı distal sağ dal yoluyla His-Purkinje sistemine hızla girer; başka yerden ölçülen VA\'da düğüme ek yol süresi hesaba katılır.', 'VA iletimi.', 'Tasarım: 5-6 F kuadripolar, 5 veya 10 mm aralık. Haritalama/ablasyon kateteri 7-8 F, yönlendirilebilir, 4 mm uç ve üç halka.'] }
       },
       koch: {
         title: 'Koch üçgeni: yavaş yol girişi', toggle: 'Tepe frekansı ve vektörler',
@@ -73,11 +73,14 @@ export const BASICS_TEXT = {
     },
     decremental: {
       title: 'Dekremental AV düğüm ve AH sıçraması',
-      a1a2: 'A1-A2 (ms)', dual: 'Yavaş yol var', play: 'A2\'yi öne çek',
-      chips: { ah: 'AH', path: 'Yol', jump: 'En büyük adım' },
-      paths: { fast: 'hızlı', slow: 'yavaş' },
+      a1a2: 'A1-A2 (ms)', play: 'A2\'yi öne çek',
+      variants: { single: 'Tek yol', dual: 'Klasik sıçrama', 'small-gap': 'Küçük süreksizlik (35 ms)', triple: 'Üç yol', nondecremental: 'Dekremansız yapı' },
+      chips: { ah: 'AH', path: 'Yol', jump: 'En büyük adım', discontinuities: 'Süreksizlik', fastErp: 'Hızlı yol ERP', erp: 'ERP', frp: 'FRP (en kısa H1H2)', rrp: 'RRP' },
+      paths: { fast: 'hızlı', mid: 'ara', slow: 'yavaş' },
       block: 'İletim yok (düğüm ERP)',
-      jumpNote: '10 ms\'lik adımda AH 50 ms ve üstü uzarsa sıçrama: yavaş yola geçiş.'
+      jumpNote: '10 ms\'lik adımda AH 50 ms ve üstü uzarsa sıçrama: yavaş yola geçiş. Ölçüt karşılanmasa da eğri iki ayrı koldan oluşuyorsa çift nodal fizyoloji düşünülür; birden fazla süreksizlik birden çok nodal yolu düşündürür. Sıçramanın olduğu A1-A2 hızlı yolun ERP\'si, iletimin bittiği nokta yavaş yolun daha kısa ERP\'sidir.',
+      refractoryNote: 'Açık çizgi H1H2 = A1A2 + A2H2 - A1H1, kesikli köşegen özdeşlik çizgisidir. ERP: iletilmeyen en uzun A1-A2 (His kateterinde). FRP: düğümün üretebildiği en kısa H1H2 (V1V2 değil). RRP: A2H2\'nin A1H1\'den farklılaştığı en uzun A1-A2 (burada 10 ms ve üstü). Yavaşlamadan ileten yapıda (His-Purkinje, çoğu aksesuar yol) ERP = FRP olur ve RRP yoktur.',
+      ionNote: 'Dekremanın temeli: AV düğüm dokusu yavaş içe kalsiyum akımıyla depolarize olur ve erken uyarıda yavaşlar; His-Purkinje lifleri hızlı sodyum kanallarıyla geniş bir aralıkta neredeyse sabit hızla iletir. Atriyum kası kısa aralıklarda biraz yavaşlar, normal ventrikül kası hemen hiç. Klinisyen "dekrement" derken hıza bağlı iletim yavaşlamasını, temel bilimci ise aksiyon potansiyelinin yapı boyunca giderek zayıflamasını kasteder.'
     },
     source: 'Kavramlar: intrakardiyak elektrogram ve EP laboratuvarına giriş (J. Cooper, aritmi eğitim video dizisi). Kayıt sınırlamaları: Haq ve ark., Electrogram recording (2026), doi:10.1016/j.ipej.2026.09.004, §2.4, §4.3, §5.3-5.5. Sinyaller ve sayılar öğretim için tasarlanmıştır.'
   },
@@ -107,10 +110,10 @@ export const BASICS_TEXT = {
       title: 'Four catheters, what each records',
       pick: 'Touch a catheter',
       items: {
-        hra: { name: 'HRA', where: 'High right atrium', lines: ['Early atrial potential (A).', 'Near the sinus node region, not the node itself.', 'Atrial pacing.'] },
-        his: { name: 'HIS', where: 'Apex of the triangle of Koch, tricuspid septal annulus', lines: ['A, H, V in order. H lasts about 15-25 ms.', 'A meaningful His needs A and V together.', 'AH and HV, block level.'] },
-        cs: { name: 'CS', where: 'Coronary sinus, AV groove', lines: ['Left atrium (A) and left ventricle (V) together.', 'Proximal to distal activation in sinus.', 'Left atrial sequence, left accessory pathway.'] },
-        rv: { name: 'RVA', where: 'Right ventricular apex', lines: ['Ventricular potential (V).', 'Ventricular pacing.', 'VA conduction.'] }
+        hra: { name: 'HRA', where: 'High right atrium', lines: ['Early atrial potential (A).', 'Near the sinus node region, not the node itself.', 'Atrial pacing.', 'Design: 5-6 F quadripolar, 5-5-5 mm; the distal pair paces in contact, the proximal pair records.', 'With retrograde nodal conduction the HRA A usually comes at least 30 ms after the His A.'] },
+        his: { name: 'HIS', where: 'Apex of the triangle of Koch, tricuspid septal annulus', lines: ['A, H, V in order. The proximal His pair shows a large A; the distal pair favors the H and the adjacent ventricle.', 'His electrogram duration (HBE, first to last component) is under 30 ms (10 mm bipole, total His conduction). Minor intra-His delay gives a notched or fragmented His with little PR change; marked delay splits the His.', 'The V on the His channel comes from tissue next to the His; the earliest ventricular activation is at the RV apex.', 'A meaningful His needs A and V together. AH and HV, block level.', 'Design: 5-6 F quadripolar 2-2-2 mm (a 2 mm spaced decapolar for His and right bundle detail).'] },
+        cs: { name: 'CS', where: 'Coronary sinus, AV groove', lines: ['Left atrium (A) and left ventricle (V) together: a sharp A then a smaller V on each bipole.', 'Proximal (9-10) to distal (1-2) activation in sinus.', 'Left atrial sequence, left accessory pathway.', 'Design: decapolar 2-8-2 mm, five close bipoles about 1 cm apart.'] },
+        rv: { name: 'RVA', where: 'Right ventricular apex', lines: ['Ventricular potential (V): the earliest ventricular activation.', 'Ventricular pacing: the RV apex is the standard site, where the impulse enters the His-Purkinje system quickly through the distal right bundle; VA measured from other sites must allow for extra travel to the node.', 'VA conduction.', 'Design: 5-6 F quadripolar, 5 or 10 mm spacing. Mapping/ablation catheters are 7-8 F, deflectable, with a 4 mm tip and three rings.'] }
       },
       koch: {
         title: 'Triangle of Koch: slow pathway entrance', toggle: 'Peak frequency and vectors',
@@ -149,11 +152,14 @@ export const BASICS_TEXT = {
     },
     decremental: {
       title: 'The decremental AV node and the AH jump',
-      a1a2: 'A1-A2 (ms)', dual: 'Slow pathway present', play: 'Bring A2 earlier',
-      chips: { ah: 'AH', path: 'Pathway', jump: 'Largest step' },
-      paths: { fast: 'fast', slow: 'slow' },
+      a1a2: 'A1-A2 (ms)', play: 'Bring A2 earlier',
+      variants: { single: 'One pathway', dual: 'Classic jump', 'small-gap': 'Small discontinuity (35 ms)', triple: 'Three pathways', nondecremental: 'Non-decremental tissue' },
+      chips: { ah: 'AH', path: 'Pathway', jump: 'Largest step', discontinuities: 'Discontinuities', fastErp: 'Fast pathway ERP', erp: 'ERP', frp: 'FRP (shortest H1H2)', rrp: 'RRP' },
+      paths: { fast: 'fast', mid: 'intermediate', slow: 'slow' },
       block: 'No conduction (node ERP)',
-      jumpNote: 'AH lengthening by 50 ms or more in a 10 ms step is a jump: conduction moved to the slow pathway.'
+      jumpNote: 'AH lengthening by 50 ms or more in a 10 ms step is a jump: conduction moved to the slow pathway. A curve made of two separate limbs suggests dual nodal physiology even when that criterion is not met; more than one discontinuity suggests multiple nodal pathways. The A1-A2 of the jump is the fast pathway ERP; the end of conduction is the shorter slow pathway ERP.',
+      refractoryNote: 'The light trace is H1H2 = A1A2 + A2H2 - A1H1; the dashed diagonal is the line of identity. ERP: the longest A1-A2 (His catheter) that is not conducted. FRP: the shortest H1H2 the node can produce (not V1V2). RRP: the longest A1-A2 at which A2H2 differs from A1H1 (here by 10 ms or more). In tissue that conducts without slowing (His-Purkinje, most accessory pathways) ERP equals FRP and there is no RRP.',
+      ionNote: 'The basis of decrement: AV nodal tissue depolarizes through the slow inward calcium current and slows with early stimuli; His-Purkinje fibres use fast sodium channels and conduct at a nearly constant velocity over a wide range of coupling intervals. Atrial muscle slows a little at short coupling intervals, normal ventricular muscle hardly at all. Clinicians mean rate-dependent conduction slowing by "decrement"; basic scientists mean progressive loss of action potential strength along a structure.'
     },
     source: 'Concepts: introduction to intracardiac electrograms and the EP laboratory (J. Cooper, arrhythmia education video series). Recording limitations: Haq et al., Electrogram recording (2026), doi:10.1016/j.ipej.2026.09.004, §2.4, §4.3, §5.3-5.5. Signals and numbers are designed for teaching.'
   }

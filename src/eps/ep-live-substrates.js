@@ -12,10 +12,10 @@ export const ORIGINS = Object.freeze({
   hra: { hra: 2, 'his-p': 34, 'his-d': 37, 'cs-910': 47, 'cs-78': 57, 'cs-56': 65, 'cs-34': 74, 'cs-12': 82, 'abl-d': 64, avj: 37, ap: 77, aps: 42, p: 4, pAmp: 0.22 },
   'cs-prox': { 'cs-910': 2, 'cs-78': 12, 'his-d': 18, 'his-p': 20, 'cs-56': 22, 'cs-34': 32, 'cs-12': 42, hra: 55, 'abl-d': 12, avj: 15, ap: 40, aps: 5, p: 6, pAmp: -0.14 },
   'cs-dist': { 'cs-12': 2, 'cs-34': 12, 'cs-56': 22, 'cs-78': 32, 'cs-910': 42, 'his-d': 55, 'his-p': 57, hra: 80, 'abl-d': 52, avj: 55, ap: 5, aps: 45, p: 10, pAmp: 0.12 },
-  // Retrograde over the fast pathway: His first, concentric.
-  'avn-fast': { 'his-d': 0, 'his-p': -2, 'cs-910': 10, 'cs-78': 18, 'cs-56': 26, 'cs-34': 36, 'cs-12': 46, hra: 25, 'abl-d': 18, avj: 0, ap: 45, aps: 10, p: 5, pAmp: -0.15 },
+  // Retrograde over the fast pathway: His first, concentric; HRA usually 30 ms or more after the His A (handbook ch. 2, p. 31).
+  'avn-fast': { 'his-d': 0, 'his-p': -2, 'cs-910': 10, 'cs-78': 18, 'cs-56': 26, 'cs-34': 36, 'cs-12': 46, hra: 35, 'abl-d': 18, avj: 0, ap: 45, aps: 10, p: 5, pAmp: -0.15 },
   // Retrograde over the slow pathway: CS ostium first, still concentric.
-  'avn-slow': { 'cs-910': 0, 'cs-78': 10, 'his-p': 13, 'his-d': 15, 'cs-56': 20, 'cs-34': 30, 'cs-12': 40, hra: 35, 'abl-d': 6, avj: 0, ap: 45, aps: 3, p: 5, pAmp: -0.15 },
+  'avn-slow': { 'cs-910': 0, 'cs-78': 10, 'his-p': 13, 'his-d': 15, 'cs-56': 20, 'cs-34': 30, 'cs-12': 40, hra: 50, 'abl-d': 6, avj: 0, ap: 45, aps: 3, p: 5, pAmp: -0.15 },
   // Retrograde over a left lateral pathway: distal CS first, eccentric.
   'ap-left': { 'cs-12': 0, 'cs-34': 14, 'cs-56': 28, 'cs-78': 42, 'cs-910': 56, 'his-d': 62, 'his-p': 64, hra: 85, 'abl-d': 66, avj: 62, ap: 0, aps: 55, p: 10, pAmp: -0.15 },
   // Retrograde over a posteroseptal pathway: CS ostium first.

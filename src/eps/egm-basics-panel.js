@@ -1,7 +1,7 @@
 import { drawEgm } from './ep-egm.js';
 import { sinusBeat, merge, ev } from './ep-beats.js';
 import {
-  SPACINGS, HIGH_PASS, LOW_PASS, NORMAL_RANGE, HV_LIMITS, BLOCK_CASES, BLOCK_WINDOW_MS, A1A2_RANGE, AVN_ERP,
+  SPACINGS, HIGH_PASS, LOW_PASS, NORMAL_RANGE, HV_LIMITS, BLOCK_CASES, BLOCK_WINDOW_MS, A1A2_RANGE, CURVE_VARIANTS,
   electrodePair, filterBeat, classifyIntervals, blockCase, ahAt, ahCurve
 } from './egm-basics-model.js';
 import { BASICS_TEXT } from './egm-basics-text.js';
@@ -50,7 +50,7 @@ export function createEgmBasicsPanel(doc, { getLang = () => 'tr' } = {}) {
     catheter: 'his',
     pa: 40, ah: 85, hv: 45,
     block: 'wenckebach-nodal',
-    a1a2: 400, dual: false, sweeping: false, kochPf: true
+    a1a2: 400, variant: 'single', sweeping: false, kochPf: true
   };
 
   const root = el('section', 'basics', { 'data-basics': '' });
@@ -390,44 +390,60 @@ export function createEgmBasicsPanel(doc, { getLang = () => 'tr' } = {}) {
   const decCanvas = el('canvas', 'basics-canvas basics-curve', { role: 'img', 'data-basics-curve-canvas': '' });
   const a1a2In = slider('a1a2', A1A2_RANGE[1], A1A2_RANGE[0], 5, (v) => { state.a1a2 = v; state.sweeping = false; render(); });
   const a1a2Out = el('output');
-  const dualBtn = button({ 'data-basics-dual': '' }, () => { state.dual = !state.dual; render(); });
+  const variantBtns = CURVE_VARIANTS.map((id) => button({ 'data-basics-variant': id }, () => { state.variant = id; render(); }));
   const sweepBtn = button({ 'data-basics-sweep': '' }, () => { state.a1a2 = A1A2_RANGE[0]; state.sweeping = true; schedule(); render(); });
   const decChips = chips();
   const decNote = bind(el('p', 'amap-note'), () => T().decremental.jumpNote);
-  decremental.append(decCanvas, field(() => T().decremental.a1a2, a1a2In, a1a2Out), row(dualBtn, sweepBtn), decChips, decNote);
+  const refNote = bind(el('p', 'amap-note'), () => T().decremental.refractoryNote);
+  const ionNote = bind(el('p', 'amap-note'), () => T().decremental.ionNote);
+  decremental.append(decCanvas, field(() => T().decremental.a1a2, a1a2In, a1a2Out), row(...variantBtns), row(sweepBtn), decChips, decNote, refNote, ionNote);
+  const opts = () => ({ variant: state.variant });
   function drawCurve() {
     const c = canvasContext(decCanvas);
     if (!c) return;
     const { ctx, width, height } = c;
-    const curve = ahCurve({ dual: state.dual });
-    const left = 40, right = 12, top = 14, bottom = 26, w = width - left - right, h = height - top - bottom, maxAh = 460;
-    const x = (v) => left + ((A1A2_RANGE[0] - v) / (A1A2_RANGE[0] - A1A2_RANGE[1] + 10)) * w, y = (v) => top + h - (Math.min(v, maxAh) / maxAh) * h;
+    const curve = ahCurve(opts());
+    // One ms axis for both outputs: AH (A2H2, solid) and H1H2 (light) against A1-A2, with the line of identity.
+    const left = 40, right = 12, top = 14, bottom = 26, w = width - left - right, h = height - top - bottom, maxY = 640;
+    const x = (v) => left + ((A1A2_RANGE[0] - v) / (A1A2_RANGE[0] - A1A2_RANGE[1] + 10)) * w, y = (v) => top + h - (Math.min(v, maxY) / maxY) * h;
     ctx.font = '10px ui-monospace, monospace'; ctx.fillStyle = '#9fabc7';
-    for (const v of [100, 200, 300, 400]) { line(ctx, [[left, y(v)], [left + w, y(v)]], 'rgba(159,171,199, 0.14)', 1); ctx.fillText(String(v), 8, y(v) + 3); }
+    for (const v of [100, 200, 300, 400, 500, 600]) { line(ctx, [[left, y(v)], [left + w, y(v)]], 'rgba(159,171,199, 0.14)', 1); ctx.fillText(String(v), 8, y(v) + 3); }
     for (const v of [600, 500, 400, 300]) ctx.fillText(String(v), x(v) - 9, height - 8);
-    ctx.fillText('AH', 8, 10);
-    // The node's own refractory period and the curve (fast green, slow orange).
-    line(ctx, [[x(AVN_ERP - 5), top], [x(AVN_ERP - 5), top + h]], COLORS.bad, 1, [4, 3]);
+    ctx.fillText('ms', 8, 10);
+    line(ctx, [[x(A1A2_RANGE[0]), y(A1A2_RANGE[0])], [x(A1A2_RANGE[1]), y(A1A2_RANGE[1])]], 'rgba(232,235,243, 0.35)', 1, [2, 4]);
+    // ERP and RRP on the input axis, FRP on the output axis; the fast pathway ERP at the jump.
+    if (curve.erp != null) line(ctx, [[x(curve.erp - 5), top], [x(curve.erp - 5), top + h]], COLORS.bad, 1, [4, 3]);
+    if (curve.rrp != null) line(ctx, [[x(curve.rrp), top], [x(curve.rrp), top + h]], COLORS.far, 1, [4, 3]);
+    if (curve.fastErp != null) line(ctx, [[x(curve.fastErp - 5), top], [x(curve.fastErp - 5), top + h]], COLORS.slow, 1, [2, 3]);
+    if (curve.frp != null) line(ctx, [[left, y(curve.frp)], [left + w, y(curve.frp)]], COLORS.bip, 1, [4, 3]);
     const pts = curve.points.filter((p) => p.ah != null);
-    for (let i = 1; i < pts.length; i++) line(ctx, [[x(pts[i - 1].a1a2), y(pts[i - 1].ah)], [x(pts[i].a1a2), y(pts[i].ah)]], pts[i].pathway === 'slow' ? COLORS.slow : COLORS.good, 2.2);
-    if (curve.jump >= 50) {
-      const at = pts.find((p) => p.a1a2 === curve.jumpAt), before = pts.find((p) => p.a1a2 === curve.jumpAt + 10);
-      line(ctx, [[x(before.a1a2), y(before.ah)], [x(at.a1a2), y(at.ah)]], COLORS.bip, 2, [3, 3]);
+    const tone = (p) => (p.pathway === 'slow' ? COLORS.slow : p.pathway === 'mid' ? COLORS.bip : COLORS.good);
+    for (let i = 1; i < pts.length; i++) {
+      // A discontinuity is drawn as a gap: two separate limbs.
+      if (pts[i].pathway !== pts[i - 1].pathway) continue;
+      line(ctx, [[x(pts[i - 1].a1a2), y(pts[i - 1].h1h2)], [x(pts[i].a1a2), y(pts[i].h1h2)]], 'rgba(232,235,243, 0.7)', 1.4);
+      line(ctx, [[x(pts[i - 1].a1a2), y(pts[i - 1].ah)], [x(pts[i].a1a2), y(pts[i].ah)]], tone(pts[i]), 2.2);
     }
-    const now = ahAt(state.a1a2, { dual: state.dual });
+    const now = ahAt(state.a1a2, opts());
     if (now.ah != null) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x(state.a1a2), y(now.ah), 5, 0, Math.PI * 2); ctx.fill(); }
     else line(ctx, [[x(state.a1a2) - 5, y(20) - 5], [x(state.a1a2) + 5, y(20) + 5]], COLORS.bad, 2);
     decCanvas.setAttribute('aria-label', T().decremental.title);
   }
   function renderDecremental() {
-    const t = T().decremental, now = ahAt(state.a1a2, { dual: state.dual }), curve = ahCurve({ dual: state.dual });
+    const t = T().decremental, now = ahAt(state.a1a2, opts()), curve = ahCurve(opts());
     a1a2In.value = String(state.a1a2); a1a2Out.textContent = `${state.a1a2} ms`;
-    dualBtn.textContent = t.dual; dualBtn.setAttribute('aria-pressed', String(state.dual));
+    variantBtns.forEach((b, i) => { b.textContent = t.variants[CURVE_VARIANTS[i]]; b.setAttribute('aria-pressed', String(state.variant === CURVE_VARIANTS[i])); });
     sweepBtn.textContent = t.play;
+    const ms = (v) => (v == null ? '-' : `${v} ms`);
     setChips(decChips, [
       [t.chips.ah, now.ah == null ? t.block : `${now.ah} ms`],
       [t.chips.path, now.pathway ? t.paths[now.pathway] : '-'],
-      [t.chips.jump, `${curve.jump} ms`]
+      [t.chips.jump, `${curve.jump} ms`],
+      [t.chips.discontinuities, String(curve.discontinuities.length)],
+      ...(curve.fastErp != null ? [[t.chips.fastErp, ms(curve.fastErp)]] : []),
+      [t.chips.erp, ms(curve.erp)],
+      [t.chips.frp, ms(curve.frp)],
+      ...(curve.rrp != null ? [[t.chips.rrp, ms(curve.rrp)]] : [])
     ]);
   }
 

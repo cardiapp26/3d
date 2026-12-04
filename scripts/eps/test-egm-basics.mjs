@@ -9,7 +9,7 @@
 // with a slow pathway.
 import assert from 'node:assert/strict';
 import {
-  SPACINGS, HIGH_PASS, LOW_PASS, BLOCK_CASES, electrodePair, filterBeat, classifyIntervals, blockCase, ahAt, ahCurve, AVN_ERP, FAST_ERP
+  SPACINGS, HIGH_PASS, LOW_PASS, BLOCK_CASES, electrodePair, filterBeat, classifyIntervals, blockCase, ahAt, ahCurve, AVN_ERP, FAST_ERP, CURVE_VARIANTS, RRP_DELTA
 } from '../../src/eps/egm-basics-model.js';
 import { BASICS_TEXT } from '../../src/eps/egm-basics-text.js';
 
@@ -73,6 +73,26 @@ assert.ok(ahAt(300, {}).ah > ahAt(500, {}).ah, 'earlier A2, longer AH');
 assert.equal(ahAt(AVN_ERP - 10, {}).ah, null, 'below the node ERP: no conduction');
 assert.equal(ahAt(300, { dual: true }).pathway, 'slow');
 assert.equal(ahAt(400, { dual: true }).pathway, 'fast');
+// Handbook ch. 2 (p. 39-41): RRP > FRP > ERP on the node; ERP = FRP and no RRP without decrement.
+for (const v of ['single', 'dual', 'small-gap', 'triple']) {
+  const c = ahCurve({ variant: v });
+  assert.ok(c.rrp > c.frp && c.frp > c.erp, `${v}: RRP ${c.rrp} > FRP ${c.frp} > ERP ${c.erp}`);
+  assert.equal(c.frp, Math.min(...c.points.filter((p) => p.h1h2 != null).map((p) => p.h1h2)), `${v}: FRP is the shortest H1H2`);
+  const atRrp = c.points.find((p) => p.a1a2 === c.rrp), above = c.points.find((p) => p.a1a2 === c.rrp + 10);
+  assert.ok(atRrp.ah - c.a1h1 >= RRP_DELTA && above.ah - c.a1h1 < RRP_DELTA, `${v}: RRP is the first departure`);
+  assert.equal(c.points.find((p) => p.a1a2 === c.erp - 10).ah, null, `${v}: nothing conducts below the ERP`);
+}
+const nondec = ahCurve({ variant: 'nondecremental' });
+assert.equal(nondec.erp, nondec.frp, 'non-decremental: ERP = FRP');
+assert.equal(nondec.rrp, null, 'non-decremental: no RRP');
+assert.ok(nondec.points.every((p) => p.h1h2 == null || p.h1h2 === p.a1a2), 'non-decremental: H1H2 on the line of identity');
+// Handbook ch. 4 (p. 73): two limbs without a 50 ms jump, two discontinuities with three pathways, SP ERP shorter than FP ERP.
+const gap = ahCurve({ variant: 'small-gap' });
+assert.ok(gap.discontinuities.length === 1 && gap.jump >= 30 && gap.jump < 50, `small gap: two limbs, jump ${gap.jump}`);
+assert.equal(ahCurve({ variant: 'triple' }).discontinuities.length, 2, 'three pathways: two discontinuities');
+assert.equal(ahCurve({ variant: 'single' }).discontinuities.length, 0);
+assert.ok(dual.erp < dual.fastErp, 'slow pathway ERP shorter than the fast pathway ERP');
+assert.deepEqual([...CURVE_VARIANTS], ['single', 'dual', 'small-gap', 'triple', 'nondecremental']);
 
 // Texts in both languages.
 for (const lang of ['tr', 'en']) {
@@ -80,6 +100,13 @@ for (const lang of ['tr', 'en']) {
   for (const id of BLOCK_CASES) assert.ok(t.block.cases[id], `${lang} case ${id}`);
   for (const level of ['normal', 'delay', 'nodal', 'intraHis', 'infraHis']) assert.equal(t.block.levels[level].length, 2, `${lang} ${level}`);
   for (const id of ['hra', 'his', 'cs', 'rv']) assert.ok(t.catheters.items[id].lines.length >= 3, `${lang} ${id}`);
+  // Handbook ch. 1-2: catheter design, His p/d reading, HBE < 30 ms, HRA 30 ms after the His A, ionic basis.
+  const cat = JSON.stringify(t.catheters.items);
+  for (const re of [/2-8-2/, /2-2-2/, /5-5-5/, /30 ms/, /4 mm/]) assert.match(cat, re, `${lang}: catheter cards ${re}`);
+  for (const v of CURVE_VARIANTS) assert.ok(t.decremental.variants[v], `${lang} variant ${v}`);
+  for (const k of ['erp', 'frp', 'rrp', 'fastErp', 'discontinuities']) assert.ok(t.decremental.chips[k], `${lang} chip ${k}`);
+  assert.match(t.decremental.ionNote, lang === 'tr' ? /kalsiyum/ : /calcium/);
+  assert.match(t.decremental.refractoryNote, /H1H2/);
   for (const k of ['title', 'toggle', 'his', 'transition', 'entrance', 'note']) assert.ok(t.catheters.koch[k], `${lang} koch ${k}`);
   for (const k of ['short', 'normal', 'long', 'borderline', 'high']) assert.ok(t.intervals.states[k]);
 }

@@ -179,31 +179,81 @@ export function blockCase(id, { pa = 40, ah = 85, hv = 45 } = {}) {
 }
 
 // ---- decremental AV node -----------------------------------------------------
-export const AVN_ERP = 240;       // ms of A1-A2 below which the node does not conduct
+export const AVN_ERP = 260;       // ms of A1-A2 below which the node does not conduct (slow pathway ERP when dual)
 export const FAST_ERP = 330;      // the fast pathway's refractory period when a slow pathway exists
-export const A1A2_RANGE = Object.freeze([600, 240]);
+export const A1A2_RANGE = Object.freeze([600, 220]);
+/** Drive A1-A2: the A1H1 of the drive beat is the reference for H1H2 and the RRP. */
+export const DRIVE_A1A2 = A1A2_RANGE[0];
+/** A2H2 at least this much longer than A1H1 counts as "different" (measurement resolution, teaching value). */
+export const RRP_DELTA = 10;
+/** Non-decremental tissue (His-Purkinje, most pathways): fixed conduction time and ERP. */
+const NONDEC = Object.freeze({ erp: 280, ah: 60 });
+// Triple nodal physiology: a fast, an intermediate and a slow pathway (two discontinuities).
+const TRIPLE = Object.freeze({ fast: 400, mid: 320 });
+
+/**
+ * Curve variants of the decremental card (handbook ch. 4, p. 73): one
+ * pathway; the classic jump; a small discontinuity (two limbs, jump below
+ * 50 ms); three pathways (two discontinuities); non-decremental conduction.
+ */
+export const CURVE_VARIANTS = Object.freeze(['single', 'dual', 'small-gap', 'triple', 'nondecremental']);
+
+const fastAh = (x) => Math.round(75 + 30 * Math.exp((380 - x) / 70));
 
 /**
  * AH for an A2 given at an A1-A2 interval: the AV node slows as A2 comes
  * earlier (decremental); with a slow pathway the conduction jumps to it once
  * the fast pathway is refractory.
- * @returns {{ ah: number|null, pathway: 'fast'|'slow'|null }} null: no conduction
+ * @param {number} a1a2
+ * @param {{ dual?: boolean, variant?: string }} options `dual` is the older switch for 'dual'
+ * @returns {{ ah: number|null, pathway: 'fast'|'mid'|'slow'|null }} null: no conduction
  */
-export function ahAt(a1a2, { dual = false } = {}) {
+export function ahAt(a1a2, { dual = false, variant } = {}) {
+  const v = CURVE_VARIANTS.includes(variant) ? variant : dual ? 'dual' : 'single';
+  if (v === 'nondecremental') return a1a2 < NONDEC.erp ? { ah: null, pathway: null } : { ah: NONDEC.ah, pathway: 'fast' };
   if (a1a2 < AVN_ERP) return { ah: null, pathway: null };
-  if (dual && a1a2 < FAST_ERP) return { ah: Math.round(235 + 25 * Math.exp((FAST_ERP - a1a2) / 50)), pathway: 'slow' };
-  return { ah: Math.round(75 + 30 * Math.exp((380 - a1a2) / 70)), pathway: 'fast' };
+  if (v === 'dual' && a1a2 < FAST_ERP) return { ah: Math.round(235 + 25 * Math.exp((FAST_ERP - a1a2) / 50)), pathway: 'slow' };
+  if (v === 'small-gap' && a1a2 < FAST_ERP) return { ah: Math.round(140 + 25 * Math.exp((FAST_ERP - a1a2) / 50)), pathway: 'slow' };
+  if (v === 'triple') {
+    if (a1a2 < TRIPLE.mid) return { ah: Math.round(300 + 25 * Math.exp((TRIPLE.mid - a1a2) / 40)), pathway: 'slow' };
+    if (a1a2 < TRIPLE.fast) return { ah: Math.round(175 + 20 * Math.exp((TRIPLE.fast - a1a2) / 60)), pathway: 'mid' };
+  }
+  return { ah: fastAh(a1a2), pathway: 'fast' };
 }
 
-/** The curve and its largest 10 ms step. */
-export function ahCurve({ dual = false } = {}) {
+/** Refractory period of the fast pathway for a variant (null without a second pathway). */
+export function fastPathwayErp(variant) {
+  return variant === 'dual' || variant === 'small-gap' ? FAST_ERP : variant === 'triple' ? TRIPLE.fast : null;
+}
+
+/**
+ * The curve on a 10 ms grid with H1H2 = A1A2 + A2H2 - A1H1, its largest
+ * step, every discontinuity (a change of pathway: two separate limbs even
+ * when the step is under 50 ms), and the refractory periods (handbook ch. 2,
+ * p. 39-41): ERP, the conduction threshold (every A1-A2 shorter than it
+ * fails; on the 10 ms grid the shortest conducted point); FRP, the
+ * shortest H1H2; RRP, the longest A1-A2 whose A2H2 exceeds A1H1 by
+ * RRP_DELTA or more (none for non-decremental tissue, where ERP = FRP).
+ */
+export function ahCurve({ dual = false, variant } = {}) {
+  const v = CURVE_VARIANTS.includes(variant) ? variant : dual ? 'dual' : 'single';
+  const a1h1 = ahAt(DRIVE_A1A2, { variant: v }).ah;
   const points = [];
-  for (let x = A1A2_RANGE[0]; x >= A1A2_RANGE[1]; x -= 10) points.push({ a1a2: x, ...ahAt(x, { dual }) });
+  for (let x = A1A2_RANGE[0]; x >= A1A2_RANGE[1]; x -= 10) {
+    const p = ahAt(x, { variant: v });
+    points.push({ a1a2: x, ...p, h1h2: p.ah == null ? null : x + p.ah - a1h1 });
+  }
   let jump = 0, jumpAt = null;
+  const discontinuities = [];
   for (let i = 1; i < points.length; i++) {
     const step = points[i].ah != null && points[i - 1].ah != null ? points[i].ah - points[i - 1].ah : 0;
     if (step > jump) { jump = step; jumpAt = points[i].a1a2; }
+    if (points[i].pathway && points[i - 1].pathway && points[i].pathway !== points[i - 1].pathway) discontinuities.push({ a1a2: points[i].a1a2, step });
   }
-  return { points, jump, jumpAt };
+  const conducted = points.filter((p) => p.ah != null);
+  const shortest = conducted[conducted.length - 1];
+  const erp = shortest ? shortest.a1a2 : null;
+  const frp = conducted.length ? Math.min(...conducted.map((p) => p.h1h2)) : null;
+  const rrp = v === 'nondecremental' ? null : conducted.find((p) => p.ah - a1h1 >= RRP_DELTA)?.a1a2 ?? null;
+  return { variant: v, points, a1h1, jump, jumpAt, discontinuities, erp, frp, rrp, fastErp: fastPathwayErp(v) };
 }
-
