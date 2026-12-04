@@ -2,6 +2,10 @@
 // II, HRA, His, CS 9-10 (proximal), CS 1-2 (distal) and the ablation bipoles.
 // Timings are textbook-like (concentric CS activation, AH ~80 ms, HV ~45 ms);
 // the ablation channel amplitudes come from koch-sp-model.js. Teaching only.
+// ABL d: local A, then the slow pathway (SP) potential between A and His (its
+// width and size follow the height, Handbook 4.4B), the His, a right bundle
+// (RB) potential after the His when the tip is beyond it, and the V. The SP
+// and RB times are teaching values; the book gives no intervals.
 
 export const EGM_WINDOW_MS = 1400;
 export const EGM_BEATS = Object.freeze([90, 790]);
@@ -15,7 +19,7 @@ export const EGM_CHANNELS = Object.freeze([
   { id: 'ablp', label: 'ABL p', color: '#cbd5e1' }
 ]);
 // Event times after the sinus P onset (ms).
-export const EGM_TIMES = Object.freeze({ hra: 10, hisA: 45, ablA: 55, csp: 60, csd: 95, hisH: 120, qrs: 160, hisV: 165, ablV: 168, cspV: 175, csdV: 185 });
+export const EGM_TIMES = Object.freeze({ hra: 10, hisA: 45, ablA: 55, ablSp: 85, csp: 60, csd: 95, hisH: 120, ablRb: 140, qrs: 160, hisV: 165, ablV: 168, cspV: 175, csdV: 185 });
 const STEP_MS = 2;
 
 // Bipolar deflection: derivative of a gaussian, peak amplitude `amp`.
@@ -40,12 +44,10 @@ function channelSample(id, t, t0, a) {
     case 'his': return spike(t, t0 + T.hisA, 14, 0.55) + spike(t, t0 + T.hisH, 8, 0.45) + spike(t, t0 + T.hisV, 16, 0.65);
     case 'csp': return spike(t, t0 + T.csp, 14, 0.9) + spike(t, t0 + T.cspV, 16, 0.3);
     case 'csd': return spike(t, t0 + T.csd, 14, 0.8) + spike(t, t0 + T.csdV, 16, 0.35);
-    case 'abld': {
-      // Fractionated A: a few small late components over the slow pathway.
-      let y = spike(t, t0 + T.ablA, 12, a.atrial);
-      for (let k = 1; k <= 3; k++) y += spike(t, t0 + T.ablA + 12 * k, 8, a.slowPotential * 0.32 * (1 - k * 0.2));
-      return y + spike(t, t0 + T.hisH, 8, a.his * 0.8) + spike(t, t0 + T.ablV, 18, a.ventricular);
-    }
+    case 'abld':
+      // Small complex A with an SP component ('bump and spike', Handbook 8.3B): broad and low frequency near the CS ostium, discrete higher up.
+      return spike(t, t0 + T.ablA, a.aWidth ?? 12, a.atrial) + spike(t, t0 + T.ablSp, a.spWidth ?? 15, a.spAmp ?? 0)
+        + spike(t, t0 + T.hisH, 8, a.his * 0.8) + spike(t, t0 + T.ablRb, 8, (a.rb ?? 0) * 0.6) + spike(t, t0 + T.ablV, 18, a.ventricular);
     case 'ablp': return spike(t, t0 + T.ablA - 4, 13, Math.min(1, a.atrial + 0.3)) + spike(t, t0 + T.ablV + 4, 18, a.ventricular * 0.7);
     default: return 0;
   }
@@ -58,6 +60,13 @@ export function channelTrace(id, assessment) {
     out.push({ t, y: EGM_BEATS.reduce((sum, t0) => sum + channelSample(id, t, t0, assessment), 0) });
   }
   return out;
+}
+
+/** Peak slope (relative units per ms) inside [from, to] ms after the first beat's P onset: a sharper deflection has a higher slope. */
+export function peakSlopeBetween(trace, from, to) {
+  const t0 = EGM_BEATS[0];
+  const win = trace.filter(s => s.t >= t0 + from && s.t <= t0 + to);
+  return win.slice(1).reduce((m, s, i) => Math.max(m, Math.abs(s.y - win[i].y) / (s.t - win[i].t)), 0);
 }
 
 /** Peak absolute value of a channel inside [from, to] ms after the first beat's P onset. */

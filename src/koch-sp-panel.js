@@ -2,8 +2,10 @@
 // triangle of Koch (RAO view, redrawn after the Mayo 2009 illustration) where
 // the ablation tip is placed, the synthetic recording of that site and its
 // reading. The site drives the 3D catheter through onSite (heart.setKochTip).
+// Two procedures share the triangle: slow pathway ablation and AV junction
+// ablation (Handbook 8.2A); an RF stepper reads the response at the tip.
 import './koch-sp.css';
-import { DEFAULT_SITE, assessSite, clampSite, sitePoint, siteZone } from './koch-sp-model.js';
+import { AVJ_SITE, DEFAULT_SITE, RF_STEP_S, assessSite, avjZone, clampSite, rfCourse, sitePoint, siteZone } from './koch-sp-model.js';
 import { EGM_BEATS, EGM_CHANNELS, EGM_TIMES, EGM_WINDOW_MS, channelTrace } from './koch-sp-egm.js';
 import { KOCH_SP_TEXT, heightLevel } from './koch-sp-text.js';
 import { LAYERS, LANDMARKS, PIVOT, functionalAt, vectorAt, landmarkNear } from './koch-sp-functional.js';
@@ -14,7 +16,10 @@ const FRAME = Object.freeze({ todaro: [62, 202], csOs: [140, 212], hinge: [212, 
 const lerp2 = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 const toXY = site => sitePoint(site, FRAME, lerp2);
 const GRID = 20;
-const ZONE_FILL = { target: ['#30d158', 0.42], fast: ['#38a7e8', 0.42], his: ['#ff6a3d', 0.34], mid: ['#f5b83d', 0.18] };
+const ZONE_FILL = { target: ['#30d158', 0.42], fast: ['#38a7e8', 0.42], his: ['#ff6a3d', 0.34], mid: ['#f5b83d', 0.18], rb: ['#a855f7', 0.5],
+  avjTarget: ['#30d158', 0.42], hisBest: ['#ff6a3d', 0.34] };
+const ZONE_OF = { sp: siteZone, avj: avjZone };
+const TARGET_OF = { sp: DEFAULT_SITE, avj: AVJ_SITE };
 const KEY_STEP = 0.04;
 const EGM = Object.freeze({ width: 640, left: 58, top: 16, row: 33, gain: 13 });
 
@@ -54,13 +59,6 @@ function buildSchematic() {
   const fo = svg('ellipse', { cx: 98, cy: 92, rx: 40, ry: 27, class: 'ksp-fo' });
   const ivc = svg('ellipse', { cx: 42, cy: 236, rx: 30, ry: 12, class: 'ksp-ivc' });
   const cells = svg('g', { class: 'ksp-zones' });
-  for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) {
-    const [u0, u1, v0, v1] = [i / GRID, (i + 1) / GRID, j / GRID, (j + 1) / GRID];
-    const fill = ZONE_FILL[siteZone({ u: (u0 + u1) / 2, v: (v0 + v1) / 2 })];
-    if (!fill) continue;
-    const pts = [[u0, v0], [u0, v1], [u1, v1], [u1, v0]].map(([u, v]) => toXY({ u, v }).map(n => n.toFixed(1)).join(','));
-    cells.append(svg('polygon', { points: pts.join(' '), fill: fill[0], 'fill-opacity': fill[1] }));
-  }
   const base = svg('path', { d: `M${FRAME.todaro} L${FRAME.hinge}`, class: 'ksp-base' });
   const todaro = svg('path', { d: `M${FRAME.todaro} Q${lerp2(FRAME.todaro, FRAME.apex, 0.5).map((n, k) => n - (k ? 14 : -6)).join(',')} ${FRAME.apex}`, class: 'ksp-todaro' });
   const hinge = svg('path', { d: `M${FRAME.hinge} L${FRAME.apex}`, class: 'ksp-hinge' });
@@ -75,11 +73,23 @@ function buildSchematic() {
   // Pathway labels sit beside their zones (computed from the same site map).
   const at = (u, v, dx, dy) => toXY({ u, v }).map((n, k) => n + (k ? dy : dx));
   const place = { todaro: [72, 150, 'start'], annulus: [266, 196, 'middle'], cs: [140, 244, 'middle'], avn: [212, 104, 'end'], his: [272, 30, 'start'],
-    fo: [98, 96, 'middle'], ivc: [42, 240, 'middle'], fast: [...at(0.6, 0.1, -6, 4), 'end'], slow: [...at(0.3, 0.6, -10, 6), 'end'], tcv: [286, 120, 'middle'] };
+    fo: [98, 96, 'middle'], ivc: [42, 240, 'middle'], fast: [...at(0.6, 0.1, -6, 4), 'end'], slow: [...at(0.3, 0.6, -10, 6), 'end'], tcv: [286, 120, 'middle'], rb: [...at(0.9, 1, 8, 6), 'start'] };
   for (const [id, [x, y, anchor]] of Object.entries(place)) labels[id] = svg('text', { x, y, 'text-anchor': anchor, class: `ksp-label ksp-label-${id}` });
   const func = svg('g', { class: 'ksp-func' });
   root.append(title, bg, tv, fo, ivc, cells, base, todaro, hinge, cs, avn, his, func, ...Object.values(labels), catheter, tip);
-  return { root, title, catheter, tip, labels, func };
+  return { root, title, catheter, tip, labels, func, cells };
+}
+
+/** Zone colours of one procedure on the schematic (the zone map differs between the two). */
+function drawZones(g, zoneOf) {
+  g.replaceChildren();
+  for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) {
+    const [u0, u1, v0, v1] = [i / GRID, (i + 1) / GRID, j / GRID, (j + 1) / GRID];
+    const fill = ZONE_FILL[zoneOf({ u: (u0 + u1) / 2, v: (v0 + v1) / 2 })];
+    if (!fill) continue;
+    const pts = [[u0, v0], [u0, v1], [u1, v1], [u1, v0]].map(([u, v]) => toXY({ u, v }).map(n => n.toFixed(1)).join(','));
+    g.append(svg('polygon', { points: pts.join(' '), fill: fill[0], 'fill-opacity': fill[1] }));
+  }
 }
 
 function buildEgm() {
@@ -100,14 +110,18 @@ function buildEgm() {
     root.append(traces[c.id]);
   });
   const ay = EGM.top + ablRow * EGM.row - 1;
-  root.append(svg('text', { x: x(t0 + EGM_TIMES.ablA), y: ay, class: 'ksp-egm-mark', 'text-anchor': 'middle' }, 'A'),
-    svg('text', { x: x(t0 + EGM_TIMES.ablV), y: ay, class: 'ksp-egm-mark', 'text-anchor': 'middle' }, 'V'));
-  return { root, title, traces, x };
+  // SP and RB marks show only where those potentials are recorded.
+  const mark = (t, label, cls = '') => svg('text', { x: x(t0 + t), y: ay, class: `ksp-egm-mark ${cls}`.trim(), 'text-anchor': 'middle' }, label);
+  const marks = { sp: mark(EGM_TIMES.ablSp, 'SP', 'ksp-egm-mark-sp'), rb: mark(EGM_TIMES.ablRb, 'RB', 'ksp-egm-mark-rb') };
+  root.append(mark(EGM_TIMES.ablA, 'A'), mark(EGM_TIMES.ablV, 'V'), marks.sp, marks.rb);
+  return { root, title, traces, x, marks };
 }
 
 export function createKochSpPanel({ mount, getLang = () => 'tr', onSite = () => {}, onView = () => {} } = {}) {
   if (!mount) throw new Error('createKochSpPanel: mount is required');
-  let site = { ...DEFAULT_SITE }, active = false;
+  let site = { ...DEFAULT_SITE }, active = false, mode = 'sp', drawnMode = null;
+  // RF at the current site: seconds of energy and whether the operator stopped it (reset when the tip moves).
+  let rf = { seconds: 0, stopped: false };
   const t = () => KOCH_SP_TEXT[getLang() === 'en' ? 'en' : 'tr'];
   const element = el('section', 'ksp');
   const kicker = el('p', 'ksp-kicker'), title = el('h4', 'ksp-title'), intro = el('p', 'ksp-intro');
@@ -116,16 +130,37 @@ export function createKochSpPanel({ mount, getLang = () => 'tr', onSite = () => 
   const status = el('div', 'ksp-status');
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const zoneBadge = el('strong', 'ksp-zone'), advice = el('p', 'ksp-advice');
-  const facts = el('dl', 'ksp-facts');
+  const facts = el('dl', 'ksp-facts'), potential = el('p', 'ksp-potential');
   // AV block risk by catheter height (Handbook 8.3B); the counselling note is static, outside the live status.
   const risk = el('p', 'ksp-risk'), riskLabel = el('strong'), riskText = el('span'), counsel = el('p', 'ksp-note ksp-counsel');
   risk.append(riskLabel, ' ', riskText);
-  status.append(zoneBadge, facts, advice, risk);
+  status.append(zoneBadge, facts, potential, advice, risk);
+  // Procedure: slow pathway or AV junction ablation (Handbook 8.2A).
+  const modeBar = el('div', 'ksp-modebar');
+  modeBar.setAttribute('role', 'group');
+  const modeBtns = ['sp', 'avj'].map(id => {
+    const b = el('button'); b.type = 'button'; b.dataset.kspMode = id;
+    b.addEventListener('click', () => { if (mode !== id) { mode = id; rf = { seconds: 0, stopped: false }; render(); } });
+    modeBar.append(b);
+    return [id, b];
+  });
+  // RF stepper: each press adds RF_STEP_S seconds at the site; stop reads recovery or a lasting block.
+  const rfBox = el('div', 'ksp-rf'), rfRead = el('p', 'ksp-rf-read'), rfBar = el('div', 'ksp-actions ksp-rf-actions'), rfNote = el('p', 'ksp-note');
+  rfRead.setAttribute('aria-live', 'polite');
+  const rfButton = (id, onClick) => { const b = el('button'); b.type = 'button'; b.dataset.kspAction = id; b.addEventListener('click', onClick); rfBar.append(b); return b; };
+  // A new application after a stop restarts the course, unless the block is already lasting.
+  const LASTING = ['permanent', 'complete', 'avjComplete'];
+  const rfBtn = rfButton('rf', () => {
+    const restart = rf.stopped && !LASTING.includes(rfRead.dataset.rfStage);
+    rf = { seconds: (restart ? 0 : rf.seconds) + RF_STEP_S, stopped: false }; renderRf();
+  });
+  const rfStopBtn = rfButton('rfstop', () => { if (rf.seconds > 0) { rf = { ...rf, stopped: true }; renderRf(); } });
+  rfBox.append(rfBar, rfRead, rfNote);
   const egmTitle = el('p', 'ksp-egm-title');
   const egm = buildEgm();
   const actions = el('div', 'ksp-actions');
   const button = (id, onClick) => { const b = el('button'); b.type = 'button'; b.dataset.kspAction = id; b.addEventListener('click', onClick); actions.append(b); return b; };
-  const targetBtn = button('target', () => setSite(DEFAULT_SITE));
+  const targetBtn = button('target', () => setSite(TARGET_OF[mode]));
   const raoBtn = button('rao', () => onView('koch_rao', true));
   const laoBtn = button('lao', () => onView('koch_lao', true));
   const view3dBtn = button('3d', () => onView(null, false));
@@ -151,33 +186,49 @@ export function createKochSpPanel({ mount, getLang = () => 'tr', onSite = () => 
   // Wide panel: schematic beside the reading and the recording (koch-sp.css).
   const figure = el('div', 'ksp-figure'), side = el('div', 'ksp-side');
   figure.append(schematic.root, funcBox, legend);
-  side.append(status, counsel, egmTitle, egm.root, actions, viewHint);
+  side.append(modeBar, status, rfBox, counsel, egmTitle, egm.root, actions, viewHint);
   const layout = el('div', 'ksp-layout');
   layout.append(figure, side);
   element.append(kicker, title, intro, layout, note, funcNote, source, funcSource);
   mount.append(element);
 
   function renderSite() {
-    const a = assessSite(site), text = t();
+    const a = assessSite(site, mode), text = t(), zones = mode === 'avj' ? text.avj.zones : text.zones;
     const [x, y] = toXY(site);
     schematic.tip.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`);
     schematic.catheter.setAttribute('d', `M14,252 Q${(x * 0.35 + 20).toFixed(1)},${(y * 0.25 + 190).toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)}`);
     const level = heightLevel(site.u), height = text.heightValue[level];
-    schematic.tip.setAttribute('aria-valuetext', `${text.zones[a.zone]}; ${text.height}: ${height}; ${text.ratio} ${a.ratioText}`);
+    schematic.tip.setAttribute('aria-valuetext', `${zones[a.zone]}; ${text.height}: ${height}; ${text.ratio} ${a.ratioText}`);
     element.dataset.zone = a.zone;
-    zoneBadge.textContent = text.zones[a.zone];
+    zoneBadge.textContent = zones[a.zone];
     zoneBadge.dataset.zone = a.zone;
-    const rows = [[text.ratio, a.ratioText], [text.hisPotential, a.his > 0.08 ? text.present : text.absent], [text.slowPotential, a.slowPotential > 0.35 ? text.present : text.absent], [text.height, height]];
+    const rows = [[text.ratio, a.ratioText], [text.hisPotential, a.his > 0.08 ? text.present : text.absent], [text.slowPotential, text.spKinds[a.spKind]],
+      [text.rbPotential, a.rb >= 0.25 ? text.present : text.absent], [text.height, height]];
     facts.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', v)]));
-    advice.textContent = text.advice[a.zone].replace('{r}', a.ratioText);
+    potential.textContent = a.potential ? text.potentials[a.potential] : '';
+    potential.hidden = !a.potential;
+    potential.dataset.potential = a.potential || 'none';
+    advice.textContent = (mode === 'avj' ? text.avj.advice : text.advice)[a.zone].replace('{r}', a.ratioText);
     riskLabel.textContent = `${text.risk.label}:`; riskText.textContent = text.risk.levels[level];
     risk.dataset.risk = String(level);
+    risk.hidden = mode === 'avj';
+    egm.marks.sp.style.display = a.spKind === 'none' ? 'none' : '';
+    egm.marks.rb.style.display = a.rb >= 0.25 ? '' : 'none';
     for (const c of EGM_CHANNELS) {
       const d = channelTrace(c.id, a).map((s, i) => `${i ? 'L' : 'M'}${egm.x(s.t).toFixed(1)},${(EGM.top + EGM_CHANNELS.indexOf(c) * EGM.row + EGM.row / 2 - s.y * EGM.gain).toFixed(1)}`).join('');
       egm.traces[c.id].setAttribute('d', d);
     }
     renderFunc();
+    renderRf(a);
     return a;
+  }
+
+  function renderRf(a = assessSite(site, mode)) {
+    const text = t().rf, stage = rfCourse(mode, a.zone, rf.seconds, rf.stopped);
+    rfRead.textContent = `${text.label}: ${text.stages[stage].replace('{s}', String(rf.seconds))}`;
+    rfRead.dataset.rfStage = stage;
+    element.dataset.rfStage = stage;
+    rfStopBtn.disabled = !(rf.seconds > 0) || rf.stopped;
   }
 
   // Heat ramp: low (blue) to high (red); arrows follow the vector field; landmarks and the pivot are markers.
@@ -246,24 +297,30 @@ export function createKochSpPanel({ mount, getLang = () => 'tr', onSite = () => 
   }
 
   function render() {
-    const text = t();
-    kicker.textContent = text.kicker; title.textContent = text.title; intro.textContent = text.intro;
+    const text = t(), avj = mode === 'avj';
+    kicker.textContent = text.kicker; title.textContent = avj ? text.avj.title : text.title; intro.textContent = text.intro;
+    if (drawnMode !== mode) { drawZones(schematic.cells, ZONE_OF[mode]); drawnMode = mode; }
+    element.dataset.mode = mode;
+    modeBar.setAttribute('aria-label', text.modes.label);
+    for (const [id, b] of modeBtns) { b.textContent = text.modes[id]; b.setAttribute('aria-pressed', String(mode === id)); }
+    rfBtn.textContent = text.rf.deliver; rfStopBtn.textContent = text.rf.stop; rfNote.textContent = text.rf.note;
     schematic.title.textContent = text.schematic;
     schematic.root.setAttribute('aria-label', text.schematic);
     schematic.tip.setAttribute('aria-label', text.tipLabel);
     for (const [id, node] of Object.entries(schematic.labels)) node.textContent = text.labels[id];
-    legend.replaceChildren(...text.legend.map(([kind, label]) => { const li = el('li', '', label); li.dataset.legend = kind; return li; }));
+    legend.replaceChildren(...(avj ? text.avj.legend : text.legend).map(([kind, label]) => { const li = el('li', '', label); li.dataset.legend = kind; return li; }));
     egmTitle.textContent = text.egm;
     egm.title.textContent = text.egmAria;
     egm.root.setAttribute('aria-label', text.egmAria);
     targetBtn.textContent = text.target; raoBtn.textContent = text.rao; laoBtn.textContent = text.lao; view3dBtn.textContent = text.view3d;
     actions.setAttribute('aria-label', text.views);
-    viewHint.textContent = text.viewHint; counsel.textContent = text.risk.counsel; note.textContent = text.note; source.textContent = text.source;
+    viewHint.textContent = text.viewHint; counsel.textContent = avj ? text.avj.counsel : text.risk.counsel; note.textContent = text.note; source.textContent = text.source;
     renderSite();
   }
 
   function setSite(next, { silent = false } = {}) {
     site = clampSite(next);
+    rf = { seconds: 0, stopped: false };
     const a = renderSite();
     if (!silent) onSite({ ...site }, a);
     return a;
@@ -303,6 +360,6 @@ export function createKochSpPanel({ mount, getLang = () => 'tr', onSite = () => 
     setActive(on) { active = Boolean(on); element.hidden = !active; mount.hidden = !active; },
     setLanguage() { render(); },
     setSite,
-    getState: () => ({ active, site: { ...site }, ...assessSite(site) })
+    getState: () => ({ active, site: { ...site }, rf: { ...rf }, ...assessSite(site, mode) })
   };
 }

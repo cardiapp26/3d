@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { DEFAULT_SITE, ZONES, assessSite, clampSite, ratioLabel, sitePoint, siteSignals, siteZone } from '../src/koch-sp-model.js';
-import { EGM_BEATS, EGM_CHANNELS, EGM_TIMES, channelTrace, peakBetween } from '../src/koch-sp-egm.js';
+import { AVJ_SITE, AVJ_ZONES, DEFAULT_SITE, POTENTIALS, RF_STAGES, RF_STEP_S, ZONES, assessSite, avjZone, clampSite, localPotential, ratioLabel, rfCourse, sitePoint, siteSignals, siteZone } from '../src/koch-sp-model.js';
+import { EGM_BEATS, EGM_CHANNELS, EGM_TIMES, channelTrace, peakBetween, peakSlopeBetween } from '../src/koch-sp-egm.js';
 import { KOCH_SP_TEXT, heightLevel } from '../src/koch-sp-text.js';
 import { ENTRANCE, LANDMARKS, LAYERS, PIVOT, functionalAt, landmarkNear, vectorAt } from '../src/koch-sp-functional.js';
 
@@ -110,4 +110,82 @@ for (const lang of ['tr', 'en']) {
 }
 assert.match(KOCH_SP_TEXT.tr.risk.counsel, /tarihsel/);
 assert.match(KOCH_SP_TEXT.en.risk.counsel, /historical/);
-console.log('PASS koch-sp: target site, A:V and His direction rules, all zones, triangle map, recording, functional layers (PF, wave speed, vectors, pivot, landmarks a-e), texts, height-based AV block risk reading');
+
+// SP potential morphology by height (Handbook 4.4B, Tracing 4.4a): near the CS ostium (X) a sharp A and a broad,
+// low frequency, low amplitude SP; slightly more anterior (Y) a more discrete (sharper) but smaller SP and a less
+// defined A; further anterior (Z) neither SP nor His (about the compact node). The SP precedes the His.
+const X = { u: 0.04, v: DEFAULT_SITE.v }, Y = { u: 0.25, v: DEFAULT_SITE.v }, Z = { u: 0.5, v: DEFAULT_SITE.v };
+const [sx, sy, sz] = [X, Y, Z].map(siteSignals);
+assert.equal(sx.spKind, 'broad'); assert.equal(sy.spKind, 'discrete'); assert.equal(sz.spKind, 'none');
+assert.ok(sx.spWidth > 2 * sy.spWidth, `SP narrows with height (${sx.spWidth} vs ${sy.spWidth} ms)`);
+assert.ok(sy.spAmp < sx.spAmp, 'the discrete SP is smaller');
+assert.ok(sy.aWidth > sx.aWidth, 'the A is less well defined at Y');
+assert.ok(sz.his <= 0.08 && sz.slowPotential < 0.35, 'Z: neither SP nor His');
+assert.deepEqual([X, Y, Z].map(localPotential), ['spBroad', 'spDiscrete', 'node']);
+assert.equal(localPotential(DEFAULT_SITE), 'spDiscrete', 'target: discrete SP (slightly anterior to the CS ostium)');
+const spWin = [T.ablSp - 20, T.ablSp + 20], abX = abl(X), abY = abl(Y);
+assert.ok(peakSlopeBetween(abY, ...spWin) > 1.5 * peakSlopeBetween(abX, ...spWin), 'SP deflection sharper at Y on ABL d');
+assert.ok(peakBetween(abX, ...spWin) > 0.1, 'SP visible at X');
+assert.ok(peakSlopeBetween(abX, T.ablA - 8, T.ablA + 8) > peakSlopeBetween(abY, T.ablA - 8, T.ablA + 8), 'A sharper at X');
+const abZ = abl(Z);
+assert.ok(peakBetween(abZ, T.ablSp - 15, T.ablSp + 15) < 0.02 && peakBetween(abZ, T.hisH - 4, T.hisH + 4) < 0.08, 'Z: no SP and no His deflection');
+assert.ok(T.ablA < T.ablSp && T.ablSp < T.hisH, 'SP between the local A and the His');
+
+// RB potential beyond the His (Tracing 4.4b): its own zone, a deflection after the His on ABL d, the His smaller.
+const beyond = { u: 0.95, v: 1 };
+const rbA = assessSite(beyond);
+assert.equal(rbA.zone, 'rb'); assert.equal(rbA.potential, 'rb'); assert.ok(rbA.danger && rbA.rb > 0.9);
+assert.equal(siteZone({ u: 0.91, v: 0.85 }), 'his', 'the near-apex click of the browser test stays in the His zone');
+assert.equal(siteSignals({ u: 0.9, v: 0.6 }).rb, 0, 'no RB potential at the His site');
+assert.ok(siteSignals(beyond).his < siteSignals({ u: 0.95, v: 0.8 }).his, 'the His shrinks beyond its site');
+const rbWin = [T.ablRb - 5, T.ablRb + 5];
+assert.ok(peakBetween(abl(beyond), ...rbWin) > 0.4 && peakBetween(abl({ u: 0.9, v: 0.7 }), ...rbWin) < 0.05, 'RB deflection only beyond the His');
+assert.ok(T.ablRb > T.hisH && T.ablRb < T.ablV, 'RB after the His, before the V');
+assert.deepEqual([...POTENTIALS].sort(), ['node', 'rb', 'spBroad', 'spDiscrete']);
+
+// AV junction ablation mode (Handbook 8.2A): the target has A and V of comparable amplitude and a just visible His,
+// below the best His site; beyond the His is RB; the slow pathway target is off target in this mode.
+const avjT = assessSite(AVJ_SITE, 'avj');
+assert.equal(avjT.zone, 'avjTarget'); assert.equal(avjT.mode, 'avj'); assert.equal(avjT.danger, false);
+assert.ok(avjT.ratio > 0.6 && avjT.ratio < 1.6 && avjT.his > 0.08 && avjT.his < 0.5, `A:V ${avjT.ratioText}, small His ${avjT.his.toFixed(2)}`);
+assert.equal(avjZone({ u: 0.86, v: 0.6 }), 'hisBest');
+assert.ok(AVJ_SITE.u < 0.86, 'target withdrawn from the best His site');
+assert.equal(avjZone(DEFAULT_SITE), 'avjOff'); assert.equal(avjZone(beyond), 'rb');
+const avjSeen = new Set();
+for (let i = 0; i <= 20; i++) for (let j = 0; j <= 20; j++) avjSeen.add(avjZone({ u: i / 20, v: j / 20 }));
+assert.deepEqual([...avjSeen].sort(), [...AVJ_ZONES].sort(), 'every AV junction zone is reachable');
+
+// RF response (Handbook 8.3B, 8.2A). Slow pathway: 1:1 junctional at the target; too high (mid) a non-conducted A first,
+// recovery if RF stops at once, permanent block if it goes on; VA block at the fast pathway; block at the His.
+const sp = (zone, n, stopped) => rfCourse('sp', zone, n * RF_STEP_S, stopped);
+assert.equal(rfCourse('sp', 'target', 0), 'idle');
+assert.equal(sp('target', 1), 'junctional');
+assert.equal(sp('mid', 1), 'intermittent');
+assert.equal(sp('mid', 1, true), 'recovered', 'stopping at the first non-conducted A: recovery');
+assert.equal(sp('mid', 2), 'permanent'); assert.equal(sp('mid', 2, true), 'permanent', 'continued RF: lasting block');
+assert.equal(sp('fast', 1), 'vaBlock'); assert.equal(sp('his', 1), 'complete');
+for (const z of ['atrial', 'ventricular', 'cs']) assert.equal(sp(z, 1), 'noJunctional');
+assert.equal(sp('rb', 1), 'notTarget');
+// AV junction: block only with sustained RF at the right zone; stopping early may let conduction recover.
+const avj = (zone, n, stopped) => rfCourse('avj', zone, n * RF_STEP_S, stopped);
+assert.deepEqual([1, 2, 3, 4].map(n => avj('avjTarget', n)), ['avjJunctional', 'wenckebach', 'avjComplete', 'avjComplete']);
+assert.ok(3 * RF_STEP_S >= 10 && 3 * RF_STEP_S <= 20, 'complete block within the 10-20 s of the book');
+assert.equal(avj('avjTarget', 2, true), 'avjRecovered'); assert.equal(avj('avjTarget', 3, true), 'avjComplete');
+assert.equal(avj('hisBest', 3), 'avjComplete');
+assert.deepEqual([1, 4].map(n => avj('avjOff', n)), ['noBlock', 'noBlock'], 'no block off target');
+assert.equal(avj('rb', 2), 'notTarget');
+// Texts for the new zones, modes, potentials and RF stages in both languages.
+for (const lang of ['tr', 'en']) {
+  const t = KOCH_SP_TEXT[lang];
+  for (const z of AVJ_ZONES) assert.ok(t.avj.zones[z] && t.avj.advice[z], `${lang} avj ${z}`);
+  for (const z of ['avjTarget', 'avjOff']) assert.ok(t.avj.advice[z].includes('{r}'));
+  for (const k of RF_STAGES) assert.ok(t.rf.stages[k], `${lang} rf ${k}`);
+  for (const k of RF_STAGES.filter(k => !['idle', 'recovered', 'avjRecovered', 'notTarget'].includes(k))) assert.ok(t.rf.stages[k].includes('{s}'), `${lang} rf ${k} seconds`);
+  for (const k of POTENTIALS) assert.ok(t.potentials[k], `${lang} potential ${k}`);
+  for (const k of ['broad', 'discrete', 'none']) assert.ok(t.spKinds[k], `${lang} sp kind ${k}`);
+  assert.ok(t.modes.sp && t.modes.avj && t.rbPotential && t.labels.rb && t.legend.some(([k]) => k === 'rb'));
+  assert.ok(/8\.2A/.test(t.avj.counsel) && /4\.4B/.test(t.source) && /4\.4B/.test(t.note), `${lang}: sources cited`);
+  assert.ok(/10-20/.test(t.rf.stages.avjRecovered) && /8\.3B/.test(t.rf.stages.intermittent));
+  assert.ok(!JSON.stringify(t).includes(String.fromCharCode(0x2014)), `${lang}: no em dash`);
+}
+console.log('PASS koch-sp: target site, A:V and His direction rules, all zones, triangle map, recording, functional layers (PF, wave speed, vectors, pivot, landmarks a-e), texts, height-based AV block risk reading, SP morphology by height (X broad, Y discrete, Z none), RB potential beyond the His, AV junction mode, RF course (intermittent then permanent block too high, block only with sustained RF at the AV junction)');

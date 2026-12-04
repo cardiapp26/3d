@@ -30,18 +30,23 @@
 .ksp-legend [data-legend=fast]::before{background:#38a7e8}
 .ksp-legend [data-legend=avn]::before{background:#f9d34b}
 .ksp-legend [data-legend=his]::before{background:#ff5a1f}
+.ksp-legend [data-legend=rb]::before{background:#a855f7}
+.ksp-legend [data-legend=avj]::before{background:#30d158}
 .ksp-status{display:grid;gap:6px;padding:10px 12px;border-radius:8px;background:#f3efe6;border-left:4px solid #9aa79f}
 .ksp[data-zone=target] .ksp-status{border-left-color:#1f9d55;background:#e6f4ea}
-.ksp:is([data-zone=his],[data-zone=fast]) .ksp-status{border-left-color:#d43a1a;background:#fbe9e4}
+.ksp:is([data-zone=his],[data-zone=fast],[data-zone=rb]) .ksp-status{border-left-color:#d43a1a;background:#fbe9e4}
+.ksp[data-zone=avjTarget] .ksp-status{border-left-color:#1f9d55;background:#e6f4ea}
+.ksp[data-zone=hisBest] .ksp-status{border-left-color:#d79b1d;background:#fbf2dd}
 .ksp:is([data-zone=mid],[data-zone=cs]) .ksp-status{border-left-color:#d79b1d;background:#fbf2dd}
 .ksp-zone{font-size:15px}
-.ksp-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 10px;margin:0}
+.ksp-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;margin:0}
 .ksp-facts dt{font-size:9px;text-transform:uppercase;letter-spacing:.6px;color:#5f6e64}
 .ksp-facts dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
 .ksp-facts dt:nth-of-type(1){grid-area:1/1}.ksp-facts dd:nth-of-type(1){grid-area:2/1}
 .ksp-facts dt:nth-of-type(2){grid-area:1/2}.ksp-facts dd:nth-of-type(2){grid-area:2/2}
 .ksp-facts dt:nth-of-type(3){grid-area:1/3}.ksp-facts dd:nth-of-type(3){grid-area:2/3}
-.ksp-facts dt:nth-of-type(4){grid-area:1/4}.ksp-facts dd:nth-of-type(4){grid-area:2/4}
+.ksp-facts dt:nth-of-type(4){grid-area:3/1}.ksp-facts dd:nth-of-type(4){grid-area:4/1}
+.ksp-facts dt:nth-of-type(5){grid-area:3/2}.ksp-facts dd:nth-of-type(5){grid-area:4/2}
 .ksp-egm-title{font-weight:700;font-size:11px}
 .ksp-egm{display:block;width:100%;height:auto;background:#05080a;border-radius:6px;font:10px ui-monospace,Menlo,monospace}
 .ksp-egm-trace{fill:none;stroke-width:1.2;stroke-linejoin:round}
@@ -50,6 +55,8 @@
 .ksp-egm-q{stroke:#22c55e;stroke-width:1;opacity:.75}
 .ksp-egm-label{font-weight:700}
 .ksp-egm-mark{fill:#94a3b8;font-size:9px}
+.ksp-egm-mark-sp{fill:#86efac}.ksp-egm-mark-rb{fill:#d8b4fe}
+.ksp-label-rb{fill:#7e22ce}
 .ksp-actions{display:flex;flex-wrap:wrap;gap:5px}
 .ksp-actions button{flex:1 1 40%;min-height:34px;padding:6px 8px;border:1px solid #c6d2c6;border-radius:5px;background:#fff;color:#315d4d;font:inherit;font-weight:650;cursor:pointer}
 .ksp-actions button:focus-visible{outline:2px solid #247a92;outline-offset:2px}
@@ -57,7 +64,8 @@
 .ksp-source{overflow-wrap:anywhere}
 @media(max-width:420px){.ksp-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ksp-facts dt:nth-of-type(3){grid-area:3/1}.ksp-facts dd:nth-of-type(3){grid-area:4/1}
-  .ksp-facts dt:nth-of-type(4){grid-area:3/2}.ksp-facts dd:nth-of-type(4){grid-area:4/2}}
+  .ksp-facts dt:nth-of-type(4){grid-area:3/2}.ksp-facts dd:nth-of-type(4){grid-area:4/2}
+  .ksp-facts dt:nth-of-type(5){grid-area:5/1}.ksp-facts dd:nth-of-type(5){grid-area:6/1}}
 .ksp{container-type:inline-size}
 .ksp-layout,.ksp-figure,.ksp-side{display:grid;gap:9px;min-width:0}
 @container (min-width:720px){
@@ -90,3 +98,17 @@
 .ksp-scale-bar{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,hsl(215 85% 38%),hsl(160 85% 42%),hsl(90 85% 45%),hsl(45 85% 48%),hsl(0 85% 52%))}
 .ksp-func-take{margin:0;padding:6px 9px;border-radius:6px;background:#eef3ee;font-size:12px;line-height:1.5;color:#263e3b}
 .ksp-func-read[hidden]{display:none}
+
+/* Procedure switch, local potential reading and RF stepper (Handbook 4.4B, 8.2A, 8.3B). */
+.ksp-modebar{display:flex;flex-wrap:wrap;gap:4px}
+.ksp .ksp-modebar button{flex:1 1 40%;min-height:30px;padding:4px 10px;border:1px solid #c6d2c6;border-radius:999px;background:#fff;color:#315d4d;font:inherit;font-weight:650;cursor:pointer}
+.ksp .ksp-modebar button[aria-pressed=true]{background:#244f43;border-color:#244f43;color:#fff}
+.ksp .ksp-modebar button:focus-visible{outline:2px solid #247a92;outline-offset:2px}
+.ksp-potential{font-size:11.5px;color:#36524a;font-style:italic}
+.ksp-potential[hidden],.ksp-risk[hidden]{display:none}
+.ksp-rf{display:grid;gap:6px;padding:8px 10px;border:1px dashed #c6d2c6;border-radius:8px}
+.ksp-rf-read{font-size:12px;padding-left:8px;border-left:3px solid #9aa79f}
+.ksp-rf-read:is([data-rf-stage=junctional],[data-rf-stage=recovered],[data-rf-stage=avjComplete]){border-left-color:#1f9d55}
+.ksp-rf-read:is([data-rf-stage=intermittent],[data-rf-stage=vaBlock],[data-rf-stage=permanent],[data-rf-stage=complete]){border-left-color:#d43a1a}
+.ksp-rf-read:is([data-rf-stage=avjJunctional],[data-rf-stage=wenckebach],[data-rf-stage=avjRecovered],[data-rf-stage=noBlock],[data-rf-stage=noJunctional]){border-left-color:#d79b1d}
+.ksp-actions button:disabled{opacity:.5;cursor:default}

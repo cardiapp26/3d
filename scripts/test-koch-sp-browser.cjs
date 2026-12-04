@@ -42,6 +42,74 @@ const SHOTS = process.env.SHOT_DIR || null;
     await page.locator('[data-ksp-action=target]').click();
     assert.equal((await riskRead()).level, '0', 'go to target returns to the low-risk reading');
 
+    // SP potential morphology follows the height (Handbook 4.4B): discrete at the target (Y), broad near the CS ostium (X),
+    // neither SP nor His higher up (Z, compact node); the SP mark on the recording comes and goes with it.
+    const pot = () => page.locator('.ksp-potential').getAttribute('data-potential');
+    const spMark = () => page.locator('.ksp-egm-mark-sp').evaluate(n => getComputedStyle(n).display !== 'none');
+    assert.equal(await pot(), 'spDiscrete');
+    assert.match(await page.locator('.ksp-potential').textContent(), /\(Y\).*His'ten önce/);
+    assert.equal(await spMark(), true);
+    await page.locator('.ksp-tip').focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowDown');
+    assert.equal(await pot(), 'spBroad');
+    assert.match(await page.locator('.ksp-status .ksp-facts').textContent(), /düşük frekanslı/);
+    for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp');
+    assert.equal(await pot(), 'node');
+    assert.equal(await spMark(), false, 'no SP mark where there is no SP potential');
+    assert.match(await page.locator('.ksp-potential').textContent(), /kompakt AV düğüm/);
+
+    // RF too high (mid zone, Handbook 8.3B): a non-conducted A first, recovery when stopped at once, permanent block if RF goes on.
+    const stage = () => page.locator('.ksp-rf-read').getAttribute('data-rf-stage');
+    assert.equal(await panel.getAttribute('data-zone'), 'mid');
+    assert.equal(await stage(), 'idle');
+    await page.locator('[data-ksp-action=rf]').click();
+    assert.equal(await stage(), 'intermittent');
+    assert.match(await page.locator('.ksp-rf-read').textContent(), /iletilmeyen A/);
+    await page.locator('[data-ksp-action=rfstop]').click();
+    assert.equal(await stage(), 'recovered');
+    await page.locator('[data-ksp-action=rf]').click();
+    await page.locator('[data-ksp-action=rf]').click();
+    assert.equal(await stage(), 'permanent');
+    await page.locator('[data-ksp-action=target]').click();
+    assert.equal(await stage(), 'idle', 'moving the tip resets the RF counter');
+    await page.locator('[data-ksp-action=rf]').click();
+    assert.equal(await stage(), 'junctional', '1:1 junctional rhythm at the slow pathway target');
+
+    // Beyond the His (Tracing 4.4b): a click on the ventricular side past the apex records an RB potential.
+    const clickAt = (x, y) => page.evaluate(([sx, sy]) => {
+      const p = new DOMPoint(sx, sy).matrixTransform(document.querySelector('.ksp-schematic').getScreenCTM());
+      return { x: p.x, y: p.y };
+    }, [x, y]).then(p => page.mouse.click(p.x, p.y));
+    await clickAt(246, 64);
+    assert.equal(await panel.getAttribute('data-zone'), 'rb');
+    assert.equal(await pot(), 'rb');
+    assert.equal(await page.locator('.ksp-egm-mark-rb').evaluate(n => getComputedStyle(n).display !== 'none'), true, 'RB mark on the recording');
+    assert.match(await page.locator('.ksp-advice').textContent(), /sağ dal \(RB\)/);
+
+    // AV junction ablation mode (Handbook 8.2A): its own target, no slow pathway risk reading, block only with sustained RF.
+    await page.locator('[data-ksp-mode=avj]').click();
+    assert.equal(await panel.getAttribute('data-mode'), 'avj');
+    assert.equal(await page.locator('.ksp-title').textContent(), 'AV kavşak ablasyonu');
+    assert.equal(await page.locator('.ksp-risk').isVisible(), false, 'slow pathway risk reading hidden');
+    assert.match(await page.locator('.ksp-counsel').textContent(), /pacemaker bağımlılığı/);
+    await page.locator('[data-ksp-action=target]').click();
+    assert.equal(await panel.getAttribute('data-zone'), 'avjTarget');
+    assert.match(await page.locator('.ksp-advice').textContent(), /1 cm/);
+    const avjStages = [];
+    for (let i = 0; i < 3; i++) { await page.locator('[data-ksp-action=rf]').click(); avjStages.push(await stage()); }
+    assert.deepEqual(avjStages, ['avjJunctional', 'wenckebach', 'avjComplete']);
+    assert.match(await page.locator('.ksp-rf-read').textContent(), /sağ ventrikül pacing/);
+    await page.locator('[data-ksp-action=target]').click();
+    await page.locator('[data-ksp-action=rf]').click();
+    await page.locator('[data-ksp-action=rf]').click();
+    await page.locator('[data-ksp-action=rfstop]').click();
+    assert.equal(await stage(), 'avjRecovered', 'early stop: conduction may recover');
+    if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await panel.screenshot({ path: `${SHOTS}/koch-sp-avj.png` }); }
+    await page.locator('[data-ksp-mode=sp]').click();
+    assert.equal(await page.locator('.ksp-risk').isVisible(), true);
+    await page.locator('[data-ksp-action=target]').click();
+    assert.equal(await panel.getAttribute('data-zone'), 'target');
+
     const tip3d = () => page.evaluate(() => {
       const h = window.heart;
       const tip = h.scene.getObjectByName('Slow pathway catheter tip').position;
@@ -138,6 +206,6 @@ const SHOTS = process.env.SHOT_DIR || null;
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await panel.screenshot({ path: `${SHOTS}/koch-sp-mobile.png` }); }
 
     assert.deepEqual(errors, []);
-    console.log('PASS koch-sp browser: schematic places the 3D tip, height-based AV block risk reading, His/ventricular/target readings, keyboard, functional layers, fluoro RAO/LAO, language, steps, phone');
+    console.log('PASS koch-sp browser: schematic places the 3D tip, height-based AV block risk reading, SP morphology by height, RF too high (non-conducted A, recovery, permanent block), RB potential beyond the His, AV junction mode and RF course, His/ventricular/target readings, keyboard, functional layers, fluoro RAO/LAO, language, steps, phone');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
