@@ -7,9 +7,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createLiveHeart, planTrain } from '../../src/eps/ep-live-model.js';
 import {
-  tclBefore, hisPvcTime, analyzeHisPvc, overdriveStart, planOverdrive, atriumEntrained, analyzeOverdrive, interpretOverdrive,
+  tclBefore, tclWobble, hisPvcTime, analyzeHisPvc, overdriveStart, planOverdrive, atriumEntrained, analyzeOverdrive, interpretOverdrive,
   interpretSite, planProtocol, analyzeStep, summarizeProtocol, atrialCycle, AVBCL_PLAN, analyzeVaLinking
 } from '../../src/eps/ep-live-maneuvers.js';
+import { LIVE_TEXT } from '../../src/eps/ep-live-text.js';
 
 const tr = (site, extras, s1 = 600, n = 8) => planTrain({ site, start: 1000, s1, n, extras });
 const INDUCE = {
@@ -24,6 +25,21 @@ assert.equal(pvc('avnrt-typical').result, 'unchanged');
 assert.equal(pvc('at-focal').result, 'unchanged');
 assert.equal(pvc('ort-left').result, 'advanced');
 assert.ok(pvc('ort-left').delta <= -30, 'ORT: atrium clearly advanced');
+// Handbook ch. 6: no reading on a wobbling TCL (beat-to-beat spread >= PVC_TCL_WOBBLE before the PVC).
+{
+  const beats = (cls) => { let t = 1000; return [t, ...cls.map((c) => (t += c))]; };
+  const mk = (cls) => {
+    const vs = beats(cls), stim = vs.at(-1) + 330;
+    return { stim, events: { rv: vs.map((t) => ({ type: 'V', t })), hra: vs.map((t) => ({ type: 'A', t: t + 60 })).concat([{ type: 'A', t: vs.at(-1) + 360 + 60 }]) } };
+  };
+  const wob = mk([360, 340, 372, 350]);
+  const r = analyzeHisPvc(wob.events, wob.stim);
+  assert.equal(r.result, 'unstable', 'wobbling TCL: uninterpretable');
+  assert.equal(r.wobble, 32);
+  assert.equal(tclWobble(mk([360, 362, 358, 361]).events, Infinity), 4, 'stable TCL spread');
+  assert.notEqual(analyzeHisPvc(mk([360, 362, 358, 361]).events, mk([360, 362, 358, 361]).stim).result, 'unstable');
+  for (const lang of ['tr', 'en']) assert.match(LIVE_TEXT[lang].pvc.unstable(null, r), /32 ms/);
+}
 
 // Ventricular overdrive paced until atrial entrainment, then two beats.
 function overdrive(c) {
@@ -136,7 +152,8 @@ assert.ok(incAvnrt.prAh > 180 && incAvnrt.avbcl < incAvnrt.prOverPp, `slow pathw
 // PR > PP without a jump (decremental fast pathway only) is reported without the dual pathway reading.
 const incOrt = protocol('avbcl', 'ort-left');
 assert.equal(incOrt.jump, null); assert.ok(incOrt.prOverPp != null, 'PR > PP can occur without a jump');
-assert.deepEqual(protocol('erp', 'normal'), { aerp: 210, avnErp: 290, jump: null, echo: null, echoSequence: null, induced: null });
+// Handbook ch. 2: AV nodal ERP read as the His-catheter A1A2; the model has no capture latency yet, so it equals S2.
+assert.deepEqual(protocol('erp', 'normal'), { aerp: 210, avnErp: 290, avnErpS2: 290, jump: null, echo: null, echoSequence: null, induced: null });
 const erpAvnrt = protocol('erp', 'avnrt-typical');
 assert.equal(erpAvnrt.jump, 370); assert.equal(erpAvnrt.induced, 370, 'AH jump, echo and AVNRT at S2 370; protocol stops there');
 assert.equal(erpAvnrt.echoSequence, 'concentric', 'echo A: CS proximal before distal');

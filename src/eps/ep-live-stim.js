@@ -107,7 +107,11 @@ export function analyzeDrive(events, drive) {
   const aj = capture ? of(events, 'his-d', 'A').find((e) => e.origin === drive.site && e.t >= last.t && e.t <= last.t + 120) : null;
   const h = aj ? of(events, 'his-d', 'H').find((e) => e.aj != null && e.aj >= last.t && e.aj <= last.t + 120) : null;
   const echo = h ? of(events, 'his-d', 'A').find((e) => RETRO.has(e.origin) && e.t > h.t && e.t < h.t + 400) : null;
-  return { ...base, ventricular: false, capture, ah: h ? Math.round(h.t - aj.t) : null, path: h?.path ?? null, echo: Boolean(echo), echoOrigin: echo?.origin ?? null };
+  // Handbook ch. 2: the AV node's input is A1A2 on the His catheter (last S1 to the extrastimulus), not S1S2.
+  const prev = drive.stims[drive.stims.length - 2];
+  const a1 = prev ? of(events, 'his-d', 'A').find((e) => e.origin === drive.site && e.t >= prev.t && e.t <= prev.t + 120) : null;
+  const a1a2 = a1 && aj ? Math.round(aj.t - a1.t) : null;
+  return { ...base, ventricular: false, capture, a1a2, ah: h ? Math.round(h.t - aj.t) : null, path: h?.path ?? null, echo: Boolean(echo), echoOrigin: echo?.origin ?? null };
 }
 
 /** Readouts with the jump (one step prolonging the conduction time by JUMP_MS or more) marked. */
@@ -133,6 +137,7 @@ export function summarizeProgrammed(rows, { reason = null } = {}) {
     label: marked[0]?.label ?? 'S2',
     erp: first((r) => !r.capture && !r.sustained),   // a running tachycardia, not refractoriness, explains that loss of capture
     nodeErp: ventricular ? null : first((r) => r.capture && r.ah == null),
+    nodeErpA1A2: ventricular ? null : marked.find((r) => r.capture && r.ah == null)?.a1a2 ?? null,
     vaBlock: ventricular ? first((r) => r.capture && r.va == null) : null,
     jump: first((r) => r.jump),
     echo: ventricular ? null : first((r) => r.echo),

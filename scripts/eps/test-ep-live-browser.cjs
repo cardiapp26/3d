@@ -228,7 +228,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.evaluate(() => { window.epsLab.live.advance(90000); });
     const prog = await page.evaluate(() => window.epsLab.live.programmed());
     assert.equal(prog.running, false, 'run ends at the refractory period');
-    assert.match(await page.locator('[data-ep-live-prog-summary]').textContent(), /AERP 2\d0 · AV nodal ERP 2\d0\. Refrakter periyoda ulaşıldı\./);
+    assert.match(await page.locator('[data-ep-live-prog-summary]').textContent(), /AERP 2\d0 · AV nodal ERP: S2 2\d0 \/ A1A2 \(His\) 2\d0\. Refrakter periyoda ulaşıldı\./);
     assert.match((await page.locator('[data-ep-live-prog-rows] li').allTextContents())[0], /^S2 320: A-H \d+$/);
     // Typical AVNRT from the HRA: the jump, the echo and the induction stop the run.
     await page.evaluate(() => window.epsLab.live.setCase('avnrt-typical'));

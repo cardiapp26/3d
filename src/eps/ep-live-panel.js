@@ -258,7 +258,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     const t = T(), ev = heart.events(m.from, simNow);
     if (m.kind === 'his-pvc') {
       const r = analyzeHisPvc(ev, m.stim);
-      state.maneuverText = r ? t.pvc[r.result](r.delta) : t.verdict.notCaptured;
+      state.maneuverText = r ? t.pvc[r.result](r.delta, r) : t.verdict.notCaptured;
     } else {
       const delivered = m.stims.filter((x) => x.t <= (m.cut ?? Infinity));
       const r = analyzeOverdrive(ev, delivered);

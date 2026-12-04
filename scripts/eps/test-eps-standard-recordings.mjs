@@ -23,7 +23,14 @@ for (const [id] of STANDARD_EPS_EXAMPLES) {
   assert.match(STANDARD_EPS_TEXT[id].source, /^https:\/\/(pubmed|pmc)\.ncbi\.nlm\.nih\.gov\//);
 }
 const baseline = standardEpsMeasurements(standardEpsRecording('eps-baseline'));
-assert.deepEqual(baseline, { PA: 35, AH: 80, HV: 45, PR: 160, 'P-P': 800 });
+assert.deepEqual(baseline, { 'Preceding CL': 800, PA: 35, AH: 80, HV: 45, PR: 160, 'P-P': 800 });
+// Handbook ch. 2 measurement conventions: intrinsic A deflection, His onset, earliest V, preceding CL, stable rate.
+assert.match(STANDARD_EPS_TEXT['eps-baseline'].tr, /intrinsik/);
+assert.match(STANDARD_EPS_TEXT['eps-baseline'].tr, /önceki CL 800 ms/);
+assert.match(STANDARD_EPS_TEXT['eps-baseline'].tr, /%5/);
+assert.match(STANDARD_EPS_TEXT['eps-baseline'].en, /intrinsic \(first rapid, local\) deflection/);
+assert.match(STANDARD_EPS_TEXT['eps-baseline'].en, /preceding CL is 800 ms/);
+assert.match(STANDARD_EPS_TEXT['eps-baseline'].en, /more than 5%/);
 assert.equal(baseline.PR, baseline.PA + baseline.AH + baseline.HV);
 const snrt = standardEpsRecording('eps-snrt');
 assert.deepEqual(standardEpsMeasurements(snrt), { 'Sinus CL': 800, PCL: 500, SNRT: 1200, cSNRT: 400 });

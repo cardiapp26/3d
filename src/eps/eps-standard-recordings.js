@@ -25,6 +25,8 @@ const recordings = {
     id: 'eps-baseline', mechanism: 'sinus', windowMs: 2800, channels: CH_SVT,
     events: merge(...[100, 900, 1700, 2500].map(sinus)),
     calipers: [
+      // Handbook ch. 2: the cycle length just before the measured beat goes with the AH.
+      cal('Preceding CL', ref('ecg-ii', 'P', 0), ref('ecg-ii', 'P', 1), 'ecg-ii'),
       cal('PA', ref('ecg-ii', 'P', 1), ref('his-d', 'A', 1)),
       cal('AH', ref('his-d', 'A', 1), ref('his-d', 'H', 1)),
       cal('HV', ref('his-d', 'H', 1), ref('his-d', 'V', 1)),
@@ -220,8 +222,8 @@ export function standardEpsMeasurements(recording) {
 
 export const STANDARD_EPS_TEXT = Object.freeze({
   'eps-baseline': {
-    tr: 'Sentetik sinüs kaydı: PA, yüzey P başlangıcından His kateterindeki A başlangıcına; AH, aynı His kanalında A’dan H’ye; HV, H’den en erken ventriküler başlangıca ölçülür. PR = PA + AH + HV. P-P temel sinüs siklusudur. Dalga biçimleri şematiktir; olay işaretleri ölçüm başlangıçlarını temsil eder.',
-    en: 'Synthetic sinus recording: PA runs from surface P onset to atrial onset on the His catheter; AH runs from A to H on that His channel; HV runs from H to earliest ventricular onset. PR = PA + AH + HV. P-P is baseline sinus cycle length. Waveforms are schematic; event markers represent measurement onsets.',
+    tr: 'Sentetik sinüs kaydı. Ölçüm kuralları: sinüs ritminde (değilse ritmi belirtin) ve kararlı hızda ölçülür; ardışık P-P farkı %5\'i aşıyorsa kararlı bir bölümü seçin. AH bir önceki siklusa göre değiştiği için ölçülen atımdan hemen önceki CL de kaydedilir (burada önceki CL 800 ms). PA, en erken atriyal aktiviteden (genellikle yüzey P başlangıcı) His kateterindeki A\'nın intrinsik (ilk hızlı, lokal) defleksiyonuna; AH, bu intrinsik defleksiyondan His potansiyelinin başlangıcına; HV, His başlangıcından en erken ventriküler aktivasyona (genellikle yüzey QRS başlangıcı, His kanalındaki V\'den önce gelir) ölçülür. PR = PA + AH + HV. Dalga biçimleri şematiktir; her olay işareti bu ölçüm noktalarını temsil eder.',
+    en: 'Synthetic sinus recording. Measurement rules: measure in sinus rhythm (otherwise name the rhythm) at a stable rate; if consecutive P-P intervals differ by more than 5%, pick a stable stretch. Because the AH changes with the preceding cycle, record the cycle length just before the measured beat (here the preceding CL is 800 ms). PA runs from the earliest atrial activity (usually surface P onset) to the intrinsic (first rapid, local) deflection of the His-catheter A; AH from that intrinsic deflection to the onset of the His potential; HV from His onset to the earliest ventricular activation (usually surface QRS onset, which comes before the V on the His channel). PR = PA + AH + HV. Waveforms are schematic; each event marker stands for these measurement points.',
     source: 'https://pubmed.ncbi.nlm.nih.gov/832344/'
   },
   'eps-snrt': {

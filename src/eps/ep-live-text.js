@@ -48,7 +48,7 @@ export const LIVE_TEXT = {
     progSum: (x) => [
       // A refractory period not reached is named only when the run went down to the lower limit.
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'ulaşılmadı'}` : '',
-      x.ventricular ? (x.vaBlock != null ? `VA blok ${x.vaBlock}` : '') : x.nodeErp != null || x.reason === 'limit' ? `AV nodal ERP ${x.nodeErp ?? 'ulaşılmadı'}` : '',
+      x.ventricular ? (x.vaBlock != null ? `VA blok ${x.vaBlock}` : '') : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP ulaşılmadı') : '',
       x.jump ? `sıçrama ${x.label} ${x.jump}` : '', x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `taşikardi ${x.label} ${x.induced}` : ''
     ].filter(Boolean).join(' · ') + `. ${{ induced: 'Taşikardi başladığı için durdu.', erp: 'Refrakter periyoda ulaşıldı.', limit: 'Alt sınıra ulaşıldı.', stopped: 'Durduruldu.' }[x.reason] || ''}`,
     ablation: 'Ablasyon', target: 'Kateter ucu', rfOn: 'RF başlat', rfOff: 'RF durdur',
@@ -70,7 +70,8 @@ export const LIVE_TEXT = {
       advanced: (d) => `His-refrakter PVC: atriyum ${-d} ms erken geldi. His refrakterken atriyum ilerledi: aksesuar yol var ve retrograd iletiyor (AVNRT dışlanır).`,
       delayed: (d) => `His-refrakter PVC: atriyum ${d} ms geç geldi. Dekremental aksesuar yol ile uyumlu (PJRT tipi).`,
       unchanged: () => 'His-refrakter PVC: atriyal zamanlama değişmedi. Aksesuar yol kanıtı yok (AVNRT veya AT ile uyumlu; yol tek başına dışlanmaz).',
-      'terminated-no-a': () => 'His-refrakter PVC: taşikardi atriyuma ulaşmadan sonlandı. Aksesuar yol devrenin parçası (AVRT).'
+      'terminated-no-a': () => 'His-refrakter PVC: taşikardi atriyuma ulaşmadan sonlandı. Aksesuar yol devrenin parçası (AVRT).',
+      unstable: (_d, r) => `His-refrakter PVC yorumlanamaz: PVC öncesinde TCL vurudan vuruya ${r.wobble} ms oynuyor (≥ 10 ms). A değişimi PVC'ye bağlanamaz; TCL kararlıyken tekrarlayın.`
     },
     overdrive: (r) => `TCL ${r.tcl} · pacing ${r.pacedCl} · PPI ${r.ppi ?? 'yok'} · PPI−TCL ${r.ppiTcl ?? 'yok'}${r.cppiTcl != null ? ` · AH(SVT) ${r.ahTachy} · AH(return) ${r.ahReturn} · cPPI−TCL ${r.cppiTcl} ms` : ''}${r.saVa != null ? ` · SA−VA ${r.saVa}` : ''}${r.deltaHa != null ? ` · ΔHA ${r.deltaHa > 0 ? `+${r.deltaHa}` : r.deltaHa} ms` : ''}${r.response ? ` · yanıt ${r.response === 'VAAV' ? 'V-A-A-V' : 'V-A-V'}` : ''}`,
     vaLink: (v) => `VA(SVT) ${v.vaTachy} · VA(dönüş) ${v.vaReturn} · ΔVA ${v.deltaVa} ms`,
@@ -95,7 +96,7 @@ export const LIVE_TEXT = {
         : x.jump ? `PR, PP'yi ${x.prOverPp} ms'de aştı (AH ${x.prAh} ms): uyarı yavaş yoldan iniyor; dual AV düğüm fizyolojisini destekler.`
           : `PR, PP'yi ${x.prOverPp} ms'de aştı (AH ${x.prAh} ms) ama AH sıçraması yok: hızlı yolun dekremental uzaması da olabilir; tek başına dual yol kanıtı değil.`
     ].filter(Boolean).join(' '),
-    sumErp: (x) => `AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp ?? 'ölçülmedi'} ms${x.jump ? ` · AH sıçraması S2 ${x.jump}` : ''}${x.echo ? ` · echo S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.tr[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · taşikardi S2 ${x.induced} (protokol durdu)` : ''}`,
+    sumErp: (x) => `AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'ölçülmedi'} ms${x.jump ? ` · AH sıçraması S2 ${x.jump}` : ''}${x.echo ? ` · echo S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.tr[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · taşikardi S2 ${x.induced} (protokol durdu)` : ''}`,
     sumSnrt: (x) => `SNRT ${x.snrt ?? 'yok'} ms · düzeltilmiş SNRT ${x.csnrt ?? 'yok'} ms: ${x.abnormal ? 'uzun (> 550 ms), sinüs düğümü disfonksiyonu ile uyumlu' : 'normal (≤ 550 ms)'}.`,
     protocolRunning: 'Protokol sürüyor; oynatma hızını artırabilirsiniz.',
     delivered: (txt) => `Verildi: ${txt}`, shocked: 'Senkronize DC şok verildi.', stopped: 'Uyarı durduruldu.', stoppedRhythm: (bpm) => `Uyarı durdu ama ritim sürüyor (~${bpm}/dk): pacing ile başlayan taşikardi kendi kendine devam eder. Sonlandırmak için hızlı pacing (burst, ATP) ya da kardiyoversiyon uygulayın.`,
@@ -162,7 +163,7 @@ export const LIVE_TEXT = {
         : r.ah == null ? 'AV nodal block' : `A-H ${r.ah}${r.jump ? ' (jump)' : ''}`}${r.echo ? ', echo' : ''}${r.sustained ? ', tachycardia started' : ''}`,
     progSum: (x) => [
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'not reached'}` : '',
-      x.ventricular ? (x.vaBlock != null ? `VA block ${x.vaBlock}` : '') : x.nodeErp != null || x.reason === 'limit' ? `AV nodal ERP ${x.nodeErp ?? 'not reached'}` : '',
+      x.ventricular ? (x.vaBlock != null ? `VA block ${x.vaBlock}` : '') : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP not reached') : '',
       x.jump ? `jump ${x.label} ${x.jump}` : '', x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `tachycardia ${x.label} ${x.induced}` : ''
     ].filter(Boolean).join(' · ') + `. ${{ induced: 'Stopped: a tachycardia started.', erp: 'Refractory period reached.', limit: 'Lower limit reached.', stopped: 'Stopped.' }[x.reason] || ''}`,
     ablation: 'Ablation', target: 'Catheter tip', rfOn: 'Start RF', rfOff: 'Stop RF',
@@ -184,7 +185,8 @@ export const LIVE_TEXT = {
       advanced: (d) => `His-refractory PVC: atrium ${-d} ms early. The atrium advanced with the His refractory: an accessory pathway conducts retrogradely (excludes AVNRT).`,
       delayed: (d) => `His-refractory PVC: atrium ${d} ms late. Consistent with a decremental accessory pathway (PJRT type).`,
       unchanged: () => 'His-refractory PVC: atrial timing unchanged. No evidence of an accessory pathway (consistent with AVNRT or AT; does not exclude a pathway by itself).',
-      'terminated-no-a': () => 'His-refractory PVC: the tachycardia ended without reaching the atrium. The accessory pathway is part of the circuit (AVRT).'
+      'terminated-no-a': () => 'His-refractory PVC: the tachycardia ended without reaching the atrium. The accessory pathway is part of the circuit (AVRT).',
+      unstable: (_d, r) => `His-refractory PVC uninterpretable: the TCL wobbles ${r.wobble} ms beat to beat before the PVC (≥ 10 ms). An A change cannot be attributed to the PVC; repeat on a stable TCL.`
     },
     overdrive: (r) => `TCL ${r.tcl} · pacing ${r.pacedCl} · PPI ${r.ppi ?? 'n/a'} · PPI−TCL ${r.ppiTcl ?? 'n/a'}${r.cppiTcl != null ? ` · AH(SVT) ${r.ahTachy} · AH(return) ${r.ahReturn} · cPPI−TCL ${r.cppiTcl} ms` : ''}${r.saVa != null ? ` · SA−VA ${r.saVa}` : ''}${r.deltaHa != null ? ` · ΔHA ${r.deltaHa > 0 ? `+${r.deltaHa}` : r.deltaHa} ms` : ''}${r.response ? ` · response ${r.response === 'VAAV' ? 'V-A-A-V' : 'V-A-V'}` : ''}`,
     vaLink: (v) => `VA(SVT) ${v.vaTachy} · VA(return) ${v.vaReturn} · ΔVA ${v.deltaVa} ms`,
@@ -209,7 +211,7 @@ export const LIVE_TEXT = {
         : x.jump ? `The PR exceeded the PP at ${x.prOverPp} ms (AH ${x.prAh} ms): conduction goes down the slow pathway; supports dual AV nodal physiology.`
           : `The PR exceeded the PP at ${x.prOverPp} ms (AH ${x.prAh} ms) without an AH jump: decremental fast-pathway delay is also possible; not proof of dual pathways on its own.`
     ].filter(Boolean).join(' '),
-    sumErp: (x) => `AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp ?? 'not reached'} ms${x.jump ? ` · AH jump at S2 ${x.jump}` : ''}${x.echo ? ` · echo at S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.en[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · tachycardia at S2 ${x.induced} (protocol stopped)` : ''}`,
+    sumErp: (x) => `AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'not reached'} ms${x.jump ? ` · AH jump at S2 ${x.jump}` : ''}${x.echo ? ` · echo at S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.en[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · tachycardia at S2 ${x.induced} (protocol stopped)` : ''}`,
     sumSnrt: (x) => `SNRT ${x.snrt ?? 'n/a'} ms · corrected SNRT ${x.csnrt ?? 'n/a'} ms: ${x.abnormal ? 'prolonged (> 550 ms), consistent with sinus node dysfunction' : 'normal (≤ 550 ms)'}.`,
     protocolRunning: 'Protocol running; you can raise the playback speed.',
     delivered: (txt) => `Delivered: ${txt}`, shocked: 'Synchronized DC shock delivered.', stopped: 'Pacing stopped.', stoppedRhythm: (bpm) => `Pacing stopped but the rhythm continues (~${bpm}/min): a tachycardia started by pacing runs on by itself. Terminate it with rapid pacing (burst, ATP) or cardioversion.`,

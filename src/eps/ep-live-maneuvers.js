@@ -16,6 +16,9 @@ export const SA_VA_CUTOFF = 85;    // SA - VA: > 85 AVNRT, otherwise AVRT
 export const DELTA_HA_CUTOFF = 0;  // Ho 2019 ch 5: Delta HA = HA(entrainment) - HA(SVT); > 0 AVNRT, < 0 ORT
 export const VA_LINK_MS = 10;      // Ho 2019 ch 5: first VA after atrial overdrive within 10 ms of the SVT VA: linked (AVNRT / ORT); more: AT
 export const CSNRT_LIMIT = 550;    // corrected SNRT upper limit
+// Handbook ch. 6: a His-refractory PVC is read only on a stable TCL; a wobble of this size
+// or more before the PVC cannot be told apart from the PVC's own effect.
+export const PVC_TCL_WOBBLE = 10;
 
 const of = (events, ch, type) => (events[ch] || []).filter((e) => e.type === type);
 const tOf = (events, ch, type) => of(events, ch, type).map((e) => e.t);
@@ -28,6 +31,12 @@ const cycles = (list) => list.slice(1).map((x, i) => x - list[i]);
 export function tclBefore(events, t) {
   const vs = tOf(events, 'rv', 'V').filter((x) => x < t).slice(-5);
   return vs.length >= 3 ? Math.round(median(cycles(vs))) : null;
+}
+
+/** Beat-to-beat spread (max - min) of the last four V-V cycles before t. */
+export function tclWobble(events, t) {
+  const cl = cycles(tOf(events, 'rv', 'V').filter((x) => x < t).slice(-5));
+  return cl.length >= 2 ? Math.round(Math.max(...cl) - Math.min(...cl)) : null;
 }
 
 /** RV stimulus time for a His-refractory PVC: the V lands just after the next expected His. */
@@ -49,6 +58,8 @@ export function analyzeHisPvc(events, stim) {
   const tcl = tclBefore(events, stim);
   const aBefore = before(as, stim + 10);
   if (tcl == null || aBefore == null) return null;
+  const wobble = tclWobble(events, stim);
+  if (wobble != null && wobble >= PVC_TCL_WOBBLE) return { tcl, wobble, result: 'unstable', delta: null };
   const expected = aBefore + tcl;
   const next = as.find((a) => a > stim + 10);
   const vAfter = tOf(events, 'rv', 'V').filter((v) => v > stim + 20);
@@ -268,9 +279,12 @@ export function analyzeStep(kind, events, step) {
     const ah = cap ? conducted(s2) : null;
     const h = ah != null ? hisOf(s2).t : null;
     const echo = h != null && hisA.some((a) => RETRO.has(a.origin) && a.t > h && a.t < h + 300);
+    // Handbook ch. 2: the AV node's input is A1A2 on the His catheter, not S1S2.
+    const a1 = junctionA(s1), a2 = cap ? junctionA(s2) : null;
+    const a1a2 = a1 && a2 ? Math.round(a2.t - a1.t) : null;
     const vs = tOf(events, 'rv', 'V').filter((v) => v > s2.t && v < step.end);
     const sustained = vs.length >= 4 && cycles(vs).slice(-3).every((c) => c < 500);
-    return { s2: step.s2, capture: cap, ah, ahS1: conducted(s1), echo, echoSequence: echo ? csSequence(events, h) : null, sustained };
+    return { s2: step.s2, a1a2, capture: cap, ah, ahS1: conducted(s1), echo, echoSequence: echo ? csSequence(events, h) : null, sustained };
   }
   if (kind === 'snrt') {
     const last = step.stims[step.stims.length - 1].t;
@@ -299,11 +313,13 @@ export function summarizeProtocol(kind, rows, { sinusCl = 800 } = {}) {
     const stop = rows.findIndex((r) => r.sustained);
     if (stop >= 0) rows = rows.slice(0, stop + 1);
     const aerp = rows.find((r) => !r.capture)?.s2 ?? null;
-    const avnErp = rows.find((r) => r.capture && r.ah == null)?.s2 ?? null;
+    // The AV nodal ERP is read as the His-catheter A1A2 of the first blocked step; S2 stays alongside.
+    const blocked = rows.find((r) => r.capture && r.ah == null);
+    const avnErp = blocked ? blocked.a1a2 ?? blocked.s2 : null, avnErpS2 = blocked?.s2 ?? null;
     let jump = null;
     for (let i = 1; i < rows.length; i++) if (rows[i].ah != null && rows[i - 1].ah != null && rows[i].ah - rows[i - 1].ah >= 50) { jump = rows[i].s2; break; }
     const echoRow = rows.find((r) => r.echo);
-    return { aerp, avnErp, jump, echo: echoRow?.s2 ?? null, echoSequence: echoRow?.echoSequence ?? null, induced: rows.find((r) => r.sustained)?.s2 ?? null };
+    return { aerp, avnErp, avnErpS2, jump, echo: echoRow?.s2 ?? null, echoSequence: echoRow?.echoSequence ?? null, induced: rows.find((r) => r.sustained)?.s2 ?? null };
   }
   if (kind === 'snrt') {
     const snrt = rows[0]?.snrt ?? null;
