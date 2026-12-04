@@ -19,7 +19,7 @@ import { notesAfterRun, noteForDrug, addNotes } from './ep-live-coach.js';
 import { LIVE_TEXT, LIVE_CASE_TEXT } from './ep-live-text.js';
 import {
   tclBefore, atrialCycle, hisPvcTime, analyzeHisPvc, overdriveStart, planOverdrive, atriumEntrained, analyzeOverdrive,
-  interpretOverdrive, interpretSite, planProtocol, analyzeStep, summarizeProtocol, analyzeVaLinking
+  interpretOverdrive, interpretSite, planProtocol, analyzeStep, summarizeProtocol, analyzeVaLinking, gradeRefractory, ERP_PROTOCOL_S1
 } from './ep-live-maneuvers.js';
 import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, markJumps, summarizeProgrammed, STIM_DEFAULTS } from './ep-live-stim.js';
 import { CALIPER_SNAP_MS, SATURATION_MV, noCaliper, snapTime, placeCaliper, peakToPeak } from './ep-user-caliper.js';
@@ -296,8 +296,10 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     const pr = state.protocol;
     if (!pr) return;
     const t = T();
-    const summary = summarizeProtocol(pr.kind, state.protocolRows, { sinusCl: LIVE_CASES[state.caseId].sinusCl });
-    state.protocolSummary = pr.kind === 'avbcl' ? t.sumAvbcl(summary) : pr.kind === 'erp' ? t.sumErp(summary) : t.sumSnrt(summary);
+    // CSNRT subtracts the sinus cycle the heart runs at now (a drug changes it), not the case table value.
+    const summary = summarizeProtocol(pr.kind, state.protocolRows, { sinusCl: heart.param('sinusCl') });
+    state.protocolSummary = pr.kind === 'avbcl' ? t.sumAvbcl(summary)
+      : pr.kind === 'erp' ? t.sumErp(gradeRefractory(summary, { drive: ERP_PROTOCOL_S1, drugs: state.drugs })) : t.sumSnrt(summary);
     state.protocol = null;
     renderProtocol();
   }
@@ -340,7 +342,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   }
   function finishProgrammed(reason = null) {
     if (!state.prog) return;
-    state.progSummary = summarizeProgrammed(state.progRows, { reason });
+    state.progSummary = gradeRefractory(summarizeProgrammed(state.progRows, { reason }), { drive: state.prog.plans[0]?.s1 ?? null, drugs: state.drugs });
     if (reason !== 'stopped') {
       const ctx = { drugs: state.drugs, s1: state.prog.plans[0]?.s1 ?? null, sinusCl: heart.param('sinusCl') };
       state.coach = addNotes(state.coach, notesAfterRun(markJumps(state.progRows), state.progSummary, ctx));

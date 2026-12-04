@@ -333,7 +333,10 @@ export function createEgmBasicsPanel(doc, { getLang = () => 'tr' } = {}) {
   });
   const ivNote = bind(el('p', 'amap-note'), () => T().intervals.hvLimits);
   const ivCanvas = el('canvas', 'basics-canvas basics-strip', { role: 'img', 'data-basics-interval-canvas': '' });
-  intervals.append(...ivRows.map((r) => r[3]), ivNote, ivCanvas);
+  // Handbook ch. 9 p. 236: the rest of the normal-values table and its "expectation, not a cutoff" caveat.
+  const ivReference = bind(el('p', 'amap-note', { 'data-basics-normal-values': '' }), () => T().intervals.reference);
+  const ivCaveat = bind(el('p', 'amap-note', { 'data-basics-normal-caveat': '' }), () => T().intervals.caveat);
+  intervals.append(...ivRows.map((r) => r[3]), ivNote, ivCanvas, ivReference, ivCaveat);
   function renderIntervals() {
     const cls = classifyIntervals(state), t = T().intervals;
     for (const [id, input, out] of ivRows) {

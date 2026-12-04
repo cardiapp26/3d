@@ -15,7 +15,19 @@ export const CPPI_CUTOFF = 110;    // Gonzalez-Torrecilla 2006, PMID 16731468: <
 export const SA_VA_CUTOFF = 85;    // SA - VA: > 85 AVNRT, otherwise AVRT
 export const DELTA_HA_CUTOFF = 0;  // Ho 2019 ch 5: Delta HA = HA(entrainment) - HA(SVT); > 0 AVNRT, < 0 ORT
 export const VA_LINK_MS = 10;      // Ho 2019 ch 5: first VA after atrial overdrive within 10 ms of the SVT VA: linked (AVNRT / ORT); more: AT
-export const CSNRT_LIMIT = 550;    // corrected SNRT upper limit
+// Handbook ch. 9 p. 236, normal values during EP testing: a literature survey, read as expected values
+// rather than absolute cut-offs; laboratories differ slightly, and cycle length, autonomic tone and
+// anti-arrhythmic or anaesthetic drugs shift them. AV nodal ERP is the antegrade one; FRP is the shortest H1H2.
+export const REFRACTORY_RANGE = Object.freeze({
+  aerp: Object.freeze([180, 330]), avnErp: Object.freeze([250, 400]), avnFrp: Object.freeze([330, 550]), verp: Object.freeze([180, 290])
+});
+// Handbook ch. 2.2A and ch. 9 p. 236: maximum SNRT < 1.5 s, maximum CSNRT < 550 ms, maximum TRT < 5 s, SACT 50-115 ms.
+export const SINUS_NODE_RANGE = Object.freeze({ snrt: 1500, csnrt: 550, trt: 5000, sact: Object.freeze([50, 115]) });
+export const CSNRT_LIMIT = SINUS_NODE_RANGE.csnrt;   // corrected SNRT upper limit
+// Handbook ch. 2 (refractory periods): ERP and FRP depend on cycle length; they are measured at two
+// drive cycles at least (e.g. 600 and 400 ms) and annotated with S1S1 and S1S2.
+export const ERP_DRIVES = Object.freeze([600, 400]);
+export const ERP_PROTOCOL_S1 = ERP_DRIVES[0];        // the programmed-extrastimulus protocol drives at 600 ms
 // Handbook ch. 6: a His-refractory PVC is read only on a stable TCL; a wobble of this size
 // or more before the PVC cannot be told apart from the PVC's own effect.
 export const PVC_TCL_WOBBLE = 10;
@@ -228,7 +240,7 @@ export function planProtocol(kind, { start, site = 'hra' }) {
     }
   } else if (kind === 'erp') {
     for (let s2 = 400; s2 >= 200; s2 -= 10) {
-      const stims = Array.from({ length: 8 }, (_, i) => ({ t: t + i * 600, site }));
+      const stims = Array.from({ length: 8 }, (_, i) => ({ t: t + i * ERP_PROTOCOL_S1, site }));
       stims.push({ t: stims[7].t + s2, site });
       steps.push({ s2, stims, end: stims[8].t + 1700 });
       t = stims[8].t + 1800;
@@ -282,9 +294,11 @@ export function analyzeStep(kind, events, step) {
     // Handbook ch. 2: the AV node's input is A1A2 on the His catheter, not S1S2.
     const a1 = junctionA(s1), a2 = cap ? junctionA(s2) : null;
     const a1a2 = a1 && a2 ? Math.round(a2.t - a1.t) : null;
+    // H1H2: the AV node's output interval (Handbook ch. 2); its shortest value is the AV nodal FRP.
+    const h1 = hisOf(s1), h1h2 = h != null && h1 ? Math.round(h - h1.t) : null;
     const vs = tOf(events, 'rv', 'V').filter((v) => v > s2.t && v < step.end);
     const sustained = vs.length >= 4 && cycles(vs).slice(-3).every((c) => c < 500);
-    return { s2: step.s2, a1a2, capture: cap, ah, ahS1: conducted(s1), echo, echoSequence: echo ? csSequence(events, h) : null, sustained };
+    return { s2: step.s2, a1a2, h1h2, capture: cap, ah, ahS1: conducted(s1), echo, echoSequence: echo ? csSequence(events, h) : null, sustained };
   }
   if (kind === 'snrt') {
     const last = step.stims[step.stims.length - 1].t;
@@ -319,13 +333,46 @@ export function summarizeProtocol(kind, rows, { sinusCl = 800 } = {}) {
     let jump = null;
     for (let i = 1; i < rows.length; i++) if (rows[i].ah != null && rows[i - 1].ah != null && rows[i].ah - rows[i - 1].ah >= 50) { jump = rows[i].s2; break; }
     const echoRow = rows.find((r) => r.echo);
-    return { aerp, avnErp, avnErpS2, jump, echo: echoRow?.s2 ?? null, echoSequence: echoRow?.echoSequence ?? null, induced: rows.find((r) => r.sustained)?.s2 ?? null };
+    // AV nodal FRP: the shortest H1H2 of a baseline (not tachycardia) step, read only once the node has blocked.
+    const outputs = rows.filter((r) => !r.sustained && r.h1h2 != null).map((r) => r.h1h2);
+    const avnFrp = blocked && outputs.length ? Math.min(...outputs) : null;
+    return { aerp, avnErp, avnErpS2, avnFrp, jump, echo: echoRow?.s2 ?? null, echoSequence: echoRow?.echoSequence ?? null, induced: rows.find((r) => r.sustained)?.s2 ?? null };
   }
   if (kind === 'snrt') {
-    const snrt = rows[0]?.snrt ?? null;
-    return { snrt, csnrt: snrt != null ? snrt - sinusCl : null, abnormal: snrt != null && snrt - sinusCl > CSNRT_LIMIT };
+    const snrt = rows[0]?.snrt ?? null, csnrt = snrt != null ? snrt - sinusCl : null;
+    const snrtLong = snrt != null && snrt > SINUS_NODE_RANGE.snrt, csnrtLong = csnrt != null && csnrt > CSNRT_LIMIT;
+    return { snrt, csnrt, snrtLong, csnrtLong, abnormal: snrtLong || csnrtLong };
   }
   return {};
+}
+
+/** A value against an expected [low, high] range: 'short', 'normal' or 'long' (null without a value). */
+export const gradeRange = (value, [lo, hi]) => (value == null ? null : value < lo ? 'short' : value > hi ? 'long' : 'normal');
+
+/** Autonomic state of a run from the drugs given: 'baseline', 'iso', 'atropine' or 'both'. */
+export function autonomicState(drugs = {}) {
+  const iso = Boolean(drugs.iso), atropine = Boolean(drugs.atropine);
+  return iso && atropine ? 'both' : iso ? 'iso' : atropine ? 'atropine' : 'baseline';
+}
+
+// Refractory readings of a summary: the extrastimulus protocol (aerp, avnErp, avnFrp) or a programmed
+// run (ep-live-stim.js summarizeProgrammed). Only a single extrastimulus (S2) run gives a standard ERP.
+function refractoryValues(sum) {
+  if ('aerp' in sum) return { aerp: sum.aerp, avnErp: sum.avnErp, avnFrp: sum.avnFrp };
+  if (sum.label !== 'S2') return {};
+  return sum.ventricular ? { verp: sum.erp } : { aerp: sum.erp, avnErp: sum.nodeErpA1A2 ?? sum.nodeErp };
+}
+
+/**
+ * A refractory summary graded against REFRACTORY_RANGE (Handbook ch. 9 p. 236), with the drive cycle
+ * it was measured at, the autonomic state, and the other drive cycle to repeat it at (ERP_DRIVES).
+ */
+export function gradeRefractory(sum, { drive = null, drugs = {} } = {}) {
+  const values = refractoryValues(sum);
+  const grades = Object.fromEntries(Object.entries(values).filter(([, v]) => v != null)
+    .map(([k, v]) => [k, { value: v, grade: gradeRange(v, REFRACTORY_RANGE[k]) }]));
+  const otherDrives = ERP_DRIVES.filter((d) => d !== drive);
+  return { ...sum, drive, autonomic: autonomicState(drugs), grades, repeatAt: otherDrives.length < ERP_DRIVES.length ? otherDrives : [...ERP_DRIVES] };
 }
 
 /**

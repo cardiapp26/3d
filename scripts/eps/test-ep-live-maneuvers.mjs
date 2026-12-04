@@ -8,8 +8,10 @@ import { readFileSync } from 'node:fs';
 import { createLiveHeart, planTrain } from '../../src/eps/ep-live-model.js';
 import {
   tclBefore, tclWobble, hisPvcTime, analyzeHisPvc, overdriveStart, planOverdrive, atriumEntrained, analyzeOverdrive, interpretOverdrive,
-  interpretSite, planProtocol, analyzeStep, summarizeProtocol, atrialCycle, AVBCL_PLAN, analyzeVaLinking
+  interpretSite, planProtocol, analyzeStep, summarizeProtocol, atrialCycle, AVBCL_PLAN, analyzeVaLinking,
+  REFRACTORY_RANGE, SINUS_NODE_RANGE, CSNRT_LIMIT, ERP_DRIVES, gradeRange, gradeRefractory, autonomicState
 } from '../../src/eps/ep-live-maneuvers.js';
+import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, summarizeProgrammed } from '../../src/eps/ep-live-stim.js';
 import { LIVE_TEXT } from '../../src/eps/ep-live-text.js';
 
 const tr = (site, extras, s1 = 600, n = 8) => planTrain({ site, start: 1000, s1, n, extras });
@@ -130,12 +132,13 @@ assert.equal(interpretSite(dist), 'outside'); assert.ok(dist.ppiTcl > 100);
 }
 
 // Protocols.
-const protocol = (kind, c) => {
-  const h = createLiveHeart(c); const steps = planProtocol(kind, { start: 2000 });
+const protocol = (kind, c, drugs = []) => {
+  const h = createLiveHeart(c); for (const d of drugs) h.setDrug(d, true);
+  const steps = planProtocol(kind, { start: 2000 });
   for (const s of steps) h.stimulate(s.stims);
   h.advanceTo(steps[steps.length - 1].end + 100);
   const ev = h.events(0, 1e9);
-  return summarizeProtocol(kind, steps.map((s) => analyzeStep(kind, ev, s)), { sinusCl: c === 'sinus-node-disease' ? 1000 : 800 });
+  return summarizeProtocol(kind, steps.map((s) => analyzeStep(kind, ev, s)), { sinusCl: h.param('sinusCl') });
 };
 // Incremental pacing: one train from 560 ms, 10 ms shorter about every 3 s, no pause between steps.
 const inc = planProtocol('avbcl', { start: 2000 });
@@ -153,7 +156,8 @@ assert.ok(incAvnrt.prAh > 180 && incAvnrt.avbcl < incAvnrt.prOverPp, `slow pathw
 const incOrt = protocol('avbcl', 'ort-left');
 assert.equal(incOrt.jump, null); assert.ok(incOrt.prOverPp != null, 'PR > PP can occur without a jump');
 // Handbook ch. 2: AV nodal ERP read as the His-catheter A1A2; the model has no capture latency yet, so it equals S2.
-assert.deepEqual(protocol('erp', 'normal'), { aerp: 210, avnErp: 290, avnErpS2: 290, jump: null, echo: null, echoSequence: null, induced: null });
+// AV nodal FRP: the shortest H1H2 (here at the last conducted S2, 300 ms).
+assert.deepEqual(protocol('erp', 'normal'), { aerp: 210, avnErp: 290, avnErpS2: 290, avnFrp: 403, jump: null, echo: null, echoSequence: null, induced: null });
 const erpAvnrt = protocol('erp', 'avnrt-typical');
 assert.equal(erpAvnrt.jump, 370); assert.equal(erpAvnrt.induced, 370, 'AH jump, echo and AVNRT at S2 370; protocol stops there');
 assert.equal(erpAvnrt.echoSequence, 'concentric', 'echo A: CS proximal before distal');
@@ -161,5 +165,72 @@ const snrt = protocol('snrt', 'normal'), snd = protocol('snrt', 'sinus-node-dise
 assert.ok(!snrt.abnormal && snrt.csnrt < 550, `normal SNRT ${JSON.stringify(snrt)}`);
 assert.ok(snd.abnormal && snd.csnrt > 550, `sinus node disease ${JSON.stringify(snd)}`);
 
+// ---- Handbook ch. 9 p. 236: expected values and grading of the live summaries ----
+assert.deepEqual(REFRACTORY_RANGE, { aerp: [180, 330], avnErp: [250, 400], avnFrp: [330, 550], verp: [180, 290] });
+assert.deepEqual(SINUS_NODE_RANGE, { snrt: 1500, csnrt: 550, trt: 5000, sact: [50, 115] });
+assert.equal(CSNRT_LIMIT, 550); assert.deepEqual(ERP_DRIVES, [600, 400], 'Handbook ch. 2: two drive cycles');
+assert.ok(Object.isFrozen(REFRACTORY_RANGE) && Object.isFrozen(REFRACTORY_RANGE.aerp));
+assert.deepEqual([179, 180, 330, 331, null].map((v) => gradeRange(v, REFRACTORY_RANGE.aerp)), ['short', 'normal', 'normal', 'long', null]);
+assert.deepEqual([{}, { iso: true }, { atropine: true }, { iso: true, atropine: true }].map(autonomicState), ['baseline', 'iso', 'atropine', 'both']);
+// Programmed S2 run (ep-live-stim.js), as the panel delivers it.
+const programmed = (c, settings, drugs = []) => {
+  const heart = createLiveHeart(c); for (const d of drugs) heart.setDrug(d, true);
+  heart.advanceTo(2500);
+  const rows = [];
+  for (const p of planProgrammed(settings)) {
+    const now = heart.now();
+    const d = placeDrive(p, driveStart(heart.events(now - 3000, now), now, p.site, p.s1));
+    heart.stimulate(d.stims); heart.advanceTo(d.end);
+    const r = analyzeDrive(heart.events(d.stims[0].t - 100, d.end), d);
+    rows.push(r); if (driveEnds(r)) break;
+  }
+  return summarizeProgrammed(rows);
+};
+const s2Run = (site, s1) => ({ site, s1, n: 8, extras: [site === 'rv' ? 360 : 380], step: 10, limit: 150 });
+// Normal substrate: all four refractory periods inside the expected ranges.
+const normErp = gradeRefractory(protocol('erp', 'normal'), { drive: 600 });
+const normV = gradeRefractory(programmed('normal', s2Run('rv', 600)), { drive: 600 });
+const grades = { ...normErp.grades, ...normV.grades };
+assert.deepEqual(Object.keys(grades).sort(), ['aerp', 'avnErp', 'avnFrp', 'verp']);
+for (const [k, g] of Object.entries(grades)) assert.equal(g.grade, 'normal', `normal substrate ${k} ${g.value} within ${REFRACTORY_RANGE[k]}`);
+assert.deepEqual([normErp.drive, normErp.autonomic, normErp.repeatAt], [600, 'baseline', [400]]);
+// A programmed atrial S2 run grades AERP and the AV nodal ERP (His A1A2); an S3 run is not a standard ERP.
+assert.deepEqual(Object.keys(gradeRefractory(programmed('normal', s2Run('hra', 600)), { drive: 600 }).grades), ['aerp', 'avnErp']);
+assert.deepEqual(gradeRefractory({ label: 'S3', erp: 200, ventricular: false }, { drive: 600 }).grades, {});
+// S1 600 versus 400: the readout names the drive cycle and asks for the other one (ERP depends on drive CL).
+const at400 = gradeRefractory(programmed('normal', s2Run('hra', 400)), { drive: 400 });
+assert.deepEqual([at400.drive, at400.repeatAt], [400, [600]]);
+assert.deepEqual(gradeRefractory({ label: 'S2', erp: 220 }, { drive: 500 }).repeatAt, [600, 400], 'another drive: both standard cycles');
+for (const lang of ['tr', 'en']) {
+  const t = LIVE_TEXT[lang];
+  const s600 = t.progSum(gradeRefractory(programmed('normal', s2Run('hra', 600)), { drive: 600 })), s400 = t.progSum(at400);
+  assert.match(s600, /S1S1 600 ms/); assert.match(s600, lang === 'tr' ? /400 ms sürüşte de ölçün/ : /measure at 400 ms drive/);
+  assert.match(s400, /S1S1 400 ms/); assert.match(s400, lang === 'tr' ? /600 ms sürüşte de ölçün/ : /measure at 600 ms drive/);
+  assert.match(s600, lang === 'tr' ? /AERP 210 ms normal \(beklenen 180-330\)/ : /AERP 210 ms normal \(expected 180-330\)/);
+  assert.match(s600, lang === 'tr' ? /kesim değil, beklentidir/ : /an expectation, not a cutoff/);
+  assert.match(s600, /AV nodal ERP: S2 290 \/ A1A2 \(His\) 290\. /, 'the measured values keep their place before the grading');
+  const erpText = t.sumErp(normErp);
+  for (const k of ['aerp', 'avnErp', 'avnFrp']) assert.ok(erpText.includes(`${REFRACTORY_RANGE[k].join('-')})`), `${lang} sumErp grades ${k}`);
+  assert.match(t.progSum(normV), /VERP 230 ms normal/);
+  // A stopped run with nothing measured carries no grading.
+  assert.ok(!/S1S1/.test(t.progSum(gradeRefractory(summarizeProgrammed([]), { drive: 600 }))));
+}
+// Autonomic state: on isoproterenol the AV nodal ERP shortens below the range; the readout says so and asks for the baseline.
+const isoErp = gradeRefractory(protocol('erp', 'normal', ['iso']), { drive: 600, drugs: { iso: true } });
+assert.ok(isoErp.avnErp < normErp.avnErp && isoErp.grades.avnErp.grade === 'short', `iso AV nodal ERP ${isoErp.avnErp}`);
+assert.match(LIVE_TEXT.tr.sumErp(isoErp), /izoproterenol altında\. İlaç altında kayma beklenir/);
+assert.match(LIVE_TEXT.en.sumErp(isoErp), /on isoproterenol\. A shift is expected on a drug/);
+// Sinus node: SNRT against 1.5 s and CSNRT against 550 ms; TRT 5 s and SACT 50-115 ms as text.
+assert.ok(!snrt.snrtLong && !snrt.csnrtLong);
+assert.ok(snd.snrtLong && snd.snrt > SINUS_NODE_RANGE.snrt, 'sinus node disease exceeds the maximum SNRT too');
+assert.ok(snd.csnrt === snd.snrt - 1000, 'CSNRT subtracts the case sinus cycle');
+for (const [lang, re] of [['tr', /SNRT \d+ ms \(uzun; beklenen en uzun SNRT < 1,5 s\)/], ['en', /SNRT \d+ ms \(long; expected maximum SNRT < 1.5 s\)/]]) {
+  const t = LIVE_TEXT[lang];
+  assert.match(t.sumSnrt(snd), re);
+  for (const s of ['< 5 s', '50-115 ms', '800-350 ms']) assert.ok(t.sumSnrt(snrt).includes(s), `${lang} SNRT text ${s}`);
+  assert.match(t.sumSnrt(snd), lang === 'tr' ? /disfonksiyonu ile uyumlu/ : /Consistent with sinus node dysfunction/);
+  assert.ok(!/disfonksiyon|dysfunction/.test(t.sumSnrt(snrt)), `${lang}: normal SNRT not called dysfunction`);
+}
+
 assert.ok(!readFileSync(new URL('../../src/eps/ep-live-maneuvers.js', import.meta.url), 'utf8').includes('\u2014'), 'no em dash');
-console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop, SNRT normal vs sinus node disease');
+console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text)');

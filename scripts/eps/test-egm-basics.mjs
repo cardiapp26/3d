@@ -12,6 +12,7 @@ import {
   SPACINGS, HIGH_PASS, LOW_PASS, BLOCK_CASES, electrodePair, filterBeat, classifyIntervals, blockCase, ahAt, ahCurve, AVN_ERP, FAST_ERP, CURVE_VARIANTS, RRP_DELTA
 } from '../../src/eps/egm-basics-model.js';
 import { BASICS_TEXT } from '../../src/eps/egm-basics-text.js';
+import { REFRACTORY_RANGE, SINUS_NODE_RANGE } from '../../src/eps/ep-live-maneuvers.js';
 
 // Unipolar and bipolar.
 assert.equal(electrodePair({ source: 'origin' }).morphology, 'QS', 'a focus gives a unipolar QS');
@@ -109,5 +110,13 @@ for (const lang of ['tr', 'en']) {
   assert.match(t.decremental.refractoryNote, /H1H2/);
   for (const k of ['title', 'toggle', 'his', 'transition', 'entrance', 'note']) assert.ok(t.catheters.koch[k], `${lang} koch ${k}`);
   for (const k of ['short', 'normal', 'long', 'borderline', 'high']) assert.ok(t.intervals.states[k]);
+  // Handbook ch. 9 p. 236: the normal-values card lists the same ranges the live laboratory grades against,
+  // with the "expectation, not a cutoff" caveat and the drive-cycle dependence (600 and 400 ms).
+  for (const [k, [lo, hi]] of Object.entries(REFRACTORY_RANGE)) assert.match(t.intervals.reference, new RegExp(`${lo}-${hi} ms`), `${lang}: ${k} range on the card`);
+  const s = SINUS_NODE_RANGE, sec = (ms) => String(ms / 1000).replace('.', lang === 'tr' ? ',' : '.');
+  for (const re of [`SNRT < ${sec(s.snrt)} s`, `CSNRT < ${s.csnrt} ms`, `TRT < ${sec(s.trt)} s`, `SACT ${s.sact.join('-')} ms`, 'HBE', 'QRS < 100']) assert.ok(t.intervals.reference.includes(re), `${lang}: ${re}`);
+  assert.match(t.intervals.caveat, lang === 'tr' ? /kesim değil, beklentidir/ : /an expectation, not a cutoff/);
+  assert.match(t.intervals.caveat, lang === 'tr' ? /anestezik/ : /anaesthetic/);
+  assert.match(t.intervals.caveat, /600 (ve|and) 400 ms/);
 }
 console.log('PASS egm-basics: unipolar QS vs rS, bipolar far field reduced not erased and lost across the axis, filter band (QS kept, 30 Hz rebound, baseline, downstroke), interval ranges and HV limits, six block cases at their level, decremental AH and the jump with a slow pathway, TR/EN texts');

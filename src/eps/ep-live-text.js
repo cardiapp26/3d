@@ -2,6 +2,49 @@
 // expert hints with an induction protocol, RF targets and lesion results,
 // and the diagnosis quiz. Teaching wording on designed model values.
 
+import { REFRACTORY_RANGE, SINUS_NODE_RANGE } from './ep-live-maneuvers.js';
+
+// Handbook ch. 9 p. 236: refractory and sinus node readings against the expected values, with the drive
+// cycle and autonomic state they were measured at (ep-live-maneuvers.js gradeRefractory) and the caveat
+// that these are expectations, not cut-offs. Handbook ch. 2: ERP and FRP are measured at two drive cycles.
+const NORMS = {
+  tr: {
+    grade: { normal: 'normal', short: 'kısa', long: 'uzun' }, expected: 'beklenen', graded: 'Beklenen değerlere göre',
+    names: { aerp: 'AERP', avnErp: 'AV nodal ERP', avnFrp: 'AV nodal FRP', verp: 'VERP' },
+    autonomic: { baseline: 'bazal (otonom ilaç yok)', iso: 'izoproterenol altında', atropine: 'atropin altında', both: 'izoproterenol ve atropin altında' },
+    drive: (x) => `Sürüş siklusu S1S1 ${x.drive} ms, ${NORMS.tr.autonomic[x.autonomic]}.`,
+    onDrug: 'İlaç altında kayma beklenir; bazal ölçümle karşılaştırın.',
+    repeat: (x) => `ERP ve FRP siklusa bağlıdır: ${x.repeatAt.join(' ve ')} ms sürüşte de ölçün, her değeri S1S1 ve S1S2 ile yazın (bu simülasyonda refrakterlik sürüş siklusuyla değil, yalnız ilaçla değişir).`,
+    caveat: 'Normal değerler literatür derlemesidir: kesim değil, beklentidir; laboratuvarlar arasında biraz farklıdır, siklus uzunluğu, otonom tonus, antiaritmik ve anestezik ilaçlarla değişir.',
+    snrt: (x) => [
+      `SNRT ${x.snrt ?? 'yok'} ms${x.snrt != null ? ` (${x.snrtLong ? 'uzun' : 'normal'}; beklenen en uzun SNRT < ${String(SINUS_NODE_RANGE.snrt / 1000).replace('.', ',')} s)` : ''}`,
+      `düzeltilmiş SNRT ${x.csnrt ?? 'yok'} ms${x.csnrt != null ? ` (${x.csnrtLong ? 'uzun' : 'normal'}; beklenen < ${SINUS_NODE_RANGE.csnrt} ms)` : ''}`
+    ].join(' · ') + `. ${x.abnormal ? 'Sinüs düğümü disfonksiyonu ile uyumlu. ' : ''}Tek siklusta (600 ms) ölçüldü; el kitabı 800-350 ms arasında birkaç siklusta tekrarlayıp en uzun SNRT ve CSNRT'yi almayı önerir. Burada ölçülmeyen diğer değerler: en uzun toplam toparlanma zamanı (TRT, pacing bitiminden bazal sinüs siklusuna dönüşe) < ${SINUS_NODE_RANGE.trt / 1000} s; sinoatriyal ileti zamanı (SACT, sinüs düğümünü sıfırlayan atriyal ekstrastimulusla) ${SINUS_NODE_RANGE.sact.join('-')} ms.`
+  },
+  en: {
+    grade: { normal: 'normal', short: 'short', long: 'long' }, expected: 'expected', graded: 'Against expected values',
+    names: { aerp: 'AERP', avnErp: 'AV nodal ERP', avnFrp: 'AV nodal FRP', verp: 'VERP' },
+    autonomic: { baseline: 'baseline (no autonomic drug)', iso: 'on isoproterenol', atropine: 'on atropine', both: 'on isoproterenol and atropine' },
+    drive: (x) => `Drive cycle S1S1 ${x.drive} ms, ${NORMS.en.autonomic[x.autonomic]}.`,
+    onDrug: 'A shift is expected on a drug; compare with the baseline measurement.',
+    repeat: (x) => `ERP and FRP depend on cycle length: measure at ${x.repeatAt.join(' and ')} ms drive as well and write each value with S1S1 and S1S2 (in this simulation refractoriness changes with drugs only, not with the drive cycle).`,
+    caveat: 'Normal values come from a literature survey: an expectation, not a cutoff; laboratories differ slightly, and cycle length, autonomic tone, anti-arrhythmic and anaesthetic drugs shift them.',
+    snrt: (x) => [
+      `SNRT ${x.snrt ?? 'n/a'} ms${x.snrt != null ? ` (${x.snrtLong ? 'long' : 'normal'}; expected maximum SNRT < ${SINUS_NODE_RANGE.snrt / 1000} s)` : ''}`,
+      `corrected SNRT ${x.csnrt ?? 'n/a'} ms${x.csnrt != null ? ` (${x.csnrtLong ? 'long' : 'normal'}; expected < ${SINUS_NODE_RANGE.csnrt} ms)` : ''}`
+    ].join(' · ') + `. ${x.abnormal ? 'Consistent with sinus node dysfunction. ' : ''}Measured at one cycle (600 ms); the handbook repeats pacing at several cycles (800-350 ms) and takes the longest SNRT and CSNRT. Other values not measured here: maximum total recovery time (TRT, end of pacing to the return of the baseline sinus cycle) < ${SINUS_NODE_RANGE.trt / 1000} s; sinoatrial conduction time (SACT, from atrial extrastimuli that reset the sinus node) ${SINUS_NODE_RANGE.sact.join('-')} ms.`
+  }
+};
+
+/** Graded refractory readings, drive cycle, autonomic state and caveat; empty when nothing was measured. */
+export function refractoryNote(lang, x) {
+  const n = NORMS[lang], grades = Object.entries(x.grades || {});
+  if (x.drive == null || !(grades.length || x.erp != null || x.nodeErp != null)) return '';
+  const graded = grades.map(([k, g]) => `${n.names[k]} ${g.value} ms ${n.grade[g.grade]} (${n.expected} ${REFRACTORY_RANGE[k].join('-')})`);
+  return [graded.length ? `${n.graded}: ${graded.join(', ')}.` : '', n.drive(x), x.autonomic !== 'baseline' ? n.onDrug : '', n.repeat(x), n.caveat].filter(Boolean).join(' ');
+}
+const withNote = (text, note) => (note ? `${text}${/\.$/.test(text) ? '' : '.'} ${note}` : text);
+
 // CS sequence of a retrograde echo A (ep-live-maneuvers.js csSequence).
 const ECHO_SEQUENCE = {
   tr: { concentric: 'CS proksimalden distale, konsantrik', eccentric: 'eksantrik' },
@@ -45,12 +88,12 @@ export const LIVE_TEXT = {
     progRow: (r) => `${r.label} ${r.coupling}: ${!r.capture ? (r.sustained ? 'yakalama yok (taşikardi sürüyor)' : 'yakalama yok (refrakter)')
       : r.ventricular ? (r.va == null ? 'VA blok' : `VA ${r.va}${r.jump ? ' (retrograd sıçrama)' : ''}`)
         : r.ah == null ? 'AV nodal blok' : `A-H ${r.ah}${r.jump ? ' (sıçrama)' : ''}`}${r.echo ? ', echo' : ''}${r.rvr ? `, tekrarlayıcı ventrikül yanıtı ×${r.rvr} (VT indüksiyonu değil)` : ''}${r.sustained ? ', taşikardi başladı' : ''}`,
-    progSum: (x) => [
+    progSum: (x) => withNote([
       // A refractory period not reached is named only when the run went down to the lower limit.
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'ulaşılmadı'}` : '',
       x.ventricular ? (x.vaBlock != null ? `VA blok ${x.vaBlock}` : '') : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP ulaşılmadı') : '',
       x.jump ? `sıçrama ${x.label} ${x.jump}` : '', x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `taşikardi ${x.label} ${x.induced}` : ''
-    ].filter(Boolean).join(' · ') + `. ${{ induced: 'Taşikardi başladığı için durdu.', erp: 'Refrakter periyoda ulaşıldı.', limit: 'Alt sınıra ulaşıldı.', stopped: 'Durduruldu.' }[x.reason] || ''}`,
+    ].filter(Boolean).join(' · ') + `. ${{ induced: 'Taşikardi başladığı için durdu.', erp: 'Refrakter periyoda ulaşıldı.', limit: 'Alt sınıra ulaşıldı.', stopped: 'Durduruldu.' }[x.reason] || ''}`, refractoryNote('tr', x)),
     ablation: 'Ablasyon', target: 'Kateter ucu', rfOn: 'RF başlat', rfOff: 'RF durdur',
     rfRunning: (name) => `RF uygulanıyor: ${name}. Lezyon yaklaşık 4 s sürekli RF ile tamamlanır.`,
     targets: {
@@ -96,8 +139,8 @@ export const LIVE_TEXT = {
         : x.jump ? `PR, PP'yi ${x.prOverPp} ms'de aştı (AH ${x.prAh} ms): uyarı yavaş yoldan iniyor; dual AV düğüm fizyolojisini destekler.`
           : `PR, PP'yi ${x.prOverPp} ms'de aştı (AH ${x.prAh} ms) ama AH sıçraması yok: hızlı yolun dekremental uzaması da olabilir; tek başına dual yol kanıtı değil.`
     ].filter(Boolean).join(' '),
-    sumErp: (x) => `AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'ölçülmedi'} ms${x.jump ? ` · AH sıçraması S2 ${x.jump}` : ''}${x.echo ? ` · echo S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.tr[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · taşikardi S2 ${x.induced} (protokol durdu)` : ''}`,
-    sumSnrt: (x) => `SNRT ${x.snrt ?? 'yok'} ms · düzeltilmiş SNRT ${x.csnrt ?? 'yok'} ms: ${x.abnormal ? 'uzun (> 550 ms), sinüs düğümü disfonksiyonu ile uyumlu' : 'normal (≤ 550 ms)'}.`,
+    sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'ölçülmedi'} ms${x.jump ? ` · AH sıçraması S2 ${x.jump}` : ''}${x.echo ? ` · echo S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.tr[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · taşikardi S2 ${x.induced} (protokol durdu)` : ''}`, refractoryNote('tr', x)),
+    sumSnrt: (x) => `${NORMS.tr.snrt(x)} ${NORMS.tr.caveat}`,
     protocolRunning: 'Protokol sürüyor; oynatma hızını artırabilirsiniz.',
     delivered: (txt) => `Verildi: ${txt}`, shocked: 'Senkronize DC şok verildi.', stopped: 'Uyarı durduruldu.', stoppedRhythm: (bpm) => `Uyarı durdu ama ritim sürüyor (~${bpm}/dk): pacing ile başlayan taşikardi kendi kendine devam eder. Sonlandırmak için hızlı pacing (burst, ATP) ya da kardiyoversiyon uygulayın.`,
     circuitBtn: 'Halka (LAO)', circuitHint: 'Sağ atriyumu LAO açısından, triküspit halkaya karşıdan gösterir: flutter devresi ve DII aynı renklerle.',
@@ -161,11 +204,11 @@ export const LIVE_TEXT = {
     progRow: (r) => `${r.label} ${r.coupling}: ${!r.capture ? (r.sustained ? 'no capture (tachycardia running)' : 'no capture (refractory)')
       : r.ventricular ? (r.va == null ? 'VA block' : `VA ${r.va}${r.jump ? ' (retrograde jump)' : ''}`)
         : r.ah == null ? 'AV nodal block' : `A-H ${r.ah}${r.jump ? ' (jump)' : ''}`}${r.echo ? ', echo' : ''}${r.rvr ? `, repetitive ventricular response ×${r.rvr} (not VT induction)` : ''}${r.sustained ? ', tachycardia started' : ''}`,
-    progSum: (x) => [
+    progSum: (x) => withNote([
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'not reached'}` : '',
       x.ventricular ? (x.vaBlock != null ? `VA block ${x.vaBlock}` : '') : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP not reached') : '',
       x.jump ? `jump ${x.label} ${x.jump}` : '', x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `tachycardia ${x.label} ${x.induced}` : ''
-    ].filter(Boolean).join(' · ') + `. ${{ induced: 'Stopped: a tachycardia started.', erp: 'Refractory period reached.', limit: 'Lower limit reached.', stopped: 'Stopped.' }[x.reason] || ''}`,
+    ].filter(Boolean).join(' · ') + `. ${{ induced: 'Stopped: a tachycardia started.', erp: 'Refractory period reached.', limit: 'Lower limit reached.', stopped: 'Stopped.' }[x.reason] || ''}`, refractoryNote('en', x)),
     ablation: 'Ablation', target: 'Catheter tip', rfOn: 'Start RF', rfOff: 'Stop RF',
     rfRunning: (name) => `RF on: ${name}. A lesion needs about 4 s of continuous RF.`,
     targets: {
@@ -211,8 +254,8 @@ export const LIVE_TEXT = {
         : x.jump ? `The PR exceeded the PP at ${x.prOverPp} ms (AH ${x.prAh} ms): conduction goes down the slow pathway; supports dual AV nodal physiology.`
           : `The PR exceeded the PP at ${x.prOverPp} ms (AH ${x.prAh} ms) without an AH jump: decremental fast-pathway delay is also possible; not proof of dual pathways on its own.`
     ].filter(Boolean).join(' '),
-    sumErp: (x) => `AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'not reached'} ms${x.jump ? ` · AH jump at S2 ${x.jump}` : ''}${x.echo ? ` · echo at S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.en[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · tachycardia at S2 ${x.induced} (protocol stopped)` : ''}`,
-    sumSnrt: (x) => `SNRT ${x.snrt ?? 'n/a'} ms · corrected SNRT ${x.csnrt ?? 'n/a'} ms: ${x.abnormal ? 'prolonged (> 550 ms), consistent with sinus node dysfunction' : 'normal (≤ 550 ms)'}.`,
+    sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'not reached'} ms${x.jump ? ` · AH jump at S2 ${x.jump}` : ''}${x.echo ? ` · echo at S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.en[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · tachycardia at S2 ${x.induced} (protocol stopped)` : ''}`, refractoryNote('en', x)),
+    sumSnrt: (x) => `${NORMS.en.snrt(x)} ${NORMS.en.caveat}`,
     protocolRunning: 'Protocol running; you can raise the playback speed.',
     delivered: (txt) => `Delivered: ${txt}`, shocked: 'Synchronized DC shock delivered.', stopped: 'Pacing stopped.', stoppedRhythm: (bpm) => `Pacing stopped but the rhythm continues (~${bpm}/min): a tachycardia started by pacing runs on by itself. Terminate it with rapid pacing (burst, ATP) or cardioversion.`,
     circuitBtn: 'Ring (LAO)', circuitHint: 'Shows the right atrium in LAO, en face on the tricuspid annulus: the flutter circuit and lead II in the same colours.',

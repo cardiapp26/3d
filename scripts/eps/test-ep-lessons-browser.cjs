@@ -151,6 +151,9 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('[data-basics-catheter-name]').textContent(), /CS/);
     await page.locator('[data-basics-hv]').fill('105');
     assert.equal(await page.locator('[data-basics-iv=hv]').getAttribute('data-state'), 'high', 'HV 105: high risk');
+    // Handbook ch. 9 p. 236: the rest of the normal-values table with its caveat on the intervals card.
+    assert.match(await page.locator('[data-basics-card=intervals] [data-basics-normal-values]').textContent(), /AV nodal FRP 330-550 ms/);
+    assert.match(await page.locator('[data-basics-card=intervals] [data-basics-normal-caveat]').textContent(), /kesim değil, beklentidir/);
     await page.locator('[data-basics-block=mobitz2-infra]').click();
     assert.equal(await page.locator('[data-basics-level]').getAttribute('data-level'), 'infraHis');
     assert.match(await page.locator('[data-basics-node=h]').getAttribute('class'), /is-seen/);

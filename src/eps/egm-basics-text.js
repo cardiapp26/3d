@@ -47,7 +47,10 @@ export const BASICS_TEXT = {
       pa: 'PA', ah: 'AH', hv: 'HV',
       what: { pa: 'sağ atriyal iletim', ah: 'AV düğüm, dekremental ve otonom duyarlı', hv: 'His-Purkinje, sabit' },
       states: { short: 'kısa', normal: 'normal', long: 'uzun', borderline: 'sınırda', high: 'çok uzun' },
-      hvLimits: 'HV: 55 ms üstü sınırda, 70 ms üstü anormal, 100 ms ve üstü yüksek risk.'
+      hvLimits: 'HV: 55 ms üstü sınırda, 70 ms üstü anormal, 100 ms ve üstü yüksek risk.',
+      // Handbook ch. 9 p. 236 (normal values during EP testing); ranges pinned against ep-live-maneuvers.js by test-egm-basics.
+      reference: 'Diğer beklenen değerler (el kitabı Bl. 9): HBE süresi < 30 ms, QRS < 100 ms. Sinüs düğümü: en uzun SNRT < 1,5 s, CSNRT < 550 ms, en uzun TRT < 5 s, SACT 50-115 ms. Refrakter periyotlar: atriyal ERP 180-330 ms, AV nodal ERP 250-400 ms (antegrad), AV nodal FRP 330-550 ms, ventriküler ERP 180-290 ms.',
+      caveat: 'Bu değerler literatür derlemesidir: kesim değil, beklentidir. Laboratuvarlar arasında biraz farklıdır; siklus uzunluğu, otonom tonus, antiaritmik ve anestezik ilaçlar değerleri belirgin değiştirir. ERP ve FRP en az iki sürüş siklusunda (ör. 600 ve 400 ms) ölçülür ve S1S1/S1S2 ile yazılır.'
     },
     block: {
       title: 'Blok hangi seviyede?',
@@ -82,7 +85,7 @@ export const BASICS_TEXT = {
       refractoryNote: 'Açık çizgi H1H2 = A1A2 + A2H2 - A1H1, kesikli köşegen özdeşlik çizgisidir. ERP: iletilmeyen en uzun A1-A2 (His kateterinde). FRP: düğümün üretebildiği en kısa H1H2 (V1V2 değil). RRP: A2H2\'nin A1H1\'den farklılaştığı en uzun A1-A2 (burada 10 ms ve üstü). Yavaşlamadan ileten yapıda (His-Purkinje, çoğu aksesuar yol) ERP = FRP olur ve RRP yoktur.',
       ionNote: 'Dekremanın temeli: AV düğüm dokusu yavaş içe kalsiyum akımıyla depolarize olur ve erken uyarıda yavaşlar; His-Purkinje lifleri hızlı sodyum kanallarıyla geniş bir aralıkta neredeyse sabit hızla iletir. Atriyum kası kısa aralıklarda biraz yavaşlar, normal ventrikül kası hemen hiç. Klinisyen "dekrement" derken hıza bağlı iletim yavaşlamasını, temel bilimci ise aksiyon potansiyelinin yapı boyunca giderek zayıflamasını kasteder.'
     },
-    source: 'Kavramlar: intrakardiyak elektrogram ve EP laboratuvarına giriş (J. Cooper, aritmi eğitim video dizisi). Kayıt sınırlamaları: Haq ve ark., Electrogram recording (2026), doi:10.1016/j.ipej.2026.09.004, §2.4, §4.3, §5.3-5.5. Sinyaller ve sayılar öğretim için tasarlanmıştır.'
+    source: 'Kavramlar: intrakardiyak elektrogram ve EP laboratuvarına giriş (J. Cooper, aritmi eğitim video dizisi). Normal değerler: Handbook of cardiac electrophysiology, Bl. 2 ve 9. Kayıt sınırlamaları: Haq ve ark., Electrogram recording (2026), doi:10.1016/j.ipej.2026.09.004, §2.4, §4.3, §5.3-5.5. Sinyaller ve sayılar öğretim için tasarlanmıştır.'
   },
   en: {
     tab: 'EGM basics',
@@ -126,7 +129,9 @@ export const BASICS_TEXT = {
       pa: 'PA', ah: 'AH', hv: 'HV',
       what: { pa: 'right atrial conduction', ah: 'AV node, decremental and autonomic', hv: 'His-Purkinje, fixed' },
       states: { short: 'short', normal: 'normal', long: 'long', borderline: 'borderline', high: 'very long' },
-      hvLimits: 'HV: above 55 ms borderline, above 70 ms abnormal, 100 ms or more high risk.'
+      hvLimits: 'HV: above 55 ms borderline, above 70 ms abnormal, 100 ms or more high risk.',
+      reference: 'Other expected values (handbook ch. 9): HBE duration < 30 ms, QRS < 100 ms. Sinus node: maximum SNRT < 1.5 s, CSNRT < 550 ms, maximum TRT < 5 s, SACT 50-115 ms. Refractory periods: atrial ERP 180-330 ms, AV nodal ERP 250-400 ms (antegrade), AV nodal FRP 330-550 ms, ventricular ERP 180-290 ms.',
+      caveat: 'These values come from a literature survey: an expectation, not a cutoff. Laboratories differ slightly, and cycle length, autonomic tone, anti-arrhythmic and anaesthetic drugs shift them markedly. ERP and FRP are measured at two drive cycles at least (e.g. 600 and 400 ms) and written with S1S1 and S1S2.'
     },
     block: {
       title: 'At what level is the block?',
@@ -161,6 +166,6 @@ export const BASICS_TEXT = {
       refractoryNote: 'The light trace is H1H2 = A1A2 + A2H2 - A1H1; the dashed diagonal is the line of identity. ERP: the longest A1-A2 (His catheter) that is not conducted. FRP: the shortest H1H2 the node can produce (not V1V2). RRP: the longest A1-A2 at which A2H2 differs from A1H1 (here by 10 ms or more). In tissue that conducts without slowing (His-Purkinje, most accessory pathways) ERP equals FRP and there is no RRP.',
       ionNote: 'The basis of decrement: AV nodal tissue depolarizes through the slow inward calcium current and slows with early stimuli; His-Purkinje fibres use fast sodium channels and conduct at a nearly constant velocity over a wide range of coupling intervals. Atrial muscle slows a little at short coupling intervals, normal ventricular muscle hardly at all. Clinicians mean rate-dependent conduction slowing by "decrement"; basic scientists mean progressive loss of action potential strength along a structure.'
     },
-    source: 'Concepts: introduction to intracardiac electrograms and the EP laboratory (J. Cooper, arrhythmia education video series). Recording limitations: Haq et al., Electrogram recording (2026), doi:10.1016/j.ipej.2026.09.004, §2.4, §4.3, §5.3-5.5. Signals and numbers are designed for teaching.'
+    source: 'Concepts: introduction to intracardiac electrograms and the EP laboratory (J. Cooper, arrhythmia education video series). Normal values: Handbook of cardiac electrophysiology, ch. 2 and 9. Recording limitations: Haq et al., Electrogram recording (2026), doi:10.1016/j.ipej.2026.09.004, §2.4, §4.3, §5.3-5.5. Signals and numbers are designed for teaching.'
   }
 };

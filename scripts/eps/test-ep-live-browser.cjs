@@ -229,6 +229,11 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     const prog = await page.evaluate(() => window.epsLab.live.programmed());
     assert.equal(prog.running, false, 'run ends at the refractory period');
     assert.match(await page.locator('[data-ep-live-prog-summary]').textContent(), /AERP 2\d0 · AV nodal ERP: S2 2\d0 \/ A1A2 \(His\) 2\d0\. Refrakter periyoda ulaşıldı\./);
+    // Handbook ch. 9 p. 236: the run is graded against the expected values with its drive cycle and the caveat.
+    const graded = await page.locator('[data-ep-live-prog-summary]').textContent();
+    assert.match(graded, /AERP 2\d0 ms normal \(beklenen 180-330\), AV nodal ERP 2\d0 ms normal \(beklenen 250-400\)/);
+    assert.match(graded, /Sürüş siklusu S1S1 600 ms, bazal .* 400 ms sürüşte de ölçün/);
+    assert.match(graded, /kesim değil, beklentidir/);
     assert.match((await page.locator('[data-ep-live-prog-rows] li').allTextContents())[0], /^S2 320: A-H \d+$/);
     // Typical AVNRT from the HRA: the jump, the echo and the induction stop the run.
     await page.evaluate(() => window.epsLab.live.setCase('avnrt-typical'));
