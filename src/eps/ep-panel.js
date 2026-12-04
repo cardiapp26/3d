@@ -749,7 +749,8 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
       button.type = 'button';
       button.setAttribute('data-egm-scenario', id);
       button.setAttribute('aria-pressed', String(!state.sim && id === state.clipId));
-      button.textContent = pick(BTN[id] || { tr: id, en: id }, lang);
+      // Strips of ep-cases-dx.js carry their short label in the clip text (btn), neutral in diagnosis.
+      button.textContent = BTN[id] ? pick(BTN[id], lang) : (EP_CLIP_TEXT[id] && pick(EP_CLIP_TEXT[id], lang).btn) || id;
       button.addEventListener('click', () => {
         setClip(id);
         if (typeof onScenario === 'function') onScenario(id);

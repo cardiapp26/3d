@@ -122,12 +122,21 @@ export const SVT_DX_TEXT = {
           noChange: { label: 'VA değişmedi', why: 'Elemez: AVNRT, septal ya da karşı taraf yolu olabilir.' }
         }
       },
+      onset: {
+        title: 'Başlangıç biçimi (EFÇ)',
+        hint: 'Başlangıç çoğu zaman mekanizmanın en önemli ipucudur: başlatan vurunun AH\'sini sinüs AH\'siyle, ilk P\' dalgasını ve atriyal diziyi sinüs vurusuyla karşılaştırın.',
+        options: {
+          ahJump: { label: 'Kritik AH uzamasıyla (sıçrama)', why: 'Tipik AVNRT başlamak için kritik bir AH uzaması ister: hızlı yol bloke olur, ileti yavaş yoldan iner (el kitabı 6.1A). AVNRT lehine; tek başına eleme yapmaz, çünkü AVRT de çoğu zaman belirgin AH uzamasıyla başlar.' },
+          apBlock: { label: 'Bir vuru aksesuar yolda bloke olur (delta kaybolur), taşikardi başlar', why: 'AVRT tipik olarak bir vuru (sinüs, ektopik veya atriyal ekstrastimulus) aksesuar yolda bloke olup AV düğümden ventriküle inince ve yoldan atriyuma geri dönünce başlar; manifest yolda o vuruda preeksitasyon kaybolur (el kitabı 6.1B). AVRT lehine.' },
+          noAhJump: { label: 'Belirgin AH uzaması yok; ilk P\' ve atriyal dizi sinüsten farklı', why: 'AT başlangıcında AH biraz uzayabilir, ama bu yalnız artan atriyal hıza bağlı ikincil bir olaydır; ilk P\' sinüs P\'sinden farklıdır ve intrakardiyak atriyal dizi de buna uygun değişir (el kitabı 6.1C). AVNRT ve AVRT neredeyse her zaman belirgin AH uzamasıyla başladığından çok olası değildir: elenir. P\' sinüs P\'sinden farklı olduğu için sinüs mekanizmaları da elenir; AT öne çıkar.' }
+        }
+      },
       ending: {
         title: 'Sonlanma biçimi (EFÇ)',
-        hint: 'Taşikardi tekrar tekrar nasıl bitiyor?',
+        hint: 'Son görünen olay A mı, V mi? Taşikardi tekrar tekrar nasıl bitiyor?',
         options: {
-          nonPrematureA: { label: 'Erken gelmeyen A ile', why: 'Atriyal odak ventriküle iletilememeyle durmaz: AT (ve diğer atriyal ritimler) elenir.' },
-          qrs: { label: 'QRS ile', why: 'Ayrım yaptırmaz.' }
+          nonPrematureA: { label: 'Erken gelmeyen A ile', why: 'AV düğüme bağımlı taşikardiler en sık AV düğümde blokla biter ve son görünen olay A\'dır: tipik AVNRT\'de yavaş yol bloğu, AVRT\'de AV nodal blok (el kitabı 6.2A ve 6.2B). Atriyal odak ventriküle iletilememeyle durmaz; 1:1 iletili AT\'de AV bloğun tam bitiş vurusunda olması nadir bir rastlantıdır. Tek bir A ile bitiş AT\'yi olası olmaktan çıkarır, tutarlı bir bulguysa neredeyse dışlar: AT (ve diğer atriyal ritimler) elenir.' },
+          qrs: { label: 'QRS ile', why: 'Ayrım yaptırmaz. 1:1 iletili AT durduğunda son vuru genellikle iletilir ve son olay V\'dir (el kitabı 6.2D); ama AVRT aksesuar yolda blokla, AVNRT retrograd nodal yolda blokla da seyrek olarak V ile biter (6.2C).' }
         }
       }
     },
@@ -251,12 +260,21 @@ export const SVT_DX_TEXT = {
           noChange: { label: 'VA unchanged', why: 'Excludes nothing: AVNRT, a septal or a contralateral pathway.' }
         }
       },
+      onset: {
+        title: 'Mode of onset (EP study)',
+        hint: 'The onset is often the most important clue to the mechanism: compare the AH of the initiating beat with the sinus AH, and the first P\' and the atrial sequence with the sinus beat.',
+        options: {
+          ahJump: { label: 'With a critical AH prolongation (jump)', why: 'Typical AVNRT needs a critical AH prolongation to start: the fast pathway blocks and conduction proceeds over the slow pathway (Handbook 6.1A). Favors AVNRT; it excludes nothing on its own, because AVRT also usually starts with an obvious AH prolongation.' },
+          apBlock: { label: 'A beat blocks in the accessory pathway (delta lost), tachycardia starts', why: 'AVRT typically starts when a beat (sinus, ectopic or atrial extrastimulus) blocks in the accessory pathway, conducts to the ventricle over the AV node and returns to the atria over the pathway; with a manifest pathway that beat loses its pre-excitation (Handbook 6.1B). Favors AVRT.' },
+          noAhJump: { label: 'No obvious AH prolongation; first P\' and atrial sequence differ from sinus', why: 'At the onset of AT the AH may lengthen a little, but only as a secondary effect of the faster atrial rate; the first P\' differs from the sinus P, with a matching change in the intracardiac atrial sequence (Handbook 6.1C). AVNRT and AVRT almost always start with an obvious AH prolongation, so they are very unlikely: they go. A P\' unlike the sinus P also removes the sinus mechanisms; AT comes forward.' }
+        }
+      },
       ending: {
         title: 'How it ends (EP study)',
-        hint: 'How does the tachycardia end again and again?',
+        hint: 'Is the last visible event an A or a V? How does the tachycardia end again and again?',
         options: {
-          nonPrematureA: { label: 'With a non-premature A', why: 'An atrial focus does not stop when conduction to the ventricle fails: AT (and other atrial rhythms) go.' },
-          qrs: { label: 'With a QRS', why: 'Does not separate.' }
+          nonPrematureA: { label: 'With a non-premature A', why: 'AV node-dependent tachycardias most often end with block in the AV node, so the last visible event is an A: slow pathway block in typical AVNRT, AV nodal block in AVRT (Handbook 6.2A and 6.2B). An atrial focus does not stop when conduction to the ventricle fails; in AT with 1:1 conduction, AV block on exactly the beat on which the tachycardia ends is a rare coincidence. A single A-last ending makes AT unlikely and a consistent one virtually rules it out: AT (and other atrial rhythms) go.' },
+          qrs: { label: 'With a QRS', why: 'Does not separate. When AT with 1:1 conduction stops, the last beat is usually conducted, so the last event is a V (Handbook 6.2D); but AVRT with block in the accessory pathway and AVNRT with block in the retrograde nodal limb also, less often, end with a V (6.2C).' }
         }
       }
     },

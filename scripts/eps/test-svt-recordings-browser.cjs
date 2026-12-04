@@ -107,6 +107,11 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('[data-svt-localization-source]').isVisible(), true);
     await page.locator('[data-svt-example-item="avnrt-typ-svt"]').click();
     assert.match(await page.locator('[data-svt-measures]').textContent(), /TCL 360 ms.*VA 30 ms/);
+    // Handbook 6.1 (phase F21): the onset group; no AH prolongation with a different first P' leaves AT and flutter.
+    await page.locator('[data-svt-option="onset:noAhJump"]').click();
+    assert.equal(await page.locator('[data-svt-mechanism="avnrtTyp"]').getAttribute('data-status'), 'excluded', 'onset without AH jump excludes AVNRT');
+    assert.equal(await page.locator('[data-svt-mechanism="at"]').getAttribute('data-status'), 'favored', 'onset without AH jump favors AT');
+    await page.locator('[data-svt-option="onset:noAhJump"]').click();
     await page.locator('[data-svt-option="va:lt70"]').click();
     await page.locator('[data-svt-example-item="at-svt"]').click();
     assert.equal(await page.locator('[data-svt-option="va:lt70"]').getAttribute('aria-pressed'), 'true');

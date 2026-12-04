@@ -7,7 +7,8 @@ import { SVT_DX_TEXT } from '../../src/eps/svt-dx-text.js';
 import { createSvtDxPanel } from '../../src/eps/svt-dx-panel.js';
 import { SVT_EXAMPLES, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
 import { AVRT_LOCALIZATIONS } from '../../src/eps/svt-avrt-localizations.js';
-import { EP_CASES, measure } from '../../src/eps/ep-cases.js';
+import { EP_CASES, measure, resolveRef, epRecording, epClips } from '../../src/eps/ep-cases.js';
+import { DX_DEFS, LAST_EVENT_CALIPER } from '../../src/eps/ep-cases-dx.js';
 import { selectableChannels } from '../../src/eps/ep-egm.js';
 import { buildLadder, inferLadderEvents } from '../../src/eps/ep-ladder.js';
 import { stripLinks } from '../../src/eps/ep-strip-links.js';
@@ -124,6 +125,85 @@ assert.equal(conflict.conflict, true);
 assert.deepEqual(conflict.remaining, []);
 assert.deepEqual(evaluate({ activation: 'superiorInferior', pwave: 'differs', adeno: 'blockPersists', waves: 'isoelectric' }).remaining.sort(), ['at', 'flutter'], 'AT favored, macroreentry still open');
 
+// Handbook 6.1 (WP26): the onset group. A critical AH jump favors typical AVNRT and a beat blocking in the
+// pathway favors AVRT, neither excluding anything; onset without obvious AH prolongation and with a first P'
+// unlike the sinus P makes AVNRT and AVRT very unlikely and brings AT forward.
+assert.deepEqual(optionIds('onset'), ['ahJump', 'apBlock', 'noAhJump']);
+assert.equal(GROUPS.find((g) => g.id === 'onset').step, 'ep');
+assert.deepEqual(left({ onset: 'ahJump' }), [...LISTED].sort(), 'AH jump excludes nothing');
+assert.equal(status({ onset: 'ahJump' }, 'avnrtTyp'), 'favored');
+assert.deepEqual(left({ onset: 'apBlock' }), [...LISTED].sort(), 'block in the pathway excludes nothing');
+assert.equal(status({ onset: 'apBlock' }, 'avrt'), 'favored');
+assert.deepEqual(left({ onset: 'noAhJump' }), ['at', 'flutter'], 'no AH prolongation, different first P\': AVNRT, AVRT and sinus mechanisms go');
+assert.equal(status({ onset: 'noAhJump' }, 'at'), 'favored');
+assert.equal(evaluate({ onset: 'noAhJump', ending: 'nonPrematureA' }).conflict, true, 'AT onset and an A-last ending contradict');
+for (const lang of ['tr', 'en']) {
+  const g = SVT_DX_TEXT[lang].groups;
+  assert.match(g.onset.options.noAhJump.why, /6\.1C/);
+  assert.match(g.onset.options.ahJump.why, /6\.1A/);
+  // Handbook 6.2: the consistency nuance and the uncommon V-last modes.
+  assert.match(g.ending.options.nonPrematureA.why, lang === 'tr' ? /neredeyse dışlar/ : /virtually rules it out/);
+  assert.match(g.ending.options.qrs.why, /6\.2C/);
+}
+
+// Onset and termination strips (ep-cases-dx.js): each names its svt-dx finding, the evidence quotes that
+// finding's label word for word, the finding keeps the case's mechanism, and the last-event caliper ends on
+// the last visible His-channel event before sinus rhythm resumes.
+const CASE_MECHANISM = { 'focal-at': 'at', 'avnrt-typical': 'avnrtTyp', 'ap-left-manifest': 'avrt', 'ap-left-lateral': 'avrt' };
+const STRIP_BANNED = /AVNRT|AVRT|atriyal taşikardi|atrial tachycardia|aksesuar|accessory|pathway|yavaş yol|hızlı yol|preeksit|pre-excit|WPW|fokal|focal/i;
+const F21 = ['at-onset', 'avnrt-term-a', 'ap-lm-term-a', 'at-term-v', 'ap-ll-term-v'];
+assert.deepEqual(DX_DEFS.filter((d) => d.svtDx).map((d) => d.id), F21);
+// Every handbook strip carries a short clip-row label (ep-panel.js) that keeps diagnosis strips neutral.
+for (const { id } of DX_DEFS) for (const lang of ['tr', 'en']) assert.ok(EP_CLIP_TEXT[id][lang].btn && !STRIP_BANNED.test(EP_CLIP_TEXT[id][lang].btn) && !/ekstrasistol|extrasystole/i.test(EP_CLIP_TEXT[id][lang].btn), `${id} ${lang}: neutral button label`);
+for (const id of F21) {
+  const r = epRecording(id);
+  assert.ok(r && r.section === 'diagnosis' && epClips(r.caseId, 'diagnosis').includes(id), `${id} in its case diagnosis`);
+  const [[group, option]] = Object.entries(r.svtDx);
+  const verdict = evaluate(r.svtDx);
+  assert.ok(verdict.remaining.includes(CASE_MECHANISM[r.caseId]), `${id}: ${group}:${option} keeps ${CASE_MECHANISM[r.caseId]}`);
+  for (const lang of ['tr', 'en']) {
+    const text = EP_CLIP_TEXT[id][lang];
+    assert.ok(text.evidence.includes(`"${SVT_DX_TEXT[lang].groups[group].options[option].label}"`), `${id} ${lang}: evidence quotes the svt-dx label`);
+    assert.ok(text.evidence.includes(SVT_DX_TEXT[lang].groups[group].title.replace(/ \((EFÇ|EP study)\)$/, '')), `${id} ${lang}: evidence names the svt-dx group`);
+    assert.ok(!STRIP_BANNED.test(text.neutral) && !/\bAT\b/.test(text.neutral), `${id} ${lang}: neutral text hides the mechanism`);
+    assert.match(text.evidence, /6\.[12][A-D]/, `${id} ${lang}: cites the handbook section`);
+  }
+  const ladder = buildLadder(inferLadderEvents(r.events, { mechanism: EP_CASES.find((c) => c.id === r.caseId).mechanism }), { until: r.windowMs });
+  assert.equal(ladder.ventricles.length, r.events['his-d'].filter((e) => e.type === 'V').length, `${id}: ladder draws every ventricle`);
+  if (!r.lastEvent) continue;
+  // Last-event caliper: the last A or V on the His channel before the sinus P is the declared event.
+  const sinusAt = r.markers.find((m) => m.label.en === 'sinus').t;
+  const his = r.events['his-d'].filter((e) => ['A', 'V'].includes(e.type) && e.t < sinusAt);
+  const last = his.at(-1);
+  assert.equal(last.type, r.lastEvent, `${id}: last visible event ${last.type}`);
+  const caliper = r.calipers.find((c) => c.label === LAST_EVENT_CALIPER[r.lastEvent]);
+  assert.ok(caliper && caliper.b.ch === 'his-d', `${id}: last-event caliper on the His channel`);
+  assert.equal(resolveRef(r, caliper.b), last, `${id}: caliper ends on the last event`);
+  assert.ok(measure(r, caliper) > 0, `${id}: caliper runs forward to the last event`);
+  // Nothing of the tachycardia after it on any channel: no near-field A or V between it and the sinus P.
+  const after = Object.values(r.events).flat().filter((e) => ['A', 'V', 'H'].includes(e.type) && !e.far && e.t > last.t + 50 && e.t < sinusAt);
+  assert.deepEqual(after, [], `${id}: the tachycardia stops at the last event`);
+  assert.equal(r.svtDx.ending, r.lastEvent === 'A' ? 'nonPrematureA' : 'qrs', `${id}: ending finding matches the last event`);
+  for (const lang of ['tr', 'en']) assert.ok(EP_CLIP_TEXT[id][lang].evidence.includes(LAST_EVENT_CALIPER[r.lastEvent]), `${id} ${lang}: evidence names the caliper`);
+}
+// Handbook 6.1C: the AT onset AH increase is trivial and the first P' sequence differs from sinus.
+{
+  const r = epRecording('at-onset');
+  const m = Object.fromEntries(r.calipers.map((c) => [c.label, measure(r, c)]));
+  assert.ok(m["AH (P')"] - m['AH (P)'] > 0 && m["AH (P')"] - m['AH (P)'] <= 10, 'AH rises by 10 ms at most');
+  assert.notEqual(m["HRA-CS 9-10 (P')"], m['HRA-CS 9-10 (P)'], 'atrial sequence changes with the first P\'');
+  const p = r.events['ecg-ii'].filter((e) => e.type === 'P');
+  assert.notEqual(p[1].amp, p[2].amp, 'first P\' differs from the sinus P');
+}
+// Every A-last and V-last mode of the handbook: AVNRT and AVRT with A last, AT and AVRT with V last.
+assert.deepEqual(F21.slice(1).map((id) => [epRecording(id).caseId, epRecording(id).lastEvent]),
+  [['avnrt-typical', 'A'], ['ap-left-manifest', 'A'], ['focal-at', 'V'], ['ap-left-lateral', 'V']]);
+{
+  const r = epRecording('ap-lm-term-a');
+  const sinusAt = r.markers[0].t;
+  assert.ok(r.events['ecg-ii'].some((e) => e.type === 'delta' && e.t > sinusAt), 'the sinus beat after AVRT is pre-excited');
+}
+
 // Every group and option is described in both languages, and no em dash.
 for (const lang of ['tr', 'en']) {
   const t = SVT_DX_TEXT[lang];
@@ -175,4 +255,4 @@ calBtn.listeners.click();
 assert.equal(calBtn.attributes['aria-pressed'], 'false');
 panel.setActive(false);
 assert.equal(panel.element.hidden, true);
-console.log('PASS svt-dx: model rules, text coverage, panel, worked-recording calipers and inspect');
+console.log('PASS svt-dx: model rules, onset group, onset and termination strips with last-event calipers, text coverage, panel, worked-recording calipers and inspect');

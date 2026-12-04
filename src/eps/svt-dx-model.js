@@ -78,6 +78,19 @@ export const GROUPS = Object.freeze([
     vaPlus30: { excludes: [...AVNRT, ...ATRIAL], favors: AVRT },
     noChange: {}
   } },
+  // Handbook 6.1 (Tracings 6.1a-c): the mode of onset is often the most important clue.
+  // Typical AVNRT needs a critical AH prolongation (fast pathway block, slow pathway
+  // conduction); AVRT starts when a beat blocks in the pathway and returns over it; AT
+  // starts with a trivial, rate-related AH increase and a first P' unlike the sinus P.
+  // Onset without obvious AH prolongation makes AVNRT and AVRT very unlikely.
+  { id: 'onset', step: 'ep', options: {
+    ahJump: { favors: ['avnrtTyp'] },
+    apBlock: { favors: AVRT },
+    noAhJump: { excludes: [...AVNRT, ...AVRT, ...SINUS], favors: ['at'] }
+  } },
+  // Handbook 6.2: AV node-dependent tachycardias usually end with an A (nodal block);
+  // AT with 1:1 conduction usually ends with a conducted V. A V last does not separate:
+  // pathway block in AVRT and retrograde nodal block in AVNRT also end with a V.
   { id: 'ending', step: 'ep', options: {
     nonPrematureA: { excludes: ATRIAL },
     qrs: {}

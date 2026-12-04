@@ -251,6 +251,20 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('.ep-card').textContent(), /retrograd His/, 'v-extra card rendered');
     await page.locator('[data-egm-scenario=two-for-one]').click();
     assert.match(await page.locator('.ep-measures').textContent(), /A2H2' 320 ms/, 'second (slow pathway) response measured');
+    // Onset and termination strips (phase F21, Handbook 6.1-6.2): the last-event caliper and the AT onset AH.
+    await page.locator('[data-ep-section=diagnosis]').click();
+    await page.locator('[data-ep-case]').selectOption('avnrt-typical');
+    assert.equal((await page.locator('[data-egm-scenario=avnrt-term-a]').textContent()).trim(), 'Sonlanma', 'strip button label from the clip text');
+    await page.locator('[data-egm-scenario=avnrt-term-a]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /V-A \(last\) 30 ms/, 'AVNRT termination: last-event caliper ends on the A');
+    await page.locator('[data-ep-evidence]').click();
+    assert.match(await page.locator('.egm-text').textContent(), /6\.2A/, 'termination evidence cites the handbook');
+    await page.locator('[data-ep-evidence]').click();
+    await page.locator('[data-ep-case]').selectOption('focal-at');
+    await page.locator('[data-egm-scenario=at-term-v]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /A-V \(last\) 133 ms/, 'AT termination: last-event caliper ends on the V');
+    await page.locator('[data-egm-scenario=at-onset]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /AH \(P'\) 88 ms/, 'AT onset: AH of the first P\' measured');
 
     // Advanced cases (phase D): the BBR diagnosis carries H before V on the
     // strip, and the fascicular VT entrainment clip lives in the Maneuvers tab.
