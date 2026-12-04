@@ -1,7 +1,7 @@
 /*
  * Live EP recording system: a continuously sweeping multichannel monitor
  * driven by the conduction model (ep-live-model.js), with a programmable
- * stimulator (any CS bipole, HRA or RV; S1 × N, S2-S4, burst, pace and pause,
+ * stimulator (any CS bipole, HRA or RV; S1 × N, S2-S4, burst, ramp, pace and pause,
  * continuous pacing, decremental extrastimulus runs read drive by drive with
  * ep-live-stim.js), a live heart rate, DC cardioversion,
  * freeze and review of the last 30 s (slider or page by page), sweep speed,
@@ -22,7 +22,7 @@ import {
   tclBefore, atrialCycle, hisPvcTime, analyzeHisPvc, overdriveStart, planOverdrive, atriumEntrained, analyzeOverdrive,
   interpretOverdrive, interpretSite, planProtocol, nextVtStep, analyzeStep, summarizeProtocol, analyzeVaLinking, gradeRefractory, ERP_PROTOCOL_S1
 } from './ep-live-maneuvers.js';
-import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, markJumps, summarizeProgrammed, STIM_DEFAULTS } from './ep-live-stim.js';
+import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, markJumps, summarizeProgrammed, analyzeVtPacing, STIM_DEFAULTS } from './ep-live-stim.js';
 import { CALIPER_SNAP_MS, SATURATION_MV, noCaliper, snapTime, placeCaliper, peakToPeak } from './ep-user-caliper.js';
 import { readFlag, writeFlag } from './view-prefs.js';
 import { buildLadder, drawLadder, LADDER_STYLE } from './ep-ladder.js';
@@ -134,7 +134,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     field('step', inputs.step), field('limit', inputs.limit), field('rest', inputs.rest));
   const actions = el('div', 'ep-pace-actions');
   const button = (key, cls) => { const b = el('button', cls, { type: 'button', 'data-ep-live-action': key }); actions.append(b); return b; };
-  const paceBtn = button('pace', 'ep-pace-deliver'), burstBtn = button('burst', 'ep-pace-retry'), pausePaceBtn = button('pace-pause', 'ep-pace-retry'),
+  const paceBtn = button('pace', 'ep-pace-deliver'), burstBtn = button('burst', 'ep-pace-retry'), rampBtn = button('ramp', 'ep-pace-retry'), pausePaceBtn = button('pace-pause', 'ep-pace-retry'),
     progBtn = button('prog', 'ep-pace-retry'), contBtn = button('continuous', 'ep-pace-retry'), stopBtn = button('stop', 'ep-pace-retry'), shockBtn = button('shock', 'ep-pace-retry ep-live-shock');
   const hint = el('p', 'ep-pace-note');
   const progList = el('ol', 'ep-live-protocol-rows', { 'data-ep-live-prog-rows': '' });
@@ -196,7 +196,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     state.caseId = LIVE_CASES[id] ? id : 'normal';
     heart = createLiveHeart(state.caseId);
     simNow = 0; lastTrim = 0; state.back = 0; state.caliper = noCaliper(); state.caliperCh = null; state.status = '';
-    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', protocol: null, protocolRows: [], protocolSummary: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null }); vt12.reset();
+    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', protocol: null, protocolRows: [], protocolSummary: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null, vtPace: null }); vt12.reset();
     advance(2500);   // open on a few sinus beats
     if (!state.running) state.frozenAt = simNow;
     render();
@@ -409,7 +409,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   }
   function stopAllPacing() {
     heart.stopPacing();
-    state.cont = null;
+    state.cont = null; state.vtPace = null;
     if (state.prog) finishProgrammed('stopped');
   }
 
@@ -450,23 +450,22 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   }
 
   function deliver(kind) {
-    const s1 = Number(inputs.s1.value), n = Number(inputs.n.value);
-    const extras = kind === 'burst' ? [] : ['s2', 's3', 's4'].map((k) => Number(inputs[k].value) || 0);
-    const train = planTrain({ site: siteSel.value, start: simNow + 300, s1, n, extras });
+    const s1 = Number(inputs.s1.value), n = Number(inputs.n.value), ramp = kind === 'ramp' ? Number(inputs.step.value) : 0;
+    const extras = kind === 'burst' || ramp ? [] : ['s2', 's3', 's4'].map((k) => Number(inputs[k].value) || 0);
+    const train = planTrain({ site: siteSel.value, start: simNow + 300, s1, n, extras, ramp });
     if (!train.length) return;
     stopAllPacing();
     if (!state.running) freeze(false);
     heart.stimulate(train);
     const used = extras.filter((x) => x > 0);
-    state.status = T().delivered(`${T().sites[siteSel.value]} S1 ${s1} × ${n}${used.length ? ` + ${used.map((x, i) => `S${i + 2} ${x}`).join(', ')}` : ''}`);
-    state.stopCheckAt = null;
+    state.status = T().delivered(`${T().sites[siteSel.value]} S1 ${s1} × ${n}${ramp ? T().rampTag(ramp) : ''}${used.length ? ` + ${used.map((x, i) => `S${i + 2} ${x}`).join(', ')}` : ''}`);
+    state.vtPace = heart.status().vtActive && siteSel.value === 'rv' ? train : null; state.stopCheckAt = state.vtPace ? train[train.length - 1].t + 2500 : null;   // Handbook 7.3D: read a train given during VT
     state.pauseAt = kind === 'pace-pause' ? train[train.length - 1].t + 1600 : null;
     render();
   }
 
-  paceBtn.addEventListener('click', () => deliver('pace'));
-  burstBtn.addEventListener('click', () => deliver('burst'));
-  pausePaceBtn.addEventListener('click', () => deliver('pace-pause'));
+  paceBtn.addEventListener('click', () => deliver('pace')); pausePaceBtn.addEventListener('click', () => deliver('pace-pause'));
+  burstBtn.addEventListener('click', () => deliver('burst')); rampBtn.addEventListener('click', () => deliver('ramp'));
   progBtn.addEventListener('click', () => {
     if (!state.prog) { startProgrammed(); return; }
     heart.stopPacing();
@@ -475,7 +474,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   contBtn.addEventListener('click', () => { if (state.cont) { stopAllPacing(); state.status = T().stopped; state.stopCheckAt = simNow + STOP_CHECK_MS; render(); } else startContinuous(); });
   inputs.s1.addEventListener('change', retuneContinuous);
   stopBtn.addEventListener('click', () => { stopAllPacing(); state.pauseAt = null; state.status = T().stopped; state.stopCheckAt = simNow + STOP_CHECK_MS; render(); });
-  shockBtn.addEventListener('click', () => { if (!state.running) freeze(false); state.cont = null; if (state.prog) finishProgrammed('stopped'); heart.cardiovert(simNow + 50); state.stopCheckAt = null; state.status = T().shocked; render(); });
+  shockBtn.addEventListener('click', () => { if (!state.running) freeze(false); state.cont = null; if (state.prog) finishProgrammed('stopped'); heart.cardiovert(simNow + 50); state.stopCheckAt = null; state.vtPace = null; state.status = T().shocked; render(); });
   runBtn.addEventListener('click', () => freeze(state.running));
   pageBtns.forEach((b) => b.addEventListener('click', () => page(b.getAttribute('data-ep-live-page'))));
   gainSel.addEventListener('change', () => { state.gainCh = gainSel.value; render(); });
@@ -555,8 +554,9 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   function checkAfterStop() {
     if (state.stopCheckAt == null || simNow < state.stopCheckAt) return;
     state.stopCheckAt = null;
-    const iv = liveIntervals(heart.events(simNow - 2500, simNow));
-    const rr = iv.rr ?? iv.pp;
+    const vtRead = state.vtPace && analyzeVtPacing(heart.events(state.vtPace[0].t - 3000, simNow), state.vtPace); state.vtPace = null;
+    if (vtRead) { state.status = T().vtPace(vtRead); render(); return; }
+    const iv = liveIntervals(heart.events(simNow - 2500, simNow)), rr = iv.rr ?? iv.pp;
     if (rr != null && rr < INDUCED_RR_MS) { state.status = T().stoppedRhythm(Math.round(60000 / rr)); render(); }
   }
 
@@ -744,7 +744,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     circuitView.render();
     stimTitle.textContent = t.stim;
     for (const [span, key] of fieldLabels) span.textContent = t[key] || key;
-    paceBtn.textContent = t.pace; burstBtn.textContent = t.burst; pausePaceBtn.textContent = t.pacePause; stopBtn.textContent = t.stop; shockBtn.textContent = t.shock;
+    paceBtn.textContent = t.pace; burstBtn.textContent = t.burst; rampBtn.textContent = t.ramp; pausePaceBtn.textContent = t.pacePause; stopBtn.textContent = t.stop; shockBtn.textContent = t.shock;
     hint.textContent = t.hint;
     const amp = state.caliperOn ? caliperAmp() : null;
     info.textContent = state.caliperOn ? `${t.caliperRead(state.caliper)}${amp == null ? '' : ` · ${t.amp(CHANNEL_LABEL[state.caliperCh] || state.caliperCh, amp)}`}` : !state.running ? t.frozen : state.status;

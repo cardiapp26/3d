@@ -484,3 +484,93 @@ console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, slo
   }
   console.log('PASS ep-live F28: induced scar VT 12-lead (I, II negative, V1 positive; QRS > 140 ms, RBBB by the V1 terminal, superior axis), compared lead by lead with the clinical VT: 12/12 only for the same VT, the other RBBB exit fails the inferior leads, the LBBB record fails V1; graded clinical vs nonclinical; bilingual box and V1 naming card (Handbook 7.3B, 7.4A, 8.4A)');
 }
+
+// F29, Handbook 7.3D (pp. 161-162): pace-termination of scar VT. A burst ladder from TCL - 20 shortened by 10 ms
+// per attempt entrains at 360-330 ms and ends the VT at 320 ms; two timed extrastimuli end it; a ramp ends it;
+// aggressive pacing (captures under 70% of the TCL) accelerates it instead (Agresif burst hızlandırır), and the
+// accelerated VT needs cardioversion. Tracing 7.3d: an eight-beat 280 ms burst (78% of the TCL) terminates.
+{
+  const { planBurstLadder, analyzeVtPacing, LADDER } = await import('../../src/eps/ep-live-stim.js');
+  const { RAMP_FLOOR } = await import('../../src/eps/ep-live-model.js');
+  const { LIVE_TEXT, LIVE_CASE_TEXT } = await import('../../src/eps/ep-live-text.js');
+  const vtRunning = () => run('vt-scar', planTrain({ site: 'rv', start: 1000, s1: 600, n: 8, extras: [280, 260] }), 9000);
+  const deliverVt = (h, stims, span = 4000) => { h.stimulate(stims); const until = stims[stims.length - 1].t + span; h.advanceTo(until); return analyzeVtPacing(h.events(stims[0].t - 3000, until), stims); };
+  const burst = (start, cl, n = LADDER.beats) => planTrain({ site: 'rv', start, s1: cl, n });
+
+  // Ramp trains: each interval `ramp` ms shorter, never below the floor; ramp 0 is the plain S1 train.
+  assert.deepEqual(planTrain({ site: 'rv', start: 0, s1: 340, n: 4, ramp: 10 }).map((s) => s.t), [0, 340, 670, 990]);
+  const steep = planTrain({ site: 'rv', start: 0, s1: 230, n: 5, ramp: 20 }).map((s) => s.t);
+  assert.deepEqual(steep.slice(1).map((t, i) => t - steep[i]), [230, 210, RAMP_FLOOR, RAMP_FLOOR]);
+  assert.deepEqual(planTrain({ site: 'rv', start: 0, s1: 300, n: 3, ramp: 0 }).map((s) => s.t), [0, 300, 600]);
+  assert.deepEqual(planBurstLadder(380).slice(0, 5), [360, 350, 340, 330, 320]);
+  assert.equal(planBurstLadder(380).at(-1), 200);
+  assert.deepEqual(planBurstLadder(0), []);
+
+  // The ladder on one running VT: continues until the first cycle that ends it.
+  const h = vtRunning();
+  const ladder = [];
+  let at = 9100;
+  for (const cl of planBurstLadder(380)) {
+    const r = deliverVt(h, burst(at, cl));
+    ladder.push([cl, r.outcome]);
+    at = h.now() + 137;
+    if (r.outcome !== 'continues') break;
+  }
+  assert.deepEqual(ladder, [[360, 'continues'], [350, 'continues'], [340, 'continues'], [330, 'continues'], [320, 'terminated']], `ladder ${JSON.stringify(ladder)}`);
+  assert.ok(!h.status().vtActive && lastCl(h, h.now()) === 800, 'sinus after the terminating burst');
+
+  // Every phase: 300-270 ms bursts and the book's 280 ms burst end it; 265 ms and shorter accelerate it.
+  for (const offset of [13, 97, 211, 333]) {
+    for (const cl of [300, 280, 270]) {
+      const r = deliverVt(vtRunning(), burst(9000 + offset, cl));
+      assert.equal(r.outcome, 'terminated', `burst ${cl} @${offset}`);
+    }
+    for (const cl of [265, 260, 250]) {
+      const hv = vtRunning(), r = deliverVt(hv, burst(9000 + offset, cl));
+      assert.equal(r.outcome, 'accelerated', `aggressive burst ${cl} @${offset}: ${JSON.stringify(r)}`);
+      assert.ok(r.cl === 280 && r.tcl === 380 && r.minCl < 0.7 * r.tcl && hv.status().vtAccelerated, `accelerated VT ${JSON.stringify(r)}`);
+    }
+  }
+  const book = deliverVt(vtRunning(), burst(9050, 280));
+  assert.deepEqual({ outcome: book.outcome, pacedCl: book.pacedCl, beats: book.beats, ramp: book.ramp, ratio: book.ratio }, { outcome: 'terminated', pacedCl: 280, beats: 8, ramp: false, ratio: 74 });
+
+  // Two timed extrastimuli (each within 320 ms of the V before) end it: a large excitable gap.
+  {
+    const hx = vtRunning();
+    const lastVt = hx.events(8000, 9000).rv.filter((e) => e.type === 'V' && e.origin === 'vt').pop().t - 40;
+    const es = [{ t: lastVt + 300, site: 'rv' }, { t: lastVt + 600, site: 'rv' }];
+    assert.equal(deliverVt(hx, es).outcome, 'terminated', 'double extrastimuli');
+    const one = vtRunning(), lv = one.events(8000, 9000).rv.filter((e) => e.type === 'V' && e.origin === 'vt').pop().t - 40;
+    one.stimulate([{ t: lv + 300, site: 'rv' }]); one.advanceTo(14000);
+    assert.ok(one.status().vtActive, 'a single extrastimulus resets but does not end it');
+  }
+
+  // Ramp: gentle (340 → 280) ends it; aggressive (300, -20) runs under 70% of the TCL and accelerates it.
+  const gentle = deliverVt(vtRunning(), planTrain({ site: 'rv', start: 9100, s1: 340, n: 8, ramp: 10 }));
+  assert.deepEqual([gentle.outcome, gentle.ramp, gentle.pacedCl, gentle.minCl], ['terminated', true, 340, 280]);
+  assert.equal(deliverVt(vtRunning(), planTrain({ site: 'rv', start: 9100, s1: 300, n: 8, ramp: 20 })).outcome, 'accelerated');
+
+  // The accelerated VT: pacing no longer ends it; cardioversion does, and the VT re-induced runs at 380 again.
+  const acc = vtRunning();
+  deliverVt(acc, burst(9100, 260));
+  const tries = deliverVt(acc, burst(acc.now() + 50, 250));
+  assert.ok(acc.status().vtAccelerated && tries.outcome !== 'terminated', 'pacing does not end the accelerated VT');
+  acc.cardiovert(acc.now()); acc.advanceTo(acc.now() + 3000);
+  assert.ok(!acc.status().vtActive && !acc.status().vtAccelerated, 'cardioversion');
+  acc.stimulate(planTrain({ site: 'rv', start: acc.now() + 200, s1: 600, n: 8, extras: [280, 260] })); acc.advanceTo(acc.now() + 9000);
+  assert.ok(acc.status().vtActive && !acc.status().vtAccelerated && lastCl(acc, acc.now()) === 380, 're-induced at 380');
+
+  // No VT before the train: no readout.
+  assert.equal(analyzeVtPacing(run('normal', [], 4000).events(0, 4000), burst(3000, 300)), null);
+
+  for (const lang of ['tr', 'en']) {
+    const t = LIVE_TEXT[lang], hints = LIVE_CASE_TEXT['vt-scar'][lang].hints.join(' ');
+    assert.ok(typeof t.ramp === 'string' && t.ramp && /10/.test(t.rampTag(10)));
+    for (const outcome of ['terminated', 'accelerated', 'continues']) assert.match(t.vtPace({ ...book, outcome, cl: 280 }), /7\.3D/);
+    assert.match(t.vtPace({ ...book, outcome: 'accelerated', cl: 280 }), lang === 'tr' ? /hızlandı \(siklus 280 ms\).*kardiyoversiyon/ : /accelerated \(cycle 280 ms\).*cardioversion/);
+    assert.match(t.vtPace({ ...book, outcome: 'terminated' }), /ICD/);
+    assert.match(hints, lang === 'tr' ? /burst merdiveni.*≤ 320 ms.*iki ekstrauyarı.*Rampa.*hızlandır.*ICD.*7\.3d/ : /burst ladder.*≤ 320 ms.*Two well-timed extrastimuli.*Ramp.*accelerate.*ICD.*7\.3d/);
+    assert.doesNotMatch(hints, /TCL − 80/);
+  }
+  console.log('PASS ep-live F29: VT pace-termination (Handbook 7.3D): burst ladder 360-330 entrains and 320 ms terminates, the 280 ms burst of Tracing 7.3d terminates, double extrastimuli and a gentle ramp terminate, aggressive bursts and ramps under 70% of the TCL accelerate the VT to 280 ms (agresif burst hızlandırır), which only cardioversion ends; bilingual readout, ramp button and hints');
+}

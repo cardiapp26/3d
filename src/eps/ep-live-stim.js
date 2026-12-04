@@ -4,7 +4,8 @@
  * step on every drive until it reaches a lower limit, fails to capture
  * (refractory) or induces a tachycardia. Each drive is read from the
  * recorded events: capture, A-H (atrial site) or V-A (ventricular site),
- * an AH jump, an echo beat and a sustained tachycardia. Pure functions on
+ * an AH jump, an echo beat and a sustained tachycardia; a burst ladder and the
+ * readout of a train delivered during VT (pace-termination, Handbook 7.3D). Pure functions on
  * designed model timings (ms); not a clinical stimulator.
  */
 import { SITE_CHANNEL } from './ep-live-model.js';
@@ -210,4 +211,44 @@ export function summarizeProgrammed(rows, { reason = null } = {}) {
     reason: reason ?? (!lastRow ? null : lastRow.sustained ? 'induced' : !lastRow.capture ? 'erp' : 'limit'),
     drives: marked.length
   };
+}
+
+// Pace-termination of VT (Handbook 7.3D). Teaching values: a burst ladder starts LADDER.first ms under the
+// tachycardia cycle and shortens by LADDER.step ms on each attempt (the handbook: "a little faster than the
+// tachycardia, then repeated at progressively shorter cycle lengths"); a cycle this much shorter after the
+// train reads as acceleration.
+export const LADDER = Object.freeze({ first: 20, step: 10, beats: 8, floor: 200 });
+const ACCEL_MS = 30;
+const VT_READ_BEATS = 3;   // tachycardia beats after the train that show it resumed
+
+/** Burst cycle lengths of a ladder for a tachycardia cycle `tcl`: TCL - first, then `step` ms shorter each, down to `floor`. */
+export function planBurstLadder(tcl, { first = LADDER.first, step = LADDER.step, floor = LADDER.floor } = {}) {
+  if (!(tcl > 0) || !(step > 0)) return [];
+  const out = [];
+  for (let cl = Math.round(tcl - first); cl >= floor; cl -= step) out.push(cl);
+  return out;
+}
+
+/**
+ * Readout of a train delivered during VT, from the events (absolute times): the VT cycle before it
+ * (tcl), the first and shortest paced intervals (a ramp when they differ), the shortest one as a share of
+ * the TCL, and the outcome: 'terminated' (no VT beats after it), 'accelerated' (the VT back at a cycle
+ * ACCEL_MS or more shorter: cl) or 'continues' (the same VT resumed). Null without a VT before the train.
+ * The events must reach at least 2 s past the last stimulus.
+ */
+export function analyzeVtPacing(events, stims) {
+  if (stims.length < 2) return null;
+  const vt = of(events, 'rv', 'V').filter((e) => e.origin === 'vt').map((e) => e.t);
+  const first = stims[0].t, last = stims[stims.length - 1].t;
+  const before = vt.filter((t) => t < first).slice(-4);
+  if (before.length < 3) return null;
+  const cycles = (ts) => ts.slice(1).map((t, i) => t - ts[i]);
+  const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  const tcl = Math.round(median(cycles(before)));
+  const intervals = cycles(stims.map((s) => s.t));
+  const minCl = Math.min(...intervals);
+  const after = vt.filter((t) => t > last).slice(0, VT_READ_BEATS + 1);
+  const cl = after.length > VT_READ_BEATS ? Math.round(median(cycles(after))) : null;
+  const outcome = after.length <= VT_READ_BEATS ? 'terminated' : cl <= tcl - ACCEL_MS ? 'accelerated' : 'continues';
+  return { tcl, pacedCl: intervals[0], minCl, ramp: minCl < intervals[0], beats: stims.length, ratio: Math.round((minCl / tcl) * 100), outcome, cl };
 }

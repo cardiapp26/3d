@@ -12,7 +12,8 @@
  * pathways they reach. Focal AT, CTI flutter, AF and scar VT start after
  * rapid capture (substrates.js triggers) and run until cardioversion (focal
  * AT is automatic and resumes after a shock) or an RF lesion removes their
- * substrate. Three closely coupled RV extrastimuli set off a non-sustained
+ * substrate; captured RV stimuli during VT end it (pace-termination) or, when
+ * aggressive, accelerate it (Handbook 7.3D). Three closely coupled RV extrastimuli set off a non-sustained
  * polymorphic run (nonspecific, not VT induction; Handbook 7.2B).
  * Junctional ectopic tachycardia (JET) is an automatic focus
  * that fires the His on its own cycle and is not reset by pacing. Block in
@@ -70,11 +71,17 @@ export const originOf = (origin) => ORIGINS[origin] || MID_CS[origin] || null;
 // Flutter return beyond the TCL at a mid CS bipole: between the proximal and distal values.
 const ppiExtraAt = (flutter, site) => flutter.ppiExtra[site] ?? Math.round(flutter.ppiExtra['cs-prox'] + (flutter.ppiExtra['cs-dist'] - flutter.ppiExtra['cs-prox']) * MID_CS[site].w);
 
-/** Stimulus train: S1 × n then the extrastimuli (each coupled to the previous stimulus; 0 or empty = off). */
-export function planTrain({ site, start, s1, n, extras = [] }) {
+// Shortest interval of a ramp (the stimulator's lower S1 limit).
+export const RAMP_FLOOR = 200;
+/**
+ * Stimulus train: S1 × n then the extrastimuli (each coupled to the previous stimulus; 0 or empty = off).
+ * ramp > 0: each interval of the S1 train `ramp` ms shorter than the one before, down to RAMP_FLOOR
+ * (ramp pacing, an ICD feature: Handbook 7.3D).
+ */
+export function planTrain({ site, start, s1, n, extras = [], ramp = 0 }) {
   if (!LIVE_SITES.includes(site) || !(s1 > 0) || !(n >= 1)) return [];
-  const out = [];
-  for (let i = 0; i < n; i++) out.push({ t: start + i * s1, site });
+  const out = [{ t: start, site }];
+  for (let i = 1; i < n; i++) out.push({ t: out[i - 1].t + (ramp > 0 ? Math.max(RAMP_FLOOR, s1 - (i - 1) * ramp) : s1), site });
   let t = out[out.length - 1].t;
   for (const x of extras) {
     if (!(x > 0)) break;
@@ -143,6 +150,12 @@ export function createLiveHeart(caseId = 'normal') {
   let lastFlutterCapture = null;   // consecutive paced atrial captures since the last sinus beat
   let closeRun = 0;                // captured RV extrastimuli in a row within PVT.window of the VERP
   let pvtToken = null;             // the polymorphic run in progress (any RV stimulus ends it)
+  // Pacing during VT (Handbook 7.3D): captures in a row within the VT's atpCl (atp) and shorter than
+  // accelRatio of its cycle (fast); ended / accel once a run reached atpCaptures / accelCaptures.
+  const VT_PACE0 = Object.freeze({ atp: 0, fast: 0, ended: false, accel: false });
+  let vtPace = VT_PACE0;
+  let vtFast = false;              // the VT runs at its accelerated cycle (accelCl) after aggressive pacing
+  const vtCl = () => (vtFast ? p.vt.accelCl : p.vt.cl);
 
   const schedule = (t, kind, data = {}) => {
     const item = { t, kind, data };
@@ -333,7 +346,23 @@ export function createLiveHeart(caseId = 'normal') {
 
   // Rapid capture starts the triggered substrates of the case. Couplings are
   // stimulus to stimulus (the programmed intervals), counted on captured stimuli.
-  function onStim(kind, t, captured, site) {
+  // Handbook 7.3D, pace-termination. A capture within atpCl of the ventricular activation before it (vs:
+  // a VT beat or the last paced beat) enters the circuit's excitable gap; atpCaptures of them in a row
+  // block it (timed extrastimuli or a burst a little faster than the VT). A capture shorter than
+  // accelRatio of the VT cycle is aggressive: accelCaptures of them in a row leave a faster VT instead,
+  // even when the same train had already blocked the circuit (more aggressive pacing accelerates rather
+  // than terminates). The outcome shows when the VT would next exit after the last capture ('vt-fire').
+  // An accelerated VT is no longer ended by pacing in this model (cardioversion). Teaching rule.
+  function paceVt(t, vs) {
+    const vt = p.vt;
+    const atp = vs <= vt.atpCl ? vtPace.atp + 1 : 0;
+    const fast = !vtFast && vs < vt.accelRatio * vt.cl ? vtPace.fast + 1 : 0;
+    vtPace = { atp, fast, ended: vtPace.ended || (!vtFast && atp >= vt.atpCaptures), accel: vtPace.accel || fast >= vt.accelCaptures };
+    unschedule('vt-fire');
+    schedule(t + 10 + vtCl() + vt.ppiExtra - 40, 'vt-fire');
+  }
+
+  function onStim(kind, t, captured, site, vs = Infinity) {
     const run = runs[kind];
     const coupling = t - run.lastT;
     run.lastT = t;
@@ -347,13 +376,7 @@ export function createLiveHeart(caseId = 'normal') {
       const next = queue.find((q) => q.kind === 'stim' && q.data.site !== 'rv');
       if (!next || next.t >= t + p.flutter.tcl + ppiExtraAt(p.flutter, site)) scheduleFlutterReturn(lastFlutterCapture);
     }
-    if (kind === 'v' && active.vt) {
-      unschedule('vt-fire');
-      // Antitachycardia pacing: a run of fast captures ends the VT.
-      p.vt.atpCount = coupling <= p.vt.atpCl ? (p.vt.atpCount || 0) + 1 : 0;
-      if (p.vt.atpCount >= p.vt.atpCaptures) { active.vt = false; p.vt.atpCount = 0; run.block = t + 1500; return; }
-      schedule(t + 10 + p.vt.cl + p.vt.ppiExtra - 40, 'vt-fire');
-    }
+    if (kind === 'v' && active.vt) paceVt(t, vs);
     if (kind === 'a') pacedRun++;
     if (kind === 'a') {
       for (const key of ['at', 'flutter', 'af']) {
@@ -371,7 +394,7 @@ export function createLiveHeart(caseId = 'normal') {
       // The rest of a train that just ended the VT does not re-induce it.
       if (t < (run.block ?? -1)) { run.block = t + 1500; run.count = 0; return; }
       run.count = coupling <= p.vt.triggerCl ? run.count + 1 : 0;
-      if (run.count >= 2) { active.vt = true; schedule(t + p.vt.cl - 40, 'vt-fire'); }
+      if (run.count >= 2) { active.vt = true; vtFast = false; vtPace = VT_PACE0; schedule(t + p.vt.cl - 40, 'vt-fire'); }
     }
   }
 
@@ -417,7 +440,7 @@ export function createLiveHeart(caseId = 'normal') {
       const margin = t + 10 - prevV - p.vErp;
       closeRun = captured && afterPaced && margin < PVT.window ? closeRun + 1 : 0;
       const rvr = captured && afterPaced && !active.vt && margin < RVR_WINDOW;   // judged before this stimulus can start a VT
-      onStim('v', t, captured, site);
+      onStim('v', t, captured, site, t + 10 - prevV);
       if (closeRun >= PVT.extras && !active.vt) startPvt(t + 10);
       else if (rvr) {
         const beats = margin < RVR_WINDOW / 2 ? 2 : 1;
@@ -503,7 +526,16 @@ export function createLiveHeart(caseId = 'normal') {
     },
     'af-fire': (t) => { if (!active.af || !p.af) return; activateAtrium(t, 'af', { force: true, offsets: afOffsets() }); schedule(t + p.af.min + rand() * (p.af.max - p.af.min), 'af-fire'); },
     // The circuit keeps its cycle; a beat finding the ventricle refractory (a capture beat) does not exit.
-    'vt-fire': (t) => { if (!active.vt || !p.vt) return; ventricle(t, { origin: 'vt' }); schedule(t + p.vt.cl, 'vt-fire'); },
+    // After pacing (Handbook 7.3D): the circuit blocked (ended) and the rest of the train does not
+    // re-induce it, or aggressive captures left it faster (accel).
+    'vt-fire': (t) => {
+      if (!active.vt || !p.vt) return;
+      const { ended, accel } = vtPace;
+      vtPace = VT_PACE0;
+      if (accel) vtFast = true;
+      else if (ended) { active.vt = false; runs.v.block = t + 1500; runs.v.count = 0; return; }
+      ventricle(t, { origin: 'vt' }); schedule(t + vtCl(), 'vt-fire');
+    },
     // Accelerated junctional beats while RF heats the slow pathway region.
     junctional: (t, d) => {
       if (!rf || rf.token !== d.token || p.avBlock) return;
@@ -586,7 +618,7 @@ export function createLiveHeart(caseId = 'normal') {
     status: () => ({
       avBlock: p.avBlock,
       sp: Boolean(p.sp), ap: Boolean(p.ap), at: Boolean(p.at), flutter: Boolean(p.flutter), vt: Boolean(p.vt), jet: Boolean(p.jet),
-      atActive: active.at, flutterActive: active.flutter, afActive: active.af, vtActive: active.vt, ctiBlock: Boolean(p.ctiBlock)
+      atActive: active.at, flutterActive: active.flutter, afActive: active.af, vtActive: active.vt, vtAccelerated: active.vt && vtFast, ctiBlock: Boolean(p.ctiBlock)
     })
   };
 }

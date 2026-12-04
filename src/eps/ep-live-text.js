@@ -3,6 +3,7 @@
 // and the diagnosis quiz. Teaching wording on designed model values.
 
 import { REFRACTORY_RANGE, SINUS_NODE_RANGE } from './ep-live-maneuvers.js';
+import { LADDER } from './ep-live-stim.js';
 
 // Handbook ch. 9 p. 236: refractory and sinus node readings against the expected values, with the drive
 // cycle and autonomic state they were measured at (ep-live-maneuvers.js gradeRefractory) and the caveat
@@ -92,6 +93,21 @@ const VT_PROTO = {
     note: 'Handbook 7.1 and 7.2B: each added extrastimulus raises the yield and lowers the specificity. For risk assessment testing is limited to 3 extrastimuli, 2 drive cycle lengths and 2 sites (RV apex, and RVOT or LV); a second site also raises sensitivity but lowers specificity. Only the RV apex is paced in this simulation. To induce a known arrhythmia for study or ablation, more aggressive methods are used as needed.'
   }
 };
+// Readout of a burst or ramp delivered during VT (ep-live-stim.js analyzeVtPacing), Handbook 7.3D (pp. 161-162).
+const vtTrain = { tr: (r) => (r.ramp ? `rampa ${r.pacedCl} → ${r.minCl} ms` : `burst ${r.pacedCl} ms`), en: (r) => (r.ramp ? `ramp ${r.pacedCl} → ${r.minCl} ms` : `burst ${r.pacedCl} ms`) };
+const VT_PACE = {
+  tr: (r) => `VT sırasında ${vtTrain.tr(r)} × ${r.beats} (en kısa aralık TCL ${r.tcl} ms'nin %${r.ratio}'i): ${{
+    terminated: 'VT sonlandı. Sonlandıran burst veya rampa ICD tedavisinin seçimi ve ATP programlaması için yol gösterir (el kitabı 7.3D).',
+    accelerated: `VT hızlandı (siklus ${r.cl} ms): pacing ne kadar agresifse VT'yi sonlandırmaktan çok hızlandırma olasılığı o kadar yüksektir. Bu modelde hızlanan VT'yi pacing artık sonlandırmaz; hemodinamik bozulursa senkronize kardiyoversiyon (el kitabı 7.3D).`,
+    continues: `VT aynı siklusla sürüyor (sonlanma yok). Burst merdiveni: bir sonraki denemeyi ${LADDER.step} ms daha kısa siklusla verin (el kitabı 7.3D).`
+  }[r.outcome]}`,
+  en: (r) => `During VT, ${vtTrain.en(r)} × ${r.beats} (shortest interval ${r.ratio}% of the TCL ${r.tcl} ms): ${{
+    terminated: 'VT terminated. The burst or ramp that ends it helps select and program ICD therapy (ATP) (Handbook 7.3D).',
+    accelerated: `VT accelerated (cycle ${r.cl} ms): the more aggressive the pacing, the more likely it is to accelerate rather than terminate the VT. In this model pacing no longer ends the accelerated VT; if the patient becomes unstable, synchronized cardioversion (Handbook 7.3D).`,
+    continues: `VT continues at the same cycle (not terminated). Burst ladder: give the next attempt ${LADDER.step} ms shorter (Handbook 7.3D).`
+  }[r.outcome]}`
+};
+
 // Induced VT 12-lead box (ep-live-vt12.js): Handbook 7.3, 7.3B (p. 159), 7.4A (p. 164) and 8.4A. The lead
 // threshold r >= 0.90 is a teaching value; the handbook asks for a resemblance in all 12 leads.
 const axisName = (a) => `${a.deg}° (${a.inferior ? 'inferior' : 'superior'})`;   // the same words in both languages
@@ -236,7 +252,7 @@ export const LIVE_TEXT = {
     caseLabel: 'Substrat', hidden: '? Gizli olgu', surprise: 'Gizli olgu', diagnose: 'Tanı koy', hints: 'İpuçları',
     question: 'Bu kayıtta substrat / mekanizma nedir?', correct: 'Doğru.', wrong: (name) => `Yanlış. Doğru yanıt: ${name}.`,
     run: 'Dondur', resume: 'Devam', speed: 'Tarama', review: 'Geri sar', calipers: 'Kaliper', waves: 'Dalga adları', ladder: 'Ladder diyagram', links: 'Kanalda ladder', linksTitle: 'Her aktivasyonun HRA, His, CS ve RV sinyallerini birleştirir; iletim çizgileri gizli olguda tanı verilince gösterilir.', ladderLocked: 'Gizli olguda tanı verilince gösterilir (mekanizmayı açık eder).', ladderLabel: 'Ladder diyagram: atriyum, AV düğüm ve ventrikül aktivasyonu ile iletim yolları',
-    stim: 'Stimülatör', site: 'Uyarı yeri', s1: 'S1 (ms)', n: 'S1 sayısı', pace: 'Uyar (S1 + ekstra)', burst: 'Burst (yalnız S1)',
+    stim: 'Stimülatör', site: 'Uyarı yeri', s1: 'S1 (ms)', n: 'S1 sayısı', pace: 'Uyar (S1 + ekstra)', burst: 'Burst (yalnız S1)', ramp: 'Rampa (her aralık dekrement kadar kısalır)',
     pacePause: 'Uyar ve dondur', stop: 'Uyarıyı durdur', shock: 'Kardiyoversiyon',
     sites: { hra: 'HRA', 'cs-prox': 'CS 9-10 (proksimal)', 'cs-78': 'CS 7-8', 'cs-56': 'CS 5-6', 'cs-34': 'CS 3-4', 'cs-dist': 'CS 1-2 (distal)', cti: 'CTI (ABL d)', rv: 'RV apeks' },
     step: 'Dekrement (ms)', limit: 'Alt sınır (ms)', rest: 'Dinlenme (s)', hr: 'Hız', perMin: 'dk',
@@ -338,7 +354,7 @@ export const LIVE_TEXT = {
     sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'ölçülmedi'} ms${x.jump ? ` · AH sıçraması S2 ${x.jump}` : ''}${x.echo ? ` · echo S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.tr[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · taşikardi S2 ${x.induced} (protokol durdu)` : ''}`, refractoryNote('tr', x)),
     sumSnrt: (x) => `${NORMS.tr.snrt(x)} ${NORMS.tr.caveat}`,
     protocolRunning: 'Protokol sürüyor; oynatma hızını artırabilirsiniz.', vt12: VT12.tr,
-    delivered: (txt) => `Verildi: ${txt}`, shocked: 'Senkronize DC şok verildi.', stopped: 'Uyarı durduruldu.', stoppedRhythm: (bpm) => `Uyarı durdu ama ritim sürüyor (~${bpm}/dk): pacing ile başlayan taşikardi kendi kendine devam eder. Sonlandırmak için hızlı pacing (burst, ATP) ya da kardiyoversiyon uygulayın.`,
+    delivered: (txt) => `Verildi: ${txt}`, rampTag: (step) => `, rampa −${step} ms/aralık`, vtPace: VT_PACE.tr, shocked: 'Senkronize DC şok verildi.', stopped: 'Uyarı durduruldu.', stoppedRhythm: (bpm) => `Uyarı durdu ama ritim sürüyor (~${bpm}/dk): pacing ile başlayan taşikardi kendi kendine devam eder. Sonlandırmak için hızlı pacing (burst, ATP) ya da kardiyoversiyon uygulayın.`,
     circuitBtn: 'Halka (LAO)', circuitHint: 'Sağ atriyumu LAO açısından, triküspit halkaya karşıdan gösterir: flutter devresi ve DII aynı renklerle.',
     circuit: {
       title: 'Sağ atriyum, LAO: triküspit halka',
@@ -368,7 +384,7 @@ export const LIVE_TEXT = {
     caseLabel: 'Substrate', hidden: '? Hidden case', surprise: 'Hidden case', diagnose: 'Diagnose', hints: 'Hints',
     question: 'What is the substrate / mechanism of this recording?', correct: 'Correct.', wrong: (name) => `Incorrect. The answer: ${name}.`,
     run: 'Freeze', resume: 'Run', speed: 'Sweep', review: 'Review', calipers: 'Calipers', waves: 'Wave names', ladder: 'Ladder diagram', links: 'Ladder on channels', linksTitle: 'Joins the HRA, His, CS and RV signals of each activation; the conduction lines show once the hidden case is answered.', ladderLocked: 'Shown once the hidden case is answered (it names the mechanism).', ladderLabel: 'Ladder diagram: atrial, AV nodal and ventricular activation and the conduction routes',
-    stim: 'Stimulator', site: 'Pacing site', s1: 'S1 (ms)', n: 'S1 count', pace: 'Pace (S1 + extras)', burst: 'Burst (S1 only)',
+    stim: 'Stimulator', site: 'Pacing site', s1: 'S1 (ms)', n: 'S1 count', pace: 'Pace (S1 + extras)', burst: 'Burst (S1 only)', ramp: 'Ramp (each interval shorter by the decrement)',
     pacePause: 'Pace and freeze', stop: 'Stop pacing', shock: 'Cardiovert',
     sites: { hra: 'HRA', 'cs-prox': 'CS 9-10 (proximal)', 'cs-78': 'CS 7-8', 'cs-56': 'CS 5-6', 'cs-34': 'CS 3-4', 'cs-dist': 'CS 1-2 (distal)', cti: 'CTI (ABL d)', rv: 'RV apex' },
     step: 'Decrement (ms)', limit: 'Lower limit (ms)', rest: 'Rest (s)', hr: 'Rate', perMin: 'min',
@@ -469,7 +485,7 @@ export const LIVE_TEXT = {
     sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'not reached'} ms${x.jump ? ` · AH jump at S2 ${x.jump}` : ''}${x.echo ? ` · echo at S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.en[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · tachycardia at S2 ${x.induced} (protocol stopped)` : ''}`, refractoryNote('en', x)),
     sumSnrt: (x) => `${NORMS.en.snrt(x)} ${NORMS.en.caveat}`,
     protocolRunning: 'Protocol running; you can raise the playback speed.', vt12: VT12.en,
-    delivered: (txt) => `Delivered: ${txt}`, shocked: 'Synchronized DC shock delivered.', stopped: 'Pacing stopped.', stoppedRhythm: (bpm) => `Pacing stopped but the rhythm continues (~${bpm}/min): a tachycardia started by pacing runs on by itself. Terminate it with rapid pacing (burst, ATP) or cardioversion.`,
+    delivered: (txt) => `Delivered: ${txt}`, rampTag: (step) => `, ramp −${step} ms per interval`, vtPace: VT_PACE.en, shocked: 'Synchronized DC shock delivered.', stopped: 'Pacing stopped.', stoppedRhythm: (bpm) => `Pacing stopped but the rhythm continues (~${bpm}/min): a tachycardia started by pacing runs on by itself. Terminate it with rapid pacing (burst, ATP) or cardioversion.`,
     circuitBtn: 'Ring (LAO)', circuitHint: 'Shows the right atrium in LAO, en face on the tricuspid annulus: the flutter circuit and lead II in the same colours.',
     circuit: {
       title: 'Right atrium, LAO: tricuspid annulus',
@@ -580,7 +596,7 @@ export const LIVE_CASE_TEXT = {
     en: { name: 'Sinus node dysfunction', hints: ['Slow sinus rate (cycle 1000 ms); normal AV conduction.', 'SNRT protocol: after HRA 600 ms × 30 the first sinus beat comes late.', 'A corrected SNRT (SNRT − sinus cycle) > 550 ms is abnormal; here clearly prolonged.', 'No protocol induces a tachycardia.'] }
   },
   'vt-scar': {
-    tr: { name: 'Skar ilişkili monomorfik VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) ile başlar: geniş QRS, siklus ~380 ms. VT indüksiyon protokolü 2. aşamada (600 ms sürüş, S2S3) sürekli monomorfik VT ile durur: özgül bulgu.', 'AV dissosiyasyon: sinüs A\'ları VT\'den bağımsız; arada dar capture atımları.', 'His V\'den sonra (retrograd) ya da hiç görülmez.', 'Kardiyoversiyon sonlandırır; ablasyon hedefi skar istmusudur.', 'RV apeksten entrainment: PPI−TCL > 30 ms (devre dışı). TCL − 80 ms ile hızlı pacing (ATP) VT\'yi sonlandırabilir.', 'VT sürerken 12 kanal kaydedin: V1 terminali pozitif (RBBB morfolojisi), superior aks, QRS > 140 ms. Klinik VT kaydıyla 12 derivasyonun hepsinde karşılaştırıp klinik ya da klinik dışı diye sınıflayın (el kitabı 7.3B).'] },
-    en: { name: 'Scar-related monomorphic VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) induces it: wide QRS, cycle ~380 ms. The VT induction protocol stops at stage 2 (600 ms drive, S2S3) with a sustained monomorphic VT: a specific finding.', 'AV dissociation: sinus A waves independent of the VT; occasional narrow capture beats.', 'The His appears after the V (retrograde) or not at all.', 'Cardioversion ends it; the ablation target is the scar isthmus.', 'Entrainment from the RV apex: PPI−TCL > 30 ms (outside the circuit). Fast pacing at TCL − 80 ms (ATP) can end the VT.', 'Record 12 leads while the VT runs: V1 ends positive (RBBB morphology), superior axis, QRS > 140 ms. Compare with the clinical VT on record in all 12 leads and classify it as clinical or nonclinical (Handbook 7.3B).'] }
+    tr: { name: 'Skar ilişkili monomorfik VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) ile başlar: geniş QRS, siklus ~380 ms. VT indüksiyon protokolü 2. aşamada (600 ms sürüş, S2S3) sürekli monomorfik VT ile durur: özgül bulgu.', 'AV dissosiyasyon: sinüs A\'ları VT\'den bağımsız; arada dar capture atımları.', 'His V\'den sonra (retrograd) ya da hiç görülmez.', 'Kardiyoversiyon sonlandırır; ablasyon hedefi skar istmusudur.', 'RV apeksten entrainment: PPI−TCL > 30 ms (devre dışı).', 'Pace ile sonlandırma (el kitabı 7.3D): RV apeksten Burst (S1 sayısı 8) önce TCL\'den biraz hızlı, TCL − 20 = 360 ms; sonra her denemede 10 ms daha kısa (burst merdiveni). 360-330 ms VT\'yi sonlandırmaz, ≤ 320 ms (TCL − 60) sonlandırır. Uygun zamanlanmış iki ekstrauyarı da sonlandırır: kolay sonlanma geniş uyarılabilir aralıklı makro-reentriyi düşündürür. Rampa düğmesi (S1 ilk aralık, her aralık dekrement kadar kısa) ICD rampasıdır.', 'Agresif pacing VT\'yi sonlandırmak yerine hızlandırabilir: TCL\'nin %70\'inden kısa (≤ 265 ms) iki yakalama VT\'yi 280 ms siklusa hızlandırır; bu modelde onu artık pacing sonlandırmaz, kardiyoversiyon gerekir. Sonuçlar ICD seçimi ve ATP programlaması için yol gösterir. Eşikler öğretim değeridir, el kitabı sayı vermez (Trase 7.3d: 360 ms VT, sekiz atımlık 280 ms burst ile sonlanır).', 'VT sürerken 12 kanal kaydedin: V1 terminali pozitif (RBBB morfolojisi), superior aks, QRS > 140 ms. Klinik VT kaydıyla 12 derivasyonun hepsinde karşılaştırıp klinik ya da klinik dışı diye sınıflayın (el kitabı 7.3B).'] },
+    en: { name: 'Scar-related monomorphic VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) induces it: wide QRS, cycle ~380 ms. The VT induction protocol stops at stage 2 (600 ms drive, S2S3) with a sustained monomorphic VT: a specific finding.', 'AV dissociation: sinus A waves independent of the VT; occasional narrow capture beats.', 'The His appears after the V (retrograde) or not at all.', 'Cardioversion ends it; the ablation target is the scar isthmus.', 'Entrainment from the RV apex: PPI−TCL > 30 ms (outside the circuit).', 'Pace-termination (Handbook 7.3D): from the RV apex give a Burst (S1 count 8) a little faster than the VT first, TCL − 20 = 360 ms, then 10 ms shorter on each attempt (burst ladder). 360-330 ms does not end the VT, ≤ 320 ms (TCL − 60) does. Two well-timed extrastimuli end it too: easy termination suggests macro-reentry with a large excitable gap. The Ramp button (S1 the first interval, each interval shorter by the decrement) is the ICD ramp.', 'Aggressive pacing may accelerate rather than terminate the VT: two captures shorter than 70% of the TCL (≤ 265 ms) speed it up to a 280 ms cycle, which pacing no longer ends in this model (cardioversion). The results help select and program ICD therapy (ATP). The thresholds are teaching values; the handbook gives none (Tracing 7.3d: a 360 ms VT ended by an eight-beat 280 ms burst).', 'Record 12 leads while the VT runs: V1 ends positive (RBBB morphology), superior axis, QRS > 140 ms. Compare with the clinical VT on record in all 12 leads and classify it as clinical or nonclinical (Handbook 7.3B).'] }
   }
 };

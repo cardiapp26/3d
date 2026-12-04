@@ -82,7 +82,9 @@ const fp = (over) => ({ ...BASE.fp, ...over });
  * vt: triggered by two ventricular captures coupled at most triggerCl.
  * ppiExtra: the return cycle beyond the TCL after entrainment from a site
  * (flutter per atrial site, VT from the RV apex); vt.atpCl/atpCaptures: a run
- * of captures at most atpCl long ends the VT (antitachycardia pacing).
+ * of captures each at most atpCl after the ventricular activation before it ends the
+ * VT (pace-termination); vt.accelRatio/accelCaptures/accelCl: a run of captures
+ * shorter than accelRatio of the VT cycle accelerates it to accelCl (Handbook 7.3D).
  * snSuppression: extra sinus recovery after a paced atrial run (SNRT).
  * sp.ante false: a retrograde-only slow pathway. rbbRetroErp / rbbDetour: an RV
  * beat coupled inside rbbRetroErp reaches the His rbbDetour ms later (retrograde
@@ -135,7 +137,12 @@ export const LIVE_CASES = Object.freeze({
   'flutter-cti': { ...BASE, flutter: { tcl: FLUTTER_TCL, triggerCl: 260, triggerCount: 6, ppiExtra: { hra: 20, 'cs-prox': 10, 'cs-dist': 120, cti: 5 } } },
   // Clockwise (reverse typical) CTI flutter: the same circuit run the other way.
   'flutter-cw': { ...BASE, flutter: { tcl: FLUTTER_TCL, dir: 'cw', triggerCl: 260, triggerCount: 6, ppiExtra: { hra: 15, 'cs-prox': 10, 'cs-dist': 120, cti: 5 } } },
-  'vt-scar': { ...BASE, fp: fp({ retroErp: 1000 }), vt: { cl: 380, triggerCl: 300, ppiExtra: 80, atpCl: 320, atpCaptures: 6 } },
+  // Handbook 7.3D (pp. 161-162): a burst a little faster than the VT entrains it; repeated at shorter cycles it
+  // ends it (here from TCL - 60 = 320 ms, two captures: timed extrastimuli end it too, a large excitable gap);
+  // more aggressive pacing (two captures under 70% of the TCL, about 266 ms) accelerates it to 280 ms
+  // instead. The handbook gives no thresholds: teaching values, chosen so that its Tracing 7.3d burst
+  // (280 ms, 78% of a 360 ms VT) still terminates. The VT keeps its 380 ms cycle of the earlier phases.
+  'vt-scar': { ...BASE, fp: fp({ retroErp: 1000 }), vt: { cl: 380, triggerCl: 300, ppiExtra: 80, atpCl: 320, atpCaptures: 2, accelRatio: 0.7, accelCaptures: 2, accelCl: 280 } },
   // No retrograde AV nodal conduction (VA block on ventricular pacing); isoproterenol brings it out at long cycles.
   'va-block': { ...BASE, fp: fp({ retroErp: 700 }) },
   // Dual retrograde AV nodal pathways (Handbook 4.3A, Tracing 4.3a): RV extrastimuli go up the fast

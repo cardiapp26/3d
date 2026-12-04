@@ -252,6 +252,27 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-live-vt12-answer=clinical]').click();
     assert.match(await page.locator('[data-ep-live-vt12-result]').textContent(), /^Doğru\. 12 derivasyonun hepsi benzer: indüklenen VT klinik VT/);
     assert.match(await page.locator('[data-ep-live-vt12-card] summary').textContent(), /V1 terminal adı/);
+    // Pace-termination (Handbook 7.3D): a gentle ramp ends the VT; re-induced, an aggressive burst accelerates it.
+    const stimSet = async (vals) => { for (const [k, v] of Object.entries(vals)) await page.locator(`[data-ep-live-stim=${k}]`).fill(String(v)); };
+    const paceVt = async (action, vals) => {
+      await page.locator('[data-ep-live-stim=site]').selectOption('rv'); await stimSet(vals);
+      await page.locator(`[data-ep-live-action=${action}]`).click();
+      await page.evaluate(() => { window.epsLab.live.advance(6000); });
+      return { info: await page.locator('.ep-live-info').textContent(), status: await page.evaluate(() => window.epsLab.live.status()) };
+    };
+    if (await page.evaluate(() => window.epsLab.live.getState().caliper)) await page.locator('[data-ep-live-caliper]').click();   // the info line shows the status
+    assert.equal(await page.locator('[data-ep-live-action=ramp]').textContent(), 'Rampa (her aralık dekrement kadar kısalır)');
+    const rampEnd = await paceVt('ramp', { s1: 340, n: 8, step: 10 });
+    assert.ok(!rampEnd.status.vtActive, 'ramp 340 -10 ends the VT');
+    assert.match(rampEnd.info, /VT sırasında rampa 340 → 280 ms × 8 .*VT sonlandı/);
+    const reinduced = await paceVt('pace', { s1: 600, n: 8, s2: 280, s3: 260, s4: 0 });
+    assert.ok(reinduced.status.vtActive && !reinduced.status.vtAccelerated, 'VT re-induced');
+    const fastBurst = await paceVt('burst', { s1: 260, n: 8 });
+    assert.ok(fastBurst.status.vtActive && fastBurst.status.vtAccelerated, 'aggressive burst accelerates the VT');
+    assert.match(fastBurst.info, /VT sırasında burst 260 ms × 8 \(en kısa aralık TCL 380 ms'nin %68'i\): VT hızlandı \(siklus 280 ms\)/);
+    await page.locator('[data-ep-live-action=shock]').click();
+    await page.evaluate(() => { window.epsLab.live.advance(3000); });
+    assert.ok(!(await page.evaluate(() => window.epsLab.live.status())).vtActive, 'cardioversion ends the accelerated VT');
     const normVt = await vtProtocol('normal', 235000);
     assert.equal(normVt.running, false, 'normal: the protocol ended');
     assert.ok(!normVt.status.vtActive, 'normal: no VT');
