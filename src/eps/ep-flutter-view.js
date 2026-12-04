@@ -7,9 +7,12 @@
  * front was. Without a flutter cycle the latest atrial activation is shown at its origin.
  * Frozen strips can replay the last cycles slowly. A reset curve (Handbook 3.4) plots the return
  * cycle of a single extrastimulus against its coupling for the latest atrial pacing site.
+ * While the front circles the ring a dashed line along the crista terminalis marks the functional
+ * block where the ascending and descending fronts collide (Handbook 3.3A); it is gone in sinus or
+ * paced rhythm. A left atrial (perimitral) flutter is not drawn on this ring: the view says so.
  * Colours live in style.css.
  */
-import { CIRCUIT_SEGMENTS, CIRCUIT_SITES, LESION_ANGLE, circuitClock, circuitAngle, lastActivation, leadIiTrace, entrainmentAt, blockCheck, pacedSpread, schematicFWave, resetCurve, ppiExtraAt } from './ep-flutter-circuit.js';
+import { CIRCUIT_SEGMENTS, CIRCUIT_SITES, LESION_ANGLE, isRingCircuit, circuitClock, circuitAngle, lastActivation, leadIiTrace, entrainmentAt, blockCheck, pacedSpread, schematicFWave, resetCurve, ppiExtraAt } from './ep-flutter-circuit.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const MAP = Object.freeze({ w: 300, h: 236, cx: 150, cy: 118, squash: 0.86, rTa: 44, rIn: 52, rMid: 67, rOut: 82 });
@@ -28,6 +31,8 @@ const CS_PATH = Object.freeze([[150, 94], [128, 112], [102, 122], [76, 126], [56
 // Reset curve plot: frame, axis padding and the zone of each point (classes from the ring's palette).
 const RESET = Object.freeze({ w: 300, h: 120, left: 34, right: 8, top: 16, bottom: 22 });
 const RESET_CLASS = Object.freeze({ reset: 'ep-circ-pen seg-roof', late: 'ep-circ-pen seg-cti' });
+// Functional block along the crista (inside its anatomical line): arc, radius and look (no style.css rule).
+const CRISTA_BLOCK = Object.freeze({ from: 314, to: 218, r: 89, stroke: '#f2f6ff', dash: '5 4' });
 const nextFrame = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : 0);
 const cancelFrame = (id) => { if (id && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id); };
 
@@ -110,6 +115,9 @@ export function createFlutterView(doc, { text }) {
     vessel(204, 106, 15, 'ivc');
     svg('polyline', { points: fmt(arc(318, 214, 96)), class: 'ep-circ-barrier' }, map);
     label('kt', at(266, 108));
+    const cristaBlock = svg('polyline', { points: fmt(arc(CRISTA_BLOCK.from, CRISTA_BLOCK.to, CRISTA_BLOCK.r)), class: 'ep-circ-crista-block', fill: 'none', stroke: CRISTA_BLOCK.stroke, 'stroke-width': 2, 'stroke-dasharray': CRISTA_BLOCK.dash, 'stroke-linecap': 'round', 'data-ep-live-circuit-crista': '' }, map);
+    const cristaTitle = svg('title', {}, cristaBlock);
+    cristaBlock.style.display = 'none';
     svg('polyline', { points: fmt(arc(194, 158, 95)), class: 'ep-circ-barrier' }, map);
     label('es', at(176, 110));
     const [ox, oy] = at(CIRCUIT_SITES.csOs, 94);
@@ -147,7 +155,7 @@ export function createFlutterView(doc, { text }) {
     const lesion = svg('line', { class: 'ep-circ-lesion' }, map);
     const lesionMark = svg('text', { class: 'ep-circ-label ep-circ-lesion-label', 'text-anchor': 'middle' }, map);
     const live = svg('g', { class: 'ep-circ-live' }, map);
-    parts = { map, trace, resetPlot, labels, arrows, lesion, lesionMark, live, tips: [['his-d', hisTip], ['hra', hraTip], ['abl-d', ablTip], ...csDots] };
+    parts = { map, trace, resetPlot, labels, arrows, lesion, lesionMark, live, cristaBlock, cristaTitle, tips: [['his-d', hisTip], ['hra', hraTip], ['abl-d', ablTip], ...csDots] };
     applyText();
     return parts;
   }
@@ -212,6 +220,12 @@ export function createFlutterView(doc, { text }) {
     }
   }
 
+  /** Functional block along the crista: drawn only while a front circles the ring. */
+  function showCristaBlock(on) {
+    parts.cristaBlock.style.display = on ? '' : 'none';
+    shown = { ...shown, cristaBlock: on };
+  }
+
   /** The isthmus line: its length follows the RF time; complete once the lesion is made. */
   function drawLesion() {
     const { lesion, lesionMark } = parts;
@@ -242,6 +256,7 @@ export function createFlutterView(doc, { text }) {
       drawWake(live, now.tau, now.tcl, now.tcl * WAKE.share, (b) => `ep-circ-wake seg-${b.segment}`, 1, now.dir);
       drawHead(live, now.angle, `seg-${now.segment}`, true);
       shown = { active: true, segment: now.segment, angle: Math.round(now.angle), origin: 'flutter', spot: 'circuit', entrain: summary(entrainNow) };
+      showCristaBlock(true);
       return;
     }
     if (entrainNow && (entrainNow.fronts.length || entrainNow.path != null)) {
@@ -249,11 +264,13 @@ export function createFlutterView(doc, { text }) {
       drawEntrainment(live, entrainNow, props.tcl || 240);
       const lead = entrainNow.fronts.filter((f) => f.kind === 'ortho').at(-1);
       shown = { active: false, segment: lead?.segment ?? null, angle: lead ? Math.round(lead.angle) : null, origin: entrainNow.site, spot: 'paced', entrain: summary(entrainNow) };
+      showCristaBlock(false);
       return;
     }
     showArrows(false);
     const act = lastActivation(events, t);
-    shown = { active: false, segment: null, angle: null, origin: act?.origin ?? null, spot: act?.spot ?? null, entrain: summary(entrainNow), block: blockNow };
+    shown = { active: false, segment: null, angle: null, origin: act?.origin ?? null, spot: act?.spot ?? null, entrain: summary(entrainNow), block: blockNow, offRing: act?.origin === 'flutter' && !isRingCircuit(props.dir) };
+    showCristaBlock(false);
     // Block check: the paced front goes round both ways and stops at a complete line.
     if (act && (act.spot === 'cs' || act.spot === 'cti') && (act.origin === 'cs-prox' || act.origin === 'cti')) {
       const fronts = pacedSpread(act.origin, t - act.t, { block: Boolean(props.ctiBlock) });
@@ -352,7 +369,7 @@ export function createFlutterView(doc, { text }) {
     if (legendKey !== `${tx.title}|${props.dir === 'cw'}`) buildLegend();
     const next = shown.active ? tx.front(segs[shown.segment])
       : shown.spot === 'paced' ? tx.entraining(site, entrainNow.pcl)
-        : tx.noReentry(shown.spot ? tx.origins[shown.spot] ?? tx.origins.other : null);
+        : shown.offRing ? tx.offRing : tx.noReentry(shown.spot ? tx.origins[shown.spot] ?? tx.origins.other : null);
     if (next !== frontText) { frontText = next; front.textContent = next; }
     const result = entrainNow?.verdict ? tx.entrainResult({ ...entrainNow, siteName: site }) : '';
     const check = blockNow?.interval != null ? tx.blockCheck({ ...blockNow, siteName: tx.sites[blockNow.site] ?? blockNow.site }) : '';
@@ -387,6 +404,7 @@ export function createFlutterView(doc, { text }) {
     const since = demo.t % (DEMO.tcl * DEMO.cycles);
     drawWake(live, demo.t % DEMO.tcl, DEMO.tcl, Math.min(DEMO.tcl * WAKE.share, since), (b) => `ep-circ-wake seg-${b.segment}`, 1, now.dir);
     drawHead(live, now.angle, `seg-${now.segment}`, true);
+    showCristaBlock(true);
     trace.replaceChildren();
     const span = DEMO.tcl * 2.5, n = 150;
     const samples = Array.from({ length: n + 1 }, (_, i) => demoSample(Math.max(0, demo.t - span + (span * i) / n)));
@@ -410,7 +428,7 @@ export function createFlutterView(doc, { text }) {
     if (legendKey !== `${tx.title}|${now.dir === 'cw'}`) buildLegend();
     entrainLine.hidden = true;
     replayBtn.hidden = true;
-    shown = { active: true, segment: now.segment, angle: Math.round(now.angle), origin: 'demo', spot: 'circuit', dir: now.dir };
+    shown = { active: true, segment: now.segment, angle: Math.round(now.angle), origin: 'demo', spot: 'circuit', dir: now.dir, cristaBlock: true };
   }
   function stopDemo() {
     if (!demo) return;
@@ -470,11 +488,13 @@ export function createFlutterView(doc, { text }) {
     const tx = text(), cw = (demo?.dir ?? props?.dir) === 'cw';
     const segs = cw ? tx.segmentsCw : tx.segments;
     legendKey = `${tx.title}|${cw}`;
+    const block = html('li', 'ep-circ-legend-block');
+    block.append(html('span', 'ep-circ-swatch', { style: `background: repeating-linear-gradient(90deg, ${CRISTA_BLOCK.stroke} 0 5px, transparent 5px 9px)` }), doc.createTextNode(tx.cristaBlock));
     legend.replaceChildren(...CIRCUIT_SEGMENTS.map((s) => {
       const li = html('li', `seg-${s.id}`);
       li.append(html('span', 'ep-circ-swatch'), doc.createTextNode(segs[s.id]));
       return li;
-    }));
+    }), block);
   }
 
   /** Texts of the built drawing in the current language. */
@@ -483,6 +503,7 @@ export function createFlutterView(doc, { text }) {
     note.textContent = tx.note;
     parts.map.setAttribute('aria-label', tx.aria);
     parts.trace.setAttribute('aria-label', tx.traceAria);
+    parts.cristaTitle.textContent = tx.cristaBlockTitle;
     for (const [key, node] of Object.entries(parts.labels)) node.textContent = tx.labels[key] ?? key;
     buildLegend();
     frontText = '';

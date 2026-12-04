@@ -9,9 +9,10 @@
  * unless a comment quotes the handbook tracing.
  */
 import {
-  AH, A_LEFT_LAT, A_TYPICAL, CH_CS_FULL, CH_SVT, FLUTTER_CCW, HV, atrialPacedBeat, ev, far, merge, mono, onlyChannels, pacedBeat, paraHisBeat, retroHis, retroVia, sinusBeat, surfaceBeat, svtBeat, svtRun, withRva
+  AH, A_LEFT_LAT, A_TYPICAL, CH_CS_FULL, CH_SVT, FLUTTER_CCW, HV, atrialPacedBeat, ev, far, flutterRun, merge, mono, onlyChannels, pacedBeat, paraHisBeat, retroHis, retroVia, sinusBeat, surfaceBeat, svtBeat, svtRun, withRva
 } from './ep-beats.js';
 import { ref, cal } from './ep-caliper.js';
+import { ORIGINS } from './ep-live-substrates.js';
 
 const DEFS = [];
 const define = (def) => { DEFS.push(def); return def.id; };
@@ -664,6 +665,91 @@ export const FLUTTER_BLOCK_STRIP = Object.freeze({
   id: 'flutter-entrain-block', site: FLB_SITE, record: FLB_R, ref: FLB_REF, tcl: FLP_TCL, ppiExtra: FLB_EXTRA, erp: FLP_ERP, slowErp: FLB_SLOW_ERP,
   entrainCl: FLB_ENTRAIN, fastCl: FLB_FAST, stims: Object.freeze([...FLB_STIMS]), blocked: FLB_BLOCKED, pure: FLB_PURE
 });
+
+// ---------------------------------------------------------------------------
+// Double potentials along the crista terminalis in typical flutter (Handbook
+// 3.3A-B, Tracing 3.3): the distal Halo poles in the low right atrium straddle
+// the crista, the line of functional block where the ascending (posterior) and
+// descending (lateral) fronts collide. Besides the main lateral potential they
+// record a smaller, earlier one from the ascending front crossing the posterior
+// RA to the crista. The front is delayed between the low RA and the His while
+// it crosses the slow isthmus. The block is functional: once RF on the isthmus
+// ends the flutter, sinus beats descend the lateral wall with single
+// potentials. Teaching values (the handbook gives no numbers): the gap of the
+// early component (35 ms on Halo 3-4, 55 ms on Halo 1-2, wider low on the
+// crista) and its amplitude.
+// ---------------------------------------------------------------------------
+const CRISTA_GAP = Object.freeze({ 'halo-34': 35, 'halo-12': 55 });
+const CRISTA_EARLY_AMP = 0.22, CRISTA_CYCLES = 4, CRISTA_T0 = 60, CRISTA_WINDOW = 2900;
+const CH_CRISTA = ['ecg-ii', 'hra', 'his-d', 'cs-910', 'cs-12', 'halo-910', 'halo-78', 'halo-56', 'halo-34', 'halo-12', 'rv'];
+const CRISTA_FLUTTER_END = CRISTA_T0 + CRISTA_CYCLES * FLP_TCL;
+const CRISTA_SINUS = Object.freeze([CRISTA_FLUTTER_END + 700, CRISTA_FLUTTER_END + 1450]);
+const CRISTA_EARLY = Object.fromEntries(Object.entries(CRISTA_GAP).map(([ch, gap]) => [ch,
+  Array.from({ length: CRISTA_CYCLES }, (_, k) => ev('A', CRISTA_T0 + k * FLP_TCL + FLUTTER_CCW[ch] - gap, CRISTA_EARLY_AMP))]));
+// Sinus beats: the Halo records the lateral wall from high to low, one potential per bipole (teaching offsets as flbSinus).
+const cristaSinus = (t0) => merge(onlyChannels(sinusBeat(t0), CH_CRISTA), Object.fromEntries(['halo-910', 'halo-78', 'halo-56', 'halo-34', 'halo-12'].map((ch, i) => [ch, [ev('A', t0 + 20 + 15 * i, 0.6)]])));
+const CRISTA_EVENTS = merge(onlyChannels(flutterRun(CRISTA_T0, FLP_TCL, CRISTA_CYCLES), CH_CRISTA), CRISTA_EARLY, ...CRISTA_SINUS.map(cristaSinus));
+const cristaSinusIdx = 2 * CRISTA_CYCLES;   // first sinus A on a double-potential channel
+define({
+  id: 'flutter-crista-dp', caseId: 'flutter-cti', section: 'diagnosis', windowMs: CRISTA_WINDOW, channels: CH_CRISTA,
+  events: CRISTA_EVENTS,
+  markers: [
+    { t: CRISTA_FLUTTER_END - 20, label: label('RF (CTI): flutter sonlandı', 'RF (CTI): flutter ends') },
+    ...CRISTA_SINUS.map(sinusMarker)
+  ],
+  calipers: [
+    cal('TCL', ref('halo-910', 'A', 0), ref('halo-910', 'A', 1)),
+    cal('DP Halo 3-4', ref('halo-34', 'A', 0), ref('halo-34', 'A', 1), 'halo-34'),
+    cal('DP Halo 1-2', ref('halo-12', 'A', 0), ref('halo-12', 'A', 1), 'halo-12'),
+    cal('Halo 1-2 → His', ref('halo-12', 'A', 1), ref('his-d', 'A', 1), 'his-d'),
+    cal('Halo 9-10 → 1-2 (sinus)', ref('halo-910', 'A', CRISTA_CYCLES), ref('halo-12', 'A', cristaSinusIdx), 'halo-12')
+  ],
+  teachingNumbers: { TCL: FLP_TCL, 'DP Halo 3-4': CRISTA_GAP['halo-34'], 'DP Halo 1-2': CRISTA_GAP['halo-12'], 'Halo 1-2 → His': FLP_TCL + FLUTTER_CCW['his-d'] - FLUTTER_CCW['halo-12'], 'Halo 9-10 → 1-2 (sinus)': 60 },
+  catheters: ['halo']
+});
+/** Crista strip parameters, for the test that finds the double potentials only during flutter. */
+export const FLUTTER_CRISTA_STRIP = Object.freeze({ id: 'flutter-crista-dp', channels: Object.freeze(Object.keys(CRISTA_GAP)), flutterEnd: CRISTA_FLUTTER_END, sinus: CRISTA_SINUS, tcl: FLP_TCL });
+
+// ---------------------------------------------------------------------------
+// True atypical flutter (Handbook 3.5C, Tracing 3.5): cycle 250 ms (slowed by
+// amiodarone; most atypical flutters are under 200 ms), ill-defined P waves
+// without a sawtooth, a variable ventricular response. Its path cannot be told
+// from the tracing, but it is not typical counterclockwise flutter: the His A
+// follows the high RA. The atrial sequence is the live laboratory's atypical
+// (perimitral) one (ORIGINS['flutter-atypical']: CS distal to proximal, HRA,
+// then His); the conduction ratios and the F wave are teaching values.
+// ---------------------------------------------------------------------------
+const ATF_TCL = 250, ATF_CYCLES = 11, ATF_T0 = 40, ATF_WINDOW = 2900;
+const ATF_CONDUCTED = Object.freeze([0, 2, 5, 7, 10]);   // 2:1, 3:1, 2:1, 3:1: a variable response
+const ATF_SEQ = Object.freeze(Object.fromEntries(['cs-12', 'cs-56', 'cs-910', 'hra', 'his-d'].map((ch) => [ch, ORIGINS['flutter-atypical'][ch]])));
+const CH_ATF = ['ecg-ii', 'hra', 'his-d', 'cs-910', 'cs-56', 'cs-12', 'rv'];
+const atfCycle = (k) => {
+  const base = ATF_T0 + k * ATF_TCL;
+  const atrial = Object.fromEntries(Object.entries(ATF_SEQ).map(([ch, dt]) => [ch, [ev('A', base + dt, ch === 'his-d' ? 0.35 : 0.6)]]));
+  const f = { 'ecg-ii': [mono('F', base + ORIGINS['flutter-atypical'].f, ORIGINS['flutter-atypical'].fAmp, 30)] };
+  if (!ATF_CONDUCTED.includes(k)) return merge(atrial, f);
+  const v = base + ATF_SEQ['his-d'] + AH + HV;
+  return merge(atrial, f, { 'ecg-ii': surfaceBeat(v)['ecg-ii'] }, { rv: [ev('V', v - 5, 0.9)], 'his-d': [ev('H', v - HV, 0.6, 4), far('V', v, 0.5, 8)] });
+};
+const ATF_EVENTS = (() => {
+  const all = merge(...Array.from({ length: ATF_CYCLES }, (_, k) => atfCycle(k)));
+  return Object.fromEntries(Object.entries(all).map(([ch, list]) => [ch, list.filter((e) => e.t <= ATF_WINDOW - 20)]));
+})();
+const atfRr = ATF_CONDUCTED.slice(1, 3).map((k, i) => (k - ATF_CONDUCTED[i]) * ATF_TCL);
+define({
+  id: 'flutter-atypical-his', caseId: 'flutter-cti', section: 'diagnosis', windowMs: ATF_WINDOW, channels: CH_ATF,
+  events: ATF_EVENTS,
+  calipers: [
+    cal('TCL', ref('hra', 'A', 1), ref('hra', 'A', 2)),
+    cal('HRA → His A', ref('hra', 'A', 1), ref('his-d', 'A', 1), 'his-d'),
+    cal('CS 1-2 → CS 9-10', ref('cs-12', 'A', 1), ref('cs-910', 'A', 1), 'cs-910'),
+    cal('RR 1', ref('rv', 'V', 0), ref('rv', 'V', 1), 'rv'),
+    cal('RR 2', ref('rv', 'V', 1), ref('rv', 'V', 2), 'rv')
+  ],
+  teachingNumbers: { TCL: ATF_TCL, 'HRA → His A': ATF_SEQ['his-d'] - ATF_SEQ.hra, 'CS 1-2 → CS 9-10': ATF_SEQ['cs-910'] - ATF_SEQ['cs-12'], 'RR 1': atfRr[0], 'RR 2': atfRr[1] }
+});
+/** Tracing 3.5 strip parameters, for the test that compares its sequence with typical flutter. */
+export const ATYPICAL_FLUTTER_STRIP = Object.freeze({ id: 'flutter-atypical-his', tcl: ATF_TCL, sequence: ATF_SEQ, conducted: ATF_CONDUCTED });
 
 /** Recording definitions of the handbook strips (merged into the catalog by ep-cases.js). */
 export const DX_DEFS = DEFS;

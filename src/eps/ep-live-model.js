@@ -59,6 +59,8 @@ const CS_PAIRS = ['cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12'];
 // Handbook 5.1: the more the pathway beat leads the His-Purkinje one, the more ventricle it takes.
 // Full pre-excitation once it leads by PRE_FULL_MS or no His wave is on its way (teaching value).
 const PRE_FULL_MS = 80;
+// Activation sequence (ORIGINS key) of a flutter by its circuit (flutter.dir); none: typical counterclockwise.
+const FLUTTER_SEQUENCE = Object.freeze({ cw: 'flutter-cw', perimitral: 'flutter-atypical' });
 
 /**
  * Activation sequence of an origin. A mid coronary sinus bipole (7-8, 5-6, 3-4)
@@ -178,8 +180,10 @@ export function createLiveHeart(caseId = 'normal') {
   const record = (ch, e) => log[ch]?.push(e);
   const ready = (node, t, erp) => t - last[node] >= erp;
 
-  // Flutter sequence of the case: counterclockwise (typical) or clockwise.
-  const flutterOffsets = () => (p.flutter?.dir === 'cw' ? ORIGINS['flutter-cw'] : ORIGINS.flutter);
+  // Flutter sequence of the case: counterclockwise (typical), clockwise or a left atrial (perimitral) circuit.
+  const flutterOffsets = () => ORIGINS[FLUTTER_SEQUENCE[p.flutter?.dir] ?? 'flutter'];
+  // Only typical flutter leaves the isthmus orthodromically from a CTI capture (concealed entrainment).
+  const typicalFlutter = () => Boolean(p.flutter) && !p.flutter.dir;
   /** Activation sequence of an origin, the long way round once the isthmus is blocked. */
   function sequenceOf(origin) {
     const o = originOf(origin);
@@ -441,7 +445,7 @@ export function createLiveHeart(caseId = 'normal') {
   // From the isthmus the last capture already ran this cycle round the circuit (concealed):
   // only its return into the isthmus is left, then the circuit goes on.
   function scheduleFlutterReturn({ t, site }) {
-    const concealed = site === 'cti' && p.flutter.dir !== 'cw';
+    const concealed = site === 'cti' && typicalFlutter();
     schedule(t + p.flutter.tcl + ppiExtraAt(p.flutter, site) - flutterOffsets()[SITE_CHANNEL[site]], concealed ? 'flutter-rejoin' : 'flutter-fire');
   }
   const flutterPending = () => queue.some((q) => q.kind === 'flutter-fire' || q.kind === 'flutter-rejoin');
@@ -466,7 +470,7 @@ export function createLiveHeart(caseId = 'normal') {
       for (const ch of ATRIAL_CHANNELS) log[ch] = log[ch].filter((e) => !(e.origin === 'flutter' && e.t > at));
       log['ecg-ii'] = log['ecg-ii'].filter((e) => !(e.type === 'F' && e.t > at + 20));
     }
-    return activateAtrium(at, site, { force: inCircuit, offsets: site === 'cti' && active.flutter && p.flutter.dir !== 'cw' ? CTI_ENTRAINED : null });
+    return activateAtrium(at, site, { force: inCircuit, offsets: site === 'cti' && active.flutter && typicalFlutter() ? CTI_ENTRAINED : null });
   }
 
   function stim(t, site) {
@@ -519,7 +523,7 @@ export function createLiveHeart(caseId = 'normal') {
     else if (target === 'compact-node') { p.avBlock = true; p.blockLevel = 'node'; effect = 'av-block'; }
     else if (target === 'left-lateral' && p.ap?.insertion === 'ap') { p.ap = null; effect = 'ap'; }
     else if (target === 'posteroseptal' && p.ap?.insertion === 'aps') { p.ap = null; effect = 'ap'; }
-    else if (target === 'cti') { p.ctiBlock = true; if (p.flutter) { p.flutter = null; active.flutter = false; effect = 'cti'; } }
+    else if (target === 'cti') { p.ctiBlock = true; if (p.flutter && p.flutter.ctiDependent !== false) { p.flutter = null; active.flutter = false; effect = 'cti'; } }
     else if (target === 'la-focus' && p.at) { p.at = null; active.at = false; effect = 'focus'; }
     else if (target === 'vt-isthmus' && p.vt) { p.vt = null; active.vt = false; effect = 'isthmus'; }
     lesions.push({ target, effect, t: now });

@@ -5,14 +5,14 @@
 // positive part: lateral wall; plateau: isthmus).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createLiveHeart, planTrain, LIVE_SITES, SITE_CHANNEL, LIVE_CHANNELS } from '../../src/eps/ep-live-model.js';
-import { planOverdrive, overdriveStart, analyzeOverdrive, interpretSite } from '../../src/eps/ep-live-maneuvers.js';
+import { createLiveHeart, planTrain, LIVE_SITES, SITE_CHANNEL, LIVE_CHANNELS, LIVE_CASES } from '../../src/eps/ep-live-model.js';
+import { planOverdrive, overdriveStart, analyzeOverdrive, interpretSite, atrialCycle } from '../../src/eps/ep-live-maneuvers.js';
 import { ORIGINS } from '../../src/eps/ep-live-substrates.js';
-import { CIRCUIT_SEGMENTS, CIRCUIT_SITES, circuitAngle, segmentSpeeds, circuitAt, circuitClock, flutterAnchors, lastActivation, originSpot, leadIiTrace, normAngle, entrainmentAt, blockCheck, pacedSpread, LESION_ANGLE, schematicFWave, resetResponse, resetCurve, fusionFraction, CIRCUIT_ERP, RESET_OUTCOMES, ppiExtraAt, pacingOutcome, pclSteps, localBlockCriterion, entrainmentCriteria } from '../../src/eps/ep-flutter-circuit.js';
+import { CIRCUIT_SEGMENTS, CIRCUIT_SITES, circuitAngle, segmentSpeeds, circuitAt, circuitClock, flutterAnchors, lastActivation, originSpot, leadIiTrace, normAngle, entrainmentAt, blockCheck, pacedSpread, LESION_ANGLE, schematicFWave, resetResponse, resetCurve, fusionFraction, CIRCUIT_ERP, RESET_OUTCOMES, ppiExtraAt, pacingOutcome, pclSteps, localBlockCriterion, entrainmentCriteria, isRingCircuit } from '../../src/eps/ep-flutter-circuit.js';
 import { epRecording, measure } from '../../src/eps/ep-cases.js';
-import { FLUTTER_FUSION_STRIP, FLUTTER_BLOCK_STRIP } from '../../src/eps/ep-cases-dx.js';
+import { FLUTTER_FUSION_STRIP, FLUTTER_BLOCK_STRIP, FLUTTER_CRISTA_STRIP, ATYPICAL_FLUTTER_STRIP } from '../../src/eps/ep-cases-dx.js';
 import { EP_CLIP_TEXT, EP_MANEUVERS } from '../../src/eps/ep-case-text.js';
-import { LIVE_TEXT } from '../../src/eps/ep-live-text.js';
+import { LIVE_TEXT, LIVE_CASE_TEXT } from '../../src/eps/ep-live-text.js';
 
 // ---- Geometry and time course of one cycle ----
 assert.deepEqual(CIRCUIT_SEGMENTS.map((s) => s.id), ['septum', 'roof', 'lateral', 'cti']);
@@ -453,8 +453,84 @@ for (const lang of ['tr', 'en']) {
   }
 }
 
+// ---- F34: true atypical flutter (Handbook 3.5C-D, Tracing 3.5) and the crista block (Handbook 3.3A-B, Tracing 3.3) ----
+{
+  const atyp = () => { const h = createLiveHeart('flutter-atypical'); h.stimulate(planTrain({ site: 'hra', start: 1000, s1: 230, n: 8 })); h.advanceTo(9000); return h; };
+  const h = atyp();
+  assert.ok(h.status().flutterActive, 'atypical flutter induced by rapid atrial pacing');
+  const ev = h.events(6000, 9000);
+  const aTimes = (ch) => ev[ch].filter((e) => e.type === 'A').map((e) => e.t);
+  const hraA = aTimes('hra'), hisA = aTimes('his-d');
+  assert.ok(hraA.slice(1).every((t, i) => t - hraA[i] === 220), 'TCL 220, shorter than typical flutter (240)');
+  // His A after the HRA (Tracing 3.5): the opposite of typical counterclockwise flutter.
+  const lag = (t) => hisA.find((x) => x > t) - t;
+  assert.ok(hraA.slice(0, -1).every((t) => lag(t) > 0 && lag(t) < 60), `His A follows the HRA within the cycle (${lag(hraA[2])} ms)`);
+  assert.ok(ORIGINS.flutter['his-d'] < ORIGINS.flutter.hra, 'typical counterclockwise: His A before the HRA');
+  assert.ok(ORIGINS['flutter-atypical'].hra < ORIGINS['flutter-atypical']['his-d'], 'atypical: HRA before the His A');
+  const cs = ['cs-12', 'cs-34', 'cs-56', 'cs-78', 'cs-910'].map((ch) => ORIGINS['flutter-atypical'][ch]);
+  assert.ok(cs.slice(1).every((t, i) => t > cs[i]), 'CS distal to proximal');
+  // Entrainment: CS in the circuit (mitral annulus), the right atrium outside; at the CTI PPI-TCL above 30 ms.
+  const ppiAt = (site) => {
+    const x = atyp(), acl = atrialCycle(x.events(0, 9000), site, 9000);
+    const st = planOverdrive({ site, start: overdriveStart(x.events(0, 9000), 9000, site, acl, 20), tcl: acl, offset: 20, n: 12 });
+    x.stimulate(st); x.advanceTo(st.at(-1).t + 2500);
+    return analyzeOverdrive(x.events(0, st.at(-1).t + 2500), st);
+  };
+  const cti = ppiAt('cti');
+  assert.ok(cti.captured && cti.entrained && !cti.terminated, 'entrained from the CTI');
+  assert.equal(cti.tcl, 220);
+  assert.ok(cti.ppiTcl > 30, `CTI'da PPI-TCL 30'un üstünde (${cti.ppiTcl} ms)`);
+  assert.equal(interpretSite(cti), 'outside', 'the isthmus is outside the circuit: not isthmus dependent');
+  assert.equal(interpretSite(ppiAt('hra')), 'outside', 'high RA outside');
+  for (const site of ['cs-prox', 'cs-dist']) assert.equal(interpretSite(ppiAt(site)), 'inCircuit', `${site} on the mitral annulus, in the circuit`);
+  // Typical flutter stays concealed and in the circuit at the CTI (PPI-TCL at most 30 ms).
+  assert.ok(LIVE_CASES['flutter-cti'].flutter.ppiExtra.cti <= 30 && LIVE_CASES['flutter-atypical'].flutter.ppiExtra.cti > 30);
+  // A CTI line does not end it (typical flutter ends: test-ep-live.mjs); cardioversion does.
+  const rf = atyp();
+  rf.rfStart('cti', 9000); rf.advanceTo(15000);
+  assert.ok(rf.status().ctiBlock && rf.status().flutterActive, 'CTI line made, atypical flutter goes on');
+  rf.cardiovert(); rf.advanceTo(18000);
+  assert.ok(!rf.status().flutterActive, 'cardioversion ends it');
+  // The LAO ring does not draw a left atrial circuit: no clock, no ring entrainment.
+  const dir = h.param('flutter.dir');
+  assert.equal(dir, 'perimitral');
+  assert.ok(!isRingCircuit(dir) && isRingCircuit(undefined) && isRingCircuit('cw'));
+  assert.equal(circuitClock(ev, { tcl: 220, dir })(8900), null, 'no front on the RA ring');
+  assert.equal(entrainmentAt(ev, 8900, { tcl: 220, ppiExtra: h.param('flutter.ppiExtra'), dir }), null);
+  for (const lang of ['tr', 'en']) {
+    const t = LIVE_TEXT[lang];
+    assert.match(LIVE_CASE_TEXT['flutter-atypical'][lang].hints.join(' '), lang === 'tr' ? /CTI'da ~100 ms.*istmusa bağımlı değildir/ : /~100 ms at the CTI.*not isthmus dependent/);
+    assert.match(t.circuit.offRing, lang === 'tr' ? /His A'sı HRA'dan sonra/ : /His A follows the high RA/);
+    assert.match(t.circuit.cristaBlock, lang === 'tr' ? /yalnız flutterda/ : /flutter only/);
+  }
+  // Tracing 3.5 strip: the live sequence, His A after the HRA, variable response.
+  const A = ATYPICAL_FLUTTER_STRIP, ar = epRecording(A.id);
+  const am = (label) => measure(ar, ar.calipers.find((c) => c.label === label));
+  assert.equal(am('TCL'), 250, 'Tracing 3.5: cycle 250 ms (slowed by amiodarone)');
+  assert.ok(am('HRA → His A') > 0, 'His A after the HRA');
+  assert.ok(am('CS 1-2 → CS 9-10') > 0, 'CS distal to proximal');
+  assert.notEqual(am('RR 1'), am('RR 2'), 'variable ventricular response');
+  assert.ok(ar.events['ecg-ii'].filter((e) => e.type === 'F').every((e) => Math.abs(e.amp) < 0.1), 'ill-defined F waves, no sawtooth');
+  // Crista strip: double potentials on the straddling bipoles only during flutter.
+  const C = FLUTTER_CRISTA_STRIP, cr = epRecording(C.id);
+  for (const ch of C.channels) {
+    const a = cr.events[ch].filter((e) => e.type === 'A');
+    const during = a.filter((e) => e.t < C.flutterEnd), after = a.filter((e) => e.t > C.flutterEnd);
+    assert.equal(during.length, 2 * Math.round(C.flutterEnd / C.tcl), `${ch}: two potentials per flutter cycle (double potential)`);
+    assert.ok(during.filter((_, i) => i % 2 === 0).every((e, i) => e.amp < during[2 * i + 1].amp), `${ch}: the earlier component is the smaller one`);
+    assert.equal(after.length, C.sinus.length, `${ch}: a single potential per sinus beat`);
+  }
+  for (const ch of ['halo-910', 'halo-78', 'halo-56']) assert.equal(cr.events[ch].filter((e) => e.type === 'A' && e.t < C.flutterEnd).length, Math.round(C.flutterEnd / C.tcl), `${ch}: single potentials away from the crista`);
+  assert.ok(measure(cr, cr.calipers.find((c) => c.label === 'Halo 1-2 → His')) >= 60, 'marked delay from the low RA to the His (isthmus transit)');
+  for (const lang of ['tr', 'en']) {
+    assert.match(EP_CLIP_TEXT[C.id][lang].evidence, lang === 'tr' ? /yalnız flutterda/ : /only during flutter/);
+    assert.match(EP_CLIP_TEXT[A.id][lang].evidence, lang === 'tr' ? /tipik saat yönü tersi değildir/ : /not typical counterclockwise flutter/);
+    assert.match(EP_CLIP_TEXT[A.id][lang].evidence, /PPI−TCL/);
+  }
+}
+
 for (const f of ['ep-flutter-circuit.js', 'ep-flutter-view.js', 'ep-live-text.js', 'ep-live-substrates.js', 'ep-cases-dx.js', 'ep-case-text-dx.js']) {
   assert.ok(!readFileSync(new URL(`../../src/eps/${f}`, import.meta.url), 'utf8').includes(String.fromCharCode(0x2014)), `no em dash in ${f}`);
 }
 
-console.log('PASS ep-flutter-circuit: counterclockwise LAO ring timed from the His A (His and HRA catheters in step), slowest isthmus, lead II limbs (septum and roof descending, nadir at the free wall, lateral positive, isthmus plateau), sinus and paced origins, entrainment from HRA, CS proximal, CTI (concealed fusion, no double activation), mid and distal CS (outside, via the CS ostium) with ring PPI equal to the maneuver and a seamless return, CTI ablation stops the drawn circuit; clockwise flutter (positive F, mirrored ring, entrainment by site); isthmus line and bidirectional block check (long way round from the CS ostium and from the lateral isthmus); schematic F wave of the teaching animation (negative sawtooth, positive reverse typical); F32 resetting (refractory, flat reset and late zones, window narrowing with distance, live return equal to the curve), fusion growing with each 10 ms shorter PCL and with distance (manifest outside the circuit, concealed at the isthmus), last entrained beat in the flutter sequence, Tracing 3.4 strip pinned to the ring fusion; F33 criterion 3 strip (HRA 220 entrains, 180 interrupts in the isthmus, one-beat block to CS 9-10, then CS 9-10 after the His) read by localBlockCriterion, criteria named from readouts and on the live heart (1 at manifest sites, none at the concealed isthmus, 1 and 2 with a second shorter train under isoproterenol), ring readout and coach texts');
+console.log('PASS ep-flutter-circuit: counterclockwise LAO ring timed from the His A (His and HRA catheters in step), slowest isthmus, lead II limbs (septum and roof descending, nadir at the free wall, lateral positive, isthmus plateau), sinus and paced origins, entrainment from HRA, CS proximal, CTI (concealed fusion, no double activation), mid and distal CS (outside, via the CS ostium) with ring PPI equal to the maneuver and a seamless return, CTI ablation stops the drawn circuit; clockwise flutter (positive F, mirrored ring, entrainment by site); isthmus line and bidirectional block check (long way round from the CS ostium and from the lateral isthmus); schematic F wave of the teaching animation (negative sawtooth, positive reverse typical); F32 resetting (refractory, flat reset and late zones, window narrowing with distance, live return equal to the curve), fusion growing with each 10 ms shorter PCL and with distance (manifest outside the circuit, concealed at the isthmus), last entrained beat in the flutter sequence, Tracing 3.4 strip pinned to the ring fusion; F33 criterion 3 strip (HRA 220 entrains, 180 interrupts in the isthmus, one-beat block to CS 9-10, then CS 9-10 after the His) read by localBlockCriterion, criteria named from readouts and on the live heart (1 at manifest sites, none at the concealed isthmus, 1 and 2 with a second shorter train under isoproterenol), ring readout and coach texts; F34: true atypical (perimitral) flutter, TCL 220 with the His A after the HRA and CS distal to proximal, CS in the circuit, PPI-TCL above 30 ms at the CTI (outside, not isthmus dependent), a CTI line leaves it running, not drawn on the RA ring; Tracing 3.5 strip (250 ms, variable response, ill-defined F) and crista double potentials only during flutter (Tracing 3.3)');

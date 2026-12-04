@@ -34,6 +34,13 @@ export const ORIGINS = Object.freeze({
   // and returns over the roof; CS proximal to distal into the left atrium. fAmp: broad positive
   // F waves in II (negative in V1).
   'flutter-cw': { 'his-d': 0, 'his-p': 2, 'cs-910': 62, 'cs-78': 72, 'cs-56': 82, 'cs-34': 92, 'cs-12': 102, 'abl-d': 97, hra: 165, avj: 30, ap: 102, aps: 62, f: 175, fAmp: 0.14, p: null, pAmp: 0 },
+  // True atypical (perimitral) flutter, timed from the distal CS (Handbook 3.5C, Tracing 3.5): the front
+  // runs round the mitral annulus clockwise in LAO, distal to proximal along the CS, then up the septal
+  // left atrium and across Bachmann's bundle; the right atrium is activated passively, from the roof down,
+  // so the His A follows the HRA (in typical counterclockwise flutter it comes first) and the isthmus
+  // (abl-d) is reached last. f/fAmp: an ill-defined, low F wave without a sawtooth. Teaching timings;
+  // the handbook cannot tell the path of its flutter from the tracing and gives no intracardiac times.
+  'flutter-atypical': { 'cs-12': 0, 'cs-34': 14, 'cs-56': 28, 'cs-78': 42, 'cs-910': 56, hra: 105, 'his-p': 135, 'his-d': 137, 'abl-d': 160, avj: 125, ap: 0, aps: 56, f: 110, fAmp: 0.05, p: null, pAmp: 0 },
   // Pacing from the ablation catheter at the mid isthmus: inferior septal origin, negative P in II.
   cti: { 'abl-d': 2, 'cs-910': 16, 'cs-78': 26, 'his-d': 40, 'his-p': 42, 'cs-56': 36, 'cs-34': 46, 'cs-12': 56, hra: 72, avj: 30, ap: 56, aps: 14, p: 8, pAmp: -0.16 }
 });
@@ -81,7 +88,9 @@ const fp = (over) => ({ ...BASE.fp, ...over });
  * rapid atrial capture (count captures at a cycle of at most triggerCl; at.mech: see the AT cases);
  * vt: triggered by two ventricular captures coupled at most triggerCl.
  * ppiExtra: the return cycle beyond the TCL after entrainment from a site
- * (flutter per atrial site, VT from the RV apex); vt.atpCl/atpCaptures: a run
+ * (flutter per atrial site, VT from the RV apex); flutter.dir: the circuit ('cw' reverse typical,
+ * 'perimitral' left atrial, none: typical counterclockwise); flutter.ctiDependent false: a CTI line
+ * leaves it running; vt.atpCl/atpCaptures: a run
  * of captures each at most atpCl after the ventricular activation before it ends the
  * VT (pace-termination); vt.accelRatio/accelCaptures/accelCl: a run of captures
  * shorter than accelRatio of the VT cycle accelerates it to accelCl (Handbook 7.3D).
@@ -151,6 +160,15 @@ export const LIVE_CASES = Object.freeze({
   'flutter-cti': { ...BASE, flutter: { tcl: FLUTTER_TCL, triggerCl: 260, triggerCount: 6, ppiExtra: { hra: 20, 'cs-prox': 10, 'cs-dist': 120, cti: 5 } } },
   // Clockwise (reverse typical) CTI flutter: the same circuit run the other way.
   'flutter-cw': { ...BASE, flutter: { tcl: FLUTTER_TCL, dir: 'cw', triggerCl: 260, triggerCount: 6, ppiExtra: { hra: 15, 'cs-prox': 10, 'cs-dist': 120, cti: 5 } } },
+  // True atypical flutter (Handbook 3.5C-D, Tracing 3.5): a left atrial perimitral circuit, not isthmus
+  // dependent (flutter.ctiDependent false: a CTI line does not end it; cardioversion does). Most atypical
+  // flutters have a cycle under 200 ms (the 250 ms of Tracing 3.5 was slowed by amiodarone); TCL 220 stays
+  // shorter than the typical 240 but above the stimulator's 200 ms floor, so the overdrive maneuver
+  // (TCL - 20) can entrain it. Entrainment puts the CS bipoles on the mitral annulus in the circuit
+  // (PPI-TCL at most 30 ms) and the right atrium outside it: the HRA and above all the CTI (PPI-TCL well
+  // over 30 ms). The shorter atrial ERP lets a 200 ms train capture. Teaching values: the handbook gives
+  // no PPI or ERP.
+  'flutter-atypical': { ...BASE, aErp: 180, flutter: { tcl: 220, dir: 'perimitral', ctiDependent: false, triggerCl: 240, triggerCount: 6, ppiExtra: { hra: 70, 'cs-prox': 20, 'cs-dist': 10, cti: 100 } } },
   // Handbook 7.3D (pp. 161-162): a burst a little faster than the VT entrains it; repeated at shorter cycles it
   // ends it (here from TCL - 60 = 320 ms, two captures: timed extrastimuli end it too, a large excitable gap);
   // more aggressive pacing (two captures under 70% of the TCL, about 266 ms) accelerates it to 280 ms

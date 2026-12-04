@@ -127,6 +127,9 @@ function foreignTimes(events) {
   return ATRIAL.flatMap((ch) => (events?.[ch] || []).filter((e) => e.type === 'A' && e.origin && e.origin !== 'flutter').map((e) => e.t));
 }
 
+/** The flutter runs round the tricuspid annulus (typical or reverse typical), not a left atrial circuit (flutter.dir 'perimitral'). */
+export const isRingCircuit = (dir) => (dir ?? 'ccw') === 'ccw' || dir === 'cw';
+
 /**
  * Clock of the circuit over an event table: a function of time giving the front ({ angle,
  * segment, tau, tcl, his }), or null when no flutter cycle holds that time (before the first
@@ -135,6 +138,7 @@ function foreignTimes(events) {
  * @param {{ tcl?: number|null }} [opts] cycle length when the events hold a single cycle
  */
 export function circuitClock(events, { tcl = null, dir = 'ccw' } = {}) {
+  if (!isRingCircuit(dir)) return () => null;   // a left atrial flutter does not run round this ring
   const anchors = flutterAnchors(events);
   const cl = cycleOf(anchors) ?? tcl;
   const foreign = foreignTimes(events);
@@ -391,7 +395,7 @@ const mod = (x, m) => ((x % m) + m) % m;
  * @param {{ tcl?: number, ppiExtra?: object|null }} opts ppiExtra: the case's return cycles per site
  */
 export function entrainmentAt(events, t, { tcl = DEFAULT_TCL, ppiExtra = null, dir = 'ccw' } = {}) {
-  if (!ppiExtra || dir === 'cw') return null;   // drawn for the typical circuit; the maneuver reads PPI for both
+  if (!ppiExtra || (dir ?? 'ccw') !== 'ccw') return null;   // drawn for the typical circuit; the maneuver reads PPI for every flutter
   const all = atrialCaptures(events).filter((c) => c.s <= t);
   if (!all.length) return null;
   const site = all[all.length - 1].site;

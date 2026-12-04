@@ -492,7 +492,10 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.ok(['septum', 'roof', 'lateral', 'cti'].includes(ring.segment));
     assert.equal(await page.locator('[data-ep-live-circuit-head]').count(), 1, 'wavefront head');
     assert.match(await page.locator('[data-ep-live-circuit-front]').textContent(), /^Dalga cephesi: /);
-    assert.equal(await page.locator('.ep-circ-legend li').count(), 4, 'four limbs in the legend');
+    assert.equal(await page.locator('.ep-circ-legend li').count(), 5, 'four limbs and the crista block in the legend');
+    // F34: the functional block along the crista is drawn while the front circles the ring (Handbook 3.3A).
+    assert.equal(ring.cristaBlock, true, 'crista block during flutter');
+    assert.equal(await page.locator('[data-ep-live-circuit-crista]').evaluate((n) => n.style.display), '', 'crista block line visible');
     assert.ok(await page.locator('.ep-circ-trace .ep-circ-f').count() >= 4, 'lead II F wave split into limbs');
     const ringBox = await page.locator('[data-ep-live-circuit-view]').boundingBox();
     const deckBox = await page.locator('.ep-live-console').boundingBox();
@@ -558,6 +561,8 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.evaluate(() => { window.epsLab.live.setCase('normal'); window.epsLab.live.advance(1200); });
     assert.equal(await page.locator('[data-ep-live-circuit-view]').isVisible(), true, 'shown again on a named case');
     assert.match(await page.locator('[data-ep-live-circuit-front]').textContent(), /^Makro-reentri yok · son atriyal aktivasyon: sinüs düğümü/);
+    assert.equal(await page.evaluate(() => window.epsLab.live.circuit().cristaBlock), false, 'no crista block in sinus rhythm');
+    assert.equal(await page.locator('[data-ep-live-circuit-crista]').evaluate((n) => n.style.display), 'none', 'crista block line hidden in sinus rhythm');
     // Isthmus line on the ring while RF runs, then the block check from the CS ostium; clockwise flutter.
     await page.evaluate(() => window.epsLab.live.setCase('flutter-cti'));
     await page.locator('[data-ep-live-stim=site]').selectOption('hra');
@@ -591,6 +596,21 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.live.circuit().active), true, 'clockwise circuit drawn');
     assert.match(await page.locator('.ep-circ-legend li').first().textContent(), /yukarıdan aşağı/, 'legend worded for the clockwise direction');
     assert.equal(await page.locator('.ep-circ-lesion').evaluate((n) => n.style.display), 'none', 'a new case starts without a line');
+    // F34: true atypical (perimitral) flutter is not drawn on the RA ring; the view says why (Handbook Tracing 3.5).
+    assert.ok(await page.locator('[data-ep-live-case] option[value=flutter-atypical]').count(), 'case flutter-atypical');
+    await page.evaluate(() => window.epsLab.live.setCase('flutter-atypical'));
+    await page.locator('[data-ep-live-stim=site]').selectOption('hra');
+    await page.locator('[data-ep-live-stim=s1]').fill('230');
+    await page.locator('[data-ep-live-stim=n]').fill('8');
+    await page.locator('[data-ep-live-action=burst]').click();
+    await freezeLive(true);
+    await page.evaluate(() => window.epsLab.live.advance(6000));
+    assert.equal(await page.evaluate(() => window.epsLab.live.status().flutterActive), true, 'atypical flutter induced');
+    const offRing = await page.evaluate(() => window.epsLab.live.circuit());
+    assert.equal(offRing.active, false, 'no front on the RA ring');
+    assert.equal(offRing.offRing, true);
+    assert.equal(offRing.cristaBlock, false);
+    assert.match(await page.locator('[data-ep-live-circuit-front]').textContent(), /^Sol atriyal \(perimitral\) flutter: .*His A'sı HRA'dan sonra/);
     await page.locator('[data-ep-live-circuit]').click();
     assert.equal(await page.locator('[data-ep-live-circuit-view]').isVisible(), false, 'ring off');
 
@@ -609,7 +629,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.panel.afmap.getState().playing), false, 'DF map: nothing to play');
 
     assert.deepEqual(errors, []);
-    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, EN, locked on a hidden case, sinus origin)');
+    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, crista functional block only during flutter, atypical perimitral flutter off the RA ring, EN, locked on a hidden case, sinus origin)');
   } finally {
     await browser.close();
   }
