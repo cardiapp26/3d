@@ -26,6 +26,63 @@ export const DX_MANEUVERS = Object.freeze({
       inference: 'A jump in the VH is His-Purkinje delay, not proof of dual nodal pathways; a jump in the HA with the earliest A shifted to the proximal CS favors dual retrograde AV nodal pathways. In the handbook authors\' experience a VA jump is more often due to infra-His delay (Handbook 4.3).',
       pitfall: 'Without a retrograde His the VA jump cannot be split; a VA jump alone does not mean dual nodal pathways. An eccentric retrograde sequence suggests an accessory pathway and is assessed separately.'
     }
+  },
+  'pvc-scan': {
+    tr: {
+      name: 'PVC taraması: preeksitasyon indeksi (PEI)',
+      goal: 'Taşikardi sırasında giderek erkenleşen tek PVC\'lerle atriyumun öne alınıp alınmadığını ve bunun için ne kadar erkenlik gerektiğini bulmak; yolun yerini kestirmek ve AVNRT\'yi AVRT\'den ayırmaya yardım etmek.',
+      precondition: 'TCL kararlı olmalı ve her PVC ventrikülü yakalamalı. Kuplaj (son taşikardi V\'sinden uyarıya) TCL\'nin 10 ms altından başlar ve 10 ms adımlarla kısaltılır. A ilerlemesi A-A aralığı TCL ile karşılaştırılarak okunur ve vurudan vuruya oynamadan büyük olmalıdır. PEI bantları RV apeksten verilen PVC için tanımlıdır.',
+      expected: 'PEI = TCL - atriyumu hâlâ öne alan en geç (en uzun kuplajlı) RV apeks PVC\'sinin kuplajı. Devre uyarı yerinden ne kadar uzaksa o kadar çok erkenlik gerekir: RV apeksten verilen PVC\'nin septumu geçip sol taraflı bir devreye ulaşması yaklaşık 50 ms sürebilir; bu yüzden ya daha erken ya da LV\'den verilmesi gerekir. El kitabı örneğinde (sağ anterior yol) TCL 400 ms, kuplaj 330 ms, PEI 70 ms\'dir; PVC His\'in hemen önünde verilmiş ve His zamanlamasını değiştirmemiştir.',
+      inference: 'RV pacing ile PEI 75 ms\'nin üstündeyse sol serbest duvar yolu, 45 ms\'nin altındaysa septal yol, aradaki değerlerde sağ serbest duvar yolu düşünülür (R36). LV\'den verilen PVC sol taraflı yolda gereken erkenliği belirgin azaltır.',
+      pitfall: 'Çok erken PVC\'ler (PEI 120 ms\'nin üstü) AVNRT\'de de atriyumu öne alabilir, çünkü bu erkenlikte His ve retrograd hızlı yol çoğu zaman tamamen uyarılabilir; böyle bir ilerleme tek başına yol kanıtı değildir. RV apeksten ilerleme olmaması uzak bir sol yolu dışlamaz. Decremental yol (PJRT) A\'yı öne almak yerine geciktirebilir.'
+    },
+    en: {
+      name: 'PVC scan: pre-excitation index (PEI)',
+      goal: 'Find whether progressively premature single PVCs during tachycardia advance the atrium and how much prematurity that needs; estimate the pathway site and help separate AVNRT from AVRT.',
+      precondition: 'The TCL must be stable and every PVC must capture the ventricle. The coupling (last tachycardia V to stimulus) starts 10 ms below the TCL and is shortened in 10 ms steps. Atrial advancement is read by comparing the A-A interval with the TCL and must exceed the beat-to-beat variation. The PEI bands are defined for PVCs delivered at the RV apex.',
+      expected: 'PEI = TCL minus the coupling of the latest (longest coupled) RV apical PVC that still advances the atrium. The farther the circuit from the stimulation site, the more prematurity is needed: an RV apical PVC may take about 50 ms to cross the septum and reach a left-sided circuit, so it must be earlier or delivered in the LV. In the handbook example (right anterior pathway) the TCL is 400 ms, the coupling 330 ms and the PEI 70 ms; the PVC came just before the His deflection and did not change its timing.',
+      inference: 'With RV pacing a PEI above 75 ms suggests a left free wall pathway, below 45 ms a septal pathway, and values in between a right free wall pathway (R36). A PVC from the LV clearly lowers the prematurity a left-sided pathway needs.',
+      pitfall: 'Very early PVCs (PEI above 120 ms) can advance the atrium even in AVNRT, because at that prematurity the His and the retrograde fast pathway are often fully excitable; such an advance alone is no proof of a pathway. No advancement from the RV apex does not exclude a far left-sided pathway. A decremental pathway (PJRT) can delay the A instead of advancing it.'
+    }
+  }
+});
+
+/**
+ * Simulator text of the PVC scan (ep-maneuver-sim.js pvc-scan): ep-case-text.js merges each group into
+ * EP_SIM_TEXT. Readings follow Handbook 6.6C; the PEI is measured from the strip (TCL - V-S).
+ */
+export const DX_SIM_TEXT = Object.freeze({
+  tr: {
+    labels: { coupling: 'PVC kuplajı (V-S)', prematurity: 'Erkenlik (TCL - V-S)' },
+    maneuvers: { 'pvc-scan': 'PVC taraması (preeksitasyon indeksi)' },
+    sites: { lv: 'LV' },
+    feedback: { aAdvanced: 'A öne geldi' },
+    reasons: {
+      scanNoAdvance: 'Bu erkenlikte A zamanlaması değişmedi (A-A = TCL). Kuplajı 10 ms kısaltıp yeniden verin. Uyarı yerinden uzak bir devre daha çok erkenlik ister; fokal AT\'de PVC atriyumu öne almaz, AVNRT\'de ancak çok erken bir PVC (PEI 120 ms\'nin üstü) öne alabilir.',
+      scanAdvanced: 'A öne geldi. PEI, atriyumu hâlâ öne alan en geç (en uzun kuplajlı) PVC\'nin erkenliğidir: kuplajı 10 ms uzatıp A\'nın yine öne gelip gelmediğine bakın.',
+      scanDelayed: 'PVC A\'yı geciktirdi ve siklus uzadı: decremental retrograd yolun (PJRT) katılımı lehine. PEI atriyumun öne alınmasına dayanır; gecikmede hesaplanmaz.',
+      peiSeptal: 'Atriyumu öne alan en geç RV apeks PVC\'si bu: PEI (TCL - kuplaj) 45 ms\'nin altında, septal yol lehine. Yol uyarı yerine yakın olduğu için az erkenlik yetti; H yerinde kaldı.',
+      peiRightFreeWall: 'Atriyumu öne alan en geç RV apeks PVC\'si bu: PEI 45-75 ms, sağ serbest duvar yoluna tipik (el kitabı örneği: sağ anterior yol, PEI 70 ms).',
+      peiLeftFreeWall: 'Atriyumu öne alan en geç RV apeks PVC\'si bu: PEI 75 ms\'nin üstünde, sol serbest duvar yolu lehine. RV apeksten sol taraflı devreye ulaşmak için septumu geçmek gerekir (yaklaşık 50 ms); bu yüzden daha erken bir PVC gerekti. LV\'den tarayınca gereken erkenlik belirgin azalır.',
+      peiAvnrtRange: 'A ancak çok erken bir PVC ile öne geldi: PEI 120 ms\'nin üstünde ve uyarı His\'e beklenen H\'den önce ulaştı (His refrakter değil). Bu erkenlikte His ve retrograd hızlı yol tamamen uyarılabilir olduğundan AVNRT\'de de görülür; yol kanıtı değildir.',
+      peiLv: 'LV\'den atriyumu öne alan en geç PVC bu. PEI bantları RV apeks PVC\'si için tanımlıdır; LV\'den gereken erkenlik RV apekse göre belirgin azsa (sol yolda yaklaşık 50 ms) yol sol taraflıdır. 120 ms\'nin üstünde erkenlik isteyen ilerleme AVNRT\'de de görülür.'
+    }
+  },
+  en: {
+    labels: { coupling: 'PVC coupling (V-S)', prematurity: 'Prematurity (TCL - V-S)' },
+    maneuvers: { 'pvc-scan': 'PVC scan (pre-excitation index)' },
+    sites: { lv: 'LV' },
+    feedback: { aAdvanced: 'A advanced' },
+    reasons: {
+      scanNoAdvance: 'At this prematurity the atrial timing did not change (A-A = TCL). Shorten the coupling by 10 ms and deliver again. A circuit far from the stimulation site needs more prematurity; in focal AT a PVC does not advance the atrium, and in AVNRT only a very early PVC (PEI above 120 ms) can.',
+      scanAdvanced: 'The A advanced. The PEI is the prematurity of the latest (longest coupled) PVC that still advances the atrium: lengthen the coupling by 10 ms and check whether the A still advances.',
+      scanDelayed: 'The PVC delayed the A and lengthened the cycle: favors participation of a decremental retrograde pathway (PJRT). The PEI rests on atrial advancement and is not computed for a delay.',
+      peiSeptal: 'This is the latest RV apical PVC that advances the atrium: PEI (TCL - coupling) below 45 ms, favoring a septal pathway. Little prematurity was needed because the pathway is near the stimulation site; the H stayed in place.',
+      peiRightFreeWall: 'This is the latest RV apical PVC that advances the atrium: PEI 45-75 ms, typical of a right free wall pathway (handbook example: right anterior pathway, PEI 70 ms).',
+      peiLeftFreeWall: 'This is the latest RV apical PVC that advances the atrium: PEI above 75 ms, favoring a left free wall pathway. From the RV apex the impulse must cross the septum to reach a left-sided circuit (about 50 ms), so an earlier PVC was needed. Scanning from the LV clearly lowers the prematurity needed.',
+      peiAvnrtRange: 'The A advanced only with a very early PVC: PEI above 120 ms, and the impulse reached the His before the expected H (His not refractory). At this prematurity the His and the retrograde fast pathway are fully excitable, so this is also seen in AVNRT; it is no proof of a pathway.',
+      peiLv: 'This is the latest PVC from the LV that advances the atrium. The PEI bands are defined for RV apical PVCs; if the LV needs clearly less prematurity than the RV apex (about 50 ms for a left pathway) the pathway is left-sided. An advance that needs more than 120 ms of prematurity is also seen in AVNRT.'
+    }
   }
 });
 

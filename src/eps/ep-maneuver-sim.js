@@ -1,6 +1,6 @@
 import {
   AH, HV, A_TYPICAL, A_ATYPICAL, A_LEFT_LAT, A_INF_PS, A_PJRT, A_NODAL_PACED, CH_SVT, CH_CS_FULL,
-  ev, merge, svtBeat, sinusBeat, pacedBeat, paraHisBeat, PARAHIS_NODAL_SHIFT, PARAHIS_S_RVA, withRva
+  ev, merge, svtBeat, sinusBeat, pacedBeat, paraHisBeat, retroHis, PARAHIS_NODAL_SHIFT, PARAHIS_S_RVA, withRva
 } from './ep-beats.js';
 import { ref, cal, measure } from './ep-cases.js';
 
@@ -72,7 +72,7 @@ const DIFF_PACE_CL = 600;   // drive cycle of Tracing 5.6
 const DIFF_SITE_NAMES = Object.freeze({ 'rv-apex': ['RV apeks', 'RV apex'], 'rv-base': ['RV bazal', 'RV base'], lv: ['LV', 'LV'] });
 const DIFF_SITE_KEYS = Object.freeze({ 'rv-apex': 'apex', 'rv-base': 'base', lv: 'LV' });
 
-export const SIM_MANEUVERS = Object.freeze(['his-pvc', 'v-overdrive', 'para-his', 'diff-v-pace']);
+export const SIM_MANEUVERS = Object.freeze(['his-pvc', 'v-overdrive', 'para-his', 'diff-v-pace', 'pvc-scan']);
 export const SIM_SITES = Object.freeze(['rv-apex', 'rv-base']);
 export const SIM_PARAHIS_OUTPUTS = Object.freeze(['standard', 'direct-a', 'pure-his']);
 /** His-PVC timing: stimulus relative to the His (H) of the target beat, ms. */
@@ -89,6 +89,52 @@ const PVC_LATEST = HV - 10;
 /** Share of the A advance taken back by the longer AH of the next beat (teaching value). */
 export const PVC_AH_COMPENSATION = 0.7;
 
+/*
+ * PVC scan and pre-excitation index (Handbook 6.6C, Tracing 6.6c; Miles 1986, R36). Single PVCs during
+ * tachycardia, the coupling to the last tachycardia V shortened from TCL-10 in 10 ms steps. PEI = TCL minus
+ * the coupling of the latest (longest coupled) RV apical PVC that still advances the A. The farther the
+ * circuit from the stimulus, the more prematurity it needs: from the RV apex about 50 ms to cross the
+ * septum to a left-sided circuit. With RV pacing PEI > 75 ms suggests a left free wall pathway, < 45 ms a
+ * septal pathway, values between a right free wall pathway; PEI > 120 ms can advance the A even in AVNRT
+ * (His and retrograde fast pathway fully excitable). Per case and site: the least prematurity that changes
+ * the A (null: never, focal AT). Teaching values inside the handbook bands: left lateral 75 from the RV apex
+ * (so the H-30 His-refractory PVC, prematurity 75, still advances it; the scan finds PEI 80), 50 ms less
+ * from the LV; septal 20; AVNRT 125 from either site (the handbook gives no LV value for AVNRT).
+ */
+export const PVC_SCAN = Object.freeze({ minPrem: 10, maxPrem: 160, step: 10 });
+export const PVC_SCAN_SITES = Object.freeze(['rv-apex', 'lv']);
+export const PEI_BANDS = Object.freeze({ septal: 45, leftFreeWall: 75, avnrt: 120 });
+export const PVC_SCAN_CASES = Object.freeze({
+  'avnrt-typical': { 'rv-apex': 125, lv: 125, via: 'his' },
+  'avnrt-atypical': { 'rv-apex': 125, lv: 125, via: 'his' },
+  'ap-left-lateral': { 'rv-apex': 75, lv: 25, via: 'pathway' },
+  'ap-inf-paraseptal': { 'rv-apex': 20, lv: 40, via: 'pathway' },
+  'ap-parahisian': { 'rv-apex': 20, lv: 40, via: 'pathway' },
+  // Decremental pathway: a PVC that reaches it delays the A (as model.pull in the His-refractory PVC).
+  pjrt: { 'rv-apex': 20, lv: 40, via: 'decremental' },
+  'focal-at': null,
+  'focal-at-csos': null
+});
+/** A reached circuit advances the A by at least this much, then 1:1 with the prematurity (constant S-A, teaching value). */
+const SCAN_MARGIN = 10;
+/** RV apex to His (Handbook ch. 6 footnote): a PVC more than HV + 50 ms premature reaches the His before its H. */
+const SCAN_HIS_REACH = 50;
+
+/** Reading of an RV apical PEI by the handbook bands (Handbook 6.6C). */
+export function peiReading(pei) {
+  if (pei > PEI_BANDS.avnrt) return 'peiAvnrtRange';
+  if (pei > PEI_BANDS.leftFreeWall) return 'peiLeftFreeWall';
+  return pei < PEI_BANDS.septal ? 'peiSeptal' : 'peiRightFreeWall';
+}
+
+/** A change (ms, positive = advance) caused by a PVC of this prematurity from this site. */
+function scanPull(caseId, site, prem) {
+  const m = PVC_SCAN_CASES[caseId];
+  const thr = m?.[site];
+  if (thr == null || prem < thr) return 0;
+  return m.via === 'decremental' ? SIM_CASES[caseId].pull : prem - thr + SCAN_MARGIN;
+}
+
 const shifted = (offsets, dt) => Object.fromEntries(Object.entries(offsets).map(([ch, t]) => [ch, t + dt]));
 /** Window after the last tachycardia V: room for the latest A of a long RP model (at least `base`). */
 const tail = (model, base = 260) => Math.max(base, Math.max(...Object.values(model.a)) + 15);
@@ -96,12 +142,12 @@ const tail = (model, base = 260) => Math.max(base, Math.max(...Object.values(mod
 /** Default choices for a case (a valid starting point for each maneuver). */
 export function defaultChoices(caseId, maneuver = 'his-pvc') {
   const model = SIM_CASES[caseId] || SIM_CASES['avnrt-typical'];
-  return { caseId: SIM_CASES[caseId] ? caseId : 'avnrt-typical', maneuver, site: 'rv-apex', timing: 15, pcl: model.tcl - 30, output: 'standard' };
+  return { caseId: SIM_CASES[caseId] ? caseId : 'avnrt-typical', maneuver, site: 'rv-apex', timing: 15, pcl: model.tcl - 30, output: 'standard', coupling: model.tcl - PVC_SCAN.minPrem };
 }
 
 /** Stable key of a choice set (the reproducible state). */
 export function choiceKey(c) {
-  return [c.caseId, c.maneuver, c.site, c.timing, c.pcl, c.output].join('|');
+  return [c.caseId, c.maneuver, c.site, c.timing, c.pcl, c.output, c.coupling].join('|');
 }
 
 function hisPvc(model, timing) {
@@ -224,6 +270,42 @@ function paraHis(model, output) {
   };
 }
 
+// One PVC of the scan: two tachycardia beats, then the PVC `prem` ms before the third V. The A of that
+// beat moves by scanPull; the AV node lengthens the next AH after an advanced A (as in hisPvc).
+function pvcScan(caseId, model, site, coupling) {
+  const v1 = 150, tcl = model.tcl, options = { ablV: model.ablV ?? null };
+  const v3 = v1 + 2 * tcl, prem = tcl - coupling, s = v3 - prem;
+  const pull = scanPull(caseId, site, prem);
+  const comp = pull > 0 ? Math.round(pull * PVC_AH_COMPENSATION) : 0;
+  const hisRefractory = prem <= HV + SCAN_HIS_REACH;
+  const atria = Object.fromEntries(Object.entries(model.a).map(([ch, dt]) => [ch, [ev('A', v3 + dt - pull, ch === 'abl-d' ? 0.35 : 0.7)]]));
+  const his = hisRefractory ? { 'his-d': [ev('H', v3 - HV, 0.7, 4)], 'his-p': [ev('H', v3 - HV, 0.3, 4)] } : retroHis(s + SCAN_HIS_REACH);
+  const events = merge(svtBeat(v1, model.a, options), svtBeat(v1 + tcl, model.a, options), pacedBeat(s, {}), his, atria,
+    svtBeat(v3 + tcl - pull + comp, model.a, options));
+  const siteName = site === 'lv' ? ['LV', 'LV'] : ['RV apeks', 'RV apex'];
+  const markers = [{ t: s, label: { tr: `S (${siteName[0]}, V-S ${coupling} ms)`, en: `S (${siteName[1]}, V-S ${coupling} ms)` } }];
+  const calipers = [cal('TCL', ref('his-d', 'V', 0), ref('his-d', 'V', 1)), cal('V-S', ref('his-d', 'V', 1), ref('rv', 'S', 0), 'rv'), cal('A-A', ref('his-d', 'A', 1), ref('his-d', 'A', 2))];
+  const latest = pull > 0 && (prem - PVC_SCAN.step < PVC_SCAN.minPrem || scanPull(caseId, site, prem - PVC_SCAN.step) === 0);
+  const reason = pull < 0 ? 'scanDelayed' : pull === 0 ? 'scanNoAdvance' : !latest ? 'scanAdvanced' : site === 'lv' ? 'peiLv' : peiReading(prem);
+  return {
+    events, markers, calipers, windowMs: v3 + tcl + tail(model), feedback: { capture: true, hisRefractory, aAdvanced: pull > 0 },
+    result: 'valid', reason, ...(latest ? { pei: prem } : {})
+  };
+}
+
+/** The scan from TCL-10 down: each step's prematurity and A change, and the PEI (null without advancement). */
+export function peiScan(caseId, site = 'rv-apex') {
+  const tcl = (SIM_CASES[caseId] || SIM_CASES['avnrt-typical']).tcl;
+  const steps = [];
+  for (let prem = PVC_SCAN.minPrem; prem <= PVC_SCAN.maxPrem; prem += PVC_SCAN.step) {
+    const r = simulate({ caseId, maneuver: 'pvc-scan', site, coupling: tcl - prem });
+    const m = simMeasures(r);
+    steps.push({ prematurity: m.TCL - m['V-S'], coupling: m['V-S'], aChange: m.TCL - m['A-A'], reason: r.reason });
+  }
+  const first = steps.find((st) => st.aChange > 0);
+  return { steps, pei: first ? first.prematurity : null };
+}
+
 /** Reading of differential pacing from the three S-A values. */
 export function diffPaceReading(sa) {
   if (sa.lv <= sa['rv-apex'] - LV_ACCENT_MS) return 'diffLeftPathway';
@@ -255,15 +337,18 @@ export function simulate(choices) {
   const model = SIM_CASES[c.caseId] || SIM_CASES['avnrt-typical'];
   const timing = Math.max(HIS_PVC_RANGE.min, Math.min(HIS_PVC_RANGE.max, Math.round(Number(c.timing) || 0)));
   const pcl = Math.max(200, Math.min(700, Math.round(Number(c.pcl) || model.tcl - 30)));
-  const site = SIM_SITES.includes(c.site) ? c.site : 'rv-apex';
+  const site = (c.maneuver === 'pvc-scan' ? PVC_SCAN_SITES : SIM_SITES).includes(c.site) ? c.site : 'rv-apex';
+  const coupling = Math.max(model.tcl - PVC_SCAN.maxPrem, Math.min(model.tcl - PVC_SCAN.minPrem, Math.round(Number(c.coupling) || model.tcl - PVC_SCAN.minPrem)));
   const out = c.maneuver === 'v-overdrive' ? overdrive(model, pcl, site)
     : c.maneuver === 'para-his' ? paraHis(model, SIM_PARAHIS_OUTPUTS.includes(c.output) ? c.output : 'standard')
       : c.maneuver === 'diff-v-pace' ? diffPace(c.caseId)
-        : hisPvc(model, timing);
+        : c.maneuver === 'pvc-scan' ? pvcScan(SIM_CASES[c.caseId] ? c.caseId : 'avnrt-typical', model, site, coupling)
+          : hisPvc(model, timing);
   const recording = {
-    id: `sim:${choiceKey({ ...c, timing, pcl, site })}`, caseId: c.caseId, section: 'maneuver', maneuver: c.maneuver,
+    id: `sim:${choiceKey({ ...c, timing, pcl, site, coupling })}`, caseId: c.caseId, section: 'maneuver', maneuver: c.maneuver,
     channels: c.maneuver === 'para-his' ? withRva(model.channels) : model.channels, markers: out.markers, calipers: out.calipers, windowMs: out.windowMs, events: out.events,
-    result: out.result, reason: out.reason, feedback: out.feedback, choices: { ...c, timing, pcl, site }, teachingNumbers: {}, simulated: true,
+    result: out.result, reason: out.reason, feedback: out.feedback, choices: { ...c, timing, pcl, site, coupling }, teachingNumbers: {}, simulated: true,
+    ...(out.pei != null ? { pei: out.pei } : {}),
     ...(model.mechanism ? { mechanism: model.mechanism } : {})
   };
   return deepFreeze(recording);

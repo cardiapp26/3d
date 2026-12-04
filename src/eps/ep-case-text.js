@@ -7,7 +7,7 @@
  */
 
 export { EP_ZONE_TEXT } from './ep-zone-text.js';
-import { DX_CLIP_TEXT, DX_MANEUVERS, DX_CASE_TEXT, DX_COMPARE } from './ep-case-text-dx.js';
+import { DX_CLIP_TEXT, DX_MANEUVERS, DX_CASE_TEXT, DX_COMPARE, DX_SIM_TEXT } from './ep-case-text-dx.js';
 
 export const EP_CITATION_NOTE = Object.freeze({
   tr: 'Her numara bir yayına gider; bağlantı yayının DOI sayfasını açar. Kayıtlardaki süreler kurgusal öğretim değerleridir.',
@@ -701,12 +701,12 @@ export const EP_CLIP_TEXT = Object.freeze({
 /** Interactive maneuver text (ep-maneuver-sim.js): controls, feedback and one explanation per result reason. */
 export const EP_SIM_TEXT = Object.freeze({
   tr: {
-    heading: 'Manevrayı sen uygula', maneuver: 'Manevra', site: 'Pacing yeri', timing: 'Uyarı zamanı (H\'ye göre)', pcl: 'Pacing siklusu', output: 'Çıkış / yakalama',
+    heading: 'Manevrayı sen uygula', maneuver: 'Manevra', site: 'Pacing yeri', timing: 'Uyarı zamanı (H\'ye göre)', pcl: 'Pacing siklusu', output: 'Çıkış / yakalama', ...DX_SIM_TEXT.tr.labels,
     deliver: 'Uyar', retry: 'Yeniden dene', tcl: 'TCL',
-    maneuvers: { 'his-pvc': 'His-refrakter PVC', 'v-overdrive': 'Ventriküler overdrive', 'para-his': 'Para-Hisian pacing (sinüste)', 'diff-v-pace': 'Diferansiyel ventriküler pacing (sinüste)' },
-    sites: { 'rv-apex': 'RV apeks', 'rv-base': 'RV bazal' },
+    maneuvers: { 'his-pvc': 'His-refrakter PVC', 'v-overdrive': 'Ventriküler overdrive', 'para-his': 'Para-Hisian pacing (sinüste)', 'diff-v-pace': 'Diferansiyel ventriküler pacing (sinüste)', ...DX_SIM_TEXT.tr.maneuvers },
+    sites: { 'rv-apex': 'RV apeks', 'rv-base': 'RV bazal', ...DX_SIM_TEXT.tr.sites },
     outputs: { standard: 'Yüksek sonra düşük çıkış (His+RV, yalnız RV)', 'direct-a': 'Çok yüksek çıkış / atriyuma yakın', 'pure-his': 'Yalnız His yakalama' },
-    feedback: { capture: 'Ventrikül yakalama', hisRefractory: 'His refrakter', entrained: 'Entrainment', directA: 'Doğrudan A yakalama', rvCapture: 'RV yakalama', sameSequence: 'Her yerde aynı retrograd dizi', yes: 'var', no: 'yok' },
+    feedback: { capture: 'Ventrikül yakalama', hisRefractory: 'His refrakter', entrained: 'Entrainment', directA: 'Doğrudan A yakalama', rvCapture: 'RV yakalama', sameSequence: 'Her yerde aynı retrograd dizi', yes: 'var', no: 'yok', ...DX_SIM_TEXT.tr.feedback },
     results: { valid: 'Tanısal sonuç', invalidCapture: 'Yorumlanamaz: yakalama koşulu', insufficientEvidence: 'Tanısal değil' },
     reasons: {
       aUnchanged: 'His refrakterken verilen PVC A zamanlamasını değiştirmedi: bu siklusta yol katılımı gösterilmedi. Negatif yanıt AP\'yi dışlamaz.',
@@ -724,16 +724,17 @@ export const EP_SIM_TEXT = Object.freeze({
       pureHis: 'Yalnız His yakalandı, lokal RV miyokardı yakalanmadı: karşılaştırmanın V yakalama koşulu yok; yorumlanamaz.',
       diffNodal: 'RV bazal uyarıda en erken A\'ya S-A apekse göre uzadı, dizi aynı: nodal iletim lehine. Yol yokken bazal uyarı His-Purkinje sistemine girmeden önce apekse ulaşmak zorundadır. En erken A CS ostiumundaysa bu, posteroseptal yoldan çok AV düğümün posterior çıkışını düşündürür. LV pacing de S-A\'yı kısaltmadı. Nodal yanıt tek başına yolu dışlamaz.',
       diffPathway: 'RV bazal uyarıda S-A apeksle aynı ya da daha kısa, dizi aynı: atriyuma bazale yakın bir yoldan daha doğrudan ulaşılıyor; sağ taraflı veya septal yol lehine (el kitabı örneği: apeks 140, bazal 100 ms). En erken A CS ostiumundaysa posteroseptal yolu AV düğümün posterior çıkışından ayırır.',
-      diffLeftPathway: 'LV pacing S-A\'yı RV apekse göre belirgin kısalttı ve en erken A distal CS\'de: sol taraflı yolun atriyal "preeksitasyonu" vurgulandı. RV bazal ile apeks arasındaki fark küçük, çünkü yol iki RV yerine de uzak.'
+      diffLeftPathway: 'LV pacing S-A\'yı RV apekse göre belirgin kısalttı ve en erken A distal CS\'de: sol taraflı yolun atriyal "preeksitasyonu" vurgulandı. RV bazal ile apeks arasındaki fark küçük, çünkü yol iki RV yerine de uzak.',
+      ...DX_SIM_TEXT.tr.reasons
     }
   },
   en: {
-    heading: 'Run the maneuver yourself', maneuver: 'Maneuver', site: 'Pacing site', timing: 'Stimulus time (relative to H)', pcl: 'Pacing cycle length', output: 'Output / capture',
+    heading: 'Run the maneuver yourself', maneuver: 'Maneuver', site: 'Pacing site', timing: 'Stimulus time (relative to H)', pcl: 'Pacing cycle length', output: 'Output / capture', ...DX_SIM_TEXT.en.labels,
     deliver: 'Deliver', retry: 'Try again', tcl: 'TCL',
-    maneuvers: { 'his-pvc': 'His-refractory PVC', 'v-overdrive': 'Ventricular overdrive', 'para-his': 'Para-Hisian pacing (in sinus)', 'diff-v-pace': 'Differential ventricular pacing (in sinus)' },
-    sites: { 'rv-apex': 'RV apex', 'rv-base': 'RV base' },
+    maneuvers: { 'his-pvc': 'His-refractory PVC', 'v-overdrive': 'Ventricular overdrive', 'para-his': 'Para-Hisian pacing (in sinus)', 'diff-v-pace': 'Differential ventricular pacing (in sinus)', ...DX_SIM_TEXT.en.maneuvers },
+    sites: { 'rv-apex': 'RV apex', 'rv-base': 'RV base', ...DX_SIM_TEXT.en.sites },
     outputs: { standard: 'High then low output (His+RV, RV only)', 'direct-a': 'Very high output / near the atrium', 'pure-his': 'His-only capture' },
-    feedback: { capture: 'Ventricular capture', hisRefractory: 'His refractory', entrained: 'Entrainment', directA: 'Direct atrial capture', rvCapture: 'RV capture', sameSequence: 'Same retrograde sequence from every site', yes: 'yes', no: 'no' },
+    feedback: { capture: 'Ventricular capture', hisRefractory: 'His refractory', entrained: 'Entrainment', directA: 'Direct atrial capture', rvCapture: 'RV capture', sameSequence: 'Same retrograde sequence from every site', yes: 'yes', no: 'no', ...DX_SIM_TEXT.en.feedback },
     results: { valid: 'Diagnostic result', invalidCapture: 'Uninterpretable: capture condition', insufficientEvidence: 'Not diagnostic' },
     reasons: {
       aUnchanged: 'The PVC delivered while the His is refractory left the atrial timing unchanged: no pathway participation shown in this cycle. A negative response does not exclude a pathway.',
@@ -751,7 +752,8 @@ export const EP_SIM_TEXT = Object.freeze({
       pureHis: 'Only the His was captured, not the local RV myocardium: the ventricular capture condition of the comparison is missing; uninterpretable.',
       diffNodal: 'From the RV base the S-A to the earliest A was longer than from the apex, with the same sequence: favors nodal conduction. Without a pathway a base stimulus has to reach the apex before it enters the His-Purkinje system. With the earliest A at the CS os this points to a posterior exit of the AV node rather than a posteroseptal pathway. LV pacing did not shorten the S-A either. A nodal response alone does not exclude a pathway.',
       diffPathway: 'From the RV base the S-A was the same as or shorter than from the apex, with the same sequence: the atrium is reached more directly over a pathway near the base; favors a right-sided or septal pathway (handbook example: apex 140, base 100 ms). With the earliest A at the CS os this separates a posteroseptal pathway from a posterior exit of the AV node.',
-      diffLeftPathway: 'LV pacing clearly shortened the S-A against the RV apex and the earliest A is on the distal CS: atrial "pre-excitation" over a left-sided pathway is accentuated. The RV base and apex differ little because the pathway is far from both RV sites.'
+      diffLeftPathway: 'LV pacing clearly shortened the S-A against the RV apex and the earliest A is on the distal CS: atrial "pre-excitation" over a left-sided pathway is accentuated. The RV base and apex differ little because the pathway is far from both RV sites.',
+      ...DX_SIM_TEXT.en.reasons
     }
   }
 });

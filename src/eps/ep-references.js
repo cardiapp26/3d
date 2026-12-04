@@ -1,6 +1,7 @@
 // Reference list behind the R numbers of the EPS cases and texts. R1-R28
 // follow section 13 of research/ELEKTROFIZYOLOJIK_ANATOMI_GELISTIRME_RAPORU.md;
-// R29-R31 are the AF/PVI sources cited by ep-pvi-panel.js and pvi-model.js.
+// R29-R31 are the AF/PVI sources cited by ep-pvi-panel.js and pvi-model.js; R36 is the
+// pre-excitation index source of the PVC scan (ep-maneuver-sim.js, Handbook 6.6C).
 // Every entry carries a DOI so the learner can open the source.
 
 export const EP_REFERENCES = Object.freeze({
@@ -37,7 +38,8 @@ export const EP_REFERENCES = Object.freeze({
   R31: { cite: 'Haïssaguerre M et al. Circulation 2000;101:1409-1417', doi: '10.1161/01.cir.101.12.1409' },
   R33: { cite: 'Narula OS et al. Atrioventricular block. Localization and classification by His bundle recordings. Am J Med 1971;50:146-165', doi: '10.1016/0002-9343(71)90144-6' },
   R34: { cite: 'Stevenson WG et al. Identification of reentry circuit sites during catheter mapping and radiofrequency ablation of ventricular tachycardia late after myocardial infarction. Circulation 1993;88:1647-1670', doi: '10.1161/01.cir.88.4.1647' },
-  R35: { cite: 'Sternick EB, Sanchez-Quintana D et al. Mahaim revisited. Arrhythm Electrophysiol Rev 2022', doi: '10.15420/aer.2022.12' }
+  R35: { cite: 'Sternick EB, Sanchez-Quintana D et al. Mahaim revisited. Arrhythm Electrophysiol Rev 2022', doi: '10.15420/aer.2022.12' },
+  R36: { cite: 'Miles WM, Yee R, Klein GJ, Zipes DP, Prystowsky EN. The preexcitation index: an aid in determining the mechanism of supraventricular tachycardia and localizing accessory pathways. Circulation 1986;74:493-500', doi: '10.1161/01.cir.74.3.493' }
 });
 
 /** Link target of a reference: its DOI, or the open full text when it has none. */

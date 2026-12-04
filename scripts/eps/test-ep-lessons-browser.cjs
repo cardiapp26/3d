@@ -73,6 +73,21 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     const dvp = await page.evaluate(() => { const r = window.epsLab.panel.getRecording(); return { maneuver: r.maneuver, reason: r.reason, sites: r.markers.length }; });
     assert.deepEqual([dvp.maneuver, dvp.sites], ['diff-v-pace', 3]);
     assert.match(await page.locator('[data-ep-sim] .ep-sim-reason').textContent(), /apeks|apex/);
+    // PVC scan (Handbook 6.6C): coupling slider and LV site; the latest advancing RV apical PVC reports the PEI.
+    await page.locator('[data-ep-sim-control=maneuver]').selectOption('pvc-scan');
+    assert.equal(await page.locator('[data-ep-sim-control=coupling]').isVisible(), true, 'coupling slider for the scan');
+    assert.equal(await page.locator('[data-ep-sim-control=timing]').isVisible(), false, 'no His timing slider for the scan');
+    assert.deepEqual(await page.locator('[data-ep-sim-control=site] option').evaluateAll((os) => os.map((o) => o.value)), ['rv-apex', 'lv']);
+    const scanTcl = Number(await page.locator('[data-ep-sim-control=coupling]').getAttribute('max')) + 10;
+    await page.locator('[data-ep-sim-control=coupling]').fill(String(scanTcl - 120));
+    await page.locator('[data-ep-sim-action=deliver]').click();
+    const noAdv = await page.evaluate(() => { const r = window.epsLab.panel.getRecording(); return { maneuver: r.maneuver, caseId: r.caseId, reason: r.reason }; });
+    assert.deepEqual(noAdv, { maneuver: 'pvc-scan', caseId: 'avnrt-typical', reason: 'scanNoAdvance' }, 'AVNRT: no advance at 120 ms prematurity');
+    await page.locator('[data-ep-sim-control=coupling]').fill(String(scanTcl - 130));
+    await page.locator('[data-ep-sim-action=deliver]').click();
+    assert.equal(await page.evaluate(() => window.epsLab.panel.getRecording().pei), 130, 'AVNRT: the A advances only beyond 120 ms');
+    assert.match(await page.locator('[data-ep-sim] .ep-sim-result').textContent(), /PEI 130 ms/);
+    assert.match(await page.locator('[data-ep-sim] .ep-sim-reason').textContent(), /120 ms/);
 
     // Treatment: zone on the schematic for a left free wall pathway.
     await page.locator('[data-ep-section=treatment]').click();
@@ -189,7 +204,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('.ep-lesson').isHidden(), true);
     assert.equal(await page.locator('[data-ep-live]').isVisible(), true);
     assert.deepEqual(errors, []);
-    console.log('PASS ep-lessons-browser: hash tab, strip + side layout, neutral diagnosis then evidence zone, ladder and impulse heart locked until the reading, step to strip cursor, ladder on the channels, delivered maneuver, differential ventricular pacing, treatment zone on the schematic, full-screen strip, activation mapping tab (focal, Y > X, De Ponti, region, truth), pace map tab (source, click, scar sinus vs VT, warnings, match map), EGM basics tab (QS, filter, catheter, HV limit, block level, AH jump), TR/EN, live tab');
+    console.log('PASS ep-lessons-browser: hash tab, strip + side layout, neutral diagnosis then evidence zone, ladder and impulse heart locked until the reading, step to strip cursor, ladder on the channels, delivered maneuver, differential ventricular pacing, PVC scan PEI, treatment zone on the schematic, full-screen strip, activation mapping tab (focal, Y > X, De Ponti, region, truth), pace map tab (source, click, scar sinus vs VT, warnings, match map), EGM basics tab (QS, filter, catheter, HV limit, block level, AH jump), TR/EN, live tab');
   } finally {
     await browser.close();
   }

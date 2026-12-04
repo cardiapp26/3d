@@ -4,7 +4,7 @@
 // same recording, and every generated strip is measurable and inside its window.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SIM_CASES, SIM_MANEUVERS, SIM_SITES, SIM_PARAHIS_OUTPUTS, HIS_PVC_RANGE, HIS_PVC_EARLIEST, DIFF_PACE_CASES, LV_ACCENT_MS, diffPaceReading, simulate, simMeasures, defaultChoices, choiceKey } from '../../src/eps/ep-maneuver-sim.js';
+import { SIM_CASES, SIM_MANEUVERS, SIM_SITES, SIM_PARAHIS_OUTPUTS, HIS_PVC_RANGE, HIS_PVC_EARLIEST, DIFF_PACE_CASES, LV_ACCENT_MS, PVC_SCAN, PVC_SCAN_SITES, PVC_SCAN_CASES, diffPaceReading, peiReading, peiScan, simulate, simMeasures, defaultChoices, choiceKey } from '../../src/eps/ep-maneuver-sim.js';
 import { EP_SIM_TEXT, EP_MANEUVERS } from '../../src/eps/ep-case-text.js';
 import { V_EXTRA_LOCALIZATIONS, vExtraRecording, vExtraMeasurements } from '../../src/eps/svt-avrt-localizations.js';
 import { buildLadder, inferLadderEvents } from '../../src/eps/ep-ladder.js';
@@ -20,6 +20,7 @@ for (const caseId of Object.keys(SIM_CASES)) {
   for (const site of SIM_SITES) for (const pcl of [tcl - 100, tcl - 60, tcl - 30, tcl - 10, tcl, tcl + 30]) grid.push({ caseId, maneuver: 'v-overdrive', site, pcl });
   for (const output of SIM_PARAHIS_OUTPUTS) grid.push({ caseId, maneuver: 'para-his', output });
   grid.push({ caseId, maneuver: 'diff-v-pace' });
+  for (const site of PVC_SCAN_SITES) for (let prem = PVC_SCAN.minPrem; prem <= PVC_SCAN.maxPrem; prem += PVC_SCAN.step) grid.push({ caseId, maneuver: 'pvc-scan', site, coupling: tcl - prem });
 }
 for (const choice of grid) {
   const r = simulate(choice);
@@ -29,7 +30,7 @@ for (const choice of grid) {
   for (const lang of ['tr', 'en']) assert.ok(EP_SIM_TEXT[lang].reasons[r.reason], `${r.reason} ${lang} text`);
   assert.ok(Object.isFrozen(r) && Object.isFrozen(r.events), 'frozen recording');
 }
-assert.ok(grid.length > 150, `${grid.length} choice sets exercised`);
+assert.ok(grid.length > 400, `${grid.length} choice sets exercised`);
 
 // Reproducible state: the same choices give the same recording; a different choice changes it.
 const a = simulate({ caseId: 'ap-left-lateral', maneuver: 'his-pvc', timing: 15 });
@@ -179,6 +180,72 @@ for (const lang of ['tr', 'en']) {
   assert.ok(EP_SIM_TEXT[lang].feedback.sameSequence);
 }
 
+// PVC scan and pre-excitation index (Handbook 6.6C, Tracing 6.6c; R36): PEI = TCL - coupling of the latest RV apical PVC that advances the A.
+const scan = (caseId, prem, site = 'rv-apex') => simulate({ caseId, maneuver: 'pvc-scan', site, coupling: SIM_CASES[caseId].tcl - prem });
+for (const caseId of Object.keys(SIM_CASES)) for (const site of PVC_SCAN_SITES) {
+  const { steps, pei } = peiScan(caseId, site);
+  assert.equal(steps.length, (PVC_SCAN.maxPrem - PVC_SCAN.minPrem) / PVC_SCAN.step + 1, `${caseId} ${site}: scan from TCL-10 in 10 ms steps`);
+  assert.deepEqual(steps.map((st) => st.prematurity), steps.map((_, i) => PVC_SCAN.minPrem + i * PVC_SCAN.step), `${caseId} ${site}: prematurity measured as TCL - V-S`);
+  // Once the circuit is reached every earlier PVC advances it too (monotonic scan).
+  const firstAdvance = steps.findIndex((st) => st.aChange > 0);
+  if (firstAdvance >= 0) assert.ok(steps.slice(firstAdvance).every((st) => st.aChange > 0) && steps.slice(0, firstAdvance).every((st) => st.aChange <= 0), `${caseId} ${site}: monotonic`);
+  if (pei != null) {
+    const r = scan(caseId, pei, site);
+    assert.equal(r.pei, pei, `${caseId} ${site}: the latest advancing PVC carries the PEI`);
+    assert.equal(r.reason, site === 'lv' ? 'peiLv' : peiReading(pei));
+    assert.equal(scan(caseId, pei + PVC_SCAN.step, site).reason, 'scanAdvanced', `${caseId} ${site}: earlier PVCs advance but are not the PEI`);
+    assert.equal(scan(caseId, pei - PVC_SCAN.step, site).reason, 'scanNoAdvance');
+  }
+}
+// Acceptance (WP29): left lateral pathway PEI 80-90 ms from the RV apex; AVNRT no advancement up to 120 ms.
+{
+  const ll = peiScan('ap-left-lateral');
+  assert.ok(ll.pei >= 80 && ll.pei <= 90 && ll.pei > 75, `left lateral PEI ${ll.pei}`);
+  assert.equal(scan('ap-left-lateral', ll.pei).reason, 'peiLeftFreeWall');
+  assert.equal(scan('ap-left-lateral', ll.pei).feedback.hisRefractory, true, 'left lateral PEI PVC within 50 ms before the H: H in place');
+  for (const caseId of ['avnrt-typical', 'avnrt-atypical']) {
+    const avnrt = peiScan(caseId);
+    assert.ok(avnrt.steps.filter((st) => st.prematurity <= 120).every((st) => st.aChange === 0), `${caseId}: no A advance up to 120 ms prematurity`);
+    assert.ok(avnrt.pei > 120, `${caseId}: very early PVC advances the A (PEI ${avnrt.pei})`);
+    const r = scan(caseId, avnrt.pei);
+    assert.equal(r.reason, 'peiAvnrtRange');
+    assert.equal(r.feedback.hisRefractory, false, `${caseId}: the advancing PVC reached the His before its H`);
+    assert.ok(r.events['his-d'].some((e) => e.type === 'H' && e.retro), `${caseId}: retrograde His drawn`);
+  }
+  for (const caseId of ['ap-inf-paraseptal', 'ap-parahisian']) {
+    const { pei } = peiScan(caseId);
+    assert.ok(pei < 45, `${caseId}: septal PEI ${pei} below 45 ms`);
+    assert.equal(scan(caseId, pei).reason, 'peiSeptal');
+  }
+  // The LV is near a left-sided circuit: about 50 ms less prematurity (Handbook 6.6C); the RV apex stays the PEI site.
+  assert.ok(ll.pei - peiScan('ap-left-lateral', 'lv').pei >= 40, 'LV lowers the left lateral threshold');
+  assert.equal(peiScan('avnrt-typical', 'lv').pei, peiScan('avnrt-typical').pei, 'LV does not bring the AVNRT circuit closer');
+  for (const caseId of ['focal-at', 'focal-at-csos']) assert.equal(peiScan(caseId).pei, null, `${caseId}: a PVC never advances the AT`);
+  assert.equal(PVC_SCAN_CASES['focal-at'], null);
+  assert.equal(peiScan('pjrt').pei, null);
+  assert.equal(scan('pjrt', 40).reason, 'scanDelayed', 'decremental pathway delays the A');
+  // Handbook bands; the worked example (TCL 400, coupling 330, PEI 70) is a right anterior pathway.
+  assert.deepEqual([20, 44, 45, 70, 75, 76, 120, 121].map(peiReading), ['peiSeptal', 'peiSeptal', 'peiRightFreeWall', 'peiRightFreeWall', 'peiRightFreeWall', 'peiLeftFreeWall', 'peiLeftFreeWall', 'peiAvnrtRange']);
+  // Consistent with the His-refractory PVC at H-30 (prematurity HV + 30 = 75), which advances the left lateral A.
+  const m75 = simMeasures(scan('ap-left-lateral', 75));
+  assert.ok(m75.TCL - m75['A-A'] > 0, 'prematurity 75 advances the left lateral A, as the H-30 His-refractory PVC does');
+  // Measured from the events: the advance grows 1:1 with prematurity (constant S-A) and the next V advances less than the A.
+  const m90 = simMeasures(scan('ap-left-lateral', 90)), m100 = simMeasures(scan('ap-left-lateral', 100));
+  assert.equal((m100.TCL - m100['A-A']) - (m90.TCL - m90['A-A']), 10);
+  assert.ok(m90.TCL - m90['A-A'] > 0);
+  assert.equal(defaultChoices('ap-left-lateral', 'pvc-scan').coupling, SIM_CASES['ap-left-lateral'].tcl - 10, 'scan starts at TCL-10');
+}
+for (const lang of ['tr', 'en']) {
+  const card = EP_MANEUVERS['pvc-scan'][lang];
+  for (const key of ['name', 'goal', 'precondition', 'expected', 'inference', 'pitfall']) assert.ok(card[key], `pvc-scan ${lang} ${key}`);
+  assert.match(card.expected, /400.*330.*70 ms/, `${lang}: Tracing 6.6c worked example`);
+  assert.match(card.inference, /75 ms.*45 ms.*R36/, `${lang}: handbook bands and Miles 1986`);
+  assert.match(card.pitfall, /120 ms/, `${lang}: AVNRT caveat`);
+  const t = EP_SIM_TEXT[lang];
+  assert.ok(t.coupling && t.prematurity && t.feedback.aAdvanced && PVC_SCAN_SITES.every((s) => t.sites[s]));
+  for (const key of ['scanNoAdvance', 'scanAdvanced', 'scanDelayed', 'peiSeptal', 'peiRightFreeWall', 'peiLeftFreeWall', 'peiAvnrtRange', 'peiLv']) assert.ok(t.reasons[key], `${lang} ${key}`);
+}
+
 // Retrograde V extrastimulus by pathway location (Handbook 5.3, Tracings 5.3a-d): S1 vs S2 S-A.
 const vex = (id) => vExtraMeasurements(vExtraRecording(id));
 for (const site of V_EXTRA_LOCALIZATIONS) {
@@ -221,4 +288,4 @@ for (const lang of ['tr', 'en']) {
 for (const file of ['../../src/eps/ep-maneuver-sim.js', '../../src/eps/svt-avrt-localizations.js', '../../src/eps/ep-sim-panel.js', '../../src/eps/ep-fullscreen.js', '../../src/eps/ep-activation-map.js', '../../src/eps/ep-beats.js']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log(`PASS ep-sim: ${grid.length} choice sets, reproducible state, His-refractory window, entrainment conditions, V-A-V/A-A-V, differential RV pacing, para-Hisian capture states, differential ventricular pacing (apex vs base S-A, CS os pair, LV), V extrastimulus by location (S1/S2 S-A delta)`);
+console.log(`PASS ep-sim: ${grid.length} choice sets, reproducible state, His-refractory window, entrainment conditions, V-A-V/A-A-V, differential RV pacing, para-Hisian capture states, differential ventricular pacing (apex vs base S-A, CS os pair, LV), V extrastimulus by location (S1/S2 S-A delta), PVC scan (PEI: left lateral 80, AVNRT above 120)`);
