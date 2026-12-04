@@ -158,6 +158,18 @@ export function svtRun(vs, aOffsets, options) {
   return merge(...vs.map((v) => svtBeat(v, aOffsets, options)));
 }
 
+/** Declares the retrograde route of every A for the ladder (a VA alone can read as the wrong limb). */
+export const retroVia = (events, origin) => Object.fromEntries(Object.entries(events).map(([ch, list]) => [ch, list.map((e) => (e.type === 'A' ? { ...e, ladderOrigin: origin } : e))]));
+
+/**
+ * Retrograde His at t (Handbook 2.4, 4.3B): small, flagged retro so the ladder never reads it
+ * as an antegrade His; the live model draws the same deflection on RV beats.
+ */
+export const retroHis = (t) => ({ 'his-d': [ev('H', t, 0.3, 4, { retro: true })], 'his-p': [ev('H', t, 0.15, 4, { retro: true })] });
+
+/** Keeps only the listed channels (a builder's extra channels would add stray deflections and ladder rows). */
+export const onlyChannels = (events, channels) => Object.fromEntries(Object.entries(events).filter(([ch]) => channels.includes(ch)));
+
 // Atrial paced beat (HRA stimulus): antegrade activation with the given AH.
 export function atrialPacedBeat(s, ah) {
   const aHis = s + 40;

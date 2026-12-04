@@ -48,10 +48,11 @@ export const EP_CHANNELS = Object.freeze([
 
 import {
   FLUTTER_CCW, flutterRun, atrialSitePacing, unipolar, hisPvcClip,
-  AH, A_ATYPICAL, A_INF_PS, A_LEFT_LAT, A_NODAL_PACED, A_PJRT, A_TYPICAL, CH_CS_FULL, CH_LEGACY, CH_SVT, HV, PARAHIS_NODAL_SHIFT, afBeat, atrialPacedBeat, ev, fWaves, far, junctionalBeat, merge, pacedBeat, paraHisBeat, sinusBeat, surfaceBeat, svtBeat, svtRun, withRva
+  AH, A_ATYPICAL, A_INF_PS, A_LEFT_LAT, A_NODAL_PACED, A_PJRT, A_TYPICAL, CH_CS_FULL, CH_LEGACY, CH_SVT, HV, PARAHIS_NODAL_SHIFT, afBeat, atrialPacedBeat, ev, fWaves, far, junctionalBeat, merge, pacedBeat, paraHisBeat, retroVia, sinusBeat, surfaceBeat, svtBeat, svtRun, withRva
 } from './ep-beats.js';
 import { ref, cal, resolveRef, measure } from './ep-caliper.js';
 import { ADVANCED_DEFS, ADVANCED_CASES } from './ep-cases-advanced.js';
+import { DX_DEFS } from './ep-cases-dx.js';
 
 // Calipers are measured from the events (ep-caliper.js); re-exported for the module's callers.
 export { ref, cal, resolveRef, measure };
@@ -68,8 +69,6 @@ const ahHa = (k = 1) => [
   cal('AH', ref('his-d', 'A', k), ref('his-d', 'H', k + 1)),
   cal('HA', ref('his-d', 'H', k), ref('his-d', 'A', k))
 ];
-/** Declares the retrograde route of every A for the ladder (a short VA alone would read as the fast pathway). */
-const retroVia = (events, origin) => Object.fromEntries(Object.entries(events).map(([ch, list]) => [ch, list.map((e) => (e.type === 'A' ? { ...e, ladderOrigin: origin } : e))]));
 
 // ---------------------------------------------------------------------------
 // Typical AVNRT (slow-fast). Diagnosis, maneuvers and the migrated slow
@@ -724,6 +723,8 @@ function deepFreeze(value) {
 
 // Advanced cases (phase D: para-Hisian AT, fascicular VT, bundle branch reentry) live in ep-cases-advanced.js.
 DEFS.push(...ADVANCED_DEFS);
+// Handbook strips added after the catalog filled up (ep-cases-dx.js; text in ep-case-text-dx.js), on existing cases.
+DEFS.push(...DX_DEFS);
 const RECORDINGS = new Map(DEFS.map((def) => [def.id, deepFreeze({ markers: [], calipers: [], ...def })]));
 
 /** Sections of the module, in order. */

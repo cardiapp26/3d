@@ -11,6 +11,9 @@ import {
 } from '../../src/eps/ep-cases.js';
 import { activationSequence, earliestChannels } from '../../src/eps/ep-activation-map.js';
 import { EP_TEXT, EP_CASE_TEXT, EP_CLIP_TEXT, EP_MANEUVERS, EP_ZONE_TEXT, EP_COMPARE } from '../../src/eps/ep-case-text.js';
+import { DX_DEFS } from '../../src/eps/ep-cases-dx.js';
+import { DX_CLIP_TEXT, DX_MANEUVERS } from '../../src/eps/ep-case-text-dx.js';
+import { buildLadder, inferLadderEvents } from '../../src/eps/ep-ladder.js';
 
 const channelIds = new Set(EP_CHANNELS.map((c) => c.id));
 
@@ -78,7 +81,7 @@ for (const id of EP_RECORDING_IDS) {
     assert.ok(bodies.every((b) => !/^\s|Sentetik kayıt|Synthetic strip/.test(b)), `${id} ${lang}: no per-clip disclaimer`);
   }
 }
-assert.equal(EP_RECORDING_IDS.length, 60, '60 recordings including the AVNRT extrastimulus clips and the posterior-exit and slow-slow variants');
+assert.equal(EP_RECORDING_IDS.length, 64, '64 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants and the four handbook strips (ep-cases-dx.js)');
 
 // Cases: separate axes and citations; text and clips in every section they claim.
 for (const c of EP_CASES) {
@@ -420,13 +423,118 @@ assert.ok(uni('ap-lm-uni-site2').every((e) => e.amp < 0), 'site 2: QS (negative 
 assert.ok(uni('ap-lm-uni-site1').some((e) => e.amp > 0) && uni('ap-lm-uni-site1').some((e) => e.amp < 0), 'site 1: rS');
 assert.ok(measure(epRecording('ap-lm-uni-site1'), epRecording('ap-lm-uni-site1').calipers[0]) < 0, 'site 1 bipolar still looks early (V before delta)');
 
+// Handbook strips (phase F20, ep-cases-dx.js): registered in the catalog on existing cases, their
+// text and cards merged from ep-case-text-dx.js, the ladder reads each beat the way the book draws it.
+const ladderOf = (r) => buildLadder(inferLadderEvents(r.events, { mechanism: EP_CASES.find((c) => c.id === r.caseId).mechanism }), { until: r.windowMs });
+const dxIds = DX_DEFS.map((d) => d.id);
+assert.deepEqual(dxIds, ['his-extrasystole', 'ph-parahis-rva', 'v-extra-infrahis', 'two-for-one']);
+for (const id of dxIds) {
+  assert.ok(EP_RECORDING_IDS.includes(id) && epClips(epRecording(id).caseId, epRecording(id).section).includes(id), `${id} registered in its case and section`);
+  assert.equal(EP_CLIP_TEXT[id], DX_CLIP_TEXT[id], `${id}: text merged from ep-case-text-dx.js`);
+}
+assert.equal(EP_MANEUVERS['v-extra'], DX_MANEUVERS['v-extra'], 'v-extra card merged');
+const mOf = (r) => Object.fromEntries(r.calipers.map((c) => [c.label, measure(r, c)]));
+// WP24, Handbook 5.1C: the His extrasystole has no delta and no A before its H, conducts with a normal HV,
+// fires the atria with the QRS, and the next sinus beat is pre-excited again.
+{
+  const r = epRecording('his-extrasystole');
+  assert.deepEqual([r.caseId, r.section], ['ap-left-manifest', 'diagnosis']);
+  const h = first(r, 'his-d', 'H', 2), v = first(r, 'his-d', 'V', 2);
+  const deltas = r.events['ecg-ii'].filter((e) => e.type === 'delta');
+  const qrs = r.events['ecg-ii'].filter((e) => e.type === 'V');
+  assert.equal(qrs.length, 4, 'three sinus beats and one His beat');
+  assert.ok(!deltas.some((d) => Math.abs(d.t - v.t) < 80), 'His beat: no delta (narrow QRS)');
+  assert.equal(deltas.length, 3, 'every sinus beat pre-excited');
+  assert.ok(deltas.some((d) => d.t > v.t && d.t - v.t < 1000), 'the next sinus beat is pre-excited again');
+  assert.ok(!r.events['his-d'].some((e) => e.type === 'A' && e.t < h.t && h.t - e.t < 400), 'no A precedes the His extrasystole H');
+  assert.ok(!Object.values(r.events).flat().some((e) => e.type === 'A' && !e.mono && e.t < h.t && h.t - e.t < 400), 'no atrial activation on any channel before it');
+  const retroA = first(r, 'his-d', 'A', 2);
+  assert.ok(retroA.t > h.t && Math.abs(retroA.t - v.t) <= 15, 'atria depolarize at about the same time as the ventricles');
+  const m = mOf(r);
+  assert.equal(m['HV (His ES)'], 45);
+  assert.ok(m['H-delta'] < m['HV (His ES)'], 'sinus H-delta shorter than the His beat HV (pre-excitation)');
+  // Ladder: nodal-only conduction for that beat (His to V, retrograde up the node), no pathway link.
+  const lad = ladderOf(r);
+  assert.ok(lad.links.some((l) => l.kind === 'hps' && l.from[1] === h.t), 'ladder: His to V over the His-Purkinje system');
+  assert.ok(lad.links.some((l) => l.kind === 'retro-fast' && l.from[0] === 'AV' && l.from[1] === h.t), 'ladder: retrograde atrial activation up the node');
+  assert.ok(!lad.links.some((l) => l.to[0] === 'AV' && l.to[1] === h.t), 'ladder: no atrial impulse brings this His down');
+  assert.ok(!lad.links.some((l) => ['ap', 'ap-retro'].includes(l.kind) && Math.abs(l.to[1] - v.t) < 120), 'ladder: no pathway conduction on the His beat');
+  for (const lang of ['tr', 'en']) {
+    assert.match(EP_CLIP_TEXT['his-extrasystole'][lang].evidence, lang === 'tr' ? /kanıtı sayılır/ : /regarded as proof/, `${lang}: proof rule`);
+    assert.match(EP_CLIP_TEXT['his-extrasystole'][lang].evidence, /5\.1C/);
+    assert.ok(!/ekstrasistol|extrasystole|preeksit|pre-excit/i.test(EP_CLIP_TEXT['his-extrasystole'][lang].neutral), `${lang}: neutral text hides the reading`);
+  }
+}
+// WP8, Handbook 5.7 (Tracing 5.7): the RV apex channel marks His capture (narrow QRS, early apex) beat by
+// beat while the S-A to the earliest A (proximal CS) barely changes: well under the 50 ms nodal criterion.
+{
+  const r = epRecording('ph-parahis-rva');
+  assert.deepEqual([r.caseId, r.maneuver, r.result], ['ap-parahisian', 'para-his', 'valid']);
+  assert.ok(r.channels.includes('rva') && r.channels.indexOf('rva') === r.channels.indexOf('rv') + 1, 'RVA channel right after the pacing channel');
+  const stims = r.events.rv.filter((e) => e.type === 'S').map((e) => e.t);
+  assert.deepEqual(stims.slice(1).map((t, i) => t - stims[i]), [500, 500, 500], 'S1S1 500 as the tracing');
+  const sRva = stims.map((s, i) => first(r, 'rva', 'V', i).t - s);
+  const sA = stims.map((s, i) => first(r, 'cs-910', 'A', i).t - s);
+  const wide = stims.map((s, i) => first(r, 'ecg-ii', 'V', i).sigma > 10);
+  assert.deepEqual(wide, [true, false, false, true], 'beats 1 and 4 lose His capture (wide), 2 and 3 capture it');
+  assert.ok(wide.every((w, i) => (w ? sRva[i] > sRva[1] + 30 : sRva[i] === sRva[1])), `stimulus to RV apex long only without His capture (${sRva})`);
+  assert.ok(Math.max(...sA) - Math.min(...sA) < 50 && sA[0] - sA[1] > 0, `S-A barely changes (${sA})`);
+  assert.equal(sA[0], 125, 'S-A 125 ms as the tracing');
+  for (let i = 0; i < 4; i++) assert.deepEqual(earliestChannels(activationSequence(r, i)), ['cs-910'], `beat ${i + 1}: proximal CS earliest`);
+  for (const lang of ['tr', 'en']) assert.match(EP_CLIP_TEXT['ph-parahis-rva'][lang].text, /50 ms/);
+}
+// WP22, Handbook 4.3B (Tracing 4.3b): after S2 320 the retrograde His moves out; the VA jump sits in the VH
+// (His-Purkinje), the HA barely changes, the sequence stays concentric, and the retrograde His is no antegrade His.
+{
+  const r = epRecording('v-extra-infrahis');
+  assert.deepEqual([r.caseId, r.maneuver, r.result], ['avnrt-typical', 'v-extra', 'valid']);
+  const stims = r.events.rv.filter((e) => e.type === 'S').map((e) => e.t);
+  assert.deepEqual(stims.slice(1).map((t, i) => t - stims[i]), [600, 600, 320], 'S1S1 600, S1S2 320 as the tracing');
+  const m = mOf(r);
+  const vaJump = m['VA (S2)'] - m['VA (S1)'], vhJump = m['VH (S2)'] - m['VH (S1)'], haJump = m['HA (S2)'] - m['HA (S1)'];
+  assert.ok(vaJump >= 50, `VA jump ${vaJump} ms`);
+  assert.equal(vhJump + haJump, vaJump, 'VA = VH + HA');
+  assert.ok(vhJump >= 80 && haJump <= 10, `the jump is in the VH (${vhJump}), not the HA (${haJump})`);
+  assert.ok(r.events['his-d'].filter((e) => e.type === 'H').every((e) => e.retro), 'every His on the strip is retrograde');
+  for (let k = 0; k < 4; k++) assert.ok(first(r, 'his-d', 'A', k).t < first(r, 'cs-12', 'A', k).t && first(r, 'his-d', 'A', k).t < first(r, 'cs-910', 'A', k).t, `beat ${k + 1}: concentric, His A earliest`);
+  const lad = ladderOf(r);
+  assert.ok(!lad.links.some((l) => ['fast', 'slow'].includes(l.kind)), 'ladder: no antegrade link to a retrograde His');
+  assert.equal(lad.links.filter((l) => l.kind === 'retro-fast').length, 4, 'ladder: every A up the fast pathway, none read as slow');
+  for (const lang of ['tr', 'en']) {
+    const card = EP_MANEUVERS['v-extra'][lang];
+    for (const key of ['name', 'goal', 'precondition', 'expected', 'inference', 'pitfall']) assert.ok(card[key].length > 20, `v-extra ${lang} ${key}`);
+    assert.match(EP_CLIP_TEXT['v-extra-infrahis'][lang].text, /4\.3A/);
+    assert.match(EP_CLIP_TEXT['v-extra-infrahis'][lang].text, lang === 'tr' ? /His-Purkinje/ : /His-Purkinje/);
+  }
+}
+// WP39, Handbook 4.1D (Tracing 4.1d): one atrial extrastimulus, two His-ventricular responses (fast then
+// slow pathway), the second returning as a single echo; the ladder draws both limbs from the same A.
+{
+  const r = epRecording('two-for-one');
+  assert.deepEqual([r.caseId, r.maneuver, r.result], ['avnrt-typical', 'a-extra', 'valid']);
+  const stims = r.events.hra.filter((e) => e.type === 'S').map((e) => e.t);
+  assert.deepEqual(stims.slice(1).map((t, i) => t - stims[i]), [500, 500, 410], 'S1S1 500, S1S2 410 as the tracing');
+  const s2 = stims[3];
+  const after = (ch, type) => r.events[ch].filter((e) => e.type === type && e.t > s2);
+  assert.equal(after('his-d', 'H').length, 2, 'two His deflections after S2');
+  assert.equal(after('ecg-ii', 'V').length, 2, 'two QRS after S2');
+  assert.equal(after('his-d', 'A').length, 2, 'A2 and one echo A, no sustained tachycardia');
+  const m = mOf(r);
+  assert.ok(m["A2H2'"] - m.A2H2 >= 50 && m["A2H2'"] > 200, 'second response over the slow pathway');
+  const lad = ladderOf(r);
+  const a2 = lad.atria.find((b) => b.t > s2 && b.t - s2 < 30);
+  assert.ok(lad.links.some((l) => l.kind === 'fast' && l.from[1] === a2.t) && lad.links.some((l) => l.kind === 'slow' && l.from[1] === a2.t), 'ladder: fast and slow limbs from the same A2');
+  assert.ok(lad.links.some((l) => l.kind === 'retro-fast' && l.from[0] === 'AV' && l.from[1] === first(r, 'his-d', 'H', 4).t), 'ladder: echo up the fast pathway from H2\'');
+  for (const lang of ['tr', 'en']) assert.match(EP_CLIP_TEXT['two-for-one'][lang].text, lang === 'tr' ? /nadir/ : /rare/);
+}
+
 // Section labels and the neutral prompt exist in both languages; no em dash anywhere.
 for (const lang of ['tr', 'en']) {
   assert.ok(EP_SECTIONS.every((s) => EP_TEXT[lang].sections[s]), `${lang} section labels`);
   assert.ok(EP_TEXT[lang].neutralPrompt.length > 40 && EP_TEXT[lang].csCompare.length > 40, `${lang} prompts`);
   assert.ok(MANEUVER_RESULTS.every((r) => EP_TEXT[lang].results[r]), `${lang} result labels`);
 }
-for (const file of ['../../src/eps/ep-cases.js', '../../src/eps/ep-case-text.js', '../../src/eps/ep-egm.js']) {
+for (const file of ['../../src/eps/ep-cases.js', '../../src/eps/ep-case-text.js', '../../src/eps/ep-cases-dx.js', '../../src/eps/ep-case-text-dx.js', '../../src/eps/ep-egm.js']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log('PASS ep-cases: 60 recordings with event-measured calipers, AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');
+console.log('PASS ep-cases: 64 recordings with event-measured calipers, handbook strips (His extrasystole, para-Hisian RV apex, infra-His VA jump, two-for-one), AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');

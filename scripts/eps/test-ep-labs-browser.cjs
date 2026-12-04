@@ -231,6 +231,27 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('.egm-text').textContent(), /4\.5D/, 'slow-slow evidence cites the handbook');
     await page.locator('[data-ep-evidence]').click();
 
+    // Handbook strips (phase F20, ep-cases-dx.js) on existing cases: the His extrasystole in the manifest
+    // pathway diagnosis, the para-Hisian RV apex strip, the infra-His VA jump and the two-for-one response.
+    await page.locator('[data-ep-section=diagnosis]').click();
+    await page.locator('[data-ep-case]').selectOption('ap-left-manifest');
+    await page.locator('[data-egm-scenario=his-extrasystole]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /HV \(His ES\) 45 ms/, 'His extrasystole HV measured from the events');
+    await page.locator('[data-ep-evidence]').click();
+    assert.match(await page.locator('.egm-text').textContent(), /5\.1C/, 'His extrasystole evidence cites the handbook');
+    await page.locator('[data-ep-evidence]').click();
+    await page.locator('[data-ep-section=maneuver]').click();
+    await page.locator('[data-ep-case]').selectOption('ap-parahisian');
+    await page.locator('[data-egm-scenario=ph-parahis-rva]').click();
+    assert.ok((await page.evaluate(() => window.epsLab.panel.getRecording().channels)).includes('rva'), 'RV apex channel on the strip');
+    assert.match(await page.locator('.ep-measures').textContent(), /S-RVA \(RV\) 85 ms/, 'stimulus to RV apex measured');
+    await page.locator('[data-ep-case]').selectOption('avnrt-typical');
+    await page.locator('[data-egm-scenario=v-extra-infrahis]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /VH \(S2\) 160 ms/, 'VH after S2 measured from the retrograde His');
+    assert.match(await page.locator('.ep-card').textContent(), /retrograd His/, 'v-extra card rendered');
+    await page.locator('[data-egm-scenario=two-for-one]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /A2H2' 320 ms/, 'second (slow pathway) response measured');
+
     // Advanced cases (phase D): the BBR diagnosis carries H before V on the
     // strip, and the fascicular VT entrainment clip lives in the Maneuvers tab.
     await page.locator('[data-ep-section=diagnosis]').click();

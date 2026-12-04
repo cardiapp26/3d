@@ -7,6 +7,7 @@
  */
 
 export { EP_ZONE_TEXT } from './ep-zone-text.js';
+import { DX_CLIP_TEXT, DX_MANEUVERS } from './ep-case-text-dx.js';
 
 export const EP_CITATION_NOTE = Object.freeze({
   tr: 'Her numara bir yayına gider; bağlantı yayının DOI sayfasını açar. Kayıtlardaki süreler kurgusal öğretim değerleridir.',
@@ -208,7 +209,9 @@ export const EP_MANEUVERS = Object.freeze({
       inference: 'The circuit is reentry with an excitable gap. PPI-TCL reflects the distance from the pacing site to the circuit; a long value at the RV apex fits a circuit on the LV septum (R21).',
       pitfall: 'Without reading fusion no "in the circuit" conclusion is drawn; a terminated or non-reset train is not diagnostic. The values are teaching examples, not thresholds.'
     }
-  }
+  },
+  // Cards of the handbook strips (ep-case-text-dx.js).
+  ...DX_MANEUVERS
 });
 
 
@@ -689,7 +692,9 @@ export const EP_CLIP_TEXT = Object.freeze({
   'bbr-post': {
     tr: { title: 'Sağ dal ablasyonu sonrası sinüs', text: `RB potansiyeli kayboldu, QRS RBBB tipine döndü ve HV 100 ms\'ye uzadı: devre kesildi. Tuzaklar ayrı izlenir: interfasiküler reentri gelişebilir ve ileti rezervi azaldıysa kalıcı pacing gerekebilir (R27, R28).` },
     en: { title: 'Sinus after right bundle ablation', text: `The RB potential is gone, the QRS turned RBBB and the HV lengthened to 100 ms: the circuit is interrupted. The pitfalls are followed separately: interfascicular reentry can develop and permanent pacing may be needed if conduction reserve is low (R27, R28).` }
-  }
+  },
+  // Handbook strips (ep-cases-dx.js), text in ep-case-text-dx.js.
+  ...DX_CLIP_TEXT
 });
 
 /** Interactive maneuver text (ep-maneuver-sim.js): controls, feedback and one explanation per result reason. */

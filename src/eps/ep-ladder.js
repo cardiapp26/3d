@@ -159,10 +159,11 @@ export function inferLadderEvents(events, { mechanism = null } = {}) {
     c.t = t;
   }
   // Each His: the latest atrial activation 30-450 ms before it, unless the
-  // His came up from a ventricular activation (retrograde His).
+  // His came up from a ventricular activation (retrograde His: flagged, or
+  // close behind a V or an RV stimulus).
   let lastFastAh = null;
   for (const h of hisList) {
-    if (ventricles.some((v) => h.t - v.t >= 0 && h.t - v.t <= 80) || stims.some((s) => s.ch === 'rv' && h.t - s.t >= 0 && h.t - s.t <= 150)) continue;
+    if (h.retro || ventricles.some((v) => h.t - v.t >= 0 && h.t - v.t <= 80) || stims.some((s) => s.ch === 'rv' && h.t - s.t >= 0 && h.t - s.t <= 150)) continue;
     const c = clusters.filter((x) => h.t - x.hisA >= 30 && h.t - x.hisA <= 450).at(-1);
     if (!c) continue;
     const ah = h.t - c.hisA;
