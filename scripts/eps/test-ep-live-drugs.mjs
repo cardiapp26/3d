@@ -43,7 +43,7 @@ assert.equal(h.param('sinusCl'), Math.round(800 * DRUGS.iso.sinusCl * DRUGS.atro
 assert.equal(h.param('vErp'), Math.round(240 * DRUGS.iso.vErp), 'atropine leaves the ventricle alone');
 h.setDrug('iso', false); h.setDrug('atropine', false);
 assert.equal(h.param('sinusCl'), 800, 'back to the case value');
-assert.deepEqual(h.drugs(), { iso: false, atropine: false });
+assert.deepEqual(h.drugs(), { iso: false, atropine: false, verapamil: false, betaBlocker: false });
 const abl = createLiveHeart('avnrt-typical');
 abl.rfStart('slow-pathway', 0); abl.advanceTo(5000);
 abl.setDrug('iso', true);
@@ -123,7 +123,7 @@ const plain = createLiveHeart('normal');
 plain.advanceTo(5000);
 const win = plain.giveBolus('adenosine', 5000);
 assert.deepEqual([win.start, win.from, win.to, win.end], [5000 + B.onset, 5000 + B.onset + B.ramp, 5000 + B.onset + B.ramp + B.block, 5000 + B.onset + 2 * B.ramp + B.block]);
-assert.deepEqual(plain.drugs(), { iso: false, atropine: false }, 'a bolus is not a switch');
+assert.deepEqual(plain.drugs(), { iso: false, atropine: false, verapamil: false, betaBlocker: false }, 'a bolus is not a switch');
 plain.advanceTo(win.end + 3000);
 assert.ok(seen(plain, 'his-d', 'H', 0, win.start).length >= 6, 'conducted beats before');
 assert.equal(seen(plain, 'his-d', 'H', win.from + 200, win.to).length, 0, 'no conducted His in the window: AV nodal block');
@@ -218,8 +218,92 @@ for (const lang of ['tr', 'en']) {
   assert.ok(LIVE_TEXT[lang].bolus && LIVE_TEXT[lang].bolusTitle);
   for (const id of Object.keys(LIVE_CASES)) assert.ok(LIVE_CASE_TEXT[id]?.[lang]?.name, `${lang} name of ${id}`);
 }
-for (const f of ['ep-live-coach.js', 'ep-live-text.js', 'ep-live-substrates.js', 'ep-live-model.js']) {
+// ---- RVOT VT: triggered activity, iso-dependent, adenosine-terminable (Handbook 7.4B) ----
+{
+  // Baseline PES: not inducible without isoproterenol.
+  const h0 = createLiveHeart('vt-rvot');
+  h0.advanceTo(2500);
+  const burst0 = planTrain({ site: 'rv', start: 3000, s1: 300, n: 10 });
+  for (const s of burst0) h0.stimulate([s]);
+  h0.advanceTo(burst0[burst0.length - 1].t + 2000);
+  assert.equal(h0.status().vtActive, false, 'RVOT VT not inducible at baseline');
+
+  // On isoproterenol: burst pacing induces the VT.
+  const h1 = createLiveHeart('vt-rvot');
+  h1.setDrug('iso', true);
+  h1.advanceTo(2500);
+  const burst1 = planTrain({ site: 'rv', start: 3000, s1: 300, n: 10 });
+  for (const s of burst1) h1.stimulate([s]);
+  h1.advanceTo(burst1[burst1.length - 1].t + 2000);
+  assert.equal(h1.status().vtActive, true, 'RVOT VT induced on iso + burst');
+
+  // Adenosine bolus terminates the triggered VT.
+  const bolusWindow = h1.giveBolus('adenosine', h1.now());
+  assert.ok(bolusWindow, 'adenosine bolus accepted');
+  h1.advanceTo(bolusWindow.from + 500);
+  assert.equal(h1.status().vtActive, false, 'adenosine terminates RVOT VT');
+
+  // Beta-blocker stops a running RVOT VT.
+  const h2 = createLiveHeart('vt-rvot');
+  h2.setDrug('iso', true);
+  h2.advanceTo(2500);
+  const burst2 = planTrain({ site: 'rv', start: 3000, s1: 300, n: 10 });
+  for (const s of burst2) h2.stimulate([s]);
+  h2.advanceTo(burst2[burst2.length - 1].t + 2000);
+  assert.equal(h2.status().vtActive, true, 'RVOT VT running before beta-blocker');
+  h2.setDrug('betaBlocker', true);
+  assert.equal(h2.status().vtActive, false, 'beta-blocker stops RVOT VT');
+
+  // Turning off iso stops a running RVOT VT.
+  const h3 = createLiveHeart('vt-rvot');
+  h3.setDrug('iso', true);
+  h3.advanceTo(2500);
+  const burst3 = planTrain({ site: 'rv', start: 3000, s1: 300, n: 10 });
+  for (const s of burst3) h3.stimulate([s]);
+  h3.advanceTo(burst3[burst3.length - 1].t + 2000);
+  assert.equal(h3.status().vtActive, true, 'RVOT VT running before iso off');
+  h3.setDrug('iso', false);
+  assert.equal(h3.status().vtActive, false, 'iso off stops RVOT VT');
+}
+
+// ---- Fascicular VT: verapamil-sensitive reentry (Handbook 7.4C) ----
+{
+  // Standard PES induces it (2 captures, like scar VT).
+  const h0 = createLiveHeart('vt-fascicular');
+  h0.advanceTo(2500);
+  const stims = planTrain({ site: 'rv', start: 3000, s1: 280, n: 4 });
+  for (const s of stims) h0.stimulate([s]);
+  h0.advanceTo(stims[stims.length - 1].t + 3000);
+  assert.equal(h0.status().vtActive, true, 'fascicular VT induced by PES');
+
+  // Verapamil terminates it.
+  h0.setDrug('verapamil', true);
+  assert.equal(h0.status().vtActive, false, 'verapamil terminates fascicular VT');
+
+  // Beta-blocker does NOT terminate fascicular VT.
+  const h1 = createLiveHeart('vt-fascicular');
+  h1.advanceTo(2500);
+  const stims1 = planTrain({ site: 'rv', start: 3000, s1: 280, n: 4 });
+  for (const s of stims1) h1.stimulate([s]);
+  h1.advanceTo(stims1[stims1.length - 1].t + 3000);
+  assert.equal(h1.status().vtActive, true, 'fascicular VT running before beta-blocker');
+  h1.setDrug('betaBlocker', true);
+  assert.equal(h1.status().vtActive, true, 'beta-blocker does not stop fascicular VT');
+}
+
+// ---- New drugs: verapamil and beta-blocker are recognized ----
+assert.ok('verapamil' in DRUGS, 'verapamil in DRUGS');
+assert.ok('betaBlocker' in DRUGS, 'betaBlocker in DRUGS');
+{
+  const h = createLiveHeart('normal');
+  assert.equal(h.setDrug('verapamil', true), true, 'verapamil accepted');
+  assert.equal(h.setDrug('betaBlocker', true), true, 'betaBlocker accepted');
+  assert.equal(h.drugs().verapamil, true);
+  assert.equal(h.drugs().betaBlocker, true);
+}
+
+for (const f of ['ep-live-coach.js', 'ep-live-text.js', 'ep-live-substrates.js', 'ep-live-model.js', 'ep-live-vt-idiopathic.js', 'ep-live-text-idiopathic.js']) {
   assert.ok(!readFileSync(new URL(`../../src/eps/${f}`, import.meta.url), 'utf8').includes(String.fromCharCode(0x2014)), `no em dash in ${f}`);
 }
 
-console.log('PASS ep-live-drugs: isoproterenol and atropine factors (on, off, combined, ablated element), no sinus tachycardia read as induced, jump-only / echo-only AVNRT inducible on drugs, VA block opened by isoproterenol, coach notes and log, adenosine bolus window (opens and closes; maximal pre-excitation and H-delta change in WPW; retrograde origin avn-fast to ap-left and back; AVNRT/AVRT/PJRT end on an A; AT and flutter go on through the block)');
+console.log('PASS ep-live-drugs: isoproterenol and atropine factors (on, off, combined, ablated element), no sinus tachycardia read as induced, jump-only / echo-only AVNRT inducible on drugs, VA block opened by isoproterenol, coach notes and log, adenosine bolus window (opens and closes; maximal pre-excitation and H-delta change in WPW; retrograde origin avn-fast to ap-left and back; AVNRT/AVRT/PJRT end on an A; AT and flutter go on through the block), RVOT VT iso-dependent induction and adenosine termination, fascicular VT verapamil termination, verapamil and beta-blocker drugs');

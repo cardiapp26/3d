@@ -37,6 +37,7 @@
  */
 import { ev, far, mono } from './ep-beats.js';
 import { ORIGINS, LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, CTI_ENTRAINED, CTI_BLOCK, RESTITUTION, LATENCY, BUNDLES, RETRO_DRIVE, restitutionErp, captureLatency, bundleErp, retroDriveErp, nextCycle, NO_CYCLE } from './ep-live-substrates.js';
+import { idioVtInducible, idioVtDrugStop, triggeredVtTerminated } from './ep-live-vt-idiopathic.js';
 
 export { LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, RESTITUTION, LATENCY, BUNDLES, RETRO_DRIVE, restitutionErp, captureLatency, bundleErp, retroDriveErp };
 export { readBolus } from './ep-live-bolus.js';
@@ -398,11 +399,11 @@ export function createLiveHeart(caseId = 'normal') {
     last.v = at;
     const t = at + latency;
     // ap.qrs: a case's own pre-excited QRS shape; a polymorphic beat its own turn of the axis.
-    const q = (origin === 'ap' && p.ap?.qrs) || (origin === 'pvt' && pvtQrs(beat)) || (bbb && QRS[bbb]) || QRS[origin] || QRS.rv;
+    const q = (origin === 'vt' && p.vt?.qrs) || (origin === 'ap' && p.ap?.qrs) || (origin === 'pvt' && pvtQrs(beat)) || (bbb && QRS[bbb]) || QRS[origin] || QRS.rv;
     const pre = origin === 'ap' ? preexcitation(t) : null;
     if (pre != null) record('ecg-ii', ev('delta', t, 0.1 + 0.3 * pre, 4 + 4.4 * pre, { mono: true, pre: Math.round(pre * 100) / 100 }));
     const sigma = pre != null ? 12 + 6 * pre : q.sigma;   // the more pre-excited, the wider
-    record('ecg-ii', ev('V', t + q.lag, origin === 'vt' ? -0.8 : q.ii ?? 0.9, sigma));
+    record('ecg-ii', ev('V', t + q.lag, q.ii ?? (origin === 'vt' ? -0.8 : 0.9), sigma));
     record('ecg-i', ev('V', t + q.lag, q.i, sigma));
     record('ecg-v1', ev('V', t + q.lag, q.v1, sigma));
     record('rv', ev('V', origin === 'rv' || origin === 'rvr' ? t : t + (origin === 'vt' ? 40 : bbb === 'rbbb' ? RBBB_RV_MS : 5), 0.9, 5, bbb ? { origin, bbb } : { origin }));
@@ -492,7 +493,7 @@ export function createLiveHeart(caseId = 'normal') {
       const next = queue.find((q) => q.kind === 'stim' && q.data.site !== 'rv');
       if (!next || next.t >= t + p.flutter.tcl + ppiExtraAt(p.flutter, site)) scheduleFlutterReturn(lastFlutterCapture);
     }
-    if (kind === 'v' && active.vt) paceVt(t, vs);
+    if (kind === 'v' && active.vt && p.vt?.atpCl != null) paceVt(t, vs);
     if (kind === 'a') pacedRun++;
     if (kind === 'a' && active.at) paceAt(t + 2, site, coupling, vs);
     if (kind === 'a') {
@@ -511,8 +512,8 @@ export function createLiveHeart(caseId = 'normal') {
     } else if (p.vt && !active.vt) {
       // The rest of a train that just ended the VT does not re-induce it.
       if (t < (run.block ?? -1)) { run.block = t + 1500; run.count = 0; return; }
-      run.count = coupling <= p.vt.triggerCl ? run.count + 1 : 0;
-      if (run.count >= 2) { active.vt = true; vtFast = false; vtPace = VT_PACE0; schedule(t + p.vt.cl - 40, 'vt-fire'); }
+      run.count = coupling <= p.vt.triggerCl && idioVtInducible(p.vt.mech, drugs) ? run.count + 1 : 0;
+      if (run.count >= (p.vt.triggerCount ?? 2)) { active.vt = true; vtFast = false; vtPace = VT_PACE0; schedule(t + p.vt.cl - 40, 'vt-fire'); }
     }
   }
 
@@ -669,6 +670,8 @@ export function createLiveHeart(caseId = 'normal') {
     // re-induce it, or aggressive captures left it faster (accel).
     'vt-fire': (t) => {
       if (!active.vt || !p.vt) return;
+      // Adenosine terminates triggered VT directly (Handbook 7.4B): the cAMP-dependent focus stops.
+      if (p.vt.mech === 'triggered' && triggeredVtTerminated(bolus, t)) { active.vt = false; runs.v.block = t + 1500; runs.v.count = 0; return; }
       const { ended, accel } = vtPace;
       vtPace = VT_PACE0;
       if (accel) vtFast = true;
@@ -735,6 +738,11 @@ export function createLiveHeart(caseId = 'normal') {
       if (p.at?.mech === 'automatic' && active.at !== drugs.iso) {
         active.at = drugs.iso; atWarm = 0; unschedule('at-fire');
         if (active.at) schedule(now + p.at.cl, 'at-fire');
+      }
+      // Idiopathic VT drug response (Handbook 7.4B-C): triggered VT stops without iso or on a beta-blocker;
+      // fascicular VT stops on verapamil. Scar VT is unaffected.
+      if (active.vt && p.vt?.mech && idioVtDrugStop(p.vt.mech, drugs)) {
+        active.vt = false; vtFast = false; vtPace = VT_PACE0; unschedule('vt-fire'); runs.v.block = now + 1500; runs.v.count = 0;
       }
       return true;
     },

@@ -31,7 +31,8 @@ export const GUIDE_TIMING = Object.freeze({ settle: 3000, recover: 3000, induced
 // suspected VT or a bradyarrhythmia.
 export const GUIDE_STEM = Object.freeze({
   'wpw-left': 'ap', 'ort-manifest-ps': 'ap', 'at-focal': 'atrial', 'at-microreentry': 'atrial', 'at-automatic': 'atrial',
-  'flutter-cti': 'atrial', 'flutter-cw': 'atrial', 'flutter-atypical': 'atrial', 'vt-scar': 'vt', 'vt-scar-va': 'vt', 'sinus-node-disease': 'brady', 'hps-disease': 'brady'
+  'flutter-cti': 'atrial', 'flutter-cw': 'atrial', 'flutter-atypical': 'atrial', 'vt-scar': 'vt', 'vt-scar-va': 'vt',
+  'vt-rvot': 'vt', 'vt-fascicular': 'vt', 'sinus-node-disease': 'brady', 'hps-disease': 'brady'
 });
 export const stemOf = (caseId) => GUIDE_STEM[caseId] ?? 'svt';
 // Order the handbook sets per stem; null: it sets none (the minimum protocol evolved for SVT).

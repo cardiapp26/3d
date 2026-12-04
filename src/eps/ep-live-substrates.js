@@ -263,6 +263,13 @@ export const LIVE_CASES = Object.freeze({
   // atria are dissociated and not part of the mechanism (VT, with rare exceptions). The fast pathway's retrograde ERP
   // (250 ms) is a teaching value; the handbook gives no VA or ERP for it.
   'vt-scar-va': { ...BASE, fp: fp({ retroErp: 250 }), vt: { ...SCAR_VT } },
+  // Idiopathic RVOT VT (Handbook 7.4B): triggered activity from the right ventricular outflow tract, LBBB
+  // morphology with inferior axis. Needs isoproterenol + burst pacing (6 captures) to induce; adenosine
+  // terminates it (cAMP-dependent focus); beta-blockade suppresses it. No retrograde VA (retroErp 1000).
+  'vt-rvot': { ...BASE, fp: fp({ retroErp: 1000 }), vt: { mech: 'triggered', cl: 340, triggerCl: 350, triggerCount: 6, qrs: Object.freeze({ lag: 20, sigma: 14, v1: -0.6, i: 0.5, ii: 0.8 }) } },
+  // Fascicular VT (Handbook 7.4C): verapamil-sensitive reentry along the LV septum, RBBB morphology with
+  // left axis deviation. Induced by 2 ventricular captures (like scar VT); verapamil terminates it.
+  'vt-fascicular': { ...BASE, fp: fp({ retroErp: 1000 }), vt: { mech: 'fascicular', cl: 360, triggerCl: 300, triggerCount: 2, qrs: Object.freeze({ lag: 15, sigma: 16, v1: 0.6, i: -0.4, ii: -0.7 }) } },
   // No retrograde AV nodal conduction (VA block on ventricular pacing); isoproterenol brings it out at long cycles.
   'va-block': { ...BASE, fp: fp({ retroErp: 700 }) },
   // Dual retrograde AV nodal pathways (Handbook 4.3A, Tracing 4.3a): RV extrastimuli go up the fast
@@ -311,7 +318,11 @@ export const LIVE_CASES = Object.freeze({
  */
 export const DRUGS = Object.freeze({
   iso: Object.freeze({ sinusCl: 0.7, aErp: 0.9, vErp: 0.9, hpsErp: 0.92, 'fp.ah': 0.75, 'fp.erp': 0.8, 'fp.retroErp': 0.65, 'sp.ah': 0.85, 'sp.erp': 0.8, 'sp.retroErp': 0.8, 'ap.erp': 0.85, 'ap.retroErp': 0.85, 'at.cl': 0.85, 'jet.cl': 0.85 }),
-  atropine: Object.freeze({ sinusCl: 0.75, 'fp.ah': 0.85, 'fp.erp': 0.85, 'fp.retroErp': 0.75, 'sp.erp': 0.9, 'sp.retroErp': 0.85 })
+  atropine: Object.freeze({ sinusCl: 0.75, 'fp.ah': 0.85, 'fp.erp': 0.85, 'fp.retroErp': 0.75, 'sp.erp': 0.9, 'sp.retroErp': 0.85 }),
+  // Verapamil (Handbook 7.4C): slows AV nodal conduction (longer AH), prolongs the AV nodal ERP. Teaching factors.
+  verapamil: Object.freeze({ sinusCl: 1.1, 'fp.ah': 1.15, 'fp.erp': 1.15, 'sp.erp': 1.1 }),
+  // Beta-blocker: modest sinus slowing and mild prolongation of AV nodal conduction. Teaching factors.
+  betaBlocker: Object.freeze({ sinusCl: 1.15, 'fp.ah': 1.05, 'fp.erp': 1.05 })
 });
 
 /**
