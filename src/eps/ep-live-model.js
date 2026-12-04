@@ -38,7 +38,7 @@
 import { ev, far, mono } from './ep-beats.js';
 import { ORIGINS, LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, CTI_ENTRAINED, CTI_BLOCK, RESTITUTION, LATENCY, BUNDLES, RETRO_DRIVE, restitutionErp, captureLatency, bundleErp, retroDriveErp, nextCycle, NO_CYCLE } from './ep-live-substrates.js';
 import { idioVtInducible, idioVtDrugStop, triggeredVtTerminated } from './ep-live-vt-idiopathic.js';
-
+import { stimFate } from './ep-live-output.js';   // stimulator output and inhibited pacing (Handbook 1.4A)
 export { LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, RESTITUTION, LATENCY, BUNDLES, RETRO_DRIVE, restitutionErp, captureLatency, bundleErp, retroDriveErp };
 export { readBolus } from './ep-live-bolus.js';
 const DRUG_FIELDS = [...new Set(Object.values(DRUGS).flatMap((d) => Object.keys(d)))];
@@ -622,7 +622,7 @@ export function createLiveHeart(caseId = 'normal') {
 
   const handlers = {
     sinus: (t) => { pacedRun = 0; activateAtrium(t, 'sinus'); if (!queue.some((q) => q.kind === 'sinus')) schedule(t + sinusCycle(), 'sinus'); },
-    stim: (t, d) => stim(t, d.site),
+    stim: (t, d) => { const fate = stimFate(log[SITE_CHANNEL[d.site]], t, d); if (fate === 'sub') record(SITE_CHANNEL[d.site], ev('S', t, 0.5, 2)); else if (fate === 'pace') stim(t, d.site); },   // sub: below threshold; inhibit: sensed
     atrium: (t, d) => activateAtrium(t, d.origin),
     'avn-ante': (t) => avnAnte(t),
     'ap-atrial': (t) => apAtrial(t),
@@ -701,7 +701,7 @@ export function createLiveHeart(caseId = 'normal') {
       }
       now = Math.max(now, t);
     },
-    stimulate(list) { for (const s of list) if (s.t >= now && LIVE_SITES.includes(s.site)) schedule(s.t, 'stim', { site: s.site }); },
+    stimulate(list) { for (const s of list) if (s.t >= now && LIVE_SITES.includes(s.site)) schedule(s.t, 'stim', { site: s.site, sub: Boolean(s.sub), demand: s.demand ?? 0 }); },
     /** Cancel stimuli still to come (or only those after time `after`). */
     stopPacing(after = -Infinity) {
       for (let i = queue.length - 1; i >= 0; i--) if (queue[i].kind === 'stim' && queue[i].t > after) queue.splice(i, 1);

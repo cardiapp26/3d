@@ -6,13 +6,19 @@
  * recorded events: capture, A-H (atrial site) or V-A (ventricular site),
  * an AH jump, an echo beat, a sustained tachycardia and the capture latency
  * just above the ERP (Handbook 2.4B, 2.5A); a burst ladder and the
- * readout of a train delivered during VT (pace-termination, Handbook 7.3D). Pure functions on
+ * readout of a train delivered during VT (pace-termination, Handbook 7.3D). Stimulator modes of
+ * Handbook 1.4A and 2.7C: S1 count 0 couples the extrastimuli to a sensed beat (sensed S2), a step-up run
+ * lengthens the extrastimulus from a very short coupling until capture, continuous pacing is fixed or
+ * inhibited, and a threshold test steps the output down at a fixed cycle (ep-live-output.js). Pure functions on
  * designed model timings (ms); not a clinical stimulator.
  */
 import { SITE_CHANNEL, LATENCY } from './ep-live-model.js';
+import { thresholdLadder } from './ep-live-output.js';
 
-export const STIM_DEFAULTS = Object.freeze({ s1: 600, n: 8, extras: [400, 0, 0], step: 10, limit: 200, rest: 2 });
-export const STIM_RANGE = Object.freeze({ s1: [200, 1500], n: [1, 20], extra: [0, 1000], step: [1, 50], limit: [150, 600], rest: [1, 10] });
+export const STIM_DEFAULTS = Object.freeze({ s1: 600, n: 8, extras: [400, 0, 0], step: 10, limit: 200, rest: 2, dir: 'down' });
+// n 0: no drive train, the extrastimuli follow a sensed beat. limit: the lower limit of a decrement and the
+// first coupling of a step-up run (the handbook's example starts at 100 ms).
+export const STIM_RANGE = Object.freeze({ s1: [200, 1500], n: [0, 20], extra: [0, 1000], step: [1, 50], limit: [100, 600], rest: [1, 10] });
 export const JUMP_MS = 50;           // AH (or VA) prolongation for one step that reads as a jump
 const CAPTURE_MS = 40 + LATENCY.l0;  // paced activation within this time after the stimulus (latency included)
 const JUNCTION_MS = 120 + LATENCY.l0; // the extrastimulus A at the His catheter and its junctional entry, latency included
@@ -44,31 +50,40 @@ export function normalizeStim(input = {}) {
     extras,
     step: clamp(Math.round(num(input.step, STIM_DEFAULTS.step)), STIM_RANGE.step),
     limit: clamp(Math.round(num(input.limit, STIM_DEFAULTS.limit)), STIM_RANGE.limit),
-    rest: clamp(num(input.rest, STIM_DEFAULTS.rest), STIM_RANGE.rest)
+    rest: clamp(num(input.rest, STIM_DEFAULTS.rest), STIM_RANGE.rest),
+    dir: input.dir === 'up' ? 'up' : 'down'
   };
 }
+
+/** Couplings of the last extrastimulus: down from it to `limit`, or (step-up) up from `limit` to it. */
+const lastCouplings = (first, { step, limit, dir }) => {
+  const out = [];
+  if (dir === 'up') for (let c = limit; c <= first; c += step) out.push(c);
+  else for (let c = first; c >= limit; c -= step) out.push(c);
+  return out;
+};
 
 /**
  * Drives of a decremental extrastimulus run, timed from their own start
  * (place each with placeDrive): every drive repeats the S1 train and the
  * extrastimuli, the last extrastimulus `step` ms shorter than on the drive
- * before, down to `limit`. A drive's readout lasts `rest` seconds after
- * its last stimulus.
+ * before, down to `limit`. dir 'up' (step-up, Handbook 2.7C): from `limit` the last extrastimulus
+ * lengthens by `step` up to its set value, and the run stops at the first capture. n 0 (sensed S2,
+ * Handbook 1.4A): no S1 train, time 0 is the sensed beat the extrastimuli are coupled to (sensed: true;
+ * place with planStart). A drive's readout lasts `rest` seconds after its last stimulus.
  */
 export function planProgrammed(input) {
   const s = normalizeStim(input);
   if (!s.extras.length) return [];
   const fixed = s.extras.slice(0, -1), first = s.extras[s.extras.length - 1];
   const gap = Math.max(DRIVE_GAP_MS, s.rest * 1000);
-  const drives = [];
-  for (let last = first; last >= s.limit; last -= s.step) {
+  return lastCouplings(first, s).map((last, index) => {
     const couplings = [...fixed, last];
     const stims = Array.from({ length: s.n }, (_, i) => ({ t: i * s.s1, site: s.site }));
-    let at = stims[stims.length - 1].t;
+    let at = s.n ? stims[stims.length - 1].t : 0;
     for (const c of couplings) { at += c; stims.push({ t: at, site: s.site }); }
-    drives.push({ index: drives.length, site: s.site, s1: s.s1, couplings, stims, end: at + gap - 50 });
-  }
-  return drives;
+    return { index, site: s.site, s1: s.s1, couplings, stims, end: at + gap - 50, sensed: s.n === 0, up: s.dir === 'up' };
+  });
 }
 
 /** A planned drive moved to start at `start` (absolute ms). */
@@ -84,6 +99,33 @@ export function driveStart(events, now, site, s1) {
   const lastT = list.filter((e) => e.t <= now).map((e) => e.t).pop();
   return Math.round(Math.max(now + 100, lastT == null ? now + 100 : lastT + s1));
 }
+
+const chamberType = (site) => (site === 'rv' ? 'V' : 'A');
+/** What the stimulator senses: local activations of the paced chamber at its channel not produced by that site. */
+const sensedEvents = (events, site) => of(events, SITE_CHANNEL[site], chamberType(site)).filter((e) => e.origin !== site);
+
+/** Time of the last sensed beat at the pacing site up to `upTo` (null without one). */
+export const lastSensed = (events, site, upTo = Infinity) => sensedEvents(events, site).filter((e) => e.t <= upTo).map((e) => e.t).sort((a, b) => a - b).pop() ?? null;
+
+/**
+ * Sensed beat a sensed S2 is coupled to (Handbook 1.4A): the next one the rhythm brings, from the cycle of the
+ * last two sensed beats at the site (the fallback cycle when a paced beat lies between them), early enough
+ * that the first extrastimulus comes after `now`. Null without a sensed beat.
+ */
+export function sensedStart(events, now, site, fallbackCl, firstCoupling) {
+  const own = of(events, SITE_CHANNEL[site], chamberType(site)).filter((e) => e.t <= now).sort((a, b) => a.t - b.t);
+  const sensed = own.filter((e) => e.origin !== site), last = sensed.at(-1), prev = sensed.at(-2);
+  if (!last) return null;
+  const pacedBetween = prev && own.some((e) => e.origin === site && e.t > prev.t && e.t < last.t);
+  const cl = prev && !pacedBetween && last.t - prev.t >= 200 ? last.t - prev.t : fallbackCl;
+  let at = last.t + cl;
+  while (at + firstCoupling < now + 20) at += cl;
+  return Math.round(at);
+}
+
+/** Start of a planned drive: the sensed beat for a sensed S2, else the S1 train synced to the rhythm (driveStart). */
+export const planStart = (plan, events, now, sinusCl) =>
+  (plan.sensed ? sensedStart(events, now, plan.site, sinusCl, plan.couplings[0]) : driveStart(events, now, plan.site, plan.s1));
 
 /**
  * Four or more ventricular beats after t, the last three cycles shorter than SUSTAINED_CL,
@@ -133,6 +175,25 @@ function ventricularReadout(events, last) {
  * localCoupling (V1V2 or A1A2 at the pacing site, longer than S1S2 when there is latency). Null values
  * without both captures.
  */
+// A sensed beat lies within this of the time it was predicted at.
+const SENSE_TOL_MS = 20;
+
+/**
+ * The beat the last extrastimulus is coupled to, at the His catheter: the stimulus before it (paced, its A
+ * from the pacing site) or, for a sensed S2, the sensed beat (its His-channel A from the rhythm, Handbook 1.4A).
+ */
+function referenceBeat(events, drive) {
+  const prev = drive.stims[drive.stims.length - 2];
+  if (prev) {
+    const a1 = of(events, 'his-d', 'A').find((e) => e.origin === drive.site && e.t >= prev.t && e.t <= prev.t + JUNCTION_MS) ?? null;
+    return { a1, h1: a1 ? of(events, 'his-d', 'H').find((e) => e.aj != null && e.aj >= prev.t && e.aj <= prev.t + JUNCTION_MS) ?? null : null };
+  }
+  if (!drive.sensed) return { a1: null, h1: null };
+  const near = (list, key) => list.filter((e) => Math.abs(e[key] - drive.start) <= JUNCTION_MS).sort((x, y) => Math.abs(x[key] - drive.start) - Math.abs(y[key] - drive.start))[0] ?? null;
+  const a1 = near(of(events, 'his-d', 'A').filter((e) => e.origin !== drive.site), 't');
+  return { a1, h1: a1 ? near(of(events, 'his-d', 'H').filter((e) => e.aj != null), 'aj') : null };
+}
+
 function localCapture(events, drive) {
   const own = of(events, SITE_CHANNEL[drive.site], drive.site === 'rv' ? 'V' : 'A').filter((e) => e.origin === drive.site);
   const at = (s) => (s ? own.find((e) => e.t >= s.t && e.t <= s.t + CAPTURE_MS) ?? null : null);
@@ -147,7 +208,10 @@ function localCapture(events, drive) {
 export function analyzeDrive(events, drive) {
   const last = drive.stims[drive.stims.length - 1];
   const coupling = drive.couplings[drive.couplings.length - 1];
-  const base = { index: drive.index, site: drive.site, label: `S${drive.couplings.length + 1}`, coupling, sustained: sustainedAfter(events, last.t, drive.end), ...localCapture(events, drive) };
+  // sensed: the sensed beat came where it was predicted (sensedOk); stepUp: a step-up run (driveEnds, summarizeProgrammed).
+  const sensedOk = drive.sensed ? sensedEvents(events, drive.site).some((e) => Math.abs(e.t - drive.start) <= SENSE_TOL_MS) : null;
+  const base = { index: drive.index, site: drive.site, label: `S${drive.couplings.length + 1}`, coupling, sustained: sustainedAfter(events, last.t, drive.end), ...localCapture(events, drive),
+    sensed: Boolean(drive.sensed), sensedOk, stepUp: Boolean(drive.up) };
   if (drive.site === 'rv') return { ...base, ...ventricularReadout(events, last) };
   const ch = SITE_CHANNEL[drive.site];
   const capture = of(events, ch, 'A').some((e) => e.origin === drive.site && e.t >= last.t && e.t <= last.t + CAPTURE_MS);
@@ -155,15 +219,13 @@ export function analyzeDrive(events, drive) {
   const aj = capture ? of(events, 'his-d', 'A').find((e) => e.origin === drive.site && e.t >= last.t && e.t <= last.t + JUNCTION_MS) : null;
   const h = aj ? of(events, 'his-d', 'H').find((e) => e.aj != null && e.aj >= last.t && e.aj <= last.t + JUNCTION_MS) : null;
   const echo = h ? of(events, 'his-d', 'A').find((e) => RETRO.has(e.origin) && e.t > h.t && e.t < h.t + 400) : null;
-  // Handbook ch. 2: the AV node's input is A1A2 on the His catheter (last S1 to the extrastimulus), not S1S2.
-  const prev = drive.stims[drive.stims.length - 2];
-  const a1 = prev ? of(events, 'his-d', 'A').find((e) => e.origin === drive.site && e.t >= prev.t && e.t <= prev.t + JUNCTION_MS) : null;
+  // Handbook ch. 2: the AV node's input is A1A2 on the His catheter (last S1, or the sensed beat, to the extrastimulus), not S1S2.
+  const { a1, h1 } = referenceBeat(events, drive);
   const a1a2 = a1 && aj ? Math.round(aj.t - a1.t) : null;
   // Handbook 5.4: a delta wave on this extrastimulus's QRS means it went down an accessory pathway.
   const delta = capture && of(events, 'ecg-ii', 'delta').some((e) => e.t > last.t && e.t <= last.t + DELTA_MS);
   // Handbook 2.5A, 2.6A: H1H2 is the coupling the AV node puts out to the His-Purkinje system; aberr, the bundle
   // branch block of this extrastimulus's QRS (ep-live-model.js bundles), null when narrow.
-  const h1 = a1 ? of(events, 'his-d', 'H').find((e) => e.aj != null && e.aj >= prev.t && e.aj <= prev.t + JUNCTION_MS) : null;
   const v = h ? of(events, 'rv', 'V').find((e) => e.origin === 'his' && e.t > h.t && e.t < h.t + HV_MAX_MS) : null;
   return { ...base, ventricular: false, capture, a1a2, ah: h ? Math.round(h.t - aj.t) : null, path: h?.path ?? null, echo: Boolean(echo), echoOrigin: echo?.origin ?? null, delta,
     h1h2: h && h1 ? Math.round(h.t - h1.t) : null, aberr: v?.bbb ?? null };
@@ -244,11 +306,28 @@ function gapsOf(rows) {
   return out;
 }
 
-/** True when the run should stop after this readout: refractory, or a tachycardia started. */
-export const driveEnds = (row) => !row.capture || row.sustained;
+/** True when the run should stop after this readout: refractory (a step-up run: the first capture), or a tachycardia started. */
+export const driveEnds = (row) => (row.stepUp ? row.capture : !row.capture) || row.sustained;
+
+/**
+ * Summary of a step-up run (Handbook 2.7C): the ERP is the longest coupling that failed to capture before the
+ * first capture (firstCapture). The run reads the tissue ERP only: the nodal, jump and echo readouts stay empty.
+ */
+function summarizeStepUp(rows, reason) {
+  const lastRow = rows[rows.length - 1], ended = Boolean(lastRow?.capture && !lastRow.sustained);
+  const failing = rows.filter((r) => !r.capture && !r.sustained);
+  return {
+    ventricular: Boolean(rows[0]?.ventricular), label: rows[0]?.label ?? 'S2', stepUp: true,
+    erp: ended && failing.length ? failing[failing.length - 1].coupling : null, firstCapture: ended ? lastRow.coupling : null,
+    nodeErp: null, nodeErpA1A2: null, vaBlock: null, jump: null, jumpSite: null, jumpEarliest: null, sequence: [], echo: null, rrp: null, frp: null,
+    induced: rows.find((r) => r.sustained)?.coupling ?? null, aberr: null, gaps: [],
+    reason: reason ?? (!lastRow ? null : lastRow.sustained ? 'induced' : lastRow.capture ? 'erp' : 'limit'), drives: rows.length
+  };
+}
 
 /** Summary of a run: refractory periods, jump, echo, induction and why it ended. */
 export function summarizeProgrammed(rows, { reason = null } = {}) {
+  if (rows[0]?.stepUp) return summarizeStepUp(rows, reason);
   const marked = markJumps(rows);
   const first = (test) => marked.find(test)?.coupling ?? null;
   const ventricular = Boolean(marked[0]?.ventricular);
@@ -317,4 +396,63 @@ export function analyzeVtPacing(events, stims) {
   const cl = after.length > VT_READ_BEATS ? Math.round(median(cycles(after))) : null;
   const outcome = after.length <= VT_READ_BEATS ? 'terminated' : cl <= tcl - ACCEL_MS ? 'accelerated' : 'continues';
   return { tcl, pacedCl: intervals[0], minCl, ramp: minCl < intervals[0], beats: stims.length, ratio: Math.round((minCl / tcl) * 100), outcome, cl };
+}
+
+// ---- Continuous pacing (fixed or inhibited), threshold test and the long-short preset (Handbook 1.4A, 2.7C) ----
+
+const CONT_AHEAD_MS = 2000;   // continuous pacing: stimuli scheduled this far ahead
+
+/**
+ * One step of continuous pacing: `cont` { site, cl, next, mode, sensed } and the stimuli to schedule up to
+ * `ahead` ms past now. Fixed: a stimulus every cl whatever the rhythm does (it competes with it). Inhibited
+ * (demand): each stimulus carries demand = cl, so the model withholds it when the chamber was sensed within the
+ * cycle, and a new sensed beat restarts the timing one cycle after it (cancelAfter: drop the stimuli still to
+ * come after that time). Returns a new cont; the input is not changed.
+ */
+export function continuousStep(cont, events, now, { ahead = CONT_AHEAD_MS } = {}) {
+  let c = { ...cont }, cancelAfter = null;
+  if (c.mode === 'inhibited') {
+    const ts = lastSensed(events, c.site, now);
+    if (ts != null && ts > (c.sensed ?? -Infinity)) {
+      c = { ...c, sensed: ts, next: Math.max(ts + c.cl, now + 1) };
+      cancelAfter = now;
+    }
+  }
+  const stims = [];
+  let next = c.next;
+  for (; next <= now + ahead; next += c.cl) stims.push(c.mode === 'inhibited' ? { t: next, site: c.site, demand: c.cl } : { t: next, site: c.site });
+  return { cont: { ...c, next }, stims, cancelAfter };
+}
+
+/**
+ * Threshold test (Handbook 1.4A): pacing at a fixed cycle `s1`, one stimulus at each output of the ladder from
+ * the set output down (thresholdLadder), each stimulus carrying its own ma. The first stimulus comes one s1
+ * after the next sensed beat (sensedStart), so it does not meet a refractory chamber; without a sensed beat
+ * 100 ms from now.
+ */
+export function planThresholdTest({ site, s1, from, events = {}, now = 0, sinusCl = 1000 }) {
+  const anchor = sensedStart(events, now, site, sinusCl, s1), start = anchor == null ? now + 100 : anchor + s1;
+  return thresholdLadder(from).map((ma, i) => ({ t: start + i * s1, site, ma }));
+}
+
+/**
+ * Readout of a threshold test: capture of each stimulus at the pacing site, the diastolic threshold (the lowest
+ * output that captured), the highest output that failed, and consistent: false when an output at or above the
+ * threshold failed (refractory: a beat of the rhythm came first, pace faster than it).
+ */
+export function analyzeThreshold(events, stims) {
+  if (!stims.length) return null;
+  const site = stims[0].site, own = of(events, SITE_CHANNEL[site], chamberType(site)).filter((e) => e.origin === site);
+  const rows = stims.map((s) => ({ ma: s.ma, capture: own.some((e) => e.t >= s.t && e.t <= s.t + CAPTURE_MS) }));
+  const caught = rows.filter((r) => r.capture).map((r) => r.ma), failed = rows.filter((r) => !r.capture).map((r) => r.ma);
+  const threshold = caught.length ? Math.min(...caught) : null;
+  return { site, rows, threshold, lost: failed.length ? Math.max(...failed) : null, consistent: threshold != null && rows.every((r) => r.capture || r.ma < threshold) };
+}
+
+// Long-short preset (Handbook 2.7C: long-short sequences provoke bundle branch block patterns; p. 52, variations on the minimum protocol:
+// short-long-short sequences facilitate bundle branch reentry). Teaching values: a long S2 of twice the drive
+// cycle (at most the extrastimulus range), then a short S3 starting at the drive cycle, decremented.
+export function longShortPreset(s1) {
+  const s = normalizeStim({ s1 });
+  return { s2: Math.min(STIM_RANGE.extra[1], 2 * s.s1), s3: s.s1 };
 }

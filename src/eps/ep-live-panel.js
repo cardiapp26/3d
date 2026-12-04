@@ -22,8 +22,9 @@ import {
   tclBefore, atrialCycle, hisPvcTime, analyzeHisPvc, overdriveStart, planOverdrive, atriumEntrained, analyzeOverdrive,
   interpretOverdrive, interpretSite, analyzeVaLinking, gradeRefractory
 } from './ep-live-maneuvers.js';
-import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, markJumps, summarizeProgrammed, analyzeVtPacing, STIM_DEFAULTS } from './ep-live-stim.js';
+import { planProgrammed, placeDrive, planStart, sensedStart, continuousStep, analyzeDrive, driveEnds, markJumps, summarizeProgrammed, analyzeVtPacing, STIM_DEFAULTS, STIM_RANGE } from './ep-live-stim.js';
 import { createProtocolBox } from './ep-live-protocols.js';
+import { createOutputBox } from './ep-live-output-ui.js';
 import { createGuideBox } from './ep-live-protocol-guide.js';
 import { CALIPER_SNAP_MS, SATURATION_MV, noCaliper, snapTime, placeCaliper, peakToPeak } from './ep-user-caliper.js';
 import { readFlag, writeFlag } from './view-prefs.js';
@@ -128,8 +129,8 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const num = (key, value, min, max) => el('input', '', { type: 'number', min: String(min), max: String(max), step: '10', value: String(value), 'data-ep-live-stim': key });
   const siteSel = el('select', '', { 'data-ep-live-stim': 'site' });
   const inputs = {
-    s1: num('s1', 600, 200, 1500), n: num('n', 8, 1, 20), s2: num('s2', 370, 0, 1000), s3: num('s3', 0, 0, 1000), s4: num('s4', 0, 0, 1000),
-    step: num('step', STIM_DEFAULTS.step, 1, 50), limit: num('limit', STIM_DEFAULTS.limit, 150, 600), rest: num('rest', STIM_DEFAULTS.rest, 1, 10)
+    s1: num('s1', 600, 200, 1500), n: num('n', 8, 0, 20), s2: num('s2', 370, 0, 1000), s3: num('s3', 0, 0, 1000), s4: num('s4', 0, 0, 1000),
+    step: num('step', STIM_DEFAULTS.step, 1, 50), limit: num('limit', STIM_DEFAULTS.limit, STIM_RANGE.limit[0], 600), rest: num('rest', STIM_DEFAULTS.rest, 1, 10)
   };
   inputs.n.step = '1'; inputs.step.step = '1'; inputs.rest.step = '0.5';
   const grid = el('div', 'ep-live-grid');
@@ -142,7 +143,10 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const hint = el('p', 'ep-pace-note');
   const progList = el('ol', 'ep-live-protocol-rows', { 'data-ep-live-prog-rows': '' });
   const progSum = el('p', 'ep-pace-result', { 'aria-live': 'polite', 'data-ep-live-prog-summary': '' });
-  stimBox.append(stimTitle, grid, actions, hint, progList, progSum);
+  // Output, threshold test, pacing mode, step direction and long-short preset (ep-live-output-ui.js, Handbook 1.4A, 2.7C).
+  const output = createOutputBox(doc, { el, option: (v, txt) => option(v, txt), text: () => T().out, sites: () => T().sites, heart: () => heart, now: () => simNow, site: () => siteSel.value,
+    s1: () => Number(inputs.s1.value), wake: () => { if (!state.running) freeze(false); }, stopAll: () => stopAllPacing(), setExtras: ({ s2, s3 }) => { inputs.s2.value = String(s2); inputs.s3.value = String(s3); } });
+  stimBox.append(stimTitle, grid, output.element, actions, hint, progList, progSum);
   // Drugs and the coach's notes on each run.
   const drugBox = el('section', 'ep-pace ep-live-drugs');
   const drugTitle = el('h4', 'ep-pace-title');
@@ -194,7 +198,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     state.caseId = LIVE_CASES[id] ? id : 'normal';
     heart = createLiveHeart(state.caseId);
     simNow = 0; lastTrim = 0; state.back = 0; state.caliper = noCaliper(); state.caliperCh = null; state.status = '';
-    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null, vtPace: null }); vt12.reset(); protocols.reset(); guide.reset();
+    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null, vtPace: null }); vt12.reset(); protocols.reset(); guide.reset(); output.reset();
     advance(2500);   // open on a few sinus beats
     if (!state.running) state.frozenAt = simNow;
     render();
@@ -208,7 +212,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     if (simNow - lastTrim > 5000) { heart.trim(simNow - KEEP_MS); lastTrim = simNow; }
     tickManeuver();
     protocols.tick();
-    guide.tick();
+    guide.tick(); output.tick();
     tickProgrammed();
     topUpContinuous();
     tickBolus();
@@ -310,13 +314,16 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   // ---- Programmed extrastimuli (decremental) and continuous pacing ----
   const stimSettings = () => ({
     site: siteSel.value, s1: inputs.s1.value, n: inputs.n.value, extras: ['s2', 's3', 's4'].map((k) => inputs[k].value),
-    step: inputs.step.value, limit: inputs.limit.value, rest: inputs.rest.value
+    step: inputs.step.value, limit: inputs.limit.value, rest: inputs.rest.value, dir: output.values().dir
   });
+  // A drive's S1 train synced to the rhythm, or for S1 count 0 its extrastimuli coupled to the next sensed beat (sensed S2).
   function nextDrive() {
     const pr = state.prog, plan = pr.plans[pr.index];
-    const d = placeDrive(plan, driveStart(heart.events(simNow - 3000, simNow), simNow, plan.site, plan.s1));
+    const start = planStart(plan, heart.events(simNow - 4000, simNow), simNow, heart.param('sinusCl'));
+    if (start == null) { finishProgrammed('stopped'); state.status = T().out.noSensed; render(); return; }
+    const d = placeDrive(plan, start);
     pr.drive = d;
-    heart.stimulate(d.stims);
+    heart.stimulate(output.apply(d.stims));
   }
   function startProgrammed() {
     const plans = planProgrammed(stimSettings());
@@ -326,14 +333,16 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     state.prog = { plans, index: 0, drive: null };
     state.progRows = []; state.progSummary = null;
     nextDrive();
-    state.status = T().progRunning;
+    if (state.prog) state.status = T().progRunning;
     render();
   }
   function finishProgrammed(reason = null) {
     if (!state.prog) return;
-    state.progSummary = gradeRefractory(summarizeProgrammed(state.progRows, { reason }), { drive: state.prog.plans[0]?.s1 ?? null, drugs: state.drugs });
-    if (reason !== 'stopped') {
-      const ctx = { drugs: state.drugs, s1: state.prog.plans[0]?.s1 ?? null, sinusCl: heart.param('sinusCl'), lesions: heart.lesions() };
+    state.progSummary = gradeRefractory(summarizeProgrammed(state.progRows, { reason }), { drive: state.prog.plans[0]?.sensed ? null : state.prog.plans[0]?.s1 ?? null, drugs: state.drugs });
+    // A step-up run reads the tissue ERP only (no coach notes); a sensed S2 has no S1 drive.
+    const first = state.prog.plans[0];
+    if (reason !== 'stopped' && !first?.up) {
+      const ctx = { drugs: state.drugs, s1: first && !first.sensed ? first.s1 : null, sinusCl: heart.param('sinusCl'), lesions: heart.lesions() };
       state.coach = addNotes(state.coach, notesAfterRun(markJumps(state.progRows), state.progSummary, ctx));
     }
     state.prog = null;
@@ -343,7 +352,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   function tickProgrammed() {
     const pr = state.prog;
     if (!pr || !pr.drive || simNow < pr.drive.end) return;
-    const row = analyzeDrive(heart.events(pr.drive.stims[0].t - 100, pr.drive.end), pr.drive);
+    const row = analyzeDrive(heart.events((pr.drive.sensed ? pr.drive.start - 300 : pr.drive.stims[0].t) - 100, pr.drive.end), pr.drive);   // a sensed S2 reads its sensed beat too
     state.progRows.push(row);
     pr.index++;
     if (driveEnds(row) || pr.index >= pr.plans.length) finishProgrammed();
@@ -353,17 +362,18 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     const cl = Math.max(200, Math.min(1500, Number(inputs.s1.value) || 600));
     stopAllPacing();
     if (!state.running) freeze(false);
-    state.cont = { site: siteSel.value, cl, next: simNow + 300 };
+    state.cont = { site: siteSel.value, cl, next: simNow + 300, mode: output.values().mode, sensed: -Infinity };
     topUpContinuous();
-    state.status = T().contOn(T().sites[state.cont.site], cl);
+    state.status = T().contOn(T().sites[state.cont.site], cl) + T().out.contMode[state.cont.mode];
     render();
   }
+  // Fixed or inhibited (ep-live-stim.js continuousStep): an inhibited pacer restarts its timing from a sensed beat.
   function topUpContinuous() {
-    const c = state.cont;
-    if (!c) return;
-    const list = [];
-    for (; c.next <= simNow + CONT_AHEAD_MS; c.next += c.cl) list.push({ t: c.next, site: c.site });
-    if (list.length) heart.stimulate(list);
+    if (!state.cont) return;
+    const step = continuousStep(state.cont, heart.events(simNow - state.cont.cl - 1000, simNow), simNow, { ahead: CONT_AHEAD_MS });
+    if (step.cancelAfter != null) heart.stopPacing(step.cancelAfter);
+    state.cont = step.cont;
+    if (step.stims.length) heart.stimulate(output.apply(step.stims));
   }
   // A new S1 during continuous pacing applies from the next stimulus.
   function retuneContinuous() {
@@ -371,14 +381,13 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     if (!c || !(cl >= 200 && cl <= 1500)) return;
     heart.stopPacing(simNow);
     const delivered = c.next - c.cl * Math.ceil((c.next - simNow) / c.cl);   // the last stimulus already given
-    c.cl = cl;
-    c.next = Math.max(delivered + cl, simNow + 1);
+    state.cont = { ...c, cl, next: Math.max(delivered + cl, simNow + 1) };
     topUpContinuous();
-    state.status = T().contOn(T().sites[c.site], cl);
+    state.status = T().contOn(T().sites[c.site], cl) + T().out.contMode[c.mode];
     render();
   }
   function stopAllPacing() {
-    heart.stopPacing();
+    heart.stopPacing(); output.cancel();
     state.cont = null; state.vtPace = null;
     if (state.prog) finishProgrammed('stopped');
   }
@@ -422,13 +431,16 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   function deliver(kind) {
     const s1 = Number(inputs.s1.value), n = Number(inputs.n.value), ramp = kind === 'ramp' ? Number(inputs.step.value) : 0;
     const extras = kind === 'burst' || ramp ? [] : ['s2', 's3', 's4'].map((k) => Number(inputs[k].value) || 0);
-    const train = planTrain({ site: siteSel.value, start: simNow + 300, s1, n, extras, ramp });
+    const used = extras.filter((x) => x > 0), usedText = used.map((x, i) => `S${i + 2} ${x}`).join(', ');
+    // S1 count 0 with extrastimuli: they follow the next sensed beat (sensed S2, Handbook 1.4A).
+    const sensedAt = n === 0 && used.length ? sensedStart(heart.events(simNow - 4000, simNow), simNow, siteSel.value, heart.param('sinusCl'), used[0]) : null;
+    if (n === 0 && used.length && sensedAt == null) { state.status = T().out.noSensed; render(); return; }
+    const train = output.apply(sensedAt != null ? planTrain({ site: siteSel.value, start: sensedAt + used[0], s1, n: 1, extras: used.slice(1) }) : planTrain({ site: siteSel.value, start: simNow + 300, s1, n, extras, ramp }));
     if (!train.length) return;
     stopAllPacing();
     if (!state.running) freeze(false);
     heart.stimulate(train);
-    const used = extras.filter((x) => x > 0);
-    state.status = T().delivered(`${T().sites[siteSel.value]} S1 ${s1} × ${n}${ramp ? T().rampTag(ramp) : ''}${used.length ? ` + ${used.map((x, i) => `S${i + 2} ${x}`).join(', ')}` : ''}`);
+    state.status = T().delivered(sensedAt != null ? T().out.sensedLabel(T().sites[siteSel.value], usedText) : `${T().sites[siteSel.value]} S1 ${s1} × ${n}${ramp ? T().rampTag(ramp) : ''}${used.length ? ` + ${usedText}` : ''}`) + (train.every((x) => x.sub) ? T().out.subDelivered : '');
     state.vtPace = heart.status().vtActive && siteSel.value === 'rv' ? train : null; state.stopCheckAt = state.vtPace ? train[train.length - 1].t + 2500 : null;   // Handbook 7.3D: read a train given during VT
     state.pauseAt = kind === 'pace-pause' ? train[train.length - 1].t + 1600 : null;
     render();
@@ -614,9 +626,9 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     progBtn.setAttribute('aria-pressed', String(Boolean(state.prog)));
     contBtn.textContent = state.cont ? t.contStop : t.contStart;
     contBtn.setAttribute('aria-pressed', String(Boolean(state.cont)));
-    progList.replaceChildren(...markJumps(state.progRows).map((r) => { const li = el('li'); li.textContent = t.progRow(r); return li; }));
+    progList.replaceChildren(...markJumps(state.progRows).map((r) => { const li = el('li'); li.textContent = `${r.sensed ? t.out.sensedTag : ''}${t.progRow(r)}${r.sensedOk === false ? t.out.sensedMissed : ''}`; return li; }));
     progList.hidden = !state.progRows.length;
-    progSum.textContent = state.progSummary ? t.progSum(state.progSummary) : state.prog ? t.progRunning : '';
+    progSum.textContent = state.progSummary ? (state.progSummary.stepUp ? t.out.stepUpSum(state.progSummary) : t.progSum(state.progSummary)) : state.prog ? t.progRunning : '';
   }
 
   function renderDrugs() {
@@ -651,7 +663,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     renderManeuver();
     protocols.render();
     guide.render();
-    renderProgrammed();
+    renderProgrammed(); output.render();
     renderDrugs();
     rateSel.replaceChildren(...RATES.map((v) => option(String(v), v === 0.25 ? '¼×' : v === 0.5 ? '½×' : `${v}×`)));
     rateSel.value = String(state.rate);
@@ -705,7 +717,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     canvas.setAttribute('aria-label', lang === 'en' ? 'Live electrogram monitor' : 'Canlı elektrogram monitörü');
     draw();
   }
-  siteSel.addEventListener('change', () => { siteSel.dataset.value = siteSel.value; });
+  siteSel.addEventListener('change', () => { siteSel.dataset.value = siteSel.value; output.render(); });
 
   function loop() {
     cancelFrame(raf);
@@ -746,6 +758,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     circuitDemo: (cmd, t) => circuitView.demo(cmd, t),
     coach: () => ({ drugs: { ...state.drugs }, notes: state.coach.map((n) => ({ ...n })), sinusCl: heart.param('sinusCl'), bolus: state.bolus }),
     programmed: () => ({ running: Boolean(state.prog), rows: markJumps(state.progRows), summary: state.progSummary, continuous: state.cont ? { ...state.cont } : null }),
+    output: () => output.state(),
     getState: () => ({ caseId: state.caseId, hidden: state.hidden, answer: state.answer, running: state.running, speed: state.speed, now: simNow, rfOn: state.rfOn, caliper: state.caliperOn ? { ...state.caliper, ch: state.caliperCh, amp: caliperAmp() } : null, waves: state.waves, ladder: state.ladder, links: state.links,
       back: state.back, gains: { ...state.gains }, gainCh: state.gainCh }),
     status: () => heart.status(),

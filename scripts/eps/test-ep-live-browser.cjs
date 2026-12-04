@@ -744,6 +744,70 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('[data-ep-live-guide-steps] li[data-state=done]').count(), 6);
     await page.locator('[data-ep-live-run]').click();
 
+    // F50 (Handbook 1.4A, 2.7C): stimulator output and threshold, sensed S2, step-up, inhibited pacing, long-short preset.
+    await page.evaluate(() => window.epsLab.live.setCase('normal'));
+    await freezeLive(true);
+    for (const key of ['ma', 'pw', 'mode', 'dir']) assert.equal(await page.locator(`[data-ep-live-out=${key}]`).count(), 1, `output control ${key}`);
+    await page.locator('[data-ep-live-stim=site]').selectOption('hra');
+    await stimSet({ s1: 600, n: 8, s2: 0, s3: 0 });
+    await page.locator('[data-ep-live-out=ma]').fill('0.5');
+    if (await page.evaluate(() => window.epsLab.live.getState().caliper)) await page.locator('[data-ep-live-caliper]').click();   // the info line shows the status
+    await page.locator('[data-ep-live-action=pace]').click();
+    assert.match(await page.locator('.ep-live-info').textContent(), /Çıkış eşiğin altında: yalnız artefakt, yakalama yok\./);
+    await freezeLive(true);
+    await page.locator('[data-ep-live-out=ma]').fill('10');
+    await page.locator('[data-ep-live-out-action=threshold]').click();
+    await freezeLive(true);
+    await page.evaluate(() => { window.epsLab.live.advance(20000); });
+    const out = await page.evaluate(() => window.epsLab.live.output());
+    assert.equal(out.running, false);
+    assert.equal(out.thresholds.hra.value, 0.8, JSON.stringify(out));
+    assert.match(await page.locator('[data-ep-live-out-result]').textContent(), /Diyastolik eşik HRA: 0\.8 mA \(2 ms\); 0\.7 mA'de yakalama yok.*iki katına.*1\.6 mA/);
+    await page.locator('[data-ep-live-out-action=twice]').click();
+    assert.equal(await page.locator('[data-ep-live-out=ma]').inputValue(), '1.6');
+    assert.match(await page.locator('[data-ep-live-out-result]').textContent(), /Çıkış 1\.6 mA, .* iki katı \(1\.6 mA\) ya da üstü/);
+    // Sensed S2 (S1 count 0): coupled to the sensed sinus beat, decremented to the atrial ERP.
+    await stimSet({ n: 0, s2: 500, step: 20 });
+    await page.locator('[data-ep-live-action=prog]').click();
+    await freezeLive(true);
+    await page.evaluate(() => { window.epsLab.live.advance(90000); });
+    const sensedRun = await page.evaluate(() => window.epsLab.live.programmed());
+    assert.equal(sensedRun.running, false);
+    assert.ok(sensedRun.rows.length > 3 && sensedRun.rows.every((r) => r.sensed && r.sensedOk), 'sensed S2 rows');
+    assert.match((await page.locator('[data-ep-live-prog-rows] li').allTextContents())[0], /^Algılanan S2 500: A-H \d+$/);
+    assert.match(await page.locator('[data-ep-live-prog-summary]').textContent(), /AERP 2\d0 .*Refrakter periyoda ulaşıldı\./);
+    // Step-up from the RV: from 150 ms upwards to the first capture, VERP as with the decrement.
+    await page.locator('[data-ep-live-stim=site]').selectOption('rv');
+    await stimSet({ n: 8, s2: 400, step: 10, limit: 150 });
+    await page.locator('[data-ep-live-out=ma]').fill('10');
+    await page.locator('[data-ep-live-out=dir]').selectOption('up');
+    await page.locator('[data-ep-live-action=prog]').click();
+    await freezeLive(true);
+    await page.evaluate(() => { window.epsLab.live.advance(90000); });
+    const upRun = await page.evaluate(() => window.epsLab.live.programmed());
+    assert.ok(upRun.summary.stepUp && upRun.summary.erp === upRun.summary.firstCapture - 10, JSON.stringify(upRun.summary));
+    assert.match(await page.locator('[data-ep-live-prog-summary]').textContent(), /^Step-up S2: VERP 2\d0 ms \(yakalamayan en uzun kuplaj\), ilk yakalama 2\d0 ms/);
+    await page.locator('[data-ep-live-out=dir]').selectOption('down');
+    // Inhibited continuous pacing slower than the sinus rhythm: every stimulus withheld.
+    await page.locator('[data-ep-live-stim=site]').selectOption('hra');
+    await stimSet({ s1: 1000 });
+    await page.locator('[data-ep-live-out=mode]').selectOption('inhibited');
+    await page.locator('[data-ep-live-action=continuous]').click();
+    assert.match(await page.locator('.ep-live-info').textContent(), /İnhibe mod/);
+    await freezeLive(true);
+    await page.evaluate(() => { window.epsLab.live.advance(6000); });
+    const contState = await page.evaluate(() => window.epsLab.live.programmed().continuous);
+    assert.equal(contState.mode, 'inhibited');
+    assert.ok(contState.sensed > 0, 'the pacer sensed the sinus beats');
+    await page.locator('[data-ep-live-action=stop]').click();
+    await page.locator('[data-ep-live-out=mode]').selectOption('fixed');
+    // Long-short preset: S2 twice the drive (at most 1000 ms), S3 the drive cycle.
+    await stimSet({ s1: 400 });
+    await page.locator('[data-ep-live-out-action=long-short]').click();
+    assert.deepEqual([await page.locator('[data-ep-live-stim=s2]').inputValue(), await page.locator('[data-ep-live-stim=s3]').inputValue()], ['800', '400']);
+    await stimSet({ s1: 600, n: 8, s2: 370, s3: 0, limit: 200 });
+    await freezeLive(true);
+
     // AF mapping: Space plays and pauses the activation / phase map (a focused button is not pressed); no playback on the DF map.
     await page.locator('[data-ep-section=afmap]').click();
     await page.waitForFunction(() => window.epsLab.panel.afmap.getState().active);
@@ -759,7 +823,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.panel.afmap.getState().playing), false, 'DF map: nothing to play');
 
     assert.deepEqual(errors, []);
-    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, crista functional block only during flutter, atypical perimitral flutter off the RA ring, EN, locked on a hidden case, sinus origin); incremental pacing to 300 ms, VA WCL 330 ms (node), HV block at 440 ms in His-Purkinje disease; SNRT series 800-350 with TRT and not measurable without overdrive, SACT 75 ms; guided minimum protocol (order feedback, six steps, results sheet filled, VA absent after step 3 in the VA block case)');
+    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, crista functional block only during flutter, atypical perimitral flutter off the RA ring, EN, locked on a hidden case, sinus origin); incremental pacing to 300 ms, VA WCL 330 ms (node), HV block at 440 ms in His-Purkinje disease; SNRT series 800-350 with TRT and not measurable without overdrive, SACT 75 ms; guided minimum protocol (order feedback, six steps, results sheet filled, VA absent after step 3 in the VA block case); F50 stimulator output (no capture below threshold, threshold test 0.8 mA at the HRA, 2x threshold), sensed S2, RV step-up VERP, inhibited continuous pacing, long-short preset');
   } finally {
     await browser.close();
   }
