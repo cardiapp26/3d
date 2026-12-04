@@ -1,6 +1,6 @@
 /*
  * Text of the handbook strips in ep-cases-dx.js (and of the handbook strips
- * added to the advanced cases in ep-cases-advanced.js, phase F30), Turkish and
+ * added in ep-cases-advanced.js, phases F30-F31), Turkish and
  * English, keyed by the same recording ids, plus the maneuver cards those strips introduce.
  * ep-case-text.js merges DX_CLIP_TEXT into EP_CLIP_TEXT and DX_MANEUVERS into
  * EP_MANEUVERS. Same rules as ep-case-text.js: diagnosis strips carry a
@@ -302,6 +302,20 @@ export const DX_CLIP_TEXT = Object.freeze({
     en: { btn: 'Exit / entrance',
       title: 'Ablation target: the exit (P2) or the entrance side (P1)?',
       text: 'Two targets are compared during the VT (Handbook 7.4C). The exit point lies in the posteroapical septum: the ventricle is activated from there, and the early local V is preceded by a sharp fascicular potential (P2 → QRS 25 ms, P2 → local V 30 ms on the apical LVS channel). Traditional ablation finds this point by activation and/or pace mapping. An alternative, and possibly more successful, strategy targets diastolic potentials nearer the entrance to the diastolic segment of the circuit, high in the septum (P1 → QRS 95 ms on the basal LVS channel). In this case the ablation was at the P1 site (post-RF sinus strip). Echocardiography shows normal LV function, and an LV moderator band (false tendon) is frequently seen. The intervals are teaching values.'
+    }
+  },
+  // Acceleration of a left atrial tachycardia by burst pacing (Handbook 3.2B, Tracing 3.2, phase F31), on the
+  // focal AT case in ep-cases-advanced.js.
+  'at-burst-accel': {
+    tr: { btn: 'Burst ile hızlanma',
+      title: 'Sol atriyal taşikardi: distal CS burst\'ünden sonra daha hızlı, aynı dizili taşikardi',
+      neutral: 'Dar QRS\'li bir atriyal taşikardi sürerken distal CS\'ten hızlı bir burst verilir. Burst\'ten önce ve sonra en erken A\'yı, atriyal aktivasyon dizisini, A-A aralığını, S1-S1 aralığını ve her A\'dan sonraki AH\'yi kendiniz ölçün: taşikardi değişti mi, AV iletim nasıl?',
+      evidence: 'Burst\'ten önce taşikardi siklusu 560 ms\'dir ve en erken A distal CS\'tedir (sol atriyal taşikardi). Distal CS\'ten S1-S1 210 ms burst\'ten sonra daha hızlı bir taşikardi başlar: siklus 380 ms, atriyal aktivasyon dizisi ve P dalgası değişmez. AV iletim Wenckebach tipindedir: AH 120 ms, sonra 170 ms, ardından bir A iletilmez. Bu büyük olasılıkla hızlı pacing ile hızlanmış aynı taşikardidir ve mekanizmanın tetiklenmiş aktivite olabileceğini gösterir (el kitabı 3.2B, Trase 3.2). Kural: hızlı pacing ile başlatılabilen ama entrainment gibi başka bir reentri kanıtı göstermeyen AT tetiklenmiş aktiviteyi düşündürür; ekstrastimulusla tutarlı başlayıp sonlanan ya da entrain edilen AT mikro-reentriyi, pacing ile ne başlayıp ne sonlanan (çoğu kez izoproterenol gerektiren) AT anormal otomatisiteyi düşündürür (3.2A-B). Wenckebach bloğu AT\'nin AV düğüme ihtiyaç duymadığını da gösterir. Siklus uzunlukları ve S1-S1 trasedendir; AH değerleri ve burst sırasındaki iletim öğretim değeridir. Canlı laboratuvarda üç mekanizmanın substratı aynı protokolle denenebilir.'
+    },
+    en: { btn: 'Acceleration by burst',
+      title: 'Left atrial tachycardia: a faster tachycardia with the same sequence after a distal CS burst',
+      neutral: 'While a narrow QRS atrial tachycardia runs, a rapid burst is delivered from the distal CS. Before and after the burst measure the earliest A, the atrial activation sequence, the A-A, the S1-S1 and the AH after each A yourself: did the tachycardia change, and how is AV conduction?',
+      evidence: 'Before the burst the tachycardia cycle length is 560 ms with the earliest A on the distal CS (a left atrial tachycardia). After a distal CS burst at S1-S1 210 ms a more rapid tachycardia follows: cycle length 380 ms, with an unaltered atrial activation sequence and P wave. AV conduction is Wenckebach: AH 120 ms, then 170 ms, then an A is not conducted. This is probably the same tachycardia, accelerated by the rapid pacing, indicating that triggered activity may be the mechanism (Handbook 3.2B, Tracing 3.2). Rule: an AT inducible by rapid pacing with no other evidence of reentry, such as entrainment, suggests triggered activity; an AT consistently initiated and terminated by extrastimuli, or entrainable, suggests micro-reentry, and one that cannot be induced or terminated by pacing (often needing isoproterenol) suggests abnormal automaticity (3.2A-B). The Wenckebach block also shows that the AT does not need the AV node. The cycle lengths and S1-S1 are the tracing\'s; the AH values and the conduction during the burst are teaching values. In the live laboratory the substrates of the three mechanisms can be tried with the same protocol.'
     }
   }
 });

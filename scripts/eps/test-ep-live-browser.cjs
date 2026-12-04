@@ -451,6 +451,18 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(jetIv.rr, 400, 'JET: fixed cycle');
     assert.equal(jetIv.hv, 45, 'JET: normal HV');
     assert.equal(jetIv.ah, null, 'JET: no AH');
+    // Handbook 3.2A-B (F31): three focal AT substrates; the automatic one appears only on isoproterenol,
+    // and each shows the shared decision card in its hints.
+    for (const id of ['at-focal', 'at-microreentry', 'at-automatic']) assert.ok(await page.locator(`[data-ep-live-case] option[value=${id}]`).count(), `case ${id}`);
+    await page.evaluate(() => window.epsLab.live.setCase('at-automatic'));
+    await page.evaluate(() => { window.epsLab.live.advance(4000); });
+    assert.equal((await page.evaluate(() => window.epsLab.live.intervals())).rr, 800, 'automatic AT: sinus at baseline');
+    await page.locator('[data-ep-live-drug=iso]').click();
+    await page.evaluate(() => { window.epsLab.live.advance(5000); });
+    assert.equal((await page.evaluate(() => window.epsLab.live.intervals())).rr, 374, 'automatic AT on isoproterenol');
+    if (!(await page.locator('[data-ep-live-hint-list] li').count())) await page.locator('[data-ep-live-hints]').click();
+    assert.match(await page.locator('[data-ep-live-hint-list]').textContent(), /Karar kartı \(el kitabı 3\.2A-B\).*Mikro-reentri.*Tetiklenmiş aktivite.*Anormal otomatisite/);
+    assert.match(await page.locator('[data-ep-live-case] option[value=at-focal]').textContent(), /tetiklenmiş aktivite/);
     // Handbook 5.4 (F19): in the manifest posteroseptal case an auto-decremented HRA S2 loses the delta at 290 and starts ORT on that beat.
     await page.evaluate(() => window.epsLab.live.setCase('ort-manifest-ps'));
     await page.locator('[data-ep-live-stim=site]').selectOption('hra');

@@ -107,11 +107,9 @@ assert.equal(lastCl(run('at-focal', planTrain({ site: 'hra', start: 1000, s1: 40
 const at = run('at-focal', planTrain({ site: 'hra', start: 1000, s1: 300, n: 8 }), 9000);
 assert.ok(at.status().atActive && rrs(at, 7000, 9000).every((x) => Math.abs(x - 380) <= 2), 'AT at 380');
 assert.equal(aSeqEarliest(at, 8400, 9000), 'cs-12', 'AT: distal CS earliest');
-// An automatic focus survives cardioversion; focus ablation ends it.
-at.cardiovert(9000); at.advanceTo(13000);
-assert.ok(at.status().atActive, 'AT resumes after a shock');
-at.rfStart('la-focus', 13000); at.advanceTo(21000);
-assert.ok(!at.status().atActive && rrs(at, 18500, 21000).every((x) => x === 800), 'focus ablation: sinus');
+// Focus ablation ends it (cardioversion by mechanism: the F31 block below).
+at.rfStart('la-focus', 9000); at.advanceTo(17000);
+assert.ok(!at.status().atActive && rrs(at, 14500, 17000).every((x) => x === 800), 'focus ablation: sinus');
 
 // Typical flutter: rapid atrial pacing, atrial 240 with 2:1 conduction; F waves; CTI ablation ends it.
 const fl = run('flutter-cti', planTrain({ site: 'hra', start: 1000, s1: 250, n: 8 }), 9000);
@@ -573,4 +571,119 @@ console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, slo
     assert.doesNotMatch(hints, /TCL − 80/);
   }
   console.log('PASS ep-live F29: VT pace-termination (Handbook 7.3D): burst ladder 360-330 entrains and 320 ms terminates, the 280 ms burst of Tracing 7.3d terminates, double extrastimuli and a gentle ramp terminate, aggressive bursts and ramps under 70% of the TCL accelerate the VT to 280 ms (agresif burst hızlandırır), which only cardioversion ends; bilingual readout, ramp button and hints');
+}
+
+// Handbook 3.2A-B (pp. 57-58, Tracing 3.2), F31: one left atrial focus, three mechanisms, the same protocols,
+// three different answers. Micro-reentry starts with one atrial extrastimulus, ends with one and is entrained
+// (PPI fixed whatever the pacing cycle, short near the circuit); triggered activity needs a burst, is not
+// entrained (the return follows the paced cycle) and a second burst accelerates it with AV block and the same
+// sequence; an automatic focus is started by neither, only by isoproterenol, overdrive suppresses it (late
+// return, warm-up) and it survives cardioversion, which ends the other two. Adenosine: AV block in all three.
+{
+  const { analyzeOverdrive } = await import('../../src/eps/ep-live-maneuvers.js');
+  const { readBolus } = await import('../../src/eps/ep-live-model.js');
+  const { LIVE_TEXT, LIVE_CASE_TEXT } = await import('../../src/eps/ep-live-text.js');
+  const AT_IDS = ['at-microreentry', 'at-focal', 'at-automatic'];
+  const aCycles = (h, a, b, ch = 'cs-12') => { const x = times(h.events(a, b), ch, 'A'); return x.slice(1).map((t, i) => Math.round(t - x[i])); };
+  const s2 = (id) => run(id, train('hra', 290), 9000);
+  const burst = (id) => run(id, planTrain({ site: 'hra', start: 1000, s1: 300, n: 8 }), 9000);
+  const running = (id) => { const h = id === 'at-micro' ? s2('at-microreentry') : id === 'at-automatic' ? createLiveHeart(id) : burst(id); if (id === 'at-automatic') { h.setDrug('iso', true); h.advanceTo(9000); } return h; };
+  const heartOf = (id) => running(id === 'at-microreentry' ? 'at-micro' : id);
+  // Focus activation times (the focus fires 10 ms before its distal CS A).
+  const focusTimes = (h, a, b) => times(h.events(a, b), 'cs-12', 'A').map((t) => t - 10);
+  // One atrial extrastimulus coupled 250 ms to the next focus discharge.
+  const extra = (h) => { const f = focusTimes(h, h.now() - 1500, h.now()).pop(); let t = f; while (t + 248 < h.now() + 50) t += aCycles(h, h.now() - 1500, h.now())[0]; h.stimulate([{ t: t + 248, site: 'hra' }]); h.advanceTo(h.now() + 4000); return h; };
+  // Atrial overdrive from a site at TCL - offset, 12 captures, read with the maneuver analyser.
+  const overdrive = (h, site, offset) => {
+    const ch = site === 'hra' ? 'hra' : 'cs-12', tcl = aCycles(h, h.now() - 2000, h.now()).pop(), last = times(h.events(h.now() - 1000, h.now()), ch, 'A').pop();
+    const cl = tcl - offset, stims = Array.from({ length: 12 }, (_, i) => ({ t: last + tcl + cl * (i + 1), site }));
+    h.stimulate(stims); h.advanceTo(stims.at(-1).t + 3500);
+    return analyzeOverdrive(h.events(stims[0].t - 3000, h.now()), stims);
+  };
+
+  // Induction: a single extrastimulus starts only micro-reentry; a burst starts micro-reentry and the triggered
+  // focus; nothing paced starts the automatic one, isoproterenol does.
+  assert.deepEqual(AT_IDS.map((id) => s2(id).status().atActive), [true, false, false], 'S1 600 + S2 290');
+  assert.deepEqual(AT_IDS.map((id) => burst(id).status().atActive), [true, true, false], 'burst 300 x 8');
+  const iso = createLiveHeart('at-automatic'); iso.setDrug('iso', true); iso.advanceTo(9000);
+  assert.ok(iso.status().atActive && aCycles(iso, 7000, 9000).every((c) => c === 374), `automatic AT on isoproterenol, cycle 374 ${aCycles(iso, 7000, 9000)}`);
+  assert.equal(aSeqEarliest(iso, 8400, 9000), 'cs-12', 'same left atrial sequence');
+  iso.setDrug('iso', false); iso.advanceTo(13000);
+  assert.ok(!iso.status().atActive && rrs(iso, 11000, 13000).every((x) => x === 800), 'stops off isoproterenol');
+  for (const id of ['at-microreentry', 'at-focal']) { const h = createLiveHeart(id); h.setDrug('iso', true); h.advanceTo(6000); assert.ok(!h.status().atActive, `${id}: isoproterenol alone does not start it`); }
+
+  // A single extrastimulus during the AT ends only micro-reentry.
+  assert.deepEqual(AT_IDS.map((id) => extra(heartOf(id)).status().atActive), [false, true, true], 'extrastimulus 250 ms');
+  const ended = extra(heartOf('at-microreentry'));
+  assert.ok(rrs(ended, ended.now() - 2500, ended.now()).every((x) => x === 800), 'micro-reentry: sinus after the extrastimulus');
+
+  // Overdrive at two pacing cycles (TCL - 20, TCL - 40). Micro-reentry: entrained, the same PPI at both cycles,
+  // PPI - TCL 10 ms at the distal CS (near the circuit) and 60 ms at the HRA. Triggered: no fixed PPI (it follows
+  // the paced cycle). Automatic: suppressed, a return far beyond the TCL, then a warm-up back to the TCL.
+  const mr = heartOf('at-microreentry');
+  const mrA = overdrive(mr, 'hra', 20), mrB = overdrive(mr, 'hra', 40), mrCs = overdrive(mr, 'cs-dist', 20);
+  assert.ok(!mrA.terminated && !mrB.terminated && mrA.entrained, 'micro-reentry entrained and running');
+  assert.deepEqual([mrA.ppiTcl, mrB.ppiTcl, mrCs.ppiTcl], [60, 60, 10], 'micro-reentry: fixed PPI, distance to the circuit');
+  const tr = heartOf('at-focal');
+  const trA = overdrive(tr, 'hra', 20), trB = overdrive(tr, 'hra', 40);
+  assert.ok(!trA.terminated && !trB.terminated && trA.ppiTcl - trB.ppiTcl === 20, `triggered: PPI follows the paced cycle (${trA.ppiTcl}, ${trB.ppiTcl})`);
+  assert.ok(!tr.status().atAccelerated, 'overdrive slower than the burst threshold does not accelerate it');
+  const au = heartOf('at-automatic');
+  const auA = overdrive(au, 'hra', 20);
+  assert.ok(!auA.terminated && auA.ppiTcl > 300, `automatic: overdrive suppression, PPI - TCL ${auA.ppiTcl}`);
+  const warm = aCycles(au, au.now() - 3500, au.now(), 'hra');
+  assert.ok(warm[0] > warm[1] && warm[1] > warm[2] && warm.at(-1) === 374, `automatic: warm-up ${warm}`);
+
+  // A second burst: the triggered AT accelerates to 260 ms (Tracing 3.2 ratio) with the same sequence and AV
+  // block; micro-reentry is entrained and keeps its cycle; the automatic focus is suppressed and returns to 374.
+  const second = (id) => { const h = heartOf(id); const t0 = h.now() + 100; h.stimulate(planTrain({ site: 'cs-dist', start: t0, s1: 300, n: 8 })); h.advanceTo(t0 + 7000); return h; };
+  const [m2, t2, a2] = AT_IDS.map(second);
+  assert.ok(t2.status().atAccelerated && aCycles(t2, t2.now() - 2500, t2.now()).every((c) => c === 260), 'triggered: accelerated to 260 ms');
+  assert.equal(aSeqEarliest(t2, t2.now() - 600, t2.now()), 'cs-12', 'triggered: sequence unchanged');
+  assert.ok(rrs(t2, t2.now() - 2500, t2.now()).every((x) => x === 520), 'triggered: AV block (2:1 here; Wenckebach in Tracing 3.2)');
+  assert.ok(!m2.status().atAccelerated && aCycles(m2, m2.now() - 2500, m2.now()).every((c) => c === 350), 'micro-reentry: cycle unchanged');
+  assert.ok(aCycles(a2, a2.now() - 1500, a2.now()).every((c) => c === 374), `automatic: back to its cycle ${aCycles(a2, a2.now() - 4000, a2.now())}`);
+
+  // Cardioversion ends micro-reentry and triggered activity; the automatic focus fires again.
+  const dc = AT_IDS.map((id) => { const h = heartOf(id); h.cardiovert(9000); h.advanceTo(13000); return h.status().atActive; });
+  assert.deepEqual(dc, [false, false, true], 'cardioversion by mechanism');
+
+  // Adenosine: AV nodal block, the AT goes on in all three (Handbook 6.4A).
+  for (const id of AT_IDS) {
+    const h = heartOf(id), w = h.giveBolus('adenosine', 9000); h.advanceTo(w.end + 1000);
+    assert.equal(readBolus(h.events(w.start - 3000, w.end), w).kind, 'continues', `${id}: adenosine`);
+  }
+
+  // Texts: the three names and the decision card in both languages; no live case is both pace-induced and
+  // called automatic (WP5), and the triggered AT no longer re-fires after a shock as a simplification.
+  for (const lang of ['tr', 'en']) {
+    const name = (id) => LIVE_CASE_TEXT[id][lang].name, hints = (id) => LIVE_CASE_TEXT[id][lang].hints.join(' ');
+    assert.match(name('at-microreentry'), lang === 'tr' ? /mikro-reentri/ : /micro-reentry/);
+    assert.match(name('at-focal'), lang === 'tr' ? /tetiklenmiş/ : /triggered/);
+    assert.match(name('at-automatic'), lang === 'tr' ? /otomatisite/ : /automaticity/);
+    for (const id of AT_IDS) assert.match(hints(id), lang === 'tr' ? /Karar kartı.*3\.2A-B.*Mikro-reentri.*Tetiklenmiş.*otomatisite/ : /Decision card.*3\.2A-B.*Micro-reentry.*Triggered.*automaticity/);
+    assert.match(hints('at-focal'), lang === 'tr' ? /Trase 3\.2.*560.*Wenckebach.*380/ : /Tracing 3\.2.*560.*380.*Wenckebach/);
+    assert.doesNotMatch(hints('at-focal'), lang === 'tr' ? /basitleştirme/ : /simplification/);
+    assert.match(hints('at-automatic'), lang === 'tr' ? /izoproterenol/ : /isoproterenol/);
+    for (const id of Object.keys(LIVE_CASES)) {
+      const c = LIVE_CASES[id].at, n = name(id);
+      if (c?.triggerCl) assert.doesNotMatch(n, lang === 'tr' ? /otomati/i : /automati/i, `${id}: pace-induced, not called automatic`);
+    }
+    assert.match(LIVE_TEXT[lang].verdict.outside, lang === 'tr' ? /reentran/ : /reentrant/);
+  }
+  // Tracing 3.2 strip on the focal AT case: 560 ms, distal CS burst at 210 ms, 380 ms with the same sequence
+  // (distal CS earliest on every AT beat) and Wenckebach AV block (AH lengthens, then an A without a His).
+  const { epRecording, epClips } = await import('../../src/eps/ep-cases.js');
+  const { EP_CLIP_TEXT } = await import('../../src/eps/ep-case-text.js');
+  const strip = epRecording('at-burst-accel');
+  assert.ok(epClips('focal-at', 'diagnosis').includes('at-burst-accel'), 'strip on the focal AT case');
+  const stA = (ch) => strip.events[ch].filter((e) => e.type === 'A').map((e) => e.t);
+  const stim = strip.events['cs-12'].filter((e) => e.type === 'S').map((e) => e.t);
+  assert.ok(stA('cs-12').every((t, i) => t < stA('hra')[i] && t < stA('his-d')[i]), 'distal CS earliest before, during and after the burst');
+  assert.deepEqual(stim.slice(1).map((t, i) => t - stim[i]), [210, 210, 210, 210], 'S1-S1 210 ms');
+  const hs = strip.events['his-d'].filter((e) => e.type === 'H').map((e) => e.t), postA = stA('his-d').filter((t) => t > stim.at(-1) + 100);
+  const conducted = postA.map((a) => hs.some((h) => h > a && h - a < 250));
+  assert.deepEqual(conducted, [true, true, false, true, true, false], 'Wenckebach 3:2 after the burst');
+  for (const lang of ['tr', 'en']) assert.match(EP_CLIP_TEXT['at-burst-accel'][lang].evidence, lang === 'tr' ? /560 ms.*210 ms.*380 ms.*Wenckebach.*tetiklenmiş aktivite.*Trase 3\.2/ : /560 ms.*210 ms.*380 ms.*Wenckebach.*triggered activity.*Tracing 3\.2/);
+  console.log('PASS ep-live F31: focal AT by mechanism (Handbook 3.2A-B, Tracing 3.2): S2 starts and ends micro-reentry, which entrains with a fixed PPI (10 ms distal CS, 60 ms HRA); a burst starts triggered activity, whose return follows the paced cycle and which a second burst accelerates to 260 ms with AV block and the same sequence; the automatic focus fires only on isoproterenol, overdrive suppresses it with a warm-up and it survives cardioversion, which ends the other two; adenosine leaves all three running');
 }

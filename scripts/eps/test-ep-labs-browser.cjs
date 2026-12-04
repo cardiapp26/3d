@@ -288,6 +288,14 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('.ep-compare-card th').count(), 6, 'five-way CS ostium card');
     assert.match(await page.locator('.egm-text').textContent(), /38 ms/);
     await page.locator('[data-ep-evidence]').click();
+    // Tracing 3.2 (phase F31, Handbook 3.2B): AT at 560 ms, distal CS burst at 210 ms, 380 ms with Wenckebach.
+    assert.equal((await page.locator('[data-egm-scenario=at-burst-accel]').textContent()).trim(), 'Burst ile hızlanma');
+    await page.locator('[data-egm-scenario=at-burst-accel]').click();
+    const accelMeasures = await page.locator('.ep-measures').textContent();
+    assert.match(accelMeasures, /A-A \(önce\) 560 ms/, 'AT cycle before the burst');
+    assert.match(accelMeasures, /S1-S1 210 ms/, 'burst cycle');
+    assert.match(accelMeasures, /A-A \(sonra\) 380 ms/, 'accelerated AT');
+    assert.match(accelMeasures, /AH 2 170 ms/, 'Wenckebach AH lengthening');
     await page.locator('[data-ep-case]').selectOption('ap-left-lateral');
     await page.locator('[data-egm-scenario=avrt-cl-var]').click();
     const avrtMeasures = await page.locator('.ep-measures').textContent();

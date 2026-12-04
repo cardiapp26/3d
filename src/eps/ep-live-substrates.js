@@ -78,7 +78,7 @@ const fp = (over) => ({ ...BASE.fp, ...over });
  * decremental retrograde pathway (PJRT); ap.retroErp: a retrograde ERP apart
  * from the antegrade ap.erp; ap.qrs: the case's own pre-excited QRS shape; ap.rvDelay: extra retrograde time
  * from the RV apex to a distant pathway; at / flutter / af: triggered by
- * rapid atrial capture (count captures at a cycle of at most triggerCl);
+ * rapid atrial capture (count captures at a cycle of at most triggerCl; at.mech: see the AT cases);
  * vt: triggered by two ventricular captures coupled at most triggerCl.
  * ppiExtra: the return cycle beyond the TCL after entrainment from a site
  * (flutter per atrial site, VT from the RV apex); vt.atpCl/atpCaptures: a run
@@ -133,7 +133,21 @@ export const LIVE_CASES = Object.freeze({
   // values; the handbook gives only S1 600 / S2 290.
   'ort-manifest-ps': { ...BASE, fp: fp({ erp: 250, dec: 120, tau: 130 }), ap: { insertion: 'aps', origin: 'ap-ps', ante: true, retro: 90, erp: 300, retroErp: 230, anteDelay: 45, qrs: PS_QRS } },
   'wpw-left': { ...BASE, ap: { insertion: 'ap', origin: 'ap-left', ante: true, retro: 70, erp: 240, anteDelay: 25 }, af: { triggerCl: 250, triggerCount: 6, min: 130, max: 210 } },
-  'at-focal': { ...BASE, fp: fp({ retroErp: 220 }), at: { cl: 380, origin: 'la-focus', triggerCl: 330, triggerCount: 4 } },
+  // Focal AT from the same left atrial focus by three mechanisms (Handbook 3.2A-B, pp. 57-58): at.mech tells
+  // what pacing does (ep-live-model.js paceAt). Teaching values; the handbook gives only Tracing 3.2.
+  // Triggered activity: a burst (triggerCount captures at most triggerCl apart) starts it, there is no
+  // entrainment (the return follows the paced cycle, returnLag after the last capture), a second burst
+  // speeds it up to accelCl with the same sequence (Tracing 3.2: 560 to 380 ms, a ratio of 0.68: 380 x 0.68
+  // is about 260) and AV block. An extrastimulus does not end it; cardioversion does.
+  'at-focal': { ...BASE, fp: fp({ retroErp: 220 }), at: { mech: 'triggered', cl: 380, origin: 'la-focus', triggerCl: 330, triggerCount: 4, accelCl: 260, returnLag: 40 } },
+  // Micro-reentry: one atrial extrastimulus at most triggerCl after the drive starts it, one coupled at most
+  // termCl to the last atrial activation ends it; overdrive entrains it, with a return at the pacing site of
+  // TCL + ppiExtra (the distance to the circuit, near the distal CS).
+  'at-microreentry': { ...BASE, fp: fp({ retroErp: 220 }), at: { mech: 'reentry', cl: 350, origin: 'la-focus', triggerCl: 300, triggerCount: 2, termCl: 280, ppiExtra: { hra: 60, 'cs-prox': 40, 'cs-dist': 10, cti: 80 } } },
+  // Abnormal automaticity: no trigger, so pacing neither starts nor ends it; it fires only on
+  // isoproterenol (cycle 440 x 0.85, about 375 ms), overdrive suppresses it (the first return `suppress`
+  // ms late after a run of 8 captures, then a warm-up) and it fires again after a shock.
+  'at-automatic': { ...BASE, fp: fp({ retroErp: 220 }), at: { mech: 'automatic', cl: 440, origin: 'la-focus', suppress: 300 } },
   'flutter-cti': { ...BASE, flutter: { tcl: FLUTTER_TCL, triggerCl: 260, triggerCount: 6, ppiExtra: { hra: 20, 'cs-prox': 10, 'cs-dist': 120, cti: 5 } } },
   // Clockwise (reverse typical) CTI flutter: the same circuit run the other way.
   'flutter-cw': { ...BASE, flutter: { tcl: FLUTTER_TCL, dir: 'cw', triggerCl: 260, triggerCount: 6, ppiExtra: { hra: 15, 'cs-prox': 10, 'cs-dist': 120, cti: 5 } } },

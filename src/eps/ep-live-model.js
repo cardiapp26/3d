@@ -10,9 +10,13 @@
  * AVRT, PJRT) arise from the timing of the stimuli instead of being
  * scripted. Atrial and ventricular wavefronts also conceal into the
  * pathways they reach. Focal AT, CTI flutter, AF and scar VT start after
- * rapid capture (substrates.js triggers) and run until cardioversion (focal
- * AT is automatic and resumes after a shock) or an RF lesion removes their
- * substrate; captured RV stimuli during VT end it (pace-termination) or, when
+ * rapid capture (substrates.js triggers) and run until cardioversion or an
+ * RF lesion removes their substrate. Focal AT answers pacing by its mechanism
+ * (Handbook 3.2A-B): micro-reentry starts and stops with extrastimuli and is
+ * entrained, triggered activity starts with a burst, is not entrained and a
+ * second burst accelerates it, an automatic focus fires only on isoproterenol,
+ * is suppressed by overdrive and resumes after a shock. Captured RV stimuli
+ * during VT end it (pace-termination) or, when
  * aggressive, accelerate it (Handbook 7.3D). Three closely coupled RV extrastimuli set off a non-sustained
  * polymorphic run (nonspecific, not VT induction; Handbook 7.2B).
  * Junctional ectopic tachycardia (JET) is an automatic focus
@@ -46,6 +50,8 @@ export const PVT = Object.freeze({ window: 30, extras: 3, beats: Object.freeze([
 // Twisting QRS of the polymorphic run: lead II, I and V1 amplitudes turn through a cycle of six beats.
 const pvtQrs = (k) => { const a = (k * Math.PI) / 3; return { lag: 10, sigma: 20, ii: 0.9 * Math.cos(a), i: 0.6 * Math.sin(a), v1: 0.7 * Math.cos(a + 1) }; };
 const RV_VH = 70;   // RV apex to the retrograde His over the right bundle (teaching value)
+// Paced atrial captures in a row that overdrive-suppress the sinus node (SNRT) or an automatic AT focus.
+const OVERDRIVE_RUN = 8;
 export const LIVE_SITES = Object.freeze(['hra', 'cs-prox', 'cs-78', 'cs-56', 'cs-34', 'cs-dist', 'cti', 'rv']);
 export const SITE_CHANNEL = Object.freeze({ hra: 'hra', 'cs-prox': 'cs-910', 'cs-78': 'cs-78', 'cs-56': 'cs-56', 'cs-34': 'cs-34', 'cs-dist': 'cs-12', cti: 'abl-d', rv: 'rv' });
 const ATRIAL_CHANNELS = ['hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'abl-d'];
@@ -68,8 +74,8 @@ const MID_CS = Object.fromEntries(['cs-78', 'cs-56', 'cs-34'].map((site) => {
   return [site, Object.freeze({ ...o, w })];
 }));
 export const originOf = (origin) => ORIGINS[origin] || MID_CS[origin] || null;
-// Flutter return beyond the TCL at a mid CS bipole: between the proximal and distal values.
-const ppiExtraAt = (flutter, site) => flutter.ppiExtra[site] ?? Math.round(flutter.ppiExtra['cs-prox'] + (flutter.ppiExtra['cs-dist'] - flutter.ppiExtra['cs-prox']) * MID_CS[site].w);
+// Return beyond the TCL after entrainment (flutter, micro-reentrant AT) at a mid CS bipole: between the proximal and distal values.
+const ppiExtraAt = (circuit, site) => circuit.ppiExtra[site] ?? Math.round(circuit.ppiExtra['cs-prox'] + (circuit.ppiExtra['cs-dist'] - circuit.ppiExtra['cs-prox']) * MID_CS[site].w);
 
 // Shortest interval of a ramp (the stimulator's lower S1 limit).
 export const RAMP_FLOOR = 200;
@@ -156,6 +162,11 @@ export function createLiveHeart(caseId = 'normal') {
   let vtPace = VT_PACE0;
   let vtFast = false;              // the VT runs at its accelerated cycle (accelCl) after aggressive pacing
   const vtCl = () => (vtFast ? p.vt.accelCl : p.vt.cl);
+  // Focal AT (paceAt): atFast, a triggered focus accelerated by a second burst; atBurst, its captures in a row
+  // at most triggerCl apart (-Infinity until the focus fired on its own, so the inducing burst does not count);
+  // atWarm, the extra cycle of an automatic focus warming up after overdrive suppression.
+  let atFast = false, atBurst = 0, atWarm = 0;
+  const atCl = () => (atFast ? p.at.accelCl : p.at.cl);
 
   const schedule = (t, kind, data = {}) => {
     const item = { t, kind, data };
@@ -196,9 +207,10 @@ export function createLiveHeart(caseId = 'normal') {
     // after a paced run the node recovers late (overdrive suppression: SNRT).
     if (origin !== 'sinus') {
       unschedule('sinus');
-      schedule(t + (o.hra ?? 0) + p.sinusCl + 40 + (pacedRun >= 8 ? p.snSuppression : 0), 'sinus');
+      schedule(t + (o.hra ?? 0) + p.sinusCl + 40 + (pacedRun >= OVERDRIVE_RUN ? p.snSuppression : 0), 'sinus');
     }
-    if (active.at && origin !== p.at.origin) { unschedule('at-fire'); schedule(t + 40 + p.at.cl, 'at-fire'); }
+    // Any other wavefront resets the AT focus; a paced capture is then handled by paceAt.
+    if (active.at && origin !== p.at.origin) { unschedule('at-fire'); schedule(t + 40 + atCl(), 'at-fire'); }
     schedule(t + o.avj, 'avn-ante');
     if (p.ap && origin !== p.ap.origin) schedule(t + o[p.ap.insertion], 'ap-atrial');
     return true;
@@ -362,6 +374,31 @@ export function createLiveHeart(caseId = 'normal') {
     schedule(t + 10 + vtCl() + vt.ppiExtra - 40, 'vt-fire');
   }
 
+  /**
+   * A captured atrial stimulus (activation at t, from `site`) during focal AT, by mechanism (Handbook 3.2A-B).
+   * runCoupling: stimulus to stimulus; aCoupling: to the atrial activation before it. Teaching rules.
+   * Micro-reentry: an extrastimulus coupled at most termCl blocks the circuit; otherwise the capture entrains it
+   * and the circuit returns to the pacing site after TCL + ppiExtra (fixed whatever the pacing cycle).
+   * Triggered: no entrainment, the first return follows the paced cycle (returnLag after the capture);
+   * triggerCount captures in a row at most triggerCl apart accelerate it (Tracing 3.2).
+   * Automatic: reset, or after OVERDRIVE_RUN captures suppressed (late first return, then a warm-up).
+   */
+  function paceAt(t, site, runCoupling, aCoupling) {
+    const at = p.at;
+    unschedule('at-fire');
+    if (at.mech === 'reentry') {
+      if (aCoupling <= at.termCl) { active.at = false; at.count = -Infinity; return; }   // the rest of the train does not re-induce it
+      schedule(t - 2 + atCl() + ppiExtraAt(at, site) - sequenceOf(at.origin)[SITE_CHANNEL[site]], 'at-fire');
+    } else if (at.mech === 'triggered') {
+      atBurst = runCoupling <= at.triggerCl ? atBurst + 1 : 1;
+      if (atBurst >= at.triggerCount) atFast = true;
+      schedule(t + Math.min(atCl(), aCoupling) + at.returnLag, 'at-fire');
+    } else {
+      atWarm = pacedRun >= OVERDRIVE_RUN ? at.suppress : 0;
+      schedule(t + atCl() + 40 + atWarm, 'at-fire');
+    }
+  }
+
   function onStim(kind, t, captured, site, vs = Infinity) {
     const run = runs[kind];
     const coupling = t - run.lastT;
@@ -378,14 +415,16 @@ export function createLiveHeart(caseId = 'normal') {
     }
     if (kind === 'v' && active.vt) paceVt(t, vs);
     if (kind === 'a') pacedRun++;
+    if (kind === 'a' && active.at) paceAt(t + 2, site, coupling, vs);
     if (kind === 'a') {
+      // No triggerCl (automatic AT): pacing never starts it.
       for (const key of ['at', 'flutter', 'af']) {
         const s = p[key];
         if (!s || active[key]) continue;
         s.count = coupling <= s.triggerCl ? (s.count || 1) + 1 : 1;
         if (s.count >= s.triggerCount) {
           active[key] = true;
-          if (key === 'at') schedule(t + s.cl, 'at-fire');
+          if (key === 'at') { atFast = false; atBurst = -Infinity; atWarm = 0; schedule(t + s.cl, 'at-fire'); }
           if (key === 'flutter') schedule(t + s.tcl, 'flutter-fire');
           if (key === 'af') schedule(t + s.min, 'af-fire');
         }
@@ -449,8 +488,9 @@ export function createLiveHeart(caseId = 'normal') {
       }
     }
     else {
+      const prevA = last.atrium;
       const captured = paceAtrium(t, site);
-      onStim('a', t, captured, site);
+      onStim('a', t, captured, site, t + 2 - prevA);
       // A stimulus that did not capture leaves the circuit to return from the last capture.
       if (!captured && active.flutter && lastFlutterCapture && !flutterPending()) scheduleFlutterReturn(lastFlutterCapture);
     }
@@ -514,7 +554,13 @@ export function createLiveHeart(caseId = 'normal') {
     },
     // A polymorphic beat fires on its own cycle (forced: the run is faster than the VERP allows a paced beat).
     pvt: (t, d) => { if (pvtToken === d.token) ventricle(t, { origin: 'pvt', beat: d.beat }, true); },
-    'at-fire': (t) => { if (!active.at || !p.at) return; activateAtrium(t, p.at.origin); schedule(t + p.at.cl, 'at-fire'); },
+    'at-fire': (t) => {
+      if (!active.at || !p.at) return;
+      if (atBurst < 0) atBurst = 0;   // the focus fired on its own: a later burst counts
+      activateAtrium(t, p.at.origin);
+      atWarm = atWarm >= 20 ? Math.round(atWarm / 2) : 0;   // warm-up after overdrive suppression
+      schedule(t + atCl() + atWarm, 'at-fire');
+    },
     // JET focus: entrance block, so paced or retrograde waves neither reset nor stop it; a discharge
     // that finds the His refractory is simply lost and the cycle goes on.
     'jet-fire': (t) => { if (!p.jet) return; junctionalBeat(t); schedule(t + p.jet.cl, 'jet-fire'); },
@@ -565,11 +611,13 @@ export function createLiveHeart(caseId = 'normal') {
       for (let i = queue.length - 1; i >= 0; i--) if (queue[i].kind === 'stim' && queue[i].t > after) queue.splice(i, 1);
       if (active.flutter && lastFlutterCapture && !flutterPending() && !queue.some((q) => q.kind === 'stim' && q.data.site !== 'rv')) scheduleFlutterReturn(lastFlutterCapture);
     },
-    /** DC shock: every tissue depolarized; reentry and triggered rhythms end, an automatic focus resumes. */
+    /** DC shock: every tissue depolarized; reentry and triggered rhythms end, an automatic focus (AT, JET) resumes. */
     cardiovert(t) {
       queue.length = 0;
       for (const k of Object.keys(last)) last[k] = t;
       active.flutter = active.af = active.vt = false;
+      if (p.at?.mech !== 'automatic') active.at = false;
+      atWarm = 0;
       rf = null;
       record('ecg-i', ev('DC', t, 1.2, 3)); record('ecg-ii', ev('DC', t, 1.6, 3)); record('ecg-v1', ev('DC', t, -1.4, 3));
       schedule(t + 900, 'sinus');
@@ -590,6 +638,11 @@ export function createLiveHeart(caseId = 'normal') {
       if (!(name in drugs)) return false;
       drugs[name] = Boolean(on);
       applyDrugs();
+      // An automatic AT focus is brought out by isoproterenol (Handbook 3.2B) and stops when it is stopped.
+      if (p.at?.mech === 'automatic' && active.at !== drugs.iso) {
+        active.at = drugs.iso; atWarm = 0; unschedule('at-fire');
+        if (active.at) schedule(now + p.at.cl, 'at-fire');
+      }
       return true;
     },
     drugs: () => ({ ...drugs }),
@@ -618,7 +671,7 @@ export function createLiveHeart(caseId = 'normal') {
     status: () => ({
       avBlock: p.avBlock,
       sp: Boolean(p.sp), ap: Boolean(p.ap), at: Boolean(p.at), flutter: Boolean(p.flutter), vt: Boolean(p.vt), jet: Boolean(p.jet),
-      atActive: active.at, flutterActive: active.flutter, afActive: active.af, vtActive: active.vt, vtAccelerated: active.vt && vtFast, ctiBlock: Boolean(p.ctiBlock)
+      atActive: active.at, atAccelerated: active.at && atFast, flutterActive: active.flutter, afActive: active.af, vtActive: active.vt, vtAccelerated: active.vt && vtFast, ctiBlock: Boolean(p.ctiBlock)
     })
   };
 }

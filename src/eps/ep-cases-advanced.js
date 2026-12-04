@@ -131,6 +131,42 @@ define({
 });
 
 // ---------------------------------------------------------------------------
+// Acceleration of a left atrial tachycardia by burst pacing (Handbook 3.2B,
+// Tracing 3.2, phase F31), on the focal AT case: AT at 560 ms with the distal
+// CS earliest; a distal CS burst at S1S1 210 ms; then the same sequence at
+// 380 ms with Wenckebach AV block (AH 120, 170, then a blocked A). Cycle
+// lengths and S1S1 are the tracing's; the AH values and the conduction during
+// the burst are teaching values.
+// ---------------------------------------------------------------------------
+{
+  const A_LA = { 'cs-12': 0, 'cs-56': 20, 'cs-910': 40, 'his-p': 48, 'his-d': 50, hra: 70 };
+  const A_DCS = { 'cs-12': 2, 'cs-56': 22, 'cs-910': 42, 'his-p': 53, 'his-d': 55, hra: 80 };
+  // Atrial activation (and P) from t with a sequence; conducted with the given AH (null: blocked in the node).
+  const laBeat = (t, seq, ah, stim = false) => merge(
+    Object.fromEntries(Object.entries(seq).map(([ch, dt]) => [ch, [ev('A', t + dt, ch === 'his-d' ? 0.35 : 0.75)]])),
+    { 'ecg-ii': [mono('P', t + 10, 0.18, 10)] },
+    stim ? { 'cs-12': [ev('S', t - 2, 0.5, 2)] } : {},
+    ah != null ? svtBeat(t + seq['his-d'] + ah + HV, {}) : {}
+  );
+  const before = [100, 660, 1220, 1780], burst = [2130, 2340, 2550, 2760, 2970], after = [3350, 3730, 4110, 4490, 4870, 5250];
+  const BURST_AH = [140, null, 190, null, null], WENCKEBACH = [120, 170, null, 120, 170, null];
+  define({
+    id: 'at-burst-accel', caseId: 'focal-at', section: 'diagnosis', windowMs: 5500, channels: CH_SVT,
+    events: merge(...before.map((t) => laBeat(t, A_LA, 90)), ...burst.map((t, i) => laBeat(t, A_DCS, BURST_AH[i], true)), ...after.map((t, i) => laBeat(t, A_LA, WENCKEBACH[i]))),
+    markers: [{ t: burst[0] - 2, label: { tr: 'S1 (distal CS, 210 ms)', en: 'S1 (distal CS, 210 ms)' } }],
+    calipers: [
+      cal('A-A (önce)', ref('cs-12', 'A', 0), ref('cs-12', 'A', 1)),
+      cal('AH (önce)', ref('his-d', 'A', 0), ref('his-d', 'H', 0)),
+      cal('S1-S1', ref('cs-12', 'S', 0), ref('cs-12', 'S', 1), 'cs-12'),
+      cal('A-A (sonra)', ref('cs-12', 'A', 9), ref('cs-12', 'A', 10)),
+      cal('AH 1', ref('his-d', 'A', 9), ref('his-d', 'H', 6)),
+      cal('AH 2', ref('his-d', 'A', 10), ref('his-d', 'H', 7))
+    ],
+    teachingNumbers: { 'A-A (önce)': 560, 'AH (önce)': 90, 'S1-S1': 210, 'A-A (sonra)': 380, 'AH 1': 120, 'AH 2': 170 }
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Left posterior fascicular VT (R21-R25). RBBB-like, superior axis,
 // relatively narrow QRS with AV dissociation; at the left posterior septum
 // a diastolic Purkinje potential (P1, base to apex) and a presystolic one
