@@ -48,7 +48,7 @@ assert.deepEqual(tabGroups.flatMap((g) => g.children.filter((c) => c.tagName ===
 // Lesson entry: the legacy scenario ids open the treatment clips.
 panel.openLesson('sinus');
 assert.deepEqual(panel.getState(), { section: 'treatment', caseId: 'avnrt-typical', clipId: 'sinus', evidence: false, live: false });
-assert.deepEqual(row.children.map((b) => b.attributes['data-egm-scenario']), ['sinus', 'slow-target', 'junctional-rf', 'junctional-va-block', 'junctional-av-block', 'rf-pac-mimic'], 'legacy treatment clips in order, then the F36 RF warning strips (Handbook 8.3B)');
+assert.deepEqual(row.children.map((b) => b.attributes['data-egm-scenario']), ['sinus', 'slow-target', 'junctional-rf', 'junctional-va-block', 'junctional-av-block', 'rf-pac-mimic', 'avj-ablation'], 'legacy treatment clips in order, then the F36 RF warning strips (Handbook 8.3B) and the F57 AV node ablation strip (Tracing 8.2a-ii)');
 assert.equal(row.children[0].attributes['aria-pressed'], 'true');
 row.children[2].listeners.click();
 assert.deepEqual(picked, ['junctional-rf'], 'onScenario called on click');

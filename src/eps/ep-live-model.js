@@ -41,6 +41,8 @@ import { ORIGINS, LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS,
 import { idioVtInducible, idioVtDrugStop, triggeredVtTerminated } from './ep-live-vt-idiopathic.js';
 import { stimFate } from './ep-live-output.js';   // stimulator output and inhibited pacing (Handbook 1.4A)
 import { prng, defaultSeed, AF_SEED_SALT, afOffsets, afSiteStarts, afSiteBeat, afEpisode } from './ep-live-af.js';   // AF per catheter, incidental AF (Handbook 3.6, 1.2A)
+import { SP_RF, residualSp, rfPlan, rfJunctionalCl, avjNodeFactor, avjStage, stopAvj } from './ep-live-rf.js';   // RF responses: slow pathway (8.3C), AV junction (8.2A)
+export { SP_RF, AVJ_RF } from './ep-live-rf.js';
 export { LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, RESTITUTION, LATENCY, BUNDLES, RETRO_DRIVE, restitutionErp, captureLatency, bundleErp, retroDriveErp };
 export { readBolus } from './ep-live-bolus.js';
 export { liveIntervals } from './ep-live-intervals.js';   // interval readout, its own module
@@ -75,14 +77,6 @@ export function suppressionWeight(drive) {
   const [[c0, w0], [c1, w1]] = [pts[i - 1], pts[i]];
   return w1 + ((w0 - w1) * (drive - c1)) / (c0 - c1);
 }
-// Slow pathway ablation endpoints (Handbook 8.3C). The usual outcome: no jump in the AV nodal curve and a
-// shorter fast pathway ERP, so AV block comes at a shorter A1A2 than the pre-ablation jump. A case with
-// sp.residual keeps a modified slow pathway after its first lesion: it still conducts antegradely (the
-// jump persists) but its wave no longer turns up the fast pathway, so neither echoes nor AVNRT, even on
-// isoproterenol; a second lesion removes it. The handbook gives no numbers: fpErpShortening and
-// residualErpRise are teaching values (the residual pathway recovers later than the native one).
-export const SP_RF = Object.freeze({ fpErpShortening: 40, residualErpRise: 50 });
-const residualSp = (sp) => ({ ah: sp.ah, dec: sp.dec, tau: sp.tau, erp: sp.erp + SP_RF.residualErpRise, modified: true });
 export const SITE_CHANNEL = Object.freeze({ hra: 'hra', 'cs-prox': 'cs-910', 'cs-78': 'cs-78', 'cs-56': 'cs-56', 'cs-34': 'cs-34', 'cs-dist': 'cs-12', cti: 'abl-d', rv: 'rv' });
 const ATRIAL_CHANNELS = ['hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'abl-d'];
 const CS_PAIRS = ['cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12'];
@@ -147,7 +141,8 @@ export function createLiveHeart(caseId = 'normal', { seed = null } = {}) {
   // AV nodal refractoriness under a bolus: infinite (block) in the window; on the ramps longer for
   // antegrade conduction only, so a node-dependent tachycardia stops on an antegrade nodal block
   // and its last event is an A (Handbook 6.2A-B).
-  const nodalFactor = (t) => (!bolus || t < bolus.start || t >= bolus.end ? 1 : t >= bolus.from && t < bolus.to ? Infinity : bolus.rampFactor);
+  // A staged AV junction application (avj, ep-live-rf.js) lengthens the antegrade nodal ERP with the time RF has been on.
+  const nodalFactor = (t) => (!bolus || t < bolus.start || t >= bolus.end ? 1 : t >= bolus.from && t < bolus.to ? Infinity : bolus.rampFactor) * avjNodeFactor(avj, t);
   const nodeErp = (erp, t, retro = false) => { const f = nodalFactor(t); return erp * (retro && f !== Infinity ? 1 : f); };
   // Drug-sensitive values from the case's own, for the elements still present (an ablated one stays gone).
   function applyDrugs() {
@@ -173,7 +168,8 @@ export function createLiveHeart(caseId = 'normal', { seed = null } = {}) {
   const runs = { a: { lastT: -1e9, count: 0 }, v: { lastT: -1e9, count: 0 } };
   const beats = [];
   const lesions = [];
-  let rf = null;   // { target, token }
+  let rf = null;   // { target, token, effect, staged }
+  let avj = null;  // staged AV junction RF: { start, stop } (ep-live-rf.js)
   let now = 0;
   let lastAtrium = null;
   let pacedRun = 0;
@@ -272,7 +268,7 @@ export function createLiveHeart(caseId = 'normal', { seed = null } = {}) {
     const spReady = p.sp && ready('spTop', t, nodeErp(p.sp.erp, t));
     let ah, path;
     if (fpReady) {
-      ah = decremental(p.fp.ah, p.fp.dec, p.fp.tau, p.fp.erp, t - last.fp); path = 'fast';
+      ah = decremental(p.fp.ah, p.fp.dec, p.fp.tau, p.fp.erp * avjNodeFactor(avj, t), t - last.fp); path = 'fast';   // Wenckebach under staged RF
       last.fp = t;
       if (spReady) { last.spTop = t; last.spAnte = t; }   // concealed into the slow pathway
     } else if (spReady && p.sp.ante !== false) {   // a retrograde-only slow pathway conducts nothing down
@@ -667,6 +663,7 @@ export function createLiveHeart(caseId = 'normal', { seed = null } = {}) {
     },
     'af-fire': (t) => { if (!active.af || !p.af) return; activateAtrium(t, 'af', { force: true, offsets: afOffsets(rand, ATRIAL_CHANNELS) }); schedule(t + p.af.min + rand() * (p.af.max - p.af.min), 'af-fire'); },
     'af-site': (t, d) => { if (!active.af) return; const b = afSiteBeat(d.ch, afRand); record(d.ch, ev('A', t, b.amp, 3, { origin: 'af' })); schedule(t + b.next, 'af-site', d); },
+    'af-recur': (t) => permanentAf(t),
     'af-end': (t, d) => { if (active.af && afEndAt === d.at) { active.af = false; afEndAt = null; } },   // self-terminated; the sinus node is due
     // The circuit keeps its cycle; a beat finding the ventricle refractory (a capture beat) does not exit.
     // After pacing (Handbook 7.3D): the circuit blocked (ended) and the rest of the train does not
@@ -681,15 +678,20 @@ export function createLiveHeart(caseId = 'normal', { seed = null } = {}) {
       else if (ended) { active.vt = false; runs.v.block = t + 1500; runs.v.count = 0; return; }
       ventricle(t, { origin: 'vt' }); schedule(t + vtCl(), 'vt-fire');
     },
-    // Accelerated junctional beats while RF heats the slow pathway region.
+    // Accelerated junctional beats while RF heats the slow pathway region or the AV junction (rfJunctionalCl).
     junctional: (t, d) => {
-      if (!rf || rf.token !== d.token || p.avBlock) return;
-      if (ready('his', t, p.hpsErp)) { last.his = t; record('his-d', ev('H', t, 0.7, 4)); record('his-p', ev('H', t, 0.3, 4)); hisToVentricle(t); avnRetro(t); }
-      schedule(t + 620, 'junctional', d);
+      const cl = rf && rf.token === d.token && !p.avBlock ? rfJunctionalCl(rf, t) : null;
+      if (cl == null) return;
+      const fire = ready('his', t, p.hpsErp);
+      if (fire) { last.his = t; record('his-d', ev('H', t, 0.7, 4)); record('his-p', ev('H', t, 0.3, 4)); hisToVentricle(t); avnRetro(t); }
+      schedule((fire || !rf.staged ? t : last.his) + cl, 'junctional', d);   // a staged focus is reset by a conducted His
     },
     'rf-lesion': (t, d) => { if (rf && rf.token === d.token) rf.effect = lesion(rf.target); }
   };
 
+  // Permanent AF (af.permanent) runs from the start and returns recurMs after a shock.
+  const permanentAf = (t) => { if (p.af?.permanent) { active.af = true; startAf(t); } };
+  permanentAf(0);
   schedule(200, 'sinus');
   if (p.jet) schedule(200 + p.jet.cl, 'jet-fire');
 
@@ -717,21 +719,25 @@ export function createLiveHeart(caseId = 'normal', { seed = null } = {}) {
       active.flutter = active.af = active.vt = false;
       if (p.at?.mech !== 'automatic') active.at = false;
       atWarm = 0; snWarm = 0;
-      rf = null;
+      rf = null; avj = stopAvj(avj, t);
+      if (p.af?.permanent) schedule(t + p.af.recurMs, 'af-recur');
       record('ecg-i', ev('DC', t, 1.2, 3)); record('ecg-ii', ev('DC', t, 1.6, 3)); record('ecg-v1', ev('DC', t, -1.4, 3));
       schedule(t + 900, 'sinus');
       if (active.at) schedule(t + p.at.cl + 300, 'at-fire');
       if (p.jet) schedule(t + p.jet.cl + 300, 'jet-fire');
     },
-    /** Start RF at a target; the lesion completes after RF_LESION_MS of continuous RF. */
+    /** Start RF at a target; the lesion completes after its plan's continuous RF time (RF_LESION_MS, or AVJ_RF.blockAt staged). */
     rfStart(target, t) {
       if (!ABLATION_TARGETS.includes(target)) return null;
-      rf = { target, token: t, effect: undefined };
-      schedule(t + RF_LESION_MS, 'rf-lesion', { token: t });
-      if (target === 'slow-pathway' && p.sp) schedule(t + 900, 'junctional', { token: t });
+      const plan = rfPlan(target, p);
+      rf = { target, token: t, effect: undefined, staged: plan.staged };
+      avj = plan.staged ? Object.freeze({ start: t, stop: null }) : stopAvj(avj, t);
+      schedule(t + plan.lesionMs, 'rf-lesion', { token: t });
+      if (plan.junctionalAt != null) schedule(t + plan.junctionalAt, 'junctional', { token: t });
       return rf.token;
     },
-    rfStop() { const done = rf; rf = null; return done; },
+    /** Stop RF (at t, default the model time); a staged application stopped early fades (AVJ_RF.recoverMs). */
+    rfStop(t = now) { const done = rf; rf = null; avj = done?.staged && done.effect === undefined ? stopAvj(avj, t) : avj; return done; },
     /** Give (on) or stop a drug of DRUGS; effective from the next activation. */
     setDrug(name, on) {
       if (!(name in drugs)) return false;
@@ -764,6 +770,8 @@ export function createLiveHeart(caseId = 'normal', { seed = null } = {}) {
     /** Current value of a drug-sensitive parameter ('sinusCl', 'fp.retroErp' ...), or null. */
     param(path) { const [a, b] = path.split('.'); const v = b ? p[a]?.[b] : p[a]; return v ?? null; },
     rf: () => (rf ? { ...rf } : null),
+    /** Stage of the staged AV junction application at the model time (ep-live-rf.js avjStage), 'block' once complete, or null. */
+    avjStage: () => (avj && p.avBlock ? 'block' : avjStage(avj, now)),
     events(from, to) {
       return Object.fromEntries(Object.entries(log).map(([ch, list]) => [ch, list.filter((e) => e.t >= from && e.t <= to)]));
     },

@@ -2,9 +2,7 @@
 // expert hints with an induction protocol, RF targets and lesion results,
 // and the diagnosis quiz. Teaching wording on designed model values.
 
-import { REFRACTORY_RANGE } from './ep-live-maneuvers.js';
 import { LADDER } from './ep-live-stim.js';
-import { RESTITUTION } from './ep-live-substrates.js';
 // Sinus node protocols (SNRT series, TRT, not measurable; SACT): their own module, merged into LIVE_TEXT below.
 import { SN_TEXT } from './ep-live-text-sn.js';
 // Guided minimum protocol (Handbook pp. 51-52): its own module, merged into LIVE_TEXT as `guide`.
@@ -16,41 +14,11 @@ import { IDIO_VT_TEXT, IDIO_VT_CASE_TEXT } from './ep-live-text-idiopathic.js';
 import { STIM_OUT_TEXT } from './ep-live-text-stim.js';   // stimulator output, threshold, sensed S2, modes (Handbook 1.4A, 2.7C)
 import { SINUS_TEXT, SINUS_CASE_TEXT } from './ep-live-text-sinus.js';   // sinus region cases and readouts (Handbook 3.1A-C)
 import { AF_CASE_TEXT } from './ep-live-text-af.js';   // AF during an SVT study, AF on the catheters (Handbook 1.2A, 3.6)
+import { AVJ_CASE_TEXT, AVJ_TEXT } from './ep-live-text-avj.js';   // permanent AF, AV junction ablation and pacing (Handbook 8.2A-B)
+// Refractory readings against the expected values (Handbook ch. 9 p. 236): their own module.
+import { NORMS, refractoryNote } from './ep-live-text-norms.js';
+export { refractoryNote };
 
-// Shortening of the atrial and ventricular ERP at S1 400 against 600 (RESTITUTION), in per cent.
-const SHORTER_AT_400 = Math.round((RESTITUTION.k * (RESTITUTION.ref - 400) / RESTITUTION.ref) * 100);
-
-// Handbook ch. 9 p. 236: refractory and sinus node readings against the expected values, with the drive
-// cycle and autonomic state they were measured at (ep-live-maneuvers.js gradeRefractory) and the caveat
-// that these are expectations, not cut-offs. Handbook ch. 2: ERP and FRP are measured at two drive cycles.
-const NORMS = {
-  tr: {
-    grade: { normal: 'normal', short: 'kısa', long: 'uzun' }, expected: 'beklenen', graded: 'Beklenen değerlere göre',
-    names: { aerp: 'AERP', avnErp: 'AV nodal ERP', avnFrp: 'AV nodal FRP', verp: 'VERP' },
-    autonomic: { baseline: 'bazal (otonom ilaç yok)', iso: 'izoproterenol altında', atropine: 'atropin altında', both: 'izoproterenol ve atropin altında' },
-    drive: (x) => `Sürüş siklusu S1S1 ${x.drive} ms, ${NORMS.tr.autonomic[x.autonomic]}.`,
-    onDrug: 'İlaç altında kayma beklenir; bazal ölçümle karşılaştırın.',
-    repeat: (x) => `ERP ve FRP siklusa bağlıdır: ${x.repeatAt.join(' ve ')} ms sürüşte de ölçün, her değeri S1S1 ve S1S2 ile yazın. Bu simülasyonda atriyum ve ventrikül ERP'si 600 ms'den kısa sürüşte kısalır (400 ms'de yaklaşık %${SHORTER_AT_400}); antegrad AV nodal refrakterlik sürüşle değişmez.`,
-    caveat: 'Normal değerler literatür derlemesidir: kesim değil, beklentidir; laboratuvarlar arasında biraz farklıdır, siklus uzunluğu, otonom tonus, antiaritmik ve anestezik ilaçlarla değişir.',
-  },
-  en: {
-    grade: { normal: 'normal', short: 'short', long: 'long' }, expected: 'expected', graded: 'Against expected values',
-    names: { aerp: 'AERP', avnErp: 'AV nodal ERP', avnFrp: 'AV nodal FRP', verp: 'VERP' },
-    autonomic: { baseline: 'baseline (no autonomic drug)', iso: 'on isoproterenol', atropine: 'on atropine', both: 'on isoproterenol and atropine' },
-    drive: (x) => `Drive cycle S1S1 ${x.drive} ms, ${NORMS.en.autonomic[x.autonomic]}.`,
-    onDrug: 'A shift is expected on a drug; compare with the baseline measurement.',
-    repeat: (x) => `ERP and FRP depend on cycle length: measure at ${x.repeatAt.join(' and ')} ms drive as well and write each value with S1S1 and S1S2. In this simulation the atrial and ventricular ERP shorten at a drive faster than 600 ms (about ${SHORTER_AT_400}% at 400 ms); antegrade AV nodal refractoriness does not change with the drive here.`,
-    caveat: 'Normal values come from a literature survey: an expectation, not a cutoff; laboratories differ slightly, and cycle length, autonomic tone, anti-arrhythmic and anaesthetic drugs shift them.',
-  }
-};
-
-/** Graded refractory readings, drive cycle, autonomic state and caveat; empty when nothing was measured. */
-export function refractoryNote(lang, x) {
-  const n = NORMS[lang], grades = Object.entries(x.grades || {});
-  if (x.drive == null || !(grades.length || x.erp != null || x.nodeErp != null)) return '';
-  const graded = grades.map(([k, g]) => `${n.names[k]} ${g.value} ms ${n.grade[g.grade]} (${n.expected} ${REFRACTORY_RANGE[k].join('-')})`);
-  return [graded.length ? `${n.graded}: ${graded.join(', ')}.` : '', n.drive(x), x.autonomic !== 'baseline' ? n.onDrug : '', n.repeat(x), n.caveat].filter(Boolean).join(' ');
-}
 const withNote = (text, note) => (note ? `${text}${/\.$/.test(text) ? '' : '.'} ${note}` : text);
 
 // Capture latency of a programmed row and the relative and functional refractory periods of a run
@@ -441,7 +409,7 @@ export const LIVE_TEXT = {
       !x.ventricular && x.jump ? `sıçrama ${x.label} ${x.jump}` : '', !x.ventricular && x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `taşikardi ${x.label} ${x.induced}` : ''
     ].filter(Boolean).join(' · ') + `. ${{ induced: 'Taşikardi başladığı için durdu.', erp: 'Refrakter periyoda ulaşıldı.', limit: 'Alt sınıra ulaşıldı.', stopped: 'Durduruldu.' }[x.reason] || ''}${latencyNote('tr', x)}${gapNote('tr', x)}`, refractoryNote('tr', x)),
     ablation: 'Ablasyon', target: 'Kateter ucu', rfOn: 'RF başlat', rfOff: 'RF durdur',
-    rfRunning: (name) => `RF uygulanıyor: ${name}. Lezyon yaklaşık 4 s sürekli RF ile tamamlanır.`,
+    rfRunning: (name, staged = false) => (staged ? AVJ_TEXT.tr.rfRunning(name) : `RF uygulanıyor: ${name}. Lezyon yaklaşık 4 s sürekli RF ile tamamlanır.`),
     targets: {
       'slow-pathway': 'Yavaş yol (CS ağzı önü)', 'compact-node': 'Kompakt AV düğüm', 'left-lateral': 'Sol lateral mitral anulus',
       posteroseptal: 'Posteroseptal (CS ağzı çevresi)', cti: 'Kavotriküspit istmus', 'la-focus': 'Sol atriyal odak (sol üst PV)', 'vt-isthmus': 'VT istmusu (LV skar sınırı)'
@@ -587,7 +555,7 @@ export const LIVE_TEXT = {
       !x.ventricular && x.jump ? `jump ${x.label} ${x.jump}` : '', !x.ventricular && x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `tachycardia ${x.label} ${x.induced}` : ''
     ].filter(Boolean).join(' · ') + `. ${{ induced: 'Stopped: a tachycardia started.', erp: 'Refractory period reached.', limit: 'Lower limit reached.', stopped: 'Stopped.' }[x.reason] || ''}${latencyNote('en', x)}${gapNote('en', x)}`, refractoryNote('en', x)),
     ablation: 'Ablation', target: 'Catheter tip', rfOn: 'Start RF', rfOff: 'Stop RF',
-    rfRunning: (name) => `RF on: ${name}. A lesion needs about 4 s of continuous RF.`,
+    rfRunning: (name, staged = false) => (staged ? AVJ_TEXT.en.rfRunning(name) : `RF on: ${name}. A lesion needs about 4 s of continuous RF.`),
     targets: {
       'slow-pathway': 'Slow pathway (anterior to the CS ostium)', 'compact-node': 'Compact AV node', 'left-lateral': 'Left lateral mitral annulus',
       posteroseptal: 'Posteroseptal (around the CS ostium)', cti: 'Cavotricuspid isthmus', 'la-focus': 'Left atrial focus (left superior PV)', 'vt-isthmus': 'VT isthmus (LV scar border)'
@@ -796,5 +764,5 @@ export const LIVE_CASE_TEXT = {
   },
   ...VT_VA_CASE_TEXT,
   ...IDIO_VT_CASE_TEXT,
-  ...SINUS_CASE_TEXT, ...AF_CASE_TEXT
+  ...SINUS_CASE_TEXT, ...AF_CASE_TEXT, ...AVJ_CASE_TEXT
 };

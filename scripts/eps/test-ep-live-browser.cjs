@@ -835,6 +835,23 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
       afSeen.push(await page.evaluate(() => { const s = []; for (let i = 0; i < 28; i++) { window.epsLab.live.advance(500); const st = window.epsLab.live.status(); s.push(st.afActive ? (st.afSustained ? 'S' : 'a') : '.'); } return s.join(''); }));
     }
     assert.deepEqual(afSeen.map((s) => (s.includes('S') ? 'sustained' : s.includes('a') ? (s.endsWith('.') ? 'self' : 'running') : 'none')), ['none', 'none', 'self'], `AF episodes ${afSeen.join(' | ')}`);
+    // F57 (Handbook 8.2A, Tracing 8.2a-ii): permanent AF, AV junction ablation. RF stopped after 9 s leaves AV conduction;
+    // 15 s of continuous RF at the compact node gives complete block with a junctional escape.
+    await page.evaluate(() => { window.epsLab.live.setCase('af-avj'); window.epsLab.live.advance(3000); });
+    assert.match(await page.locator('[data-ep-live-case] option[value=af-avj]').textContent(), /Kalıcı AF/);
+    assert.equal(await page.evaluate(() => window.epsLab.live.status().afActive), true, 'AF from the start');
+    await page.locator('[data-ep-live-target]').selectOption('compact-node');
+    await page.locator('[data-ep-live-rf]').click();
+    assert.match(await page.locator('[data-ep-live-lesion]').textContent(), /15 s sürekli RF/);
+    await page.evaluate(() => window.epsLab.live.advance(9000));
+    await page.locator('[data-ep-live-rf]').click();
+    await page.evaluate(() => window.epsLab.live.advance(12000));
+    assert.equal(await page.evaluate(() => window.epsLab.live.status().avBlock), false, 'early stop: no block');
+    await page.locator('[data-ep-live-rf]').click();
+    await page.evaluate(() => window.epsLab.live.advance(15500));
+    assert.equal(await page.evaluate(() => window.epsLab.live.status().avBlock), true, 'sustained RF: complete AV block');
+    assert.match(await page.locator('[data-ep-live-lesion]').textContent(), /tam AV blok/);
+    assert.equal(await page.locator('[data-ep-live-rf]').getAttribute('aria-pressed'), 'false', 'RF ends on the lesion');
     await stimSet({ s1: 600, n: 8, s2: 370, s3: 0, s4: 0 });
     await page.locator('[data-ep-section=svt]').click();
     assert.match(await page.locator('[data-svt-sinus] h4').textContent(), /Sinüs bölgesi taşikardileri \(el kitabı 3\.1/);

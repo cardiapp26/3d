@@ -505,7 +505,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
       if (!state.running) freeze(false);
       heart.rfStart(state.rfTarget, simNow);
       state.rfOn = true;
-      state.lesion = T().rfRunning(T().targets[state.rfTarget]);
+      state.lesion = T().rfRunning(T().targets[state.rfTarget], Boolean(heart.rf()?.staged));
     }
     renderAblation();
   });

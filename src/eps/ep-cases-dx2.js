@@ -276,4 +276,52 @@ define({
   teachingNumbers: { 'CS 1-2 A-A (1)': 147, 'CS 1-2 A-A (2)': 152, 'HRA A-A (1)': 190, 'HRA A-A (2)': 112, HV: 45, RR: 330 }
 });
 
+// ---------------------------------------------------------------------------
+// The response to AV node ablation (Handbook 8.2A, Tracing 8.2a-ii, p. 181; phase F57). Sinus rhythm with RBBB at
+// baseline; within seconds of current onset (A) a junctional tachycardia (B) that gradually slows, dissociated from the
+// sinus P waves, then a period of Wenckebach AV block (C: AH lengthens, then an A without an H), then complete AV block
+// without an escape rhythm (D: P waves only), and ventricular pacing is switched on (E). On the AVNRT case's treatment
+// tab beside the inadvertent block of slow pathway ablation; the live case 'af-avj' (ep-live-rf.js) runs the same
+// sequence in permanent AF. Time is compressed (in a patient complete block may need 10-20 s or more of RF); every
+// interval is a teaching value.
+// ---------------------------------------------------------------------------
+const CH_AVJ = ['ecg-ii', 'ecg-v1', 'hra', 'his-p', 'his-d', 'rv'];
+export const AVJ_ABL = Object.freeze({
+  id: 'avj-ablation', windowMs: 9000, sinusCl: 800, firstP: 200, rfOn: 1400, rbbbRv: 35,
+  // AH of each sinus P (null: blocked, no H): two baseline beats, two hidden by the junctional rhythm, a Wenckebach
+  // cycle (110, 170, dropped, 110 again), then complete block.
+  ah: Object.freeze([AH, AH, null, null, 110, 170, null, 110, null, null, null]),
+  junctionalH: Object.freeze([1650, 2110, 2590]),
+  pacing: Object.freeze([7600, 8400])
+});
+const AVJ_P = AVJ_ABL.ah.map((_, k) => AVJ_ABL.firstP + k * AVJ_ABL.sinusCl);
+/** QRS with RBBB after an H (conducted or junctional): broad, positive in V1, the RV apex reached late. */
+const rbbbQrs = (h) => ({ 'ecg-ii': [ev('V', h + HV, 0.9, 16)], 'ecg-v1': [ev('V', h + HV, 0.7, 16)], 'his-p': [ev('H', h, 0.3, 4), ev('V', h + HV, 0.7, 6)], 'his-d': [ev('H', h, 0.7, 4), ev('V', h + HV, 0.9)], rv: [ev('V', h + HV + AVJ_ABL.rbbbRv, 0.9)] });
+const avjP = (t0) => ({ 'ecg-ii': [mono('P', t0, 0.22, 10)], hra: [ev('A', t0, 0.9)], 'his-p': [ev('A', t0 + 32, 0.6)], 'his-d': [ev('A', t0 + 35, 0.35)] });
+/** RV paced beat: stimulus, local V 10 ms later, a broad QRS negative in V1. */
+const rvPaced = (s) => ({ rv: [ev('S', s, 0.5, 2), ev('V', s + 10, 0.9)], 'ecg-ii': [ev('V', s + 40, 0.9, 18)], 'ecg-v1': [ev('V', s + 40, -0.8, 18)], 'his-p': [far('V', s + 35, 0.5, 10)], 'his-d': [far('V', s + 35, 0.6, 10)] });
+define({
+  id: AVJ_ABL.id, caseId: 'avnrt-typical', section: 'treatment', windowMs: AVJ_ABL.windowMs, channels: CH_AVJ,
+  events: onlyChannels(merge(
+    ...AVJ_P.map(avjP), ...AVJ_P.flatMap((t, k) => (AVJ_ABL.ah[k] == null ? [] : [rbbbQrs(t + 35 + AVJ_ABL.ah[k])])),
+    ...AVJ_ABL.junctionalH.map(rbbbQrs), ...AVJ_ABL.pacing.map(rvPaced)
+  ), CH_AVJ),
+  markers: [
+    { t: AVJ_ABL.rfOn, label: label('A: RF başladı', 'A: current on') },
+    { t: AVJ_ABL.junctionalH[0], label: label('B: kavşak taşikardisi', 'B: junctional tachycardia') },
+    { t: AVJ_P[4], label: label('C: Wenckebach', 'C: Wenckebach') },
+    { t: AVJ_P[8], label: label('D: tam AV blok, kaçış yok', 'D: complete AV block, no escape') },
+    { t: AVJ_ABL.pacing[0], label: label('E: V pacing açıldı', 'E: ventricular pacing on') }
+  ],
+  calipers: [
+    cal('PR (baseline)', ref('ecg-ii', 'P', 0), ref('ecg-ii', 'V', 0), 'ecg-ii'),
+    cal('H-H (junctional 1)', ref('his-d', 'H', 2), ref('his-d', 'H', 3)),
+    cal('H-H (junctional 2)', ref('his-d', 'H', 3), ref('his-d', 'H', 4)),
+    cal('AH (Wenckebach 1)', ref('his-d', 'A', 4), ref('his-d', 'H', 5)),
+    cal('AH (Wenckebach 2)', ref('his-d', 'A', 5), ref('his-d', 'H', 6)),
+    cal('R-R (block to pacing)', ref('ecg-ii', 'V', 7), ref('ecg-ii', 'V', 8), 'ecg-ii')
+  ],
+  teachingNumbers: { 'PR (baseline)': 35 + AH + HV, 'H-H (junctional 1)': 460, 'H-H (junctional 2)': 480, 'AH (Wenckebach 1)': 110, 'AH (Wenckebach 2)': 170, 'R-R (block to pacing)': 1650 }
+});
+
 export const DX2_DEFS = DEFS;

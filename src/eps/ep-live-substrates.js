@@ -329,7 +329,13 @@ export const LIVE_CASES = Object.freeze({
   // `sustained` share of the episodes runs until cardioversion and the rest end by themselves after selfEnd ms (seeded,
   // ep-live-af.js afEpisode). Longer couplings, including every step of the minimum protocol, never start it. min/max: the
   // septal AF stream that reaches the AV node. All numbers are teaching values; the handbook gives only the 10%.
-  'af-incidental': { ...BASE, aErp: 180, af: { min: 130, max: 210, risk: { cl: 200, p: 0.25, sustained: 0.3, selfEnd: [2000, 10000] } } }
+  'af-incidental': { ...BASE, aErp: 180, af: { min: 130, max: 210, risk: { cl: 200, p: 0.25, sustained: 0.3, selfEnd: [2000, 10000] } } },
+  // Permanent AF with a poorly controlled ventricular rate for AV junction ablation (Handbook 8.2A, pp. 179-181): AF runs from
+  // the start (af.permanent) and returns recurMs after a shock; normal AV nodal and His-Purkinje conduction gives a rapid,
+  // irregular ventricular response. avjRf: RF at the compact node follows the staged response of ep-live-rf.js (AVJ_RF:
+  // junctional tachycardia, Wenckebach, complete AV block only after 15 s of continuous RF, recovery after an earlier stop).
+  // The junctional escape below the lesion is the model's usual one (about 40/min, 8.2A). Teaching values.
+  'af-avj': { ...BASE, avjRf: true, af: { min: 130, max: 210, permanent: true, recurMs: 3000 } }
 });
 
 /**

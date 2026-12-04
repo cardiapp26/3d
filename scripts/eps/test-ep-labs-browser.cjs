@@ -326,6 +326,10 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-egm-scenario=rf-pac-mimic]').click();
     assert.match(await page.locator('.ep-measures').textContent(), /A-V \(ectopy\) 145 ms/, 'ectopy A before V measured');
     assert.match(await page.locator('.ep-measures').textContent(), /V-A \(junctional\) 70 ms/, 'junctional V before A measured');
+    // F57, Tracing 8.2a-ii: the AV node ablation response (junctional tachycardia, Wenckebach, block without escape, pacing).
+    assert.equal((await page.locator('[data-egm-scenario=avj-ablation]').textContent()).trim(), 'AV düğüm ablasyonu yanıtı', 'AV node ablation strip button');
+    await page.locator('[data-egm-scenario=avj-ablation]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /AH \(Wenckebach 2\) 170 ms.*R-R \(block to pacing\) 1650 ms/, 'Wenckebach AH and the pause before pacing measured');
     // Onset and termination strips (phase F21, Handbook 6.1-6.2): the last-event caliper and the AT onset AH.
     await page.locator('[data-ep-section=diagnosis]').click();
     await page.locator('[data-ep-case]').selectOption('avnrt-typical');
