@@ -56,6 +56,20 @@ assert.deepEqual(left({ aaPr: 'aaConstRpVariable' }), ['at', 'flutter', 'sinusTa
 assert.deepEqual(left({ bbb: 'vaPlus30' }), ['avrt', 'avrtSlow'], 'VA +30 ms with bundle branch block: accessory pathway');
 assert.equal(status({ bbb: 'vaPlus30' }, 'avrt'), 'favored');
 assert.deepEqual(left({ bbb: 'noChange' }), [...LISTED].sort(), 'no change excludes nothing');
+// Handbook 6.5 (WP28): a slight VA rise (< 35 ms) still proves the bundle and a pathway in the circuit
+// (septal classically, but the handbook's left lateral LBBB example rose by 20 ms only).
+assert.deepEqual(optionIds('bbb'), ['vaPlus30', 'vaSlight', 'noChange']);
+assert.deepEqual(left({ bbb: 'vaSlight' }), ['avrt', 'avrtSlow'], 'slight VA rise with bundle branch block: pathway in the circuit');
+assert.equal(status({ bbb: 'vaSlight' }, 'avrt'), 'favored');
+for (const lang of ['tr', 'en']) {
+  const o = SVT_DX_TEXT[lang].groups.bbb.options;
+  assert.match(o.vaSlight.why, /anteroseptal/);
+  assert.match(o.vaSlight.why, /20 ms/, `${lang}: the handbook's 20 ms left lateral example`);
+  assert.match(o.vaPlus30.why, /50 ms/, `${lang}: the handbook's 50 ms next to Kerr's 35 ms`);
+  assert.match(o.vaPlus30.why, lang === 'tr' ? /QRS başlangıcından/ : /QRS onset/, `${lang}: measure from the QRS onset`);
+  assert.match(o.vaPlus30.why, /AH/, `${lang}: AH compensation`);
+  assert.match(SVT_DX_TEXT[lang].groups.av.options.aMoreV.why, /6\.4C/, `${lang}: 2:1 block below the node cites the handbook`);
+}
 assert.ok(!left({ ending: 'nonPrematureA' }).includes('at'), 'ending with a non-premature A excludes AT');
 assert.ok(left({ ending: 'nonPrematureA' }).includes('avrt'));
 assert.deepEqual(left({ ending: 'qrs' }), [...LISTED].sort(), 'ending with a QRS separates nothing');
@@ -152,10 +166,12 @@ for (const lang of ['tr', 'en']) {
 const CASE_MECHANISM = { 'focal-at': 'at', 'avnrt-typical': 'avnrtTyp', 'ap-left-manifest': 'avrt', 'ap-left-lateral': 'avrt' };
 const STRIP_BANNED = /AVNRT|AVRT|atriyal taşikardi|atrial tachycardia|aksesuar|accessory|pathway|yavaş yol|hızlı yol|preeksit|pre-excit|WPW|fokal|focal/i;
 const F21 = ['at-onset', 'avnrt-term-a', 'ap-lm-term-a', 'at-term-v', 'ap-ll-term-v'];
-assert.deepEqual(DX_DEFS.filter((d) => d.svtDx).map((d) => d.id), F21);
+// Bundle branch block pair and AVNRT with 2:1 block below the node (Handbook 6.4C-6.5, phase F23).
+const F23 = ['avrt-lbbb', 'avrt-rbbb', 'avnrt-2to1'];
+assert.deepEqual(DX_DEFS.filter((d) => d.svtDx).map((d) => d.id), [...F21, ...F23]);
 // Every handbook strip carries a short clip-row label (ep-panel.js) that keeps diagnosis strips neutral.
 for (const { id } of DX_DEFS) for (const lang of ['tr', 'en']) assert.ok(EP_CLIP_TEXT[id][lang].btn && !STRIP_BANNED.test(EP_CLIP_TEXT[id][lang].btn) && !/ekstrasistol|extrasystole/i.test(EP_CLIP_TEXT[id][lang].btn), `${id} ${lang}: neutral button label`);
-for (const id of F21) {
+for (const id of [...F21, ...F23]) {
   const r = epRecording(id);
   assert.ok(r && r.section === 'diagnosis' && epClips(r.caseId, 'diagnosis').includes(id), `${id} in its case diagnosis`);
   const [[group, option]] = Object.entries(r.svtDx);
@@ -166,7 +182,7 @@ for (const id of F21) {
     assert.ok(text.evidence.includes(`"${SVT_DX_TEXT[lang].groups[group].options[option].label}"`), `${id} ${lang}: evidence quotes the svt-dx label`);
     assert.ok(text.evidence.includes(SVT_DX_TEXT[lang].groups[group].title.replace(/ \((EFÇ|EP study)\)$/, '')), `${id} ${lang}: evidence names the svt-dx group`);
     assert.ok(!STRIP_BANNED.test(text.neutral) && !/\bAT\b/.test(text.neutral), `${id} ${lang}: neutral text hides the mechanism`);
-    assert.match(text.evidence, /6\.[12][A-D]/, `${id} ${lang}: cites the handbook section`);
+    assert.match(text.evidence, F23.includes(id) ? /6\.[45][A-C]/ : /6\.[12][A-D]/, `${id} ${lang}: cites the handbook section`);
   }
   const ladder = buildLadder(inferLadderEvents(r.events, { mechanism: EP_CASES.find((c) => c.id === r.caseId).mechanism }), { until: r.windowMs });
   assert.equal(ladder.ventricles.length, r.events['his-d'].filter((e) => e.type === 'V').length, `${id}: ladder draws every ventricle`);
@@ -255,4 +271,4 @@ calBtn.listeners.click();
 assert.equal(calBtn.attributes['aria-pressed'], 'false');
 panel.setActive(false);
 assert.equal(panel.element.hidden, true);
-console.log('PASS svt-dx: model rules, onset group, onset and termination strips with last-event calipers, text coverage, panel, worked-recording calipers and inspect');
+console.log('PASS svt-dx: model rules, onset group, slight VA rise with bundle branch block, onset and termination strips with last-event calipers, bundle branch block and 2:1 strips, text coverage, panel, worked-recording calipers and inspect');

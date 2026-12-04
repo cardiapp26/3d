@@ -9,7 +9,7 @@
  * unless a comment quotes the handbook tracing.
  */
 import {
-  AH, A_LEFT_LAT, A_TYPICAL, CH_CS_FULL, CH_SVT, HV, atrialPacedBeat, ev, merge, mono, onlyChannels, pacedBeat, paraHisBeat, retroHis, retroVia, sinusBeat, svtBeat, svtRun, withRva
+  AH, A_LEFT_LAT, A_TYPICAL, CH_CS_FULL, CH_SVT, HV, atrialPacedBeat, ev, far, merge, mono, onlyChannels, pacedBeat, paraHisBeat, retroHis, retroVia, sinusBeat, svtBeat, svtRun, withRva
 } from './ep-beats.js';
 import { ref, cal } from './ep-caliper.js';
 
@@ -354,6 +354,137 @@ define({
 
 /** The cycle length variation pair (Handbook 6.3): fixed HA in AVRT, varying HA in a CS ostium AT. */
 export const CL_VARIATION_PAIR = Object.freeze(['avrt-cl-var', 'at-csos']);
+
+// ---------------------------------------------------------------------------
+// Bundle branch block during AVRT over a left lateral pathway (Handbook 6.5,
+// Tracings 6.5b-c, phase F23). Each beat is built from its QRS onset q, the
+// earliest ventricular activation: a zero-amplitude 'onset' marker on lead II
+// sits where the renderer starts the QRS (22 ms per 8 ms of QRS sigma before
+// its peak), so the true VA (QRS onset to the earliest A, distal CS) and the
+// local CS VA (CS 1-2 V to its A) can both be measured. With LBBB the CS
+// (left ventricular) signals come late, so the local VA is short while the
+// true VA is long. The H sits HV 45 ms before the QRS onset; RR = (distal CS
+// A to His A) + AH + HV + VA, so with an unchanged AH the RR follows the VA.
+// ---------------------------------------------------------------------------
+const CH_BBB = CH_CS_FULL.filter((ch) => ch !== 'abl-d');
+/** Left lateral retrograde sequence from the earliest A (A_LEFT_LAT less its distal CS VA). */
+const A_LL_EARLIEST = Object.freeze({ 'cs-12': 0, 'cs-34': 15, 'cs-56': 30, 'cs-78': 45, 'cs-910': 60, 'his-p': 63, 'his-d': 65, hra: 85 });
+const CS_ORDER = ['cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12'];
+/**
+ * Ventricular activation by conduction pattern, in ms after the QRS onset (teaching values): RV apex
+ * and His-region local V, the far-field CS V from proximal to distal, the surface QRS width (sigma)
+ * and its V1 polarity (QS in LBBB, upright in RBBB).
+ */
+const VENT = Object.freeze({
+  narrow: { rv: 17, his: 10, cs: [37, 39, 41, 43, 45], sigma: 8, v1: -0.5 },
+  lbbb: { rv: 15, his: 10, cs: [70, 75, 80, 85, 90], sigma: 16, v1: -0.5 },
+  rbbb: { rv: 70, his: 20, cs: [37, 39, 41, 43, 45], sigma: 16, v1: 0.5 }
+});
+const QRS_ONSET_PER_SIGMA = 22 / 8;
+/**
+ * One AVRT beat from its QRS onset q: H at q - HV, ventricular activation by pattern, retrograde A
+ * over the left lateral pathway with the given VA from the QRS onset. pvc: a late-coupled RV
+ * extrastimulus 10 ms before the QRS onset, after the H (His refractory); it fuses with the
+ * conducted beat and leaves that beat's activation and A as they were.
+ */
+function bbbAvrtBeat(q, pattern, va, { pvc = false } = {}) {
+  const p = VENT[pattern], peak = q + p.sigma * QRS_ONSET_PER_SIGMA, h = q - HV;
+  return merge(
+    { 'ecg-ii': [mono('onset', q, 0, 1), ev('V', peak, 0.9, p.sigma)], 'ecg-v1': [ev('V', peak, p.v1, p.sigma)] },
+    { 'his-p': [ev('H', h, 0.3, 4), ev('V', q + p.his, 0.7, 6)], 'his-d': [ev('H', h, 0.7, 4), ev('V', q + p.his, 0.9)] },
+    { rv: pvc ? [ev('S', q - 10, 0.5, 2), ev('V', q, 0.9)] : [ev('V', q + p.rv, 0.9)] },
+    Object.fromEntries(CS_ORDER.map((ch, i) => [ch, [far('V', q + p.cs[i], 0.4, 8)]])),
+    Object.fromEntries(Object.entries(A_LL_EARLIEST).map(([ch, dt]) => [ch, [ev('A', q + va + dt, 0.7)]]))
+  );
+}
+/** Successive QRS onsets: each next one follows the A of the previous beat by (CS A to His A) + AH + HV. */
+const bbbOnsets = (q0, beats, ah) => beats.reduce((out, b, i) => (i ? [...out, out.at(-1) + beats[i - 1].va + A_LL_EARLIEST['his-d'] + ah + HV] : out), [q0]);
+const bbbRun = (q0, beats, ah) => {
+  const qs = bbbOnsets(q0, beats, ah);
+  return Object.freeze({ qs, events: onlyChannels(retroVia(merge(...beats.map((b, i) => bbbAvrtBeat(qs[i], b.pattern, b.va, b))), 'ap-left'), CH_BBB) });
+};
+/** RR, true VA, local CS VA and AH calipers of beat k (suffix names the pattern). */
+const bbbCalipers = (k, suffix) => [
+  cal(`RR${suffix}`, ref('ecg-ii', 'onset', k), ref('ecg-ii', 'onset', k + 1), 'ecg-ii'),
+  cal(`VA QRS${suffix}`, ref('ecg-ii', 'onset', k), ref('cs-12', 'A', k), 'cs-12'),
+  cal(`VA CS 1-2${suffix}`, ref('cs-12', 'V', k), ref('cs-12', 'A', k), 'cs-12'),
+  cal(`AH${suffix}`, ref('his-d', 'A', k), ref('his-d', 'H', k + 1))
+];
+const PVC_LABEL = label('S (PVC)');
+
+// LBBB (Handbook 6.5B, Tracing 6.5b): VA 120 and RR 325 with LBBB; after a PVC the LBBB is gone,
+// VA 100 and RR 305 (both from the tracing). AH 95 ms and the CS V times are teaching values.
+// The 20 ms VA rise of this left free wall pathway is under the 35 ms (Kerr) threshold: the svt-dx
+// finding is the slight prolongation, whose text says the threshold is a guide, not a rule.
+const LBBB_AH = 95;
+const LBBB_BEATS = [
+  ...Array.from({ length: 4 }, () => ({ pattern: 'lbbb', va: 120 })),
+  { pattern: 'lbbb', va: 120, pvc: true },
+  ...Array.from({ length: 3 }, () => ({ pattern: 'narrow', va: 100 }))
+];
+const lbbbRun = bbbRun(150, LBBB_BEATS, LBBB_AH);
+define({
+  id: 'avrt-lbbb', caseId: 'ap-left-lateral', section: 'diagnosis', windowMs: 2650, channels: CH_BBB, svtDx: { bbb: 'vaSlight' },
+  events: lbbbRun.events,
+  markers: [{ t: lbbbRun.qs[4] - 10, label: PVC_LABEL }],
+  calipers: [...bbbCalipers(1, ' (LBBB)'), ...bbbCalipers(6, '')],
+  teachingNumbers: {
+    'RR (LBBB)': 325, 'VA QRS (LBBB)': 120, 'VA CS 1-2 (LBBB)': 30, 'AH (LBBB)': LBBB_AH,
+    RR: 305, 'VA QRS': 100, 'VA CS 1-2': 55, AH: LBBB_AH
+  }
+});
+
+// RBBB (Handbook 6.5C, Tracing 6.5c): RR 330 before and after a single ventricular extrastimulus
+// removes the RBBB (from the tracing); VA 100 and AH 120 ms are teaching values.
+const RBBB_AH = 120;
+const RBBB_BEATS = [
+  ...Array.from({ length: 4 }, () => ({ pattern: 'rbbb', va: 100 })),
+  { pattern: 'rbbb', va: 100, pvc: true },
+  ...Array.from({ length: 3 }, () => ({ pattern: 'narrow', va: 100 }))
+];
+const rbbbRun = bbbRun(150, RBBB_BEATS, RBBB_AH);
+define({
+  id: 'avrt-rbbb', caseId: 'ap-left-lateral', section: 'diagnosis', windowMs: 2700, channels: CH_BBB, svtDx: { bbb: 'noChange' },
+  events: rbbbRun.events,
+  markers: [{ t: rbbbRun.qs[4] - 10, label: PVC_LABEL }],
+  calipers: [...bbbCalipers(1, ' (RBBB)'), ...bbbCalipers(6, '')],
+  teachingNumbers: {
+    'RR (RBBB)': 330, 'VA QRS (RBBB)': 100, 'VA CS 1-2 (RBBB)': 55, 'AH (RBBB)': RBBB_AH,
+    RR: 330, 'VA QRS': 100, 'VA CS 1-2': 55, AH: RBBB_AH
+  }
+});
+
+/** The bundle branch block pair (Handbook 6.5): ipsilateral LBBB lengthens VA and RR, contralateral RBBB does not. */
+export const BBB_PAIR = Object.freeze(['avrt-lbbb', 'avrt-rbbb']);
+
+// ---------------------------------------------------------------------------
+// Typical AVNRT with 2:1 block below the node (Handbook 6.4C, Tracing 6.4c):
+// every H is followed by the retrograde A (HA constant), alternate H have no
+// V, so H-H = TCL and V-V = 2 x TCL; the P of the blocked beat lies about
+// midway between the QRS complexes, the other is buried in the QRS. TCL
+// 360 ms as the typical AVNRT strips (teaching value).
+// ---------------------------------------------------------------------------
+const AVNRT_21_TCL = 360;
+const AVNRT_21_H = Array.from({ length: 7 }, (_, k) => 150 + k * AVNRT_21_TCL);
+/** Blocked beat: H and the retrograde A only (no V on any channel). */
+const infraHisBlockedBeat = (h) => merge(
+  { 'his-p': [ev('H', h, 0.3, 4)], 'his-d': [ev('H', h, 0.7, 4)] },
+  Object.fromEntries(Object.entries(A_TYPICAL).map(([ch, dt]) => [ch, [ev('A', h + HV + dt, 0.7)]]))
+);
+define({
+  id: 'avnrt-2to1', caseId: 'avnrt-typical', section: 'diagnosis', windowMs: 2600, channels: CH_SVT, svtDx: { av: 'aMoreV' },
+  events: onlyChannels(merge(...AVNRT_21_H.map((h, k) => (k % 2 ? infraHisBlockedBeat(h) : svtBeat(h + HV, A_TYPICAL)))), CH_SVT),
+  markers: AVNRT_21_H.filter((_, k) => k % 2).map((t) => ({ t, label: label('H (V yok)', 'H (no V)') })),
+  calipers: [
+    cal('HV', ref('his-d', 'H', 0), ref('his-d', 'V', 0)),
+    cal('HA (V)', ref('his-d', 'H', 0), ref('his-d', 'A', 0)),
+    cal('HA (no V)', ref('his-d', 'H', 1), ref('his-d', 'A', 1)),
+    cal('H-H', ref('his-d', 'H', 1), ref('his-d', 'H', 2)),
+    cal('V-V', ref('rv', 'V', 1), ref('rv', 'V', 2), 'rv'),
+    cal('A-A', ref('hra', 'A', 2), ref('hra', 'A', 3), 'hra')
+  ],
+  teachingNumbers: { 'H-H': AVNRT_21_TCL, 'V-V': 2 * AVNRT_21_TCL, HV, 'HA (V)': HV + A_TYPICAL['his-d'], 'HA (no V)': HV + A_TYPICAL['his-d'], 'A-A': AVNRT_21_TCL }
+});
 
 /** Recording definitions of the handbook strips (merged into the catalog by ep-cases.js). */
 export const DX_DEFS = DEFS;

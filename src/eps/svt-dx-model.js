@@ -74,8 +74,13 @@ export const GROUPS = Object.freeze([
   { id: 'aaPr', step: 'ep', options: {
     aaConstRpVariable: { excludes: [...AVNRT, ...AVRT] }
   } },
+  // Handbook 6.5: if bundle branch block lengthens the VA (from the QRS onset) or the cycle
+  // length, that bundle and an ipsilateral pathway are in the circuit. Free wall pathways
+  // usually rise by 50 ms or more (Kerr: 35 ms); a slight rise points to a septal pathway
+  // (anteroseptal with RBBB, posteroseptal with LBBB), but it still proves participation.
   { id: 'bbb', step: 'ep', options: {
     vaPlus30: { excludes: [...AVNRT, ...ATRIAL], favors: AVRT },
+    vaSlight: { excludes: [...AVNRT, ...ATRIAL], favors: AVRT },
     noChange: {}
   } },
   // Handbook 6.1 (Tracings 6.1a-c): the mode of onset is often the most important clue.

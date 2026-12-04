@@ -36,7 +36,7 @@ export const SVT_DX_TEXT = {
         hint: 'AVRT için her atriyal vurunun ventrikülü izlemesi gerekir.',
         options: {
           oneToOne: { label: 'Birebir (1:1)', why: 'Hepsine izin verir.' },
-          aMoreV: { label: 'A > V (AV blok, taşikardi sürüyor)', why: 'AVRT olamaz: ventrikül devrenin zorunlu parçasıdır, ventriküle iletilemeyen atriyal vuru devreyi kırar. AVNRT düğümün altında (His-Purkinje) 2:1 blokla sürebilir: her H\'yi bir A izler, ama her ikinci H\'den sonra V yoktur. Yüzeyde dar, aşağıdan yukarı P dalgaları QRS\'lerin tam ortasındadır; P şekli 2:1 flutter\'dan ayırır.' },
+          aMoreV: { label: 'A > V (AV blok, taşikardi sürüyor)', why: 'AVRT olamaz: ventrikül devrenin zorunlu parçasıdır, ventriküle iletilemeyen atriyal vuru devreyi kırar. AVNRT düğümün altında (His-Purkinje) 2:1 blokla sürebilir: her H\'yi bir A izler, ama her ikinci H\'den sonra V yoktur. Yüzeyde dar, aşağıdan yukarı P dalgaları QRS\'lerin tam ortasındadır; P şekli 2:1 flutter\'dan ayırır (el kitabı 6.4C). 2:1 iletili AT veya flutter\'da blok genellikle AV düğümdedir: iletilmeyen A\'dan sonra H gelmez.' },
           vMoreA: { label: 'V > A', why: 'AVRT ve atriyal ritimler olamaz. Kural olarak atriyum taşikardiden ayrışabiliyorsa (dissosiye) tanı ne AVNRT ne AVRT\'dir; üst ortak yol bloğuyla süren AVNRT çok nadirdir. Kavşak ektopik taşikardisi (JET), nodoventriküler devreler ve seyrek olarak çift antegrat yol ile 1:2 iletim de düşünülür.' }
         }
       },
@@ -78,7 +78,7 @@ export const SVT_DX_TEXT = {
         hint: 'Yalnızca blok olup taşikardi sürdüğünde sorulur.',
         options: {
           sawtooth: { label: 'Testere dişi dalgalar', why: 'Atriyal flutter tanısı.' },
-          isoelectric: { label: 'İzoelektrik hatlı P dalgaları', why: 'Tipik testere dişi flutter olası değil; AT veya SNRT lehine. Makroreentran AT (atipik flutter, özellikle skar veya cerrahi sonrası) izoelektrik hatla görülebilir, dışlanmaz: ayrım için aktivasyon haritası ve entrainment gerekir. AVNRT\'nin 2:1 blokla sürmesi çok seyrektir.' }
+          isoelectric: { label: 'İzoelektrik hatlı P dalgaları', why: 'Tipik testere dişi flutter olası değil; AT veya SNRT lehine. Makroreentran AT (atipik flutter, özellikle skar veya cerrahi sonrası) izoelektrik hatla görülebilir, dışlanmaz: ayrım için aktivasyon haritası ve entrainment gerekir. AVNRT\'nin 2:1 blokla sürmesi çok seyrektir; blok düğümün altındadır ve her H\'yi bir A izler (el kitabı 6.4C).' }
         }
       },
       pwave: {
@@ -118,8 +118,9 @@ export const SVT_DX_TEXT = {
         title: 'Dal bloğunda VA süresi (EFÇ)',
         hint: 'Taşikardi sırasında gelişen dal bloğunda VA ve siklus uzunluğuna bakın.',
         options: {
-          vaPlus30: { label: 'VA ≥ 35 ms uzadı', why: 'Blokaj olan tarafta serbest duvar aksesuar yol vardır (Coumel; Kerr eşiği ≥ 35 ms): AVNRT ve atriyal ritimler elenir.' },
-          noChange: { label: 'VA değişmedi', why: 'Elemez: AVNRT, septal ya da karşı taraf yolu olabilir.' }
+          vaPlus30: { label: 'VA ≥ 35 ms uzadı', why: 'Dal bloğu VA\'yı veya siklus uzunluğunu uzatıyorsa o dal devrenin parçasıdır: blok olan tarafta serbest duvar aksesuar yol vardır (Coumel; Kerr eşiği ≥ 35 ms). El kitabına göre sol veya sağ serbest duvar yolunda aynı taraf dal bloğu VA\'yı 50 ms veya daha fazla uzatabilir (el kitabı 6.5C). AVNRT ve atriyal ritimler elenir. VA en erken ventrikül aktivasyonundan, yani QRS başlangıcından ölçülür; LBBB\'de CS\'deki lokal V geç geldiği için lokal VA yanıltır (6.5B). Siklus her zaman uzamaz: AV düğüm AH\'yi kısaltarak dengeleyebilir.' },
+          vaSlight: { label: 'VA uzadı ama < 35 ms', why: 'QRS başlangıcından ölçülen ve tekrarlanan bir VA uzaması küçük de olsa o dalı ve aynı taraftaki yolu devreye koyar (el kitabı 6.5): AVNRT ve atriyal ritimler elenir. Hafif uzama klasik olarak septal yolu düşündürür: anteroseptal yolda RBBB ile, posteroseptal yolda LBBB ile görülür (el kitabı 6.5C). Eşik bir kılavuzdur, kural değildir: el kitabının sol lateral örneğinde LBBB VA\'yı yalnız 20 ms uzatmıştır (100\'den 120 ms\'ye, Trase 6.5b); yeri eksantrik atriyal dizi gösterir. Siklus uzamayabilir, çünkü AH kısalarak dengeleyebilir.' },
+          noChange: { label: 'VA değişmedi', why: 'Elemez: AVNRT, septal ya da karşı taraf yolu olabilir. Sol serbest duvar yolunda RBBB VA\'yı ve siklusu değiştirmez; sağ taraflı yolu kullanan AVRT ise yalnız RBBB\'den etkilenir (el kitabı 6.5C).' }
         }
       },
       onset: {
@@ -174,7 +175,7 @@ export const SVT_DX_TEXT = {
         hint: 'AVRT needs every atrial beat to be followed by a ventricular one.',
         options: {
           oneToOne: { label: 'One to one (1:1)', why: 'Allows all of them.' },
-          aMoreV: { label: 'A > V (AV block, tachycardia goes on)', why: 'Not AVRT: the ventricle is an obligatory part of the circuit; an atrial beat failing to reach the ventricle breaks the circuit. AVNRT can go on with 2:1 block below the node (His-Purkinje): every H is followed by an A, but every second H has no V. On the surface narrow low-to-high P waves sit midway between the QRS complexes; the P shape separates it from 2:1 flutter.' },
+          aMoreV: { label: 'A > V (AV block, tachycardia goes on)', why: 'Not AVRT: the ventricle is an obligatory part of the circuit; an atrial beat failing to reach the ventricle breaks the circuit. AVNRT can go on with 2:1 block below the node (His-Purkinje): every H is followed by an A, but every second H has no V. On the surface narrow low-to-high P waves sit midway between the QRS complexes; the P shape separates it from 2:1 flutter (Handbook 6.4C). In AT or flutter with 2:1 conduction the block is usually in the AV node: the blocked A is not followed by an H.' },
           vMoreA: { label: 'V > A', why: 'Not AVRT and not an atrial rhythm. As a rule, if the atria can be dissociated from the tachycardia the diagnosis is neither AVNRT nor AVRT; AVNRT continuing with upper common pathway block is very rare. Also consider junctional ectopic tachycardia (JET), nodoventricular circuits and, rarely, dual antegrade pathways with 1:2 conduction.' }
         }
       },
@@ -216,7 +217,7 @@ export const SVT_DX_TEXT = {
         hint: 'Asked only when the block occurred and the tachycardia continued.',
         options: {
           sawtooth: { label: 'Saw-tooth waves', why: 'Atrial flutter.' },
-          isoelectric: { label: 'P waves with an isoelectric baseline', why: 'Typical saw-tooth flutter is unlikely; favors AT or SNRT. A macroreentrant AT (atypical flutter, especially after scar or surgery) can show an isoelectric baseline and is not excluded: activation mapping and entrainment separate them. AVNRT carrying on with 2:1 block is very rare.' }
+          isoelectric: { label: 'P waves with an isoelectric baseline', why: 'Typical saw-tooth flutter is unlikely; favors AT or SNRT. A macroreentrant AT (atypical flutter, especially after scar or surgery) can show an isoelectric baseline and is not excluded: activation mapping and entrainment separate them. AVNRT carrying on with 2:1 block is very rare; the block is below the node and every H is followed by an A (Handbook 6.4C).' }
         }
       },
       pwave: {
@@ -256,8 +257,9 @@ export const SVT_DX_TEXT = {
         title: 'VA during bundle branch block (EP study)',
         hint: 'Watch VA and the cycle length when a bundle branch block appears in tachycardia.',
         options: {
-          vaPlus30: { label: 'VA lengthens by ≥ 35 ms with BBB', why: 'A free-wall accessory pathway on the blocked side (Coumel; Kerr threshold ≥ 35 ms): AVNRT and atrial rhythms go.' },
-          noChange: { label: 'VA unchanged', why: 'Excludes nothing: AVNRT, a septal or a contralateral pathway.' }
+          vaPlus30: { label: 'VA lengthens by ≥ 35 ms with BBB', why: 'If bundle branch block lengthens the VA or the cycle length, that bundle is part of the circuit: a free-wall accessory pathway on the blocked side (Coumel; Kerr threshold ≥ 35 ms). The handbook says ipsilateral bundle branch block may lengthen the VA by 50 ms or more with a left or right free wall pathway (Handbook 6.5C). AVNRT and atrial rhythms go. Measure the VA from the earliest ventricular activation, the QRS onset; during LBBB the local CS V comes late and the local VA misleads (6.5B). The cycle length does not always rise: the AV node can compensate by shortening the AH.' },
+          vaSlight: { label: 'VA lengthens, but by < 35 ms', why: 'A reproducible VA increase measured from the QRS onset, small as it is, still puts that bundle and an ipsilateral pathway in the circuit (Handbook 6.5): AVNRT and atrial rhythms go. A slight increase classically points to a septal pathway: anteroseptal with RBBB, posteroseptal with LBBB (Handbook 6.5C). The threshold is a guide, not a rule: in the handbook\'s left lateral example LBBB lengthened the VA by only 20 ms (100 to 120 ms, Tracing 6.5b); the eccentric atrial sequence locates the pathway. The cycle length may not rise, as the AH can shorten in compensation.' },
+          noChange: { label: 'VA unchanged', why: 'Excludes nothing: AVNRT, a septal or a contralateral pathway. RBBB does not change the VA or the cycle length with a left free wall pathway; AVRT over a right-sided pathway is affected only by RBBB (Handbook 6.5C).' }
         }
       },
       onset: {

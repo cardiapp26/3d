@@ -112,6 +112,11 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('[data-svt-mechanism="avnrtTyp"]').getAttribute('data-status'), 'excluded', 'onset without AH jump excludes AVNRT');
     assert.equal(await page.locator('[data-svt-mechanism="at"]').getAttribute('data-status'), 'favored', 'onset without AH jump favors AT');
     await page.locator('[data-svt-option="onset:noAhJump"]').click();
+    // Handbook 6.5 (phase F23): a slight VA rise with bundle branch block still favors AVRT and removes AVNRT.
+    await page.locator('[data-svt-option="bbb:vaSlight"]').click();
+    assert.equal(await page.locator('[data-svt-mechanism="avrt"]').getAttribute('data-status'), 'favored', 'slight VA rise favors AVRT');
+    assert.equal(await page.locator('[data-svt-mechanism="avnrtTyp"]').getAttribute('data-status'), 'excluded', 'slight VA rise excludes AVNRT');
+    await page.locator('[data-svt-option="bbb:vaSlight"]').click();
     await page.locator('[data-svt-option="va:lt70"]').click();
     await page.locator('[data-svt-example-item="at-svt"]').click();
     assert.equal(await page.locator('[data-svt-option="va:lt70"]').getAttribute('aria-pressed'), 'true');

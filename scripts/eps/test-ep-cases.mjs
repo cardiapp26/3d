@@ -33,7 +33,7 @@ const first = (r, ch, type, occ = 0) => resolveRef(r, { ch, type, occ });
 
 // The AVNRT diagnostic workup includes a controlled S2 comparison and a
 // separate single-echo example, both available without changing tabs.
-assert.deepEqual(epClips('avnrt-typical', 'diagnosis'), ['avnrt-typ-svt', 'avnrt-ah-jump', 'avnrt-jump-echo', 'avnrt-term-a']);
+assert.deepEqual(epClips('avnrt-typical', 'diagnosis'), ['avnrt-typ-svt', 'avnrt-ah-jump', 'avnrt-jump-echo', 'avnrt-term-a', 'avnrt-2to1']);
 for (const id of ['avnrt-ah-jump', 'avnrt-jump-echo', 'avnrt-dual-echo']) {
   const r = epRecording(id);
   const intervals = Object.fromEntries(r.calipers.map((c) => [c.label, measure(r, c)]));
@@ -81,7 +81,7 @@ for (const id of EP_RECORDING_IDS) {
     assert.ok(bodies.every((b) => !/^\s|Sentetik kayıt|Synthetic strip/.test(b)), `${id} ${lang}: no per-clip disclaimer`);
   }
 }
-assert.equal(EP_RECORDING_IDS.length, 71, '71 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants and the eleven handbook strips (ep-cases-dx.js)');
+assert.equal(EP_RECORDING_IDS.length, 74, '74 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants and the fourteen handbook strips (ep-cases-dx.js)');
 
 // Cases: separate axes and citations; text and clips in every section they claim.
 for (const c of EP_CASES) {
@@ -427,7 +427,7 @@ assert.ok(measure(epRecording('ap-lm-uni-site1'), epRecording('ap-lm-uni-site1')
 // text and cards merged from ep-case-text-dx.js, the ladder reads each beat the way the book draws it.
 const ladderOf = (r) => buildLadder(inferLadderEvents(r.events, { mechanism: EP_CASES.find((c) => c.id === r.caseId).mechanism }), { until: r.windowMs });
 const dxIds = DX_DEFS.map((d) => d.id);
-assert.deepEqual(dxIds, ['his-extrasystole', 'ph-parahis-rva', 'v-extra-infrahis', 'two-for-one', 'at-onset', 'avnrt-term-a', 'ap-lm-term-a', 'at-term-v', 'ap-ll-term-v', 'avrt-cl-var', 'at-csos']);
+assert.deepEqual(dxIds, ['his-extrasystole', 'ph-parahis-rva', 'v-extra-infrahis', 'two-for-one', 'at-onset', 'avnrt-term-a', 'ap-lm-term-a', 'at-term-v', 'ap-ll-term-v', 'avrt-cl-var', 'at-csos', 'avrt-lbbb', 'avrt-rbbb', 'avnrt-2to1']);
 for (const id of dxIds) {
   assert.ok(EP_RECORDING_IDS.includes(id) && epClips(epRecording(id).caseId, epRecording(id).section).includes(id), `${id} registered in its case and section`);
   assert.equal(EP_CLIP_TEXT[id], DX_CLIP_TEXT[id], `${id}: text merged from ep-case-text-dx.js`);
@@ -528,6 +528,80 @@ const mOf = (r) => Object.fromEntries(r.calipers.map((c) => [c.label, measure(r,
   for (const lang of ['tr', 'en']) assert.match(EP_CLIP_TEXT['two-for-one'][lang].text, lang === 'tr' ? /nadir/ : /rare/);
 }
 
+// WP28, Handbook 6.5 (Tracings 6.5b-c): bundle branch block during AVRT over a left lateral pathway. The true
+// VA runs from the QRS onset (earliest ventricular activation) to the earliest A; with LBBB it and the RR rise
+// by the same 20 ms (AH unchanged) while the local CS 1-2 VA moves the other way (the local VA pitfall).
+// RBBB changes neither. A late-coupled PVC (S) removes the block in both strips.
+{
+  const bbbStrip = (id) => {
+    const r = epRecording(id);
+    const onsets = r.events['ecg-ii'].filter((e) => e.type === 'onset');
+    const qrs = r.events['ecg-ii'].filter((e) => e.type === 'V');
+    const stims = r.events.rv.filter((e) => e.type === 'S');
+    return { r, m: mOf(r), onsets, qrs, stims, v1: r.events['ecg-v1'].filter((e) => e.type === 'V') };
+  };
+  for (const id of ['avrt-lbbb', 'avrt-rbbb']) {
+    const { r, onsets, qrs, stims } = bbbStrip(id);
+    assert.deepEqual([r.caseId, r.section], ['ap-left-lateral', 'diagnosis']);
+    assert.equal(onsets.length, qrs.length, `${id}: one QRS onset marker per QRS`);
+    assert.ok(onsets.every((o) => o.amp === 0), `${id}: the onset marker draws nothing`);
+    assert.deepEqual(qrs.map((e) => e.sigma > 10), [true, true, true, true, true, false, false, false], `${id}: wide QRS until the PVC, narrow after`);
+    assert.equal(stims.length, 1, `${id}: a single ventricular extrastimulus`);
+    assert.ok(stims[0].t > first(r, 'his-d', 'H', 4).t && stims[0].t < onsets[4].t, `${id}: PVC after the H (His refractory), before the QRS onset`);
+    for (let k = 0; k < qrs.length; k++) {
+      const a = first(r, 'cs-12', 'A', k);
+      assert.ok(['cs-34', 'cs-910', 'his-d', 'hra'].every((ch) => first(r, ch, 'A', k).t > a.t), `${id} beat ${k + 1}: distal CS earliest (eccentric)`);
+    }
+  }
+  const lbbb = bbbStrip('avrt-lbbb'), rbbb = bbbStrip('avrt-rbbb');
+  // Handbook values: VA 120 / RR 325 with LBBB, VA 100 / RR 305 without; RBBB RR 330 on both sides.
+  assert.deepEqual([lbbb.m['VA QRS (LBBB)'], lbbb.m['RR (LBBB)'], lbbb.m['VA QRS'], lbbb.m.RR], [120, 325, 100, 305], 'LBBB: Tracing 6.5b values');
+  assert.equal(lbbb.m['AH (LBBB)'], lbbb.m.AH, 'LBBB: AH unchanged');
+  assert.equal(lbbb.m['RR (LBBB)'] - lbbb.m.RR, lbbb.m['VA QRS (LBBB)'] - lbbb.m['VA QRS'], 'LBBB: the RR change is the VA change');
+  // Acceptance (WP28): the local VA pitfall is measurable: true VA longer with LBBB, local CS VA shorter.
+  assert.ok(lbbb.m['VA QRS (LBBB)'] > lbbb.m['VA QRS'] && lbbb.m['VA CS 1-2 (LBBB)'] < lbbb.m['VA CS 1-2'], 'local VA pitfall: the CS VA moves against the true VA');
+  assert.ok(lbbb.m['VA CS 1-2 (LBBB)'] < lbbb.m['VA QRS (LBBB)'] - 50, 'during LBBB the local CS VA is much shorter than the true VA');
+  assert.ok(lbbb.v1.slice(0, 5).every((e) => e.amp < 0), 'LBBB: negative QRS in V1');
+  assert.deepEqual([rbbb.m['RR (RBBB)'], rbbb.m.RR], [330, 330], 'RBBB: RR 330 before and after (Tracing 6.5c)');
+  assert.deepEqual([rbbb.m['VA QRS (RBBB)'], rbbb.m['VA CS 1-2 (RBBB)']], [rbbb.m['VA QRS'], rbbb.m['VA CS 1-2']], 'RBBB: true and local VA unchanged');
+  assert.ok(rbbb.v1.slice(0, 5).every((e) => e.amp > 0) && rbbb.v1.slice(5).every((e) => e.amp < 0), 'RBBB: upright V1 until the block resolves');
+  for (const lang of ['tr', 'en']) {
+    const ev = EP_CLIP_TEXT['avrt-lbbb'][lang].evidence;
+    assert.match(ev, /6\.5B/);
+    assert.match(ev, /50 ms/, `${lang}: the handbook's 50 ms`);
+    assert.match(ev, /35 ms/, `${lang}: Kerr's 35 ms`);
+    assert.match(ev, lang === 'tr' ? /QRS başlangıcından/ : /onset of the surface QRS/, `${lang}: measure from the QRS onset`);
+    assert.match(ev, lang === 'tr' ? /AH'yi kısaltarak/ : /shortening the AH/, `${lang}: AH compensation`);
+    assert.match(EP_CLIP_TEXT['avrt-rbbb'][lang].evidence, /6\.5C/);
+  }
+}
+// WP28, Handbook 6.4C (Tracing 6.4c): typical AVNRT with 2:1 block below the node. Every H has its A (HA
+// constant), alternate H have no V on any channel: H-H = A-A = TCL, V-V = 2 x TCL. The text sets it against 2:1 flutter.
+{
+  const r = epRecording('avnrt-2to1');
+  assert.deepEqual([r.caseId, r.section], ['avnrt-typical', 'diagnosis']);
+  const hs = r.events['his-d'].filter((e) => e.type === 'H'), vs = r.events['his-d'].filter((e) => e.type === 'V');
+  assert.deepEqual([hs.length, vs.length], [7, 4], 'seven H, four V');
+  const m = mOf(r);
+  assert.equal(m['H-H'], m['A-A'], 'H-H = A-A');
+  assert.equal(m['V-V'], 2 * m['H-H'], 'V-V = 2 x TCL');
+  assert.equal(m['HA (V)'], m['HA (no V)'], 'HA constant on conducted and blocked beats');
+  hs.forEach((h, k) => {
+    const next = hs[k + 1]?.t ?? r.windowMs;
+    assert.ok(r.events['his-d'].some((e) => e.type === 'A' && e.t > h.t && e.t < next), `H ${k + 1} followed by an A`);
+    const anyV = Object.values(r.events).flat().some((e) => e.type === 'V' && e.t > h.t && e.t < h.t + 120);
+    assert.equal(anyV, k % 2 === 0, `H ${k + 1}: ${k % 2 ? 'no V on any channel' : 'conducted'}`);
+  });
+  assert.equal(m.HV, 45, 'normal HV on the conducted beats');
+  for (const lang of ['tr', 'en']) {
+    const ev = EP_CLIP_TEXT['avnrt-2to1'][lang].evidence;
+    assert.match(ev, /6\.4C/);
+    assert.match(ev, /flutter/, `${lang}: compared with 2:1 flutter`);
+    assert.match(ev, lang === 'tr' ? /izoelektrik/ : /isoelectric/, `${lang}: isoelectric baseline`);
+    assert.match(ev, lang === 'tr' ? /P biçimi/ : /P morphology/, `${lang}: P morphology`);
+  }
+}
+
 // Section labels and the neutral prompt exist in both languages; no em dash anywhere.
 for (const lang of ['tr', 'en']) {
   assert.ok(EP_SECTIONS.every((s) => EP_TEXT[lang].sections[s]), `${lang} section labels`);
@@ -537,4 +611,4 @@ for (const lang of ['tr', 'en']) {
 for (const file of ['../../src/eps/ep-cases.js', '../../src/eps/ep-case-text.js', '../../src/eps/ep-cases-dx.js', '../../src/eps/ep-case-text-dx.js', '../../src/eps/ep-egm.js']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log('PASS ep-cases: 71 recordings with event-measured calipers, handbook strips (His extrasystole, para-Hisian RV apex, infra-His VA jump, two-for-one), AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');
+console.log('PASS ep-cases: 74 recordings with event-measured calipers, handbook strips (His extrasystole, para-Hisian RV apex, infra-His VA jump, two-for-one, LBBB/RBBB in AVRT with the local VA pitfall, AVNRT with 2:1 infra-His block), AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');

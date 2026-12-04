@@ -292,6 +292,27 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-egm-scenario=avrt-cl-var]').click();
     const avrtMeasures = await page.locator('.ep-measures').textContent();
     assert.match(avrtMeasures, /HH 2 430 ms · AA 2 430 ms · HA 2 170 ms/, 'AVRT: HH predicts the subsequent AA, HA fixed');
+    // Bundle branch block pair (phase F23, Handbook 6.5): true VA from the QRS onset against the local CS VA.
+    assert.equal((await page.locator('[data-egm-scenario=avrt-lbbb]').textContent()).trim(), 'Dal bloğu: sol');
+    await page.locator('[data-egm-scenario=avrt-lbbb]').click();
+    const lbbbMeasures = await page.locator('.ep-measures').textContent();
+    assert.match(lbbbMeasures, /VA QRS \(LBBB\) 120 ms/, 'LBBB: true VA from the QRS onset');
+    assert.match(lbbbMeasures, /VA CS 1-2 \(LBBB\) 30 ms/, 'LBBB: short local CS VA (the pitfall)');
+    assert.match(lbbbMeasures, /RR 305 ms/, 'RR shortens once the LBBB is gone');
+    await page.locator('[data-egm-scenario=avrt-rbbb]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /RR \(RBBB\) 330 ms/, 'RBBB strip measured');
+    await page.locator('[data-ep-evidence]').click();
+    assert.match(await page.locator('.egm-text').textContent(), /6\.5C/, 'RBBB evidence cites the handbook');
+    await page.locator('[data-ep-evidence]').click();
+    // AVNRT with 2:1 block below the node (Handbook 6.4C): H-H = TCL, V-V = 2 x TCL.
+    await page.locator('[data-ep-case]').selectOption('avnrt-typical');
+    await page.locator('[data-egm-scenario=avnrt-2to1]').click();
+    const avnrt21 = await page.locator('.ep-measures').textContent();
+    assert.match(avnrt21, /H-H 360 ms/, '2:1: H-H equals the TCL');
+    assert.match(avnrt21, /V-V 720 ms/, '2:1: V-V is twice the TCL');
+    await page.locator('[data-ep-evidence]').click();
+    assert.match(await page.locator('.egm-text').textContent(), /flutter/, '2:1 evidence compares with 2:1 flutter');
+    await page.locator('[data-ep-evidence]').click();
 
     // Advanced cases (phase D): the BBR diagnosis carries H before V on the
     // strip, and the fascicular VT entrainment clip lives in the Maneuvers tab.
