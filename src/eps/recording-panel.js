@@ -1,15 +1,17 @@
 import { DEFAULT_RECORDING_STATE, simulateRecording } from './recording-model.js';
 import { RECORDING_TEXT } from './recording-text.js';
-import { LESSONS, METRICS, lessonById, computeMetrics, omniAngle } from './recording-lessons.js';
-import { prepare, drawPipeline, drawAmplifier, drawTissue, drawSignals, drawExtra } from './recording-draw.js';
+import { LESSONS, METRICS, BAND_PRESET_IDS, lessonById, computeMetrics, omniAngle } from './recording-lessons.js';
+import { prepare, drawPipeline, drawAmplifier, drawTissue, drawSignals, drawStrip, drawExtra } from './recording-draw.js';
 
 // Control specs: [min, max, step] for ranges, value lists for selects.
 const SPECS = {
   angle: [0, 180, 1], spacing: [1, 10, 0.5], contact: [0, 1, 0.05], virtualAngle: [0, 180, 1],
   mains: [0, 0.5, 0.01], mismatch: [0, 1, 0.05],
   hp: [0.5, 1, 2, 4, 8, 16, 30, 70, 100], lp: [20, 40, 120, 240, 500, 1000], notch: [0, 50, 60],
-  sampleRate: [250, 500, 1000, 2000, 4000], bits: [8, 12, 16], gain: [1, 2, 4, 8, 16], antiAlias: [true, false]
+  sampleRate: [250, 500, 1000, 2000, 4000], bits: [8, 12, 16], gain: [1, 2, 4, 8, 16], antiAlias: [true, false],
+  preset: BAND_PRESET_IDS
 };
+const STRING_KEYS = ['preset'];
 const RANGE_KEYS = ['angle', 'spacing', 'contact', 'virtualAngle', 'mains', 'mismatch'];
 const VIEW_DEFAULTS = { display: 4, zoom: 1, cursor: 250, playing: false, caliperOn: false, marks: [] };
 // Physical noise measures (Haq Table 1) mapped onto the model's noise inputs.
@@ -101,7 +103,7 @@ export function createRecordingPanel(doc, { getLang = () => 'tr' } = {}) {
   const diagram = node('canvas', 'recording-geometry', { role: 'img', 'data-recording-tissue': '' });
   stage.append(stageBar, diagram);
 
-  const signalTitle = text(node('h4'), () => t().signal);
+  const signalTitle = text(node('h4'), () => lesson().strip ? t().signalStrip : t().signal);
   const toolbar = node('div', 'recording-toolbar');
   const caliper = button(() => t().caliper, () => { state.caliperOn = !state.caliperOn; render(); }, { 'data-recording-caliper': '' });
   const mark = button(() => t().mark, () => addMark(state.cursor), { 'data-recording-mark': '' });
@@ -162,12 +164,12 @@ export function createRecordingPanel(doc, { getLang = () => 'tr' } = {}) {
       for (const [name, value] of [['type', 'range'], ['min', values[0]], ['max', values[1]], ['step', values[2]]]) input.setAttribute(name, String(value));
     } else {
       for (const value of values) {
-        input.appendChild(text(node('option', '', { value: String(value) }), () => typeof value === 'boolean' ? (value ? t().on : t().off) : value === 0 ? t().off : String(value)));
+        input.appendChild(text(node('option', '', { value: String(value) }), () => typeof value === 'boolean' ? (value ? t().on : t().off) : STRING_KEYS.includes(key) ? t().presets[value] : value === 0 ? t().off : String(value)));
       }
     }
     const output = node('output');
     input.addEventListener(range ? 'input' : 'change', () => {
-      state[key] = key === 'antiAlias' ? input.value === 'true' : Number(input.value);
+      state[key] = key === 'antiAlias' ? input.value === 'true' : STRING_KEYS.includes(key) ? input.value : Number(input.value);
       changed();
     });
     label.append(caption, input, output); controls.appendChild(label);
@@ -270,6 +272,7 @@ export function createRecordingPanel(doc, { getLang = () => 'tr' } = {}) {
     scenarioLabel.hidden = l.scenarios.length < 2;
     extraTitle.textContent = l.extra ? t().extra[l.extra] : '';
     extra.hidden = extraTitle.hidden = !l.extra;
+    diagram.hidden = l.diagram === 'none';
     checklistCard.hidden = !l.checklist;
     prev.disabled = index === 0; next.disabled = index === LESSONS.length - 1;
   }
@@ -377,13 +380,13 @@ export function createRecordingPanel(doc, { getLang = () => 'tr' } = {}) {
     caliperReadout.textContent = state.marks.length === 2 ? `Δt = ${Math.abs(state.marks[1] - state.marks[0])} ms` : state.marks.length ? `t₁ = ${state.marks[0]} ms` : '';
     const l = lesson(), copy = t();
     const d = prepare(diagram);
-    if (d) {
+    if (d && l.diagram !== 'none') {
       if (l.diagram === 'pipeline') drawPipeline(d, state, result, copy);
       else if (l.diagram === 'amplifier') drawAmplifier(d, state, result, copy);
       else drawTissue(d, state, result, l, copy);
     }
     const s = prepare(signal);
-    if (s) drawSignals(s, state, result, l, copy, plot);
+    if (s) (l.strip ? drawStrip : drawSignals)(s, state, result, l, copy, plot);
     if (l.extra && !extra.hidden) { const e = prepare(extra); if (e) drawExtra(l.extra, e, state, result, copy); }
   }
   function tick(timestamp) {
@@ -396,8 +399,10 @@ export function createRecordingPanel(doc, { getLang = () => 'tr' } = {}) {
   }
   function render() {
     if (active && (dirty || !result)) {
-      result = simulateRecording(state);
-      metrics = computeMetrics(result, state);
+      // The surface/intracardiac strip lesson has its own simulator and metric set.
+      const l = lesson();
+      result = (l.simulate || simulateRecording)(state);
+      metrics = l.simulate ? computeMetrics(result, state, l.metrics) : computeMetrics(result, state);
       dirty = false;
     }
     if (result) evaluateSteps();

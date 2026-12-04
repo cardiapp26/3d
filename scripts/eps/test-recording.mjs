@@ -3,7 +3,7 @@ import {
   DEFAULT_RECORDING_STATE, RECORDING_SCENARIOS, INTERNAL_FS, EVENT_MS,
   simulateRecording, filterSignal, digitize, bipolarAmplitudeByAngle, HANDBOOK_EVENTS
 } from '../../src/eps/recording-model.js';
-import { LESSONS, computeMetrics, omniAngle } from '../../src/eps/recording-lessons.js';
+import { LESSONS, computeMetrics, omniAngle, simulateBands, BAND_PRESETS, STRIP_CHANNELS } from '../../src/eps/recording-lessons.js';
 import { RECORDING_TEXT } from '../../src/eps/recording-text.js';
 
 const rms = (a) => Math.sqrt(a.reduce((s, x) => s + x * x, 0) / a.length);
@@ -181,4 +181,53 @@ for (const lang of ['tr', 'en']) {
   assert.match(copy.lessons.artifacts.ref, /1\.4B/);
   for (const l of LESSONS) assert.ok(copy.lessons[l.id], `${lang} text for lesson ${l.id}`);
 }
-console.log('PASS recording: deterministic sampled mV/ms traces, finite bipolar geometry, vector omnipolar reconstruction, spatial subtraction and shared-local loss, causal HP/LP/notch response and LAT, quantization, irreversible clipping, pre-ADC anti-aliasing, input bounds, handbook notch ringing and 20 Hz LPF stimulus artifacts');
+// Handbook 1.4B, Tracing 1.4b-i: surface 0.05-200 Hz vs intracardiac 30-400 Hz on one strip.
+const bandsLesson = LESSONS.find((l) => l.id === 'bands');
+assert.ok(bandsLesson && LESSONS.indexOf(bandsLesson) === LESSONS.findIndex((l) => l.id === 'artifacts') - 1, 'bands lesson precedes the artifacts lesson');
+assert.deepEqual(STRIP_CHANNELS, ['I', 'II', 'V1', 'HRA', 'hisD', 'hisP', 'RV'], 'strip channels of Tracing 1.4b-i');
+assert.deepEqual(BAND_PRESETS.split, { surface: [0.05, 200], intracardiac: [30, 400] }, 'normal split settings from the tracing');
+const [wideStrip, hp30Strip, splitStrip] = ['wide', 'hp30', 'split'].map((preset) => simulateBands({ preset }));
+assert.deepEqual(simulateBands(), splitStrip, 'default preset is the normal split');
+assert.deepEqual(simulateBands({ preset: 'bogus' }), splitStrip, 'unknown preset falls back to normal');
+for (const strip of [wideStrip, hp30Strip, splitStrip]) {
+  for (const key of STRIP_CHANNELS) {
+    assert.equal(strip.traces[key].length, strip.times.length, `${key} aligns to strip clock`);
+    assert.ok(strip.traces[key].every(Number.isFinite) && strip.raw[key].every(Number.isFinite), `${key} finite`);
+  }
+}
+// Acceptance: everything at 30 Hz HPF wipes out P and T (about 0) and distorts the QRS.
+assert.ok(hp30Strip.metrics.pKept < 10 && hp30Strip.metrics.tKept < 10, `all-30 Hz P/T about 0 (P ${hp30Strip.metrics.pKept.toFixed(1)} %, T ${hp30Strip.metrics.tKept.toFixed(1)} %)`);
+assert.ok(hp30Strip.metrics.surfaceR < 0.5, 'all-30 Hz surface QRS shape no longer matches raw');
+assert.ok(hp30Strip.warnings.includes('surface-pt-lost') && !hp30Strip.warnings.includes('intracardiac-slow'));
+// All at 0.05 Hz: surface fine, intracardiac buried in slow components.
+assert.ok(wideStrip.metrics.surfaceR > 0.99 && wideStrip.metrics.pKept > 95, 'all-0.05 Hz surface keeps its shape');
+assert.ok(wideStrip.metrics.slowShare > 20 && wideStrip.warnings.includes('intracardiac-slow'), 'all-0.05 Hz intracardiac carries slow components');
+// Acceptance: the normal preset equals the raw shape on the surface and removes slow intracardiac content.
+assert.ok(splitStrip.metrics.surfaceR >= 0.98, `normal surface leads match raw shape (r ${splitStrip.metrics.surfaceR.toFixed(3)})`);
+assert.ok(Math.abs(splitStrip.metrics.pKept - 100) < 5 && Math.abs(splitStrip.metrics.tKept - 100) < 5, 'normal keeps P and T');
+assert.ok(splitStrip.metrics.slowShare < 5 && splitStrip.warnings.length === 0, 'normal intracardiac free of slow components');
+for (const key of ['HRA', 'hisD', 'hisP', 'RV']) assert.deepEqual(splitStrip.traces[key], hp30Strip.traces[key], `${key}: normal intracardiac equals the 30 Hz preset`);
+const bandMetrics = (strip) => computeMetrics(strip, strip.state, bandsLesson.metrics);
+assert.deepEqual(Object.keys(bandMetrics(splitStrip)), bandsLesson.metrics, 'lesson metric subset only');
+assert.equal(computeMetrics(base, base.state).pKept, null, 'band readouts absent from the EGM chain');
+const doneSet = new Set();
+bandsLesson.steps.forEach((item, i) => {
+  const strip = simulateBands(item.apply);
+  assert.equal(item.done({ ...bandsLesson.base, ...item.apply }, bandMetrics(strip), doneSet), true, `bands step ${i} completes from its preset`);
+  doneSet.add(i);
+});
+assert.equal(bandsLesson.steps[2].done({ preset: 'split' }, bandMetrics(splitStrip), new Set()), false, 'normal step needs the 30 Hz step first');
+for (const lang of ['tr', 'en']) {
+  const copy = RECORDING_TEXT[lang], lessonCopy = copy.lessons.bands;
+  assert.equal(lessonCopy.steps.length, bandsLesson.steps.length, `${lang} bands steps`);
+  assert.match(lessonCopy.ref, /1\.4b-i$/);
+  for (const key of bandsLesson.metrics) assert.ok(copy.metrics[key], `${lang} metric label ${key}`);
+  for (const key of bandsLesson.warnings) assert.ok(copy.warnings[key], `${lang} warning ${key}`);
+  for (const key of STRIP_CHANNELS) assert.ok(copy.traces[key], `${lang} channel label ${key}`);
+  for (const id of Object.keys(BAND_PRESETS)) assert.ok(copy.presets[id], `${lang} preset ${id}`);
+  for (const group of ['surface', 'intracardiac']) assert.ok(copy.bandGroups[group], `${lang} group ${group}`);
+  assert.ok(copy.scenarios['sinus-strip'] && copy.labels.preset && copy.signalStrip);
+  for (const strip of [wideStrip, hp30Strip, splitStrip]) assert.ok(lessonCopy.live(strip.state, bandMetrics(strip)).length > 40, `${lang} live text`);
+  assert.equal(lessonCopy.quiz[0].answer, 1);
+}
+console.log('PASS recording: deterministic sampled mV/ms traces, finite bipolar geometry, vector omnipolar reconstruction, spatial subtraction and shared-local loss, causal HP/LP/notch response and LAT, quantization, irreversible clipping, pre-ADC anti-aliasing, input bounds, handbook notch ringing and 20 Hz LPF stimulus artifacts, surface vs intracardiac band presets (all-30 Hz P/T about 0, normal equals raw surface shape)');

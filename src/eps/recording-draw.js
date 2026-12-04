@@ -279,6 +279,68 @@ export function drawSignals(c, s, r, lesson, t, plotRef) {
   }
 }
 
+/**
+ * Handbook Tracing 1.4b-i strip: surface leads then intracardiac channels, each
+ * with its group's display scale (surface s.display, intracardiac 2 x s.display
+ * mV/row, as EP systems set per-channel gain). The raw input is drawn faint
+ * under the filtered trace; deflections may spill into the neighbouring row.
+ */
+export function drawStrip(c, s, r, lesson, t, plotRef) {
+  const { ctx, w, h } = c;
+  const left = Math.min(120, w * 0.22), right = w - 12, top = 18, bottom = h - 24;
+  const duration = 600 / s.zoom;
+  const from = Math.max(0, Math.min(300 - duration / 2, 600 - duration)), to = from + duration;
+  Object.assign(plotRef, { left, right, from, to });
+  const x = (ms) => left + (ms - from) / duration * (right - left);
+  ctx.lineWidth = 1;
+  for (let ms = Math.ceil(from / 40) * 40; ms <= to; ms += 40) {
+    ctx.strokeStyle = ms % 200 === 0 ? C.axis : C.axisMinor; line(ctx, x(ms), top, x(ms), bottom);
+    if (ms % 200 === 0 && ms < to - 20) label(ctx, String(ms), x(ms) - 9, h - 7, C.dim);
+  }
+  label(ctx, 'ms', w - 24, h - 7, C.dim);
+  const row = (bottom - top) / lesson.traces.length;
+  const dt = r.times[1] - r.times[0], n = r.times.length;
+  const y = (y0, v) => y0 - Math.max(-1.2 * row, Math.min(1.2 * row, v));
+  const path = (values, y0, scale) => {
+    // Per-pixel min/max envelope keeps the sharp intracardiac deflections visible.
+    ctx.beginPath();
+    for (let px = 0; px <= Math.ceil(right - left); px++) {
+      const lo = Math.max(0, Math.floor((from + px / (right - left) * duration) / dt));
+      const hi = Math.min(n, Math.max(lo + 1, Math.ceil((from + (px + 1) / (right - left) * duration) / dt)));
+      let min = Infinity, max = -Infinity;
+      for (let k = lo; k < hi; k++) { if (values[k] < min) min = values[k]; if (values[k] > max) max = values[k]; }
+      if (!Number.isFinite(min)) continue;
+      if (px === 0) ctx.moveTo(left + px, y(y0, max * scale)); else ctx.lineTo(left + px, y(y0, max * scale));
+      ctx.lineTo(left + px, y(y0, min * scale));
+    }
+    ctx.stroke();
+  };
+  let lastGroup = null;
+  lesson.traces.forEach((key, i) => {
+    const group = r.groups[key], y0 = top + (i + 0.6) * row;
+    const mvPerRow = group === 'surface' ? s.display : 2 * s.display, scale = row / mvPerRow;
+    const color = group === 'surface' ? TRACE_COLORS[0] : TRACE_COLORS[1];
+    if (group !== lastGroup) {
+      if (lastGroup) { ctx.strokeStyle = C.grid; ctx.setLineDash([3, 4]); line(ctx, 4, top + i * row, right, top + i * row); ctx.setLineDash([]); }
+      const [hp, lp] = r.bands[group];
+      ctx.font = '600 10px system-ui';
+      const tag = `${t.bandGroups[group]} · ${hp}–${lp} Hz`;
+      label(ctx, tag, right - ctx.measureText(tag).width - 4, top + i * row + 11, C.amber);
+      lastGroup = group;
+    }
+    ctx.font = '11px system-ui'; label(ctx, t.traces[key], 8, y0 - 3, color);
+    ctx.font = '10px system-ui'; label(ctx, `${mvPerRow} mV`, 8, y0 + 11, '#627092');
+    ctx.save(); ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
+    ctx.strokeStyle = 'rgba(154,159,172,.35)'; ctx.lineWidth = 1; path(r.raw[key], y0, scale);
+    ctx.strokeStyle = color; ctx.lineWidth = 1.3; path(r.traces[key], y0, scale);
+    ctx.restore();
+  });
+  for (const [ms, color] of [[s.cursor, '#a6adbc'], ...s.marks.map((m) => [m, C.electrode])]) {
+    if (ms < from || ms > to) continue;
+    ctx.strokeStyle = color; ctx.lineWidth = 1; line(ctx, x(ms), top, x(ms), bottom);
+  }
+}
+
 /** Handbook scenarios: tag A, H, V and S above the traces and shade the His window. */
 function drawEventTags(ctx, s, x, from, to, top, bottom) {
   const events = HANDBOOK_EVENTS[s.scenario];

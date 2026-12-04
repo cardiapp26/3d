@@ -5,7 +5,7 @@
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '/Users/yh/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const assert = require('node:assert/strict');
 const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://127.0.0.1:5173').replace(/\/$/, '')}/eps`).replace(/\/$/, '');
-const LESSONS = ['chain', 'filter', 'noise', 'artifacts', 'unipolar', 'bipolar', 'spacing', 'omni', 'nearfield'];
+const LESSONS = ['chain', 'filter', 'noise', 'bands', 'artifacts', 'unipolar', 'bipolar', 'spacing', 'omni', 'nearfield'];
 
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });
@@ -82,6 +82,32 @@ const LESSONS = ['chain', 'filter', 'noise', 'artifacts', 'unipolar', 'bipolar',
     assert.ok((await metrics()).noiseRms < noisy * 0.01, 'stimulator disconnect restores balance');
     assert.equal(await lab.locator('[data-recording-check=stim]').isDisabled(), true);
     assert.equal(await stepDone(3), 'true', 'source fixed without notch completes final step');
+
+    // Handbook 1.4b-i lesson: surface and intracardiac channels need different bands.
+    await mode('bands');
+    assert.match(await lab.locator('.recording-kicker').textContent(), /Ders 4\/10 · Kaynak: El kitabı 1\.4B · Trase 1\.4b-i/);
+    assert.equal(await lab.locator('[data-recording-tissue]').isHidden(), true, 'strip lesson hides the tissue diagram');
+    assert.equal(await control('preset').inputValue(), 'split', 'normal split preset is the baseline');
+    assert.equal(await control('hp').isVisible(), false, 'only the preset control is shown');
+    assert.deepEqual(Object.keys((await page.evaluate(() => window.epsLab.panel.recording.getResult().traces))), ['I', 'II', 'V1', 'HRA', 'hisD', 'hisP', 'RV']);
+    assert.ok((await lab.locator('[data-recording-signal]').evaluate((c) => c.width)) > 0, 'strip drawn');
+    assert.match(await lab.locator('.recording-visual h4').first().textContent(), /kanal grubuna göre ölçek/);
+    await control('preset').selectOption('wide');
+    assert.ok((await metrics()).slowShare > 20);
+    assert.equal(await lab.locator('[data-recording-warning=intracardiac-slow]').isVisible(), true);
+    assert.equal(await stepDone(0), 'true', 'wide step completes from the slow share');
+    await apply(1);
+    const allHp30 = await metrics();
+    assert.ok(allHp30.pKept < 10 && allHp30.tKept < 10, 'all 30 Hz: P and T about 0');
+    assert.equal(await lab.locator('[data-recording-warning=surface-pt-lost]').isVisible(), true);
+    assert.match(await lab.locator('[data-recording-live]').textContent(), /P ve T silindi/);
+    await apply(2);
+    const normal = await metrics();
+    assert.ok(normal.surfaceR >= 0.98 && normal.slowShare < 5, 'normal preset: surface raw shape, intracardiac clean');
+    assert.equal(await lab.locator('[data-recording-progress]').textContent(), '3/3 adım tamamlandı');
+    assert.equal(await lab.locator('[data-recording-warnings] li').count(), 0);
+    await lab.locator('[data-recording-next]').click();
+    assert.equal(await lab.locator('[data-recording-tissue]').isVisible(), true, 'next lesson shows its diagram again');
 
     // Handbook 1.4B lesson: notch buries the small His in ringing; 20 Hz LPF makes S look like an EGM.
     await mode('artifacts');
@@ -184,6 +210,6 @@ const LESSONS = ['chain', 'filter', 'noise', 'artifacts', 'unipolar', 'bipolar',
       console.log('PASS recording production offline: cached EPS route reloads and laboratory remains interactive');
     }
     assert.deepEqual(errors, []);
-    console.log('PASS recording browser: nine guided lessons (handbook notch and 20 Hz LPF artifacts), state-detected steps, clipping/display, LPF, noise checklist, unipolar QS, blindness and deep source, omni search/invariance, shared-local loss, quiz, calipers, TR/EN, restart, hidden animation, Space and mobile layout');
+    console.log('PASS recording browser: ten guided lessons (handbook surface vs intracardiac band presets, notch and 20 Hz LPF artifacts), state-detected steps, clipping/display, LPF, noise checklist, unipolar QS, blindness and deep source, omni search/invariance, shared-local loss, quiz, calipers, TR/EN, restart, hidden animation, Space and mobile layout');
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });
