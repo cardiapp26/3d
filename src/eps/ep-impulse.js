@@ -95,11 +95,11 @@ function atrialSite(cluster, origin, mechanism, apZone) {
   return ATRIAL_ORIGIN_SITES[origin] || CHANNEL_SITES[cluster.ch] || SITES.sa;
 }
 
-function ventricleItem(v, events, apZone, mechanism) {
+function ventricleItem(v, events, apZone, mechanism, antegradeZone = apZone) {
   const qrs = (events['ecg-ii'] || []).find((e) => e.type === 'V' && Math.abs(e.t - v.t) <= 70);
   const width = 80 * Math.max(0.6, (qrs?.sigma || 8) / 8);
   const centre = qrs ? qrs.t : v.t - 15;
-  const seeds = v.origin === 'ap' ? [ROUTES[`ap-${apZone}`].at(-1)]
+  const seeds = v.origin === 'ap' ? [ROUTES[`ap-${antegradeZone}`].at(-1)]
     : v.origin === 'rv' ? [SITES.rvApex]
       : v.origin === 'vt' ? [mechanism === 'fascicular-reentry' ? SITES.lvInferoseptal : SITES.lvFree]
         : [SITES.septum, ROUTES.lbb.at(-1), ROUTES.rbb.at(-1)];
@@ -109,10 +109,10 @@ function ventricleItem(v, events, apZone, mechanism) {
   return { kind: 'ventricle', origin: v.origin || 'his', t: v.t, t0, t1: Math.max(t0 + 50, centre + width * 0.55), seeds, wide: width >= 110 };
 }
 
-function linkItem(link, apZone) {
+function linkItem(link, apZone, antegradeZone = apZone) {
   const [fromRow, t0] = link.from, [toRow, t1] = link.to;
   if (link.kind === 'block') return { kind: 'block', t0, t1: t0 + BLOCK_SHOW_MS, at: [170, 138] };
-  const route = { fast: 'fast', slow: 'slow', 'retro-fast': 'fast', 'retro-slow': 'slow', hps: 'hps', ap: `ap-${apZone}`, 'ap-retro': `ap-${apZone}` }[link.kind];
+  const route = { fast: 'fast', slow: 'slow', 'retro-fast': 'fast', 'retro-slow': 'slow', hps: 'hps', ap: `ap-${antegradeZone}`, 'ap-retro': `ap-${apZone}` }[link.kind];
   if (!route) return null;
   const reverse = link.kind.startsWith('retro') || link.kind === 'ap-retro';
   // Retrograde over the node from the ventricle: the impulse climbs the His first.
@@ -137,6 +137,8 @@ function flutterOf(events, mechanism) {
 export function impulseTimeline(recording, ladder, { mechanism = null, pathwayZone = null } = {}) {
   const events = recording.events;
   const apZone = apZoneOf({ pathwayZone, ladder, id: recording.id || '' });
+  // A strip with two pathways names the antegrade one (pathway-to-pathway tachycardia, ep-cases-dx2.js).
+  const antegradeZone = AP_ZONES.includes(recording.antegradeApZone) ? recording.antegradeApZone : apZone;
   const items = [];
   const flutter = flutterOf(events, mechanism);
   const fib = Object.entries(events).filter(([ch]) => CHANNEL_SITES[ch]).flatMap(([ch, list]) => list.filter((e) => e.type === 'f').map((e) => ({ t: e.t, ch })));
@@ -150,8 +152,8 @@ export function impulseTimeline(recording, ladder, { mechanism = null, pathwayZo
       items.push({ kind: 'atrium', origin, ch: c.ch, t: c.t, t0: c.t - 15, t1: c.t - 15 + span, seeds: [atrialSite(c, origin, mechanism, apZone)] });
     }
   }
-  for (const v of ladder.ventricles) items.push(ventricleItem(v, events, apZone, mechanism));
-  for (const link of ladder.links) { const it = linkItem(link, apZone); if (it) items.push(it); }
+  for (const v of ladder.ventricles) items.push(ventricleItem(v, events, apZone, mechanism, antegradeZone));
+  for (const link of ladder.links) { const it = linkItem(link, apZone, antegradeZone); if (it) items.push(it); }
   items.sort((a, b) => a.t0 - b.t0);
   return { items, apZone, windowMs: recording.windowMs, mechanism };
 }
@@ -183,7 +185,7 @@ const STEP_TEXT = {
     atrium: { sinus: 'Sinüs düğümü atriyumları aktive eder', paced: 'Pacing uyarısı atriyumu aktive eder', 'avn-fast': 'Atriyum septumdan, Koch üçgeninin tepesinden aktive olur', 'avn-slow': 'Atriyum CS ağzı çevresinden aktive olur', 'ap-left': 'Atriyum sol lateral yol ucundan (eksantrik) aktive olur', 'ap-ps': 'Atriyum paraseptal yol ucundan aktive olur', focal: 'Atriyal odak atriyumu aktive eder' },
     path: { fast: 'AV düğüm: hızlı yoldan aşağı', slow: 'AV düğüm: yavaş yoldan aşağı', hps: 'His-Purkinje: His ve dallar boyunca', ap: 'Aksesuar yoldan aşağı (preeksitasyon)', 'retro-fast': 'Hızlı yoldan yukarı (retrograd)', 'retro-slow': 'Yavaş yoldan yukarı (retrograd)', 'ap-retro': 'Aksesuar yoldan yukarı (retrograd)' },
     block: 'AV düğümde blok: uyarı ventriküle geçmez',
-    ventricle: { his: 'Ventriküller dallar üzerinden aktive olur (dar QRS)', ap: 'Ventrikül yol ucundan aktive olur (geniş QRS, delta)', rv: 'RV pacing: ventrikül apeksten aktive olur (geniş QRS)', vt: 'Ventrikül VT çıkışından aktive olur (geniş QRS)' },
+    ventricle: { his: 'Ventriküller dallar üzerinden aktive olur (dar QRS)', hisWide: 'Ventriküller dallar üzerinden aktive olur (dal bloğu biçimli geniş QRS)', ap: 'Ventrikül yol ucundan aktive olur (geniş QRS, delta)', rv: 'RV pacing: ventrikül apeksten aktive olur (geniş QRS)', vt: 'Ventrikül VT çıkışından aktive olur (geniş QRS)' },
     flutter: 'Flutter dalgası triküspit halka çevresinde döner (septumda yukarı, lateral duvarda aşağı, istmustan geçer)',
     wavelet: 'AF: atriyumda dağınık, düzensiz dalgacıklar'
   },
@@ -191,7 +193,7 @@ const STEP_TEXT = {
     atrium: { sinus: 'The sinus node activates the atria', paced: 'The pacing stimulus activates the atrium', 'avn-fast': 'The atrium activates from the septum, at the apex of Koch\'s triangle', 'avn-slow': 'The atrium activates around the CS ostium', 'ap-left': 'The atrium activates from the left lateral pathway end (eccentric)', 'ap-ps': 'The atrium activates from the paraseptal pathway end', focal: 'An atrial focus activates the atrium' },
     path: { fast: 'AV node: down the fast pathway', slow: 'AV node: down the slow pathway', hps: 'His-Purkinje: along the His and the bundle branches', ap: 'Down the accessory pathway (pre-excitation)', 'retro-fast': 'Up the fast pathway (retrograde)', 'retro-slow': 'Up the slow pathway (retrograde)', 'ap-retro': 'Up the accessory pathway (retrograde)' },
     block: 'Block in the AV node: the impulse does not reach the ventricles',
-    ventricle: { his: 'The ventricles activate over the bundle branches (narrow QRS)', ap: 'The ventricle activates from the pathway end (wide QRS, delta)', rv: 'RV pacing: the ventricle activates from the apex (wide QRS)', vt: 'The ventricle activates from the VT exit (wide QRS)' },
+    ventricle: { his: 'The ventricles activate over the bundle branches (narrow QRS)', hisWide: 'The ventricles activate over the bundle branches (wide QRS with a bundle branch block shape)', ap: 'The ventricle activates from the pathway end (wide QRS, delta)', rv: 'RV pacing: the ventricle activates from the apex (wide QRS)', vt: 'The ventricle activates from the VT exit (wide QRS)' },
     flutter: 'The flutter wave circles the tricuspid annulus (up the septum, down the lateral wall, through the isthmus)',
     wavelet: 'AF: scattered, irregular wavelets in the atria'
   }
@@ -203,7 +205,8 @@ export function stepText(item, lang = 'tr', mechanism = null) {
   if (item.kind === 'atrium') return T.atrium[item.origin === 'sinus' && mechanism === 'focal-at' ? 'focal' : item.origin] || T.atrium.sinus;
   if (item.kind === 'path') return T.path[item.link] || '';
   if (item.kind === 'block') return T.block;
-  if (item.kind === 'ventricle') return T.ventricle[item.origin] || T.ventricle.his;
+  // Over the His-Purkinje system a wide QRS is a bundle branch block shape (aberrancy, bundle branch reentry).
+  if (item.kind === 'ventricle') return (item.origin === 'his' && item.wide ? T.ventricle.hisWide : T.ventricle[item.origin]) || T.ventricle.his;
   return T[item.kind] || '';
 }
 

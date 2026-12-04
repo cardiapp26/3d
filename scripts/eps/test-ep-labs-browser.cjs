@@ -274,6 +274,25 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-evidence]').click();
     assert.match(await page.locator('.egm-text').textContent(), /5\.1C/, 'His extrasystole evidence cites the handbook');
     await page.locator('[data-ep-evidence]').click();
+    // Phase F47 (Handbook 6.8B, 6.8E, Figure 9c): bystander and pathway-to-pathway strips with the in-circuit card.
+    await page.locator('[data-egm-scenario=ap-lm-byst-avnrt]').click();
+    const bystMeasures = await page.locator('.ep-measures').textContent();
+    assert.ok(/H-delta 25 ms/.test(bystMeasures) && /A-A \(narrow\) 380 ms/.test(bystMeasures), `bystander strip measured (${bystMeasures})`);
+    assert.equal(await page.locator('.ep-compare-card').isHidden(), true, 'in-circuit card hidden before the evidence');
+    await page.locator('[data-ep-evidence]').click();
+    assert.match(await page.locator('.egm-text').textContent(), /6\.8B/, 'bystander evidence cites the handbook');
+    assert.equal(await page.locator('.ep-compare-card th').count(), 4, 'antidromic, pathway-to-pathway and bystander columns');
+    await page.locator('[data-egm-scenario=ap-p2p]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /CS 1-2 → His A 50 ms/, 'eccentric A measured');
+    assert.match(await page.locator('.egm-text').textContent(), /6\.8E/, 'pathway-to-pathway evidence');
+    await page.locator('[data-ep-evidence]').click();
+    await page.locator('[data-ep-case]').selectOption('focal-at');
+    await page.locator('[data-egm-scenario=wct-rspv-at]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /CS 5-6 → CS 1-2 \(tachycardia\) 7 ms/, 'flat CS spread measured');
+    await page.locator('[data-ep-evidence]').click();
+    assert.equal(await page.locator('.ep-compare-card tr').count(), 6, 'Figure 9b five-step card');
+    await page.locator('[data-ep-evidence]').click();
+    await page.locator('[data-ep-case]').selectOption('ap-left-manifest');
     await page.locator('[data-ep-section=maneuver]').click();
     await page.locator('[data-ep-case]').selectOption('ap-parahisian');
     await page.locator('[data-egm-scenario=ph-parahis-rva]').click();

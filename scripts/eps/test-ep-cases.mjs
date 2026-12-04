@@ -81,7 +81,7 @@ for (const id of EP_RECORDING_IDS) {
     assert.ok(bodies.every((b) => !/^\s|Sentetik kayıt|Synthetic strip/.test(b)), `${id} ${lang}: no per-clip disclaimer`);
   }
 }
-assert.equal(EP_RECORDING_IDS.length, 89, '89 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants, the twenty-two handbook strips (ep-cases-dx.js, with the Tracing 3.4 progressive fusion strip of F32, the criterion 3 strip of F33, the crista double-potential and Tracing 3.5 atypical flutter strips of F34, the two slow pathway RF warning strips of F36; the two-pathway RF strips of F39 in ep-cases-dx2.js), the five handbook 7.4C/7.4D strips of the advanced cases the Tracing 3.2 burst acceleration strip (F31) and the Tracing 8.4b-iii RF acceleration and termination strip (F38)');
+assert.equal(EP_RECORDING_IDS.length, 92, '92 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants, the twenty-two handbook strips (ep-cases-dx.js, with the Tracing 3.4 progressive fusion strip of F32, the criterion 3 strip of F33, the crista double-potential and Tracing 3.5 atypical flutter strips of F34, the two slow pathway RF warning strips of F36; the two-pathway RF strips of F39 and the RSPV AT, bystander and pathway-to-pathway strips of F47 in ep-cases-dx2.js), the five handbook 7.4C/7.4D strips of the advanced cases the Tracing 3.2 burst acceleration strip (F31) and the Tracing 8.4b-iii RF acceleration and termination strip (F38)');
 
 // Cases: separate axes and citations; text and clips in every section they claim.
 for (const c of EP_CASES) {
@@ -105,7 +105,9 @@ const BANNED = {
   'ap-lm-avrt': /AVRT|WPW/i, 'af-preexcited': /preeksit|preexcit|WPW/i,
   'ap-lm-antidromic': /antidromi|AVRT|WPW/i, 'at-svt': /fokal|focal/i,
   'flutter-svt': /flutter|\bCTI\b|istmus|isthmus/i, 'ph-svt': /para-His|paraseptal|\bAP\b|pathway/i,
-  'avnrt-atyp-post': /AVNRT|posterior|slow|fast|yavaş|hızlı/i, 'avnrt-atyp-slowslow': /AVNRT|slow|fast|yavaş|hızlı/i
+  'avnrt-atyp-post': /AVNRT|posterior|slow|fast|yavaş|hızlı/i, 'avnrt-atyp-slowslow': /AVNRT|slow|fast|yavaş|hızlı/i,
+  'wct-rspv-at': /atriyal taşikardi|atrial tachycardia|pulmon|\bAT\b|aberan|aberr/i, 'ap-lm-byst-avnrt': /AVNRT|seyirci|bystander|antidrom/i,
+  'ap-p2p': /yoldan yola|pathway-to-pathway|antidrom|ortodrom|orthodrom/i
 };
 for (const [id, banned] of Object.entries(BANNED)) {
   for (const lang of ['tr', 'en']) {
@@ -428,7 +430,7 @@ assert.ok(measure(epRecording('ap-lm-uni-site1'), epRecording('ap-lm-uni-site1')
 // text and cards merged from ep-case-text-dx.js, the ladder reads each beat the way the book draws it.
 const ladderOf = (r) => buildLadder(inferLadderEvents(r.events, { mechanism: EP_CASES.find((c) => c.id === r.caseId).mechanism }), { until: r.windowMs });
 const dxIds = DX_DEFS.map((d) => d.id);
-assert.deepEqual(dxIds, ['his-extrasystole', 'ph-parahis-rva', 'v-extra-infrahis', 'two-for-one', 'at-onset', 'avnrt-term-a', 'ap-lm-term-a', 'at-term-v', 'ap-ll-term-v', 'avrt-cl-var', 'at-csos', 'avrt-lbbb', 'avrt-rbbb', 'avnrt-2to1', 'flutter-entrain-fusion', 'flutter-entrain-block', 'flutter-crista-dp', 'flutter-atypical-his', 'junctional-av-block', 'rf-pac-mimic', 'ap-two-path-rf1', 'ap-two-path-rf2']);
+assert.deepEqual(dxIds, ['his-extrasystole', 'ph-parahis-rva', 'v-extra-infrahis', 'two-for-one', 'at-onset', 'avnrt-term-a', 'ap-lm-term-a', 'at-term-v', 'ap-ll-term-v', 'avrt-cl-var', 'at-csos', 'avrt-lbbb', 'avrt-rbbb', 'avnrt-2to1', 'flutter-entrain-fusion', 'flutter-entrain-block', 'flutter-crista-dp', 'flutter-atypical-his', 'junctional-av-block', 'rf-pac-mimic', 'ap-two-path-rf1', 'ap-two-path-rf2', 'wct-rspv-at', 'ap-lm-byst-avnrt', 'ap-p2p']);
 for (const id of dxIds) {
   assert.ok(EP_RECORDING_IDS.includes(id) && epClips(epRecording(id).caseId, epRecording(id).section).includes(id), `${id} registered in its case and section`);
   assert.equal(EP_CLIP_TEXT[id], DX_CLIP_TEXT[id], `${id}: text merged from ep-case-text-dx.js`);
@@ -603,13 +605,97 @@ const mOf = (r) => Object.fromEntries(r.calipers.map((c) => [c.label, measure(r,
   }
 }
 
+// WP45c (phase F47): the three wide QRS strips of ep-cases-dx2.js.
+{
+  const vOf = (r, ch) => r.events[ch].filter((e) => e.type === 'V').map((e) => e.t);
+  const aOf = (r, ch) => r.events[ch].filter((e) => e.type === 'A').map((e) => e.t);
+  const hOf = (r) => r.events['his-d'].filter((e) => e.type === 'H');
+  const CS = ['cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12'];
+  // Aberrant left atrial tachycardia (Handbook Figures 9a-9b): His before every QRS with the sinus HV of 50 ms,
+  // 1:1 A:V, earliest A on CS 5-6 with every CS bipole within 10 ms, RA late; the sinus beat spreads HRA to CS 1-2.
+  const at = epRecording('wct-rspv-at');
+  assert.deepEqual([at.caseId, at.section], ['focal-at', 'diagnosis']);
+  const mAt = mOf(at);
+  assert.equal(mAt['HV (tachycardia)'], 50, 'handbook HV 50 ms');
+  assert.equal(mAt['HV (tachycardia)'], mAt['HV (sinus)'], 'tachycardia HV = sinus HV');
+  const atH = hOf(at), atV = vOf(at, 'his-d'), atHisA = aOf(at, 'his-d');
+  assert.equal(atH.length, atV.length, 'a His for every V');
+  assert.equal(atHisA.length, atV.length, '1:1 A:V');
+  const atOnset = at.events['ecg-ii'].filter((e) => e.type === 'onset').map((e) => e.t);
+  atOnset.forEach((q, k) => assert.equal(q - atH[k].t, 50, `beat ${k + 1}: His 50 ms before the QRS onset`));
+  assert.equal(atOnset.length, atV.length);
+  const atCs = CS.filter((ch) => at.events[ch]);
+  for (let k = 1; k < atV.length; k++) {
+    const ts = atCs.map((ch) => aOf(at, ch)[k]);
+    assert.ok(Math.max(...ts) - Math.min(...ts) < 10, `AT beat ${k}: CS bipoles within 10 ms`);
+    assert.equal(Math.min(...ts), aOf(at, 'cs-56')[k], `AT beat ${k}: CS 5-6 earliest`);
+    assert.ok(aOf(at, 'hra')[k] > Math.max(...ts) && atHisA[k] > Math.max(...ts), `AT beat ${k}: HRA and His A after the CS`);
+  }
+  assert.ok(mAt['HRA → CS 1-2 (sinus)'] > 5 * mAt['CS 5-6 → CS 1-2 (tachycardia)'], 'sinus spreads, the AT is flat on the CS');
+  const pII = at.events['ecg-ii'].filter((e) => e.type === 'P');
+  assert.ok(pII.length === 5 && pII.every((p) => p.amp > 0), 'a P upright in II before every beat (high to low)');
+  // Surface: narrow sinus QRS, wide QRS on every AT beat.
+  assert.deepEqual(at.events['ecg-ii'].filter((e) => e.type === 'V').map((e) => e.sigma > 8), [false, true, true, true, true]);
+  for (const lang of ['tr', 'en']) {
+    const ev = EP_CLIP_TEXT['wct-rspv-at'][lang].evidence;
+    assert.match(ev, /9a-9b/);
+    assert.match(ev, /HV[^.]*50 ms/);
+    assert.match(ev, lang === 'tr' ? /sağ üst pulmoner ven/ : /right upper pulmonary vein/);
+    assert.match(ev, lang === 'tr' ? /10 mm/ : /10 mm/);
+    assert.match(ev, lang === 'tr' ? /kavşak reentrisini dışlar/ : /rules out junctional reentry/);
+    assert.equal(EP_COMPARE['wct-rspv-at'][lang].rows.length, 5, `${lang}: five Figure 9b steps`);
+  }
+  // Bystander pre-excitation (Handbook 6.8B): the QRS of the sinus strip (same H-delta), concentric A, and a
+  // pathway block that narrows the QRS while A-A, H-H and HA stay the same.
+  const by = epRecording('ap-lm-byst-avnrt');
+  assert.deepEqual([by.caseId, by.section], ['ap-left-manifest', 'diagnosis']);
+  const mBy = mOf(by), sinusPre = mOf(epRecording('ap-lm-sinus'));
+  assert.equal(mBy['H-delta'], sinusPre['H-delta'], 'pre-excited QRS as in sinus (same H-delta)');
+  assert.equal(mBy['A-A (wide)'], mBy['A-A (narrow)'], 'A-A unchanged by the pathway block');
+  assert.equal(mBy['HA (wide)'], mBy['HA (narrow)'], 'HA unchanged by the pathway block');
+  const byH = hOf(by).map((h) => h.t);
+  assert.ok(byH.slice(1).every((t, k) => t - byH[k] === mBy['A-A (wide)']), 'H-H constant');
+  const deltas = by.events['ecg-ii'].filter((e) => e.type === 'delta').map((e) => e.t);
+  assert.equal(deltas.length, 3, 'pre-excited first three beats, narrow after the pathway block');
+  assert.ok(deltas.every((d, k) => d > byH[k]), 'the His comes before the delta (antegrade His, short HV)');
+  assert.equal(mBy['HV (narrow)'], 45, 'normal HV once the QRS narrows');
+  for (let k = 0; k < 5; k++) assert.ok(aOf(by, 'cs-910')[k] < aOf(by, 'his-d')[k] && aOf(by, 'his-d')[k] < aOf(by, 'cs-12')[k], `beat ${k + 1}: concentric`);
+  // Pathway-to-pathway (Handbook 6.8E): fully pre-excited every beat, earliest V at the lateral tricuspid annulus,
+  // eccentric A (CS 1-2 first), retrograde passive His after the QRS onset, 1:1 (atrium and ventricle obligatory).
+  const pp = epRecording('ap-p2p');
+  assert.deepEqual([pp.caseId, pp.section], ['ap-left-manifest', 'diagnosis']);
+  const ppV = vOf(pp, 'rv'), ppDelta = pp.events['ecg-ii'].filter((e) => e.type === 'delta').map((e) => e.t);
+  assert.equal(ppDelta.length, ppV.length, 'every QRS fully pre-excited');
+  ppDelta.forEach((d, k) => assert.ok(vOf(pp, 'abl-d')[k] < d, `beat ${k + 1}: lateral tricuspid annulus V before the delta`));
+  assert.ok(hOf(pp).every((h, k) => h.retro && h.t > ppDelta[k]), 'His retrograde, after the QRS onset');
+  const atrialChannels = ['hra', 'his-d', ...CS, 'abl-d'];
+  const clusters = aOf(pp, 'cs-12').length;
+  assert.equal(clusters, ppV.length + 1, 'every V followed by one atrial activation (the strip opens on one)');
+  for (let k = 0; k < clusters; k++) {
+    const seq = atrialChannels.map((ch) => [ch, aOf(pp, ch)[k]]).sort((a, b) => a[1] - b[1]).map(([ch]) => ch);
+    assert.equal(seq[0], 'cs-12', `cycle ${k}: eccentric, CS 1-2 first`);
+    assert.deepEqual(seq.filter((ch) => ch.startsWith('cs-')), ['cs-12', 'cs-34', 'cs-56', 'cs-78', 'cs-910'], `cycle ${k}: CS distal to proximal`);
+  }
+  assert.ok(mOf(pp)['CS 1-2 → His A'] > 0, 'His A after the distal CS');
+  // Text and the in-circuit versus bystander card.
+  for (const lang of ['tr', 'en']) {
+    assert.match(EP_CLIP_TEXT['ap-lm-byst-avnrt'][lang].evidence, /6\.8B/);
+    assert.match(EP_CLIP_TEXT['ap-p2p'][lang].evidence, /6\.8E/);
+    assert.match(EP_CLIP_TEXT['ap-p2p'][lang].evidence, lang === 'tr' ? /eksantrik/ : /eccentric/);
+    assert.equal(EP_COMPARE['ap-lm-byst-avnrt'], EP_COMPARE['ap-p2p'], 'one card for both pre-excited strips');
+    const card = EP_COMPARE['ap-p2p'][lang];
+    assert.equal(card.head.length, 4);
+    assert.ok(card.rows.some((row) => row.filter((c) => c.includes('**')).length === 2), `${lang}: AV dissociation impossible with the pathway in the circuit`);
+  }
+}
+
 // Section labels and the neutral prompt exist in both languages; no em dash anywhere.
 for (const lang of ['tr', 'en']) {
   assert.ok(EP_SECTIONS.every((s) => EP_TEXT[lang].sections[s]), `${lang} section labels`);
   assert.ok(EP_TEXT[lang].neutralPrompt.length > 40 && EP_TEXT[lang].csCompare.length > 40, `${lang} prompts`);
   assert.ok(MANEUVER_RESULTS.every((r) => EP_TEXT[lang].results[r]), `${lang} result labels`);
 }
-for (const file of ['../../src/eps/ep-cases.js', '../../src/eps/ep-case-text.js', '../../src/eps/ep-cases-dx.js', '../../src/eps/ep-case-text-dx.js', '../../src/eps/ep-egm.js']) {
+for (const file of ['../../src/eps/ep-cases.js', '../../src/eps/ep-case-text.js', '../../src/eps/ep-cases-dx.js', '../../src/eps/ep-cases-dx2.js', '../../src/eps/ep-case-text-dx.js', '../../src/eps/ep-egm.js']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log('PASS ep-cases: 89 recordings with event-measured calipers, handbook strips (His extrasystole, para-Hisian RV apex, infra-His VA jump, two-for-one, LBBB/RBBB in AVRT with the local VA pitfall, AVNRT with 2:1 infra-His block), AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');
+console.log('PASS ep-cases: 92 recordings with event-measured calipers, WCT strips (aberrant RSPV AT with CS within 10 ms and HV 50, bystander pre-excited AVNRT with the sinus H-delta and a pathway block that leaves the cycle, pathway-to-pathway with eccentric A), handbook strips (His extrasystole, para-Hisian RV apex, infra-His VA jump, two-for-one, LBBB/RBBB in AVRT with the local VA pitfall, AVNRT with 2:1 infra-His block), AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');

@@ -26,7 +26,9 @@ async function walkReading(scope) {
     assert.deepEqual(await page.locator('[data-svt-example-item]').evaluateAll((nodes) => nodes.map((n) => n.dataset.svtExampleItem)), examples);
     assert.equal(await page.locator('[data-svt-example]').isVisible(), false);
     assert.equal(await page.locator('[data-svt-example-item][aria-pressed=true]').count(), 1);
-    assert.equal(examples.length, 50);
+    assert.equal(examples.length, 53);
+    // Phase F47: the aberrant atrial tachycardia and the two pre-excited tachycardia strips in the wide QRS group.
+    for (const id of ['wct-rspv-at', 'ap-lm-byst-avnrt', 'ap-p2p']) assert.ok(examples.includes(id), `${id} in the worked recordings`);
     assert.ok(examples.includes('ap-decremental-av'), 'rate-dependent atrioventricular pathway (Handbook Tracing 5.8) in the worked recordings');
     assert.ok(examples.includes('ap-concealed-compare'), 'concealed versus manifest pathway in the worked recordings');
     assert.ok(examples.includes('ap-lm-antidromic'), 'antidromic AVRT in the worked recordings');
@@ -43,6 +45,13 @@ async function walkReading(scope) {
     // Handbook 5.8A-B: the rate-dependent pathway strip carries the nomenclature and the Mahaim eponym note.
     await page.locator('[data-svt-example-item="ap-decremental-av"]').click();
     assert.match(await page.locator('[data-svt-interpretation]').textContent(), /fasikülo-ventriküler|fasciculoventricular/);
+    // Handbook Figure 9b and 6.8B/E: the catalog strips show their evidence text.
+    await page.locator('[data-svt-example-item="wct-rspv-at"]').click();
+    assert.match(await page.locator('[data-svt-interpretation]').textContent(), /sağ üst pulmoner ven|right upper pulmonary vein/);
+    await page.locator('[data-svt-example-item="ap-lm-byst-avnrt"]').click();
+    assert.match(await page.locator('[data-svt-interpretation]').textContent(), /seyirci|bystander/);
+    await page.locator('[data-svt-example-item="ap-p2p"]').click();
+    assert.match(await page.locator('[data-svt-interpretation]').textContent(), /6\.8E/);
     // Handbook 7.3A: VT with 1:1 VA dissociated by HRA pacing, sourced to the handbook (no external link).
     await page.locator('[data-svt-example-item="wct-vt-va-overdrive"]').click();
     assert.match(await page.locator('[data-svt-interpretation]').textContent(), /1:1 VA ise VT'yi dışlamaz|1:1 VA does not exclude VT/);
@@ -270,6 +279,6 @@ async function walkReading(scope) {
     assert.match(page.url(), /#\/svt$/);
     assert.equal(await page.locator('[data-wct]').isHidden(), true);
     assert.deepEqual(errors, []);
-    console.log('PASS EPS recordings browser: 50 examples, reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, SACT (Tracing 2.2b), PPI/cPPI, gap strip pair (Tracing 2.6a), localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text, wide QRS algorithm tab (Fig 9c footnotes)');
+    console.log('PASS EPS recordings browser: 53 examples (F47 RSPV AT, bystander and pathway-to-pathway strips), reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, SACT (Tracing 2.2b), PPI/cPPI, gap strip pair (Tracing 2.6a), localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text, wide QRS algorithm tab (Fig 9c footnotes)');
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

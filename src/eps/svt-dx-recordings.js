@@ -50,7 +50,14 @@ export const SVT_EXAMPLE_GROUPS = Object.freeze([
     ['ap-ll-hispvc', 'AVRT: His-refrakter PVC', 'AVRT: His-refractory PVC'],
     ['at-vop', 'AT: ventriküler overdrive', 'AT: ventricular overdrive']
   ] },
-  { tr: 'Geniş QRS ve Skar VT', en: 'Wide QRS and Scar VT', items: [...WCT_EXAMPLES] },
+  // Handbook strips of the case catalog (ep-cases-dx2.js, phase F47): aberrant atrial tachycardia (Figure 9b) and the
+  // pre-excited tachycardias with the pathway as a bystander or in the circuit (6.8B, 6.8E, Figure 9c).
+  { tr: 'Geniş QRS ve Skar VT', en: 'Wide QRS and Scar VT', items: [
+    ...WCT_EXAMPLES,
+    ['wct-rspv-at', 'Aberan geniş QRS: sol atriyal taşikardi (sağ üst PV)', 'Aberrant wide QRS: left atrial tachycardia (right upper PV)'],
+    ['ap-lm-byst-avnrt', 'Preeksite AVNRT: seyirci sol lateral yol', 'Pre-excited AVNRT: bystander left lateral pathway'],
+    ['ap-p2p', 'Yoldan yola taşikardi: iki yol', 'Pathway-to-pathway tachycardia: two pathways']
+  ] },
   { tr: 'Atipik Yollar ve Sıradışı Olgular', en: 'Atypical Pathways and Unusual Phenomena', items: [...ATYPICAL_PHENOMENA_EXAMPLES] }
 ].map((g) => Object.freeze({ ...g, items: Object.freeze(g.items.map(Object.freeze)) })));
 export const SVT_EXAMPLES = Object.freeze(SVT_EXAMPLE_GROUPS.flatMap((g) => g.items));

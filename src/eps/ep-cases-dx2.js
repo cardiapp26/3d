@@ -6,13 +6,19 @@
  * ep-case-text-dx.js under the same ids). ep-cases-dx.js appends DX2_DEFS to
  * DX_DEFS, so ep-cases.js registers them with the rest.
  */
-import { merge, onlyChannels } from './ep-beats.js';
+import { AH, HV, ev, far, merge, mono, onlyChannels, retroVia, surfaceBeat } from './ep-beats.js';
 import { ref, cal } from './ep-caliper.js';
 import { AP_MAP_LABELS, PRE_DELTA, PRE_SEQ, preexcitedPacedBeat } from './ap-ablation-recordings.js';
 
 const DEFS = [];
 const define = (def) => { DEFS.push(def); return def.id; };
 const label = (tr, en = tr) => ({ tr, en });
+const A_AMP = Object.freeze({ 'his-d': 0.35, 'his-p': 0.6, 'abl-d': 0.3 });
+/** Atrial activation at t0 + offset on each channel of the sequence. */
+const atrium = (t0, seq) => Object.fromEntries(Object.entries(seq).map(([ch, dt]) => [ch, [ev('A', t0 + dt, A_AMP[ch] ?? 0.8)]]));
+/** Far-field CS ventricular signals at v + offset. */
+const csFarV = (v, offsets) => Object.fromEntries(Object.entries(offsets).map(([ch, dt]) => [ch, [far('V', v + dt, 0.4, 8)]]));
+const CS_V_NODAL = Object.freeze({ 'cs-910': 15, 'cs-78': 17, 'cs-56': 19, 'cs-34': 21, 'cs-12': 23 });
 
 // ---------------------------------------------------------------------------
 // Two left-sided pathways (Handbook 8.5A and 8.5C, Tracings 8.5c-iv and 8.5c-v; phase F39). HRA pacing as in the
@@ -63,6 +69,149 @@ define({
     cal('HV (after block)', ref('his-d', 'H', 3), ref('his-d', 'V', 3))
   ],
   teachingNumbers: { 'delta → Map V': -20, 'Map A → V (before block)': 20, 'Map A → V (after block)': 110, 'S–V DCS (after block)': 255, 'AH (after block)': 140, 'HV (after block)': 45 }
+});
+
+// ---------------------------------------------------------------------------
+// Wide QRS tachycardia that is a left atrial tachycardia with aberrancy (Handbook 9.1, Figures 9a-9b; phase F47).
+// One sinus beat, then a run with LBBB aberrancy whose first beat follows an abnormal P upright in II. 1:1 A:V,
+// a His before every QRS with an HV of 50 ms (the handbook's value, equal to the sinus HV): VT is ruled out for
+// all practical purposes and pre-excitation would shorten the HV. Earliest A on CS 5-6, every CS bipole (10 mm
+// apart) within 7 ms and the RA late: a distant source about equidistant from the CS, the high left atrium; the
+// handbook's was ablated in the right upper pulmonary vein. CS spread, RA delay, AH and cycle are teaching values.
+// ---------------------------------------------------------------------------
+const CH_RSPV = ['ecg-ii', 'ecg-v1', 'hra', 'his-p', 'his-d', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'rv'];
+const RSPV_HV = 50;
+const A_SINUS_RSPV = Object.freeze({ hra: 0, 'his-p': 33, 'his-d': 35, 'cs-78': 52, 'cs-56': 60, 'cs-34': 68, 'cs-12': 75 });
+const A_RSPV = Object.freeze({ 'cs-56': 0, 'cs-34': 3, 'cs-78': 5, 'cs-12': 7, 'his-p': 28, 'his-d': 30, hra: 40 });
+// Rate-related AH increase during the run (teaching value).
+const RSPV_AH = AH + 20;
+export const RSPV_AT = Object.freeze({ id: 'wct-rspv-at', sinus: 100, at: Object.freeze([560, 940, 1320, 1700]) });
+/**
+ * Ventricular activation after the QRS onset (as the bundle branch block strips of ep-cases-dx.js, F23): His-region
+ * and RV apex local V, far-field CS V proximal to distal, QRS width. In LBBB the RV apex still activates early over
+ * the right bundle and the left ventricle (CS) late. Teaching values.
+ */
+const VENT_RSPV = Object.freeze({
+  narrow: { his: 10, rv: 17, cs: { 'cs-78': 39, 'cs-56': 41, 'cs-34': 43, 'cs-12': 45 }, sigma: 8 },
+  lbbb: { his: 10, rv: 15, cs: { 'cs-78': 75, 'cs-56': 80, 'cs-34': 85, 'cs-12': 90 }, sigma: 16 }
+});
+// The renderer starts a QRS 22 ms per 8 ms of sigma before its peak (ep-cases-dx.js QRS_ONSET_PER_SIGMA).
+const QRS_ONSET_PER_SIGMA = 22 / 8;
+/** Atrial beat conducted over the node and His, the QRS onset (zero-amplitude 'onset' on II) HV after the H. */
+const nodalBeat = (t0, seq, { ah = AH, hv = HV, pattern = 'narrow', pAmp = 0.22 } = {}) => {
+  const p = VENT_RSPV[pattern], h = t0 + seq['his-d'] + ah, q = h + hv, peak = q + p.sigma * QRS_ONSET_PER_SIGMA;
+  return merge(atrium(t0, seq), csFarV(q, p.cs), {
+    'ecg-ii': [mono('P', t0 + 10, pAmp, 10), mono('onset', q, 0, 1), ev('V', peak, 0.9, p.sigma)],
+    'ecg-v1': [ev('V', peak, -0.5, p.sigma)],
+    'his-p': [ev('H', h, 0.3, 4), ev('V', q + p.his, 0.7, 6)],
+    'his-d': [ev('H', h, 0.7, 4), ev('V', q + p.his, 0.9)],
+    rv: [ev('V', q + p.rv, 0.9)]
+  });
+};
+define({
+  id: RSPV_AT.id, caseId: 'focal-at', section: 'diagnosis', windowMs: 2100, channels: CH_RSPV,
+  events: onlyChannels(merge(
+    nodalBeat(RSPV_AT.sinus, A_SINUS_RSPV, { hv: RSPV_HV }),
+    ...RSPV_AT.at.map((t) => nodalBeat(t, A_RSPV, { ah: RSPV_AH, hv: RSPV_HV, pattern: 'lbbb', pAmp: 0.17 }))
+  ), CH_RSPV),
+  markers: [{ t: RSPV_AT.sinus, label: label('sinüs', 'sinus') }, { t: RSPV_AT.at[0], label: label("P' (ilk)", "P' (first)") }],
+  calipers: [
+    cal('HV (sinus)', ref('his-d', 'H', 0), ref('ecg-ii', 'onset', 0), 'his-d'),
+    cal('HV (tachycardia)', ref('his-d', 'H', 2), ref('ecg-ii', 'onset', 2), 'his-d'),
+    cal('A-A', ref('cs-56', 'A', 2), ref('cs-56', 'A', 3), 'cs-56'),
+    cal('HRA → CS 1-2 (sinus)', ref('hra', 'A', 0), ref('cs-12', 'A', 0), 'cs-12'),
+    cal('CS 5-6 → CS 1-2 (tachycardia)', ref('cs-56', 'A', 2), ref('cs-12', 'A', 2), 'cs-12'),
+    cal('CS 5-6 → HRA (tachycardia)', ref('cs-56', 'A', 2), ref('hra', 'A', 2), 'hra')
+  ],
+  teachingNumbers: { 'HV (sinus)': RSPV_HV, 'HV (tachycardia)': RSPV_HV, 'A-A': 380, 'HRA → CS 1-2 (sinus)': 75, 'CS 5-6 → CS 1-2 (tachycardia)': 7, 'CS 5-6 → HRA (tachycardia)': 40 }
+});
+
+// ---------------------------------------------------------------------------
+// AVNRT with bystander pre-excitation over the case's left lateral pathway (Handbook 6.8B, Figure 9c; phase F47).
+// Fast-slow form (avnrt-atyp-svt: TCL 380), retrograde over the slow pathway with the proximal CS earliest
+// (concentric). The A precedes the next H by the short fast pathway AH, so it reaches the lateral mitral annulus
+// in time to conduct down the pathway: the QRS is pre-excited with the H-delta of the sinus strip (ap-lm-sinus,
+// 25 ms), the handbook's clue. In typical slow-fast AVNRT the A falls with the V and the pathway finds the
+// ventricle refractory (teaching inference). From the fourth beat the pathway blocks (intermittent pathway
+// conduction, teaching design): the QRS narrows while A-A, H-H and HA stay the same. A pathway in the circuit
+// (antidromic, pathway-to-pathway) could not block without ending the tachycardia. AH 95 and the local pathway
+// A-V of 70 ms (as in ap-lm-sinus) are teaching values.
+// ---------------------------------------------------------------------------
+const CH_BYST = ['ecg-ii', 'ecg-v1', 'hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'rv', 'abl-d'];
+const A_FAST_SLOW = Object.freeze({ 'cs-910': 0, 'his-p': 13, 'his-d': 15, 'cs-78': 20, 'cs-56': 25, hra: 35, 'cs-34': 35, 'cs-12': 45, 'abl-d': 50 });
+export const BYSTANDER = Object.freeze({ id: 'ap-lm-byst-avnrt', tcl: 380, ah: 95, apAv: 70, vDelta: 15, beats: 5, blockFrom: 3, first: 150 });
+const CS_V_LEFT = Object.freeze({ 'cs-12': -5, 'cs-34': 0, 'cs-56': 5, 'cs-78': 10, 'cs-910': 15 });
+/** One fast-slow AVNRT cycle from its retrograde A at a; over the pathway (pre-excited) or the node only (narrow). */
+const bystanderBeat = (a, viaPathway) => {
+  const h = a + A_FAST_SLOW['his-d'] + BYSTANDER.ah;
+  const ablV = a + A_FAST_SLOW['abl-d'] + BYSTANDER.apAv;
+  const delta = ablV + BYSTANDER.vDelta;
+  // Fusion: the nodal V lands HV after the H; the QRS starts at the delta when the pathway conducts.
+  const v = h + HV;
+  return merge(retroVia(atrium(a, A_FAST_SLOW), 'avn-slow'),
+    surfaceBeat(v, viaPathway ? { delta, wide: true } : {}),
+    csFarV(viaPathway ? delta : v, viaPathway ? CS_V_LEFT : CS_V_NODAL), {
+      'his-p': [ev('H', h, 0.3, 4), ev('V', v, 0.7, 6)],
+      'his-d': [ev('H', h, 0.7, 4), ev('V', v, 0.9)],
+      rv: [ev('V', v - 5, 0.9)],
+      'abl-d': [ev('V', viaPathway ? ablV : v + 30, 0.8)]
+    });
+};
+const BYST_A = Array.from({ length: BYSTANDER.beats }, (_, k) => BYSTANDER.first + k * BYSTANDER.tcl);
+const BYST_NEXT_A = BYSTANDER.first + BYSTANDER.beats * BYSTANDER.tcl;
+define({
+  id: BYSTANDER.id, caseId: 'ap-left-manifest', section: 'diagnosis', windowMs: BYST_NEXT_A + 100, channels: CH_BYST,
+  events: onlyChannels(merge(...BYST_A.map((a, k) => bystanderBeat(a, k < BYSTANDER.blockFrom)), retroVia(atrium(BYST_NEXT_A, A_FAST_SLOW), 'avn-slow')), CH_BYST),
+  markers: [{ t: BYST_A[BYSTANDER.blockFrom] + A_FAST_SLOW['abl-d'], label: label('yolda blok: QRS daralır, A-A aynı', 'pathway block: QRS narrows, A-A unchanged') }],
+  calipers: [
+    cal('A-A (wide)', ref('cs-910', 'A', 1), ref('cs-910', 'A', 2), 'cs-910'),
+    cal('A-A (narrow)', ref('cs-910', 'A', 3), ref('cs-910', 'A', 4), 'cs-910'),
+    cal('H-delta', ref('his-d', 'H', 1), ref('ecg-ii', 'delta', 1), 'his-d'),
+    cal('HV (narrow)', ref('his-d', 'H', 3), ref('his-d', 'V', 3)),
+    cal('HA (wide)', ref('his-d', 'H', 1), ref('his-d', 'A', 2)),
+    cal('HA (narrow)', ref('his-d', 'H', 3), ref('his-d', 'A', 4)),
+    cal('CS 9-10 → CS 1-2', ref('cs-910', 'A', 1), ref('cs-12', 'A', 1), 'cs-12'),
+    cal('ABL A → V (wide)', ref('abl-d', 'A', 1), ref('abl-d', 'V', 1))
+  ],
+  teachingNumbers: { 'A-A (wide)': 380, 'A-A (narrow)': 380, 'H-delta': 25, 'HV (narrow)': HV, 'HA (wide)': 285, 'HA (narrow)': 285, 'CS 9-10 → CS 1-2': 45, 'ABL A → V (wide)': BYSTANDER.apAv }
+});
+
+// ---------------------------------------------------------------------------
+// Pathway-to-pathway tachycardia (Handbook 6.8E, Figure 9c; phase F47): down a right free wall pathway (fully
+// pre-excited QRS, earliest V on an ablation catheter at the lateral tricuspid annulus) and up the case's left
+// lateral pathway (eccentric A, CS 1-2 first). The node takes no active part: the His is reached retrogradely
+// after the QRS onset and its wave goes no further (passive). The two pathways are far apart, so each part of
+// the circuit has recovered when the wave returns. Keys: atrium and ventricle both obligatory, eccentric A.
+// The strip opens on an atrial activation; every interval is a teaching value (the handbook gives none).
+// ---------------------------------------------------------------------------
+const CH_P2P = CH_BYST;
+export const P2P = Object.freeze({ id: 'ap-p2p', tcl: 330, apAv: 70, deltas: Object.freeze([330, 660, 990, 1320]) });
+/** Retrograde atrial activation over the left lateral pathway after the delta d (teaching offsets). */
+const A_LEFT_RETRO = Object.freeze({ 'cs-12': 140, 'cs-34': 148, 'cs-56': 158, 'cs-78': 168, 'cs-910': 178, 'his-p': 188, 'his-d': 190, hra: 215, 'abl-d': 250 });
+const p2pAtria = (d) => retroVia(atrium(d, A_LEFT_RETRO), 'ap-left');
+/** Fully pre-excited V from the right free wall pathway: delta at d, ABL (lateral tricuspid annulus) earliest. */
+const p2pVentricle = (d) => merge(surfaceBeat(d + 30, { delta: d, wide: true }),
+  csFarV(d, { 'cs-910': 60, 'cs-78': 66, 'cs-56': 72, 'cs-34': 78, 'cs-12': 84 }), {
+    'abl-d': [ev('V', d - 10, 0.8)],
+    rv: [ev('V', d + 25, 0.9)],
+    'his-p': [far('V', d + 33, 0.5, 12), ev('H', d + 48, 0.15, 4, { retro: true })],
+    'his-d': [far('V', d + 35, 0.6, 12), ev('H', d + 50, 0.3, 4, { retro: true })]
+  });
+define({
+  id: P2P.id, caseId: 'ap-left-manifest', section: 'diagnosis', windowMs: P2P.deltas.at(-1) + A_LEFT_RETRO['abl-d'] + 80, channels: CH_P2P,
+  channelLabels: { 'abl-d': 'ABL TA lat' },
+  // The impulse view draws the way down on the right free wall and the way back on the case's left lateral pathway.
+  antegradeApZone: 'right-free-wall',
+  events: onlyChannels(merge(p2pAtria(P2P.deltas[0] - P2P.tcl), ...P2P.deltas.map((d) => merge(p2pVentricle(d), p2pAtria(d)))), CH_P2P),
+  calipers: [
+    cal('TCL', ref('rv', 'V', 1), ref('rv', 'V', 2), 'rv'),
+    cal('delta → CS 1-2 A', ref('ecg-ii', 'delta', 0), ref('cs-12', 'A', 1), 'cs-12'),
+    cal('CS 1-2 → CS 9-10', ref('cs-12', 'A', 1), ref('cs-910', 'A', 1), 'cs-910'),
+    cal('CS 1-2 → His A', ref('cs-12', 'A', 1), ref('his-d', 'A', 1), 'his-d'),
+    cal('delta → H', ref('ecg-ii', 'delta', 0), ref('his-d', 'H', 0), 'his-d'),
+    cal('ABL A → V', ref('abl-d', 'A', 0), ref('abl-d', 'V', 0))
+  ],
+  teachingNumbers: { TCL: P2P.tcl, 'delta → CS 1-2 A': 140, 'CS 1-2 → CS 9-10': 38, 'CS 1-2 → His A': 50, 'delta → H': 50, 'ABL A → V': P2P.apAv }
 });
 
 /** Recording definitions of the continued handbook strips (appended to DX_DEFS by ep-cases-dx.js). */
