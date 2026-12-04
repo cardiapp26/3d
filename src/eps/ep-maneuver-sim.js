@@ -18,13 +18,17 @@ import { ref, cal, measure } from './ep-cases.js';
 const A_PARAHIS_SVT = { 'his-p': 73, 'his-d': 75, 'cs-910': 93, hra: 90, 'cs-56': 107, 'cs-12': 125 };
 const A_CRISTAL = { hra: 190, 'his-d': 215, 'his-p': 213, 'cs-910': 225, 'cs-56': 240, 'cs-12': 260 };
 const NODAL_RETRO = { 'his-d': 140, 'his-p': 138, 'cs-910': 150, 'cs-56': 170, 'cs-12': 185, hra: 160 };
+// Low right atrial AT near the CS ostium (Handbook 6.7A): proximal CS earliest, long RP (A 255 ms after
+// the V at TCL 420, so A-V 165 ms: His A 20, AH 100, HV 45). Teaching values, sequence as ep-cases-dx.js at-csos.
+const A_CSOS_AT = { 'cs-910': 255, 'his-p': 273, 'his-d': 275, 'cs-56': 280, 'cs-12': 300, hra: 305 };
 
 /**
  * Tachycardia models per case. pull: how far a His-refractory PVC advances
  * the next A (0 = no pathway in the circuit; negative = delay over a
  * decremental pathway). ppiTcl: PPI - TCL after RV overdrive from each site.
  * sa: stimulus to His-d A during pacing. response: after overdrive.
- * paraHis: 'extranodal' for septal pathways, 'nodal' otherwise.
+ * paraHis: 'extranodal' for septal pathways, 'nodal' otherwise. mechanism: only for a hidden task
+ * case with no catalog entry (ep-task.js), so its recordings name their mechanism (ladder, impulse).
  */
 export const SIM_CASES = Object.freeze({
   'avnrt-typical': { tcl: 360, a: A_TYPICAL, pull: 0, ppiTcl: { 'rv-apex': 150, 'rv-base': 185 }, sa: 150, response: 'VAV', paraHis: 'nodal', channels: CH_SVT },
@@ -34,7 +38,9 @@ export const SIM_CASES = Object.freeze({
   'ap-parahisian': { tcl: 330, a: A_PARAHIS_SVT, pull: 15, ppiTcl: { 'rv-apex': 80, 'rv-base': 60 }, sa: 130, response: 'VAV', paraHis: 'extranodal', channels: CH_SVT },
   // A slowly conducting (decremental) retrograde pathway can be masked by nodal conduction in para-Hisian pacing (report section 7).
   pjrt: { tcl: 420, a: A_PJRT, pull: -15, ppiTcl: { 'rv-apex': 100, 'rv-base': 85 }, sa: 260, response: 'VAV', paraHis: 'nodal', channels: CH_SVT },
-  'focal-at': { tcl: 400, a: A_CRISTAL, pull: 0, ppiTcl: { 'rv-apex': 0, 'rv-base': 0 }, sa: 175, response: 'AAV', paraHis: 'nodal', channels: CH_SVT }
+  'focal-at': { tcl: 400, a: A_CRISTAL, pull: 0, ppiTcl: { 'rv-apex': 0, 'rv-base': 0 }, sa: 175, response: 'AAV', paraHis: 'nodal', channels: CH_SVT },
+  // The CS ostium AT: the long RP mimic of atypical AVNRT and PJRT (Handbook 6.7A); A-A-V separates it.
+  'focal-at-csos': { tcl: 420, a: A_CSOS_AT, pull: 0, ppiTcl: { 'rv-apex': 0, 'rv-base': 0 }, sa: 175, response: 'AAV', paraHis: 'nodal', channels: CH_SVT, mechanism: 'focal-at' }
 });
 
 /*
@@ -57,7 +63,8 @@ export const DIFF_PACE_CASES = Object.freeze({
   'ap-inf-paraseptal': { seq: withoutAbl(A_INF_PS), sa: { 'rv-apex': 140, 'rv-base': 100, lv: 150 } },
   'ap-parahisian': { seq: A_PARAHIS_SVT, sa: { 'rv-apex': 110, 'rv-base': 90, lv: 130 } },
   pjrt: { seq: A_PJRT, sa: { 'rv-apex': 230, 'rv-base': 200, lv: 245 } },
-  'focal-at': { seq: A_NODAL_PACED, sa: { 'rv-apex': 140, 'rv-base': 175, lv: 180 } }
+  'focal-at': { seq: A_NODAL_PACED, sa: { 'rv-apex': 140, 'rv-base': 175, lv: 180 } },
+  'focal-at-csos': { seq: A_NODAL_PACED, sa: { 'rv-apex': 140, 'rv-base': 175, lv: 180 } }
 });
 /** LV S-A at least this much shorter than RV apex reads as an accentuated left pathway (teaching value). */
 export const LV_ACCENT_MS = 30;
@@ -83,6 +90,8 @@ const PVC_LATEST = HV - 10;
 export const PVC_AH_COMPENSATION = 0.7;
 
 const shifted = (offsets, dt) => Object.fromEntries(Object.entries(offsets).map(([ch, t]) => [ch, t + dt]));
+/** Window after the last tachycardia V: room for the latest A of a long RP model (at least `base`). */
+const tail = (model, base = 260) => Math.max(base, Math.max(...Object.values(model.a)) + 15);
 
 /** Default choices for a case (a valid starting point for each maneuver). */
 export function defaultChoices(caseId, maneuver = 'his-pvc') {
@@ -106,7 +115,7 @@ function hisPvc(model, timing) {
   if (timing > PVC_LATEST) {
     // Ventricle already refractory: the stimulus does not capture; the tachycardia runs on.
     const events = merge(base, svtBeat(v3, model.a, options), svtBeat(v3 + tcl, model.a, options), { rv: [ev('S', s, 0.5, 2)] });
-    return { events, markers, calipers, windowMs: v3 + tcl + 260, feedback: { capture: false, hisRefractory: true }, result: 'invalidCapture', reason: 'pvcNoCapture' };
+    return { events, markers, calipers, windowMs: v3 + tcl + tail(model), feedback: { capture: false, hisRefractory: true }, result: 'invalidCapture', reason: 'pvcNoCapture' };
   }
   if (timing < HIS_PVC_EARLIEST) {
     // Too early: the PVC can reach and advance the His, so any A change is uninterpretable.
@@ -115,7 +124,7 @@ function hisPvc(model, timing) {
       svtBeat(v3 + tcl - pull, model.a, options),
       Object.fromEntries(Object.entries(model.a).map(([ch, dt]) => [ch, [ev('A', v3 + dt - pull, ch === 'abl-d' ? 0.35 : 0.7)]])),
       { 'his-d': [ev('H', v3 - HV - pull, 0.7, 4), ev('V', v3 - pull + 5, 0.9)] });
-    return { events, markers, calipers, windowMs: v3 + tcl + 260, feedback: { capture: true, hisRefractory: false }, result: 'insufficientEvidence', reason: 'hisNotRefractory' };
+    return { events, markers, calipers, windowMs: v3 + tcl + tail(model), feedback: { capture: true, hisRefractory: false }, result: 'insufficientEvidence', reason: 'hisNotRefractory' };
   }
   // Valid His-refractory PVC: the committed H and V of this beat stay; the A moves by `pull`.
   // The AV node meets the advanced A earlier and lengthens the next AH (handbook ch. 6,
@@ -127,7 +136,7 @@ function hisPvc(model, timing) {
     { rv: [ev('S', s, 0.5, 2)] }, svtBeat(v3 + tcl - pull + comp, model.a, options));
   calipers.push(cal('V-V', ref('his-d', 'V', 2), ref('his-d', 'V', 3)));
   const reason = pull > 0 ? 'aAdvanced' : pull < 0 ? 'aDelayed' : 'aUnchanged';
-  return { events, markers, calipers, windowMs: v3 + tcl + 260, feedback: { capture: true, hisRefractory: true }, result: 'valid', reason };
+  return { events, markers, calipers, windowMs: v3 + tcl + tail(model), feedback: { capture: true, hisRefractory: true }, result: 'valid', reason };
 }
 
 function overdrive(model, pcl, site) {
@@ -139,7 +148,7 @@ function overdrive(model, pcl, site) {
   if (pcl >= tcl) {
     // Not faster than the tachycardia: no entrainment is possible; stimuli fall in refractory tissue.
     const events = merge(tachy(150, 5), { rv: stims.map((t) => ev('S', t, 0.5, 2)) });
-    return { events, markers, calipers: [cal('TCL', ref('his-d', 'V', 1), ref('his-d', 'V', 2))], windowMs: 150 + 4 * tcl + 260, feedback: { capture: false, entrained: false }, result: 'insufficientEvidence', reason: 'notFaster' };
+    return { events, markers, calipers: [cal('TCL', ref('his-d', 'V', 1), ref('his-d', 'V', 2))], windowMs: 150 + 4 * tcl + tail(model), feedback: { capture: false, entrained: false }, result: 'insufficientEvidence', reason: 'notFaster' };
   }
   // Retrograde A during pacing: nodal for AVNRT and AT, over the pathway for AVRT.
   const retro = model.response === 'AAV' || model.pull === 0 ? shifted(NODAL_RETRO, model.sa - NODAL_RETRO['his-d'])
@@ -151,9 +160,10 @@ function overdrive(model, pcl, site) {
   }
   const paced = merge(...stims.map((t) => pacedBeat(t, retro)));
   if (model.response === 'AAV') {
-    // Focal AT: after the last retrograde A the focus fires its own A before any V.
+    // Focal AT: after the last retrograde A the focus fires its own A (earliest channel first) before any V.
     const firstA = last + model.sa + (tcl - 60);
-    const events = merge(paced, Object.fromEntries(Object.entries(model.a).map(([ch, dt]) => [ch, [ev('A', firstA + dt - model.a.hra, 0.7)]])),
+    const a0 = Math.min(...Object.values(model.a));
+    const events = merge(paced, Object.fromEntries(Object.entries(model.a).map(([ch, dt]) => [ch, [ev('A', firstA + dt - a0, 0.7)]])),
       { 'his-d': [ev('H', firstA + 90 + AH, 0.7, 4), ev('V', firstA + 90 + AH + HV, 0.9)], rv: [ev('V', firstA + 90 + AH + HV - 5, 0.9)] });
     return {
       events, markers,
@@ -173,7 +183,7 @@ function overdrive(model, pcl, site) {
       cal('SA', ref('rv', 'S', n - 1), ref('his-d', 'A', n - 1), 'his-d'),
       cal('VA', ref('his-d', 'V', n), ref('his-d', 'A', n), 'his-d')
     ],
-    windowMs: vReturn + tcl + 300, feedback: { capture: true, entrained: true }, result: 'valid', reason: 'VAV'
+    windowMs: vReturn + tcl + 5 + tail(model, 295), feedback: { capture: true, entrained: true }, result: 'valid', reason: 'VAV'
   };
 }
 
@@ -253,7 +263,8 @@ export function simulate(choices) {
   const recording = {
     id: `sim:${choiceKey({ ...c, timing, pcl, site })}`, caseId: c.caseId, section: 'maneuver', maneuver: c.maneuver,
     channels: c.maneuver === 'para-his' ? withRva(model.channels) : model.channels, markers: out.markers, calipers: out.calipers, windowMs: out.windowMs, events: out.events,
-    result: out.result, reason: out.reason, feedback: out.feedback, choices: { ...c, timing, pcl, site }, teachingNumbers: {}, simulated: true
+    result: out.result, reason: out.reason, feedback: out.feedback, choices: { ...c, timing, pcl, site }, teachingNumbers: {}, simulated: true,
+    ...(model.mechanism ? { mechanism: model.mechanism } : {})
   };
   return deepFreeze(recording);
 }

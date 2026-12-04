@@ -15,13 +15,15 @@ import { ref, cal, measure } from './ep-cases.js';
  * uninterpretable for every mechanism. Pure and deterministic.
  */
 
-export const TASK_CASES = Object.freeze(['avnrt-typical', 'avnrt-atypical', 'ap-left-lateral', 'ap-inf-paraseptal', 'ap-parahisian', 'pjrt', 'focal-at']);
+// focal-at-csos is a hidden case with no catalog entry: the CS ostium AT that the csOstiumTrap note names
+// (Handbook 6.7A); only the A-A-V response after ventricular overdrive separates it in this task.
+export const TASK_CASES = Object.freeze(['avnrt-typical', 'avnrt-atypical', 'ap-left-lateral', 'ap-inf-paraseptal', 'ap-parahisian', 'pjrt', 'focal-at', 'focal-at-csos']);
 export const MECHANISMS = Object.freeze(['avnrt-typical', 'avnrt-atypical', 'avrt', 'pjrt', 'focal-at']);
 export const EVIDENCE_STATES = Object.freeze(['supports', 'against', 'neutral', 'uninterpretable']);
 /** Mechanism of each task case (PJRT is an orthodromic AVRT over a decremental pathway). */
 export const TASK_ANSWER = Object.freeze({
   'avnrt-typical': 'avnrt-typical', 'avnrt-atypical': 'avnrt-atypical', 'ap-left-lateral': 'avrt',
-  'ap-inf-paraseptal': 'avrt', 'ap-parahisian': 'avrt', pjrt: 'pjrt', 'focal-at': 'focal-at'
+  'ap-inf-paraseptal': 'avrt', 'ap-parahisian': 'avrt', pjrt: 'pjrt', 'focal-at': 'focal-at', 'focal-at-csos': 'focal-at'
 });
 /** Septal VA below this argues against an orthodromic AVRT (source B1). */
 export const SEPTAL_VA = 70;
@@ -82,7 +84,8 @@ export function taskBaseline(caseId) {
   return deepFreeze({
     id: `task:${caseId}:baseline`, caseId, section: 'diagnosis', lab: 'task', maneuver: null,
     channels, markers: [], calipers, windowMs: vs[3] + Math.max(...Object.values(offsets)) + 120,
-    events, result: null, reason: 'baseline', earliest: first, teachingNumbers: {}, simulated: true
+    events, result: null, reason: 'baseline', earliest: first, teachingNumbers: {}, simulated: true,
+    ...(model.mechanism ? { mechanism: model.mechanism } : {})
   });
 }
 

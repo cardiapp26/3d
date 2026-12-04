@@ -7,7 +7,7 @@
  */
 
 export { EP_ZONE_TEXT } from './ep-zone-text.js';
-import { DX_CLIP_TEXT, DX_MANEUVERS } from './ep-case-text-dx.js';
+import { DX_CLIP_TEXT, DX_MANEUVERS, DX_CASE_TEXT, DX_COMPARE } from './ep-case-text-dx.js';
 
 export const EP_CITATION_NOTE = Object.freeze({
   tr: 'Her numara bir yayına gider; bağlantı yayının DOI sayfasını açar. Kayıtlardaki süreler kurgusal öğretim değerleridir.',
@@ -23,7 +23,7 @@ export const EP_TEXT = Object.freeze({
     extrastimulusTitle: 'Atriyal ekstrastimulus kaydı (yorum gizli)',
     extrastimulusPrompt: 'İki S2 uygulamasında S1–S2 ve A2–H2 sürelerini karşılaştırın. Son iletilen atımdan sonra uyarısız bir A dönüyor mu? Kanıtı göster ile yorumu açın.',
     neutralPrompt: 'Önce kendiniz değerlendirin: en erken atriyal aktivasyon hangi kanalda? VA kısa mı, uzun mu? Dizilim konsantrik mi, eksantrik mi? Tek kayıt kesin tanı vermez; "Kanıtı göster" mekanizma yorumunu açar.',
-    csCompare: 'CS ağzı karşılaştırması: tipik AVNRT, posterior çıkışlı slow-fast AVNRT, fast-slow AVNRT, inferior paraseptal AP ve PJRT kayıtlarında proksimal CS erken A benzer görünebilir. Erken proksimal A tek başına yetmez: VA ile birlikte His kanalında AH ve HA okunur, mekanizma ayrımı manevrayla yapılır.',
+    csCompare: 'CS ağzı karşılaştırması, beş mekanizma: slow-fast AVNRT (tipik form; posterior çıkışlı olanı), fast-slow AVNRT, inferior paraseptal yol, PJRT ve alçak sağ atriyum (CS ağzı) AT\'si benzer erken proksimal CS A\'sı verebilir. Erken proksimal A tek başına yetmez: VA ile birlikte His kanalında AH ve HA\'yı ve siklus değişkenliğini okuyun (HH sonraki AA\'yı öngörüyor mu, yoksa önce AA değişip HA mı oynuyor?). Mekanizmaları manevralar ayırır: çok kısa septal VA (AVNRT), A\'yı ilerleten (yol) veya geciktiren (PJRT) His-refrakter PVC, ventriküler overdrive sonrası A-A-V yanıtı (AT).',
     results: { valid: 'Geçerli manevra', invalidCapture: 'Yorumlanamaz: yakalama yok', insufficientEvidence: 'Yetersiz kanıt' },
     maneuverFields: { goal: 'Amaç', precondition: 'Ön koşul', expected: 'Beklenen yanıt', inference: 'Çıkarım', pitfall: 'Tuzak' },
     endpointLabel: 'Elektriksel sonlanım',
@@ -37,7 +37,7 @@ export const EP_TEXT = Object.freeze({
     extrastimulusTitle: 'Atrial extrastimulus recording (interpretation hidden)',
     extrastimulusPrompt: 'Compare S1–S2 and A2–H2 in the two S2 trials. Does an unstimulated A return after the last conducted beat? Show evidence opens the interpretation.',
     neutralPrompt: 'Assess it yourself first: which channel has the earliest atrial activation? Is VA short or long? Is the sequence concentric or eccentric? One recording never gives a definite diagnosis; "Show evidence" opens the mechanism reading.',
-    csCompare: 'CS ostium comparison: typical AVNRT, slow-fast AVNRT with posterior exit, fast-slow AVNRT, an inferior paraseptal pathway and PJRT can all show a similar early proximal CS A. Early proximal A alone is not enough: read the AH and HA on the His channel with the VA, and let the maneuvers separate the mechanisms.',
+    csCompare: 'CS ostium comparison, five mechanisms: slow-fast AVNRT (the typical form; the one with a posterior exit), fast-slow AVNRT, an inferior paraseptal pathway, PJRT and a low right atrial (CS ostium) AT can all show a similar early proximal CS A. Early proximal A alone is not enough: read the AH and HA on the His channel with the VA and the cycle length variation (does the HH predict the subsequent AA, or does the AA change first with a varying HA?). The maneuvers separate the mechanisms: a very short septal VA (AVNRT), a His-refractory PVC that advances the A (pathway) or delays it (PJRT), and an A-A-V response after ventricular overdrive (AT).',
     results: { valid: 'Valid maneuver', invalidCapture: 'Uninterpretable: no capture', insufficientEvidence: 'Insufficient evidence' },
     maneuverFields: { goal: 'Goal', precondition: 'Precondition', expected: 'Expected response', inference: 'Inference', pitfall: 'Pitfall' },
     endpointLabel: 'Electrical endpoint',
@@ -275,7 +275,8 @@ export const EP_CASE_TEXT = Object.freeze({
   ,'af-pvi': {
     tr: { name: 'AF: pulmoner ven izolasyonu', endpoint: 'Her venin giriş bloğu: Lasso kanalında ven potansiyellerinin kaybı (R30, R31). Bu egzersizde dört halkanın tamamlanması sinüse döner; klinikte AF sonlanımı garanti değildir ve geç rekonneksiyon nüksün başlıca nedenidir (R30).' },
     en: { name: 'AF: pulmonary vein isolation', endpoint: 'Entrance block of each vein: loss of the vein potentials on the Lasso channel (R30, R31). In this exercise completing all four rings returns sinus; clinically AF termination is not guaranteed and late reconnection is the main cause of recurrence (R30).' }
-  }
+  },
+  ...DX_CASE_TEXT
 });
 
 const JUMP_ECHO_EVIDENCE = {
@@ -819,5 +820,6 @@ export const EP_COMPARE = Object.freeze({
       ['Atrial stimulus', 'Can reset the tachycardia', 'Usually no effect'],
       ['Conclusion', 'One morphology gives no definite diagnosis; maneuvers and history together', 'One morphology gives no definite diagnosis']
     ] }
-  }
+  },
+  ...DX_COMPARE
 });

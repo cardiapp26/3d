@@ -748,8 +748,11 @@ export const EP_CASES = Object.freeze([
   ...ADVANCED_CASES
 ].map(deepFreeze));
 
-/** The mandatory CS ostium comparison set (report section 5). */
-export const CS_OSTIUM_COMPARISON = Object.freeze(['avnrt-typ-svt', 'avnrt-atyp-post', 'avnrt-atyp-svt', 'ap-ips-svt', 'pjrt-svt']);
+/**
+ * The mandatory CS ostium comparison set (report section 5): five mechanisms (typical and atypical
+ * AVNRT, orthodromic AVRT, PJRT and the CS ostium AT of ep-cases-dx.js, Handbook 6.7A).
+ */
+export const CS_OSTIUM_COMPARISON = Object.freeze(['avnrt-typ-svt', 'avnrt-atyp-post', 'avnrt-atyp-svt', 'ap-ips-svt', 'pjrt-svt', 'at-csos']);
 
 /** The four AVNRT variants in handbook order (4.5A-D), each with AH and HA calipers on the His channel. */
 export const AVNRT_VARIANTS = Object.freeze(['avnrt-typ-svt', 'avnrt-atyp-post', 'avnrt-atyp-svt', 'avnrt-atyp-slowslow']);

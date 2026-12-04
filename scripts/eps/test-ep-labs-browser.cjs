@@ -163,6 +163,17 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('[data-ep-section=diagnosis]').getAttribute('aria-selected'), 'false');
     assert.equal(await page.locator('[data-ep-case]').isHidden(), true, 'no case list in the practice view');
     assert.equal(await page.locator('[data-ep-task]').isVisible(), true, 'task panel shown');
+    // Hidden CS ostium AT (phase F22, Handbook 6.7A): the A-A-V response after overdrive supports focal AT only.
+    await page.evaluate(() => window.epsLab.panel.task.start('focal-at-csos'));
+    assert.match(await page.locator('.egm-title').textContent(), /^Görev \d+: Taşikardi kaydı$/, 'neutral title for the CS ostium AT task');
+    await page.locator('[data-ep-task-sim] [data-ep-task-sim-control=maneuver]').selectOption('v-overdrive');
+    await page.locator('[data-ep-task-sim] [data-ep-task-sim-action=deliver]').click();
+    const aavCells = await page.locator('[data-ep-task-ledger] tr:last-child td[data-state]').evaluateAll((tds) => tds.map((td) => td.dataset.state));
+    assert.deepEqual(aavCells, ['against', 'against', 'against', 'against', 'supports'], 'A-A-V after overdrive supports the CS ostium AT');
+    await page.locator('[data-ep-task-answer]').selectOption('focal-at');
+    await page.locator('[data-ep-task-action=answer]').click();
+    assert.equal(await page.locator('[data-ep-task] .ep-pace-grade').getAttribute('data-grade'), 'correct');
+    assert.match(await page.locator('[data-ep-task]').textContent(), /CS ağzı/, 'the reveal names the CS ostium AT');
     await page.evaluate(() => window.epsLab.panel.task.start('pjrt'));
     assert.match(await page.locator('.egm-title').textContent(), /^Görev \d+: Taşikardi kaydı$/, 'neutral task title');
     assert.equal(await page.evaluate(() => window.epsLab.panel.schematic.getOptions().zone), null, 'zone hidden during the task');
@@ -265,6 +276,22 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('.ep-measures').textContent(), /A-V \(last\) 133 ms/, 'AT termination: last-event caliper ends on the V');
     await page.locator('[data-egm-scenario=at-onset]').click();
     assert.match(await page.locator('.ep-measures').textContent(), /AH \(P'\) 88 ms/, 'AT onset: AH of the first P\' measured');
+    // Cycle length variation pair (phase F22, Handbook 6.3): paired HH / AA / HA calipers; the CS ostium AT
+    // joins the CS ostium comparison and opens the five-way card with the evidence.
+    assert.equal((await page.locator('[data-egm-scenario=at-csos]').textContent()).trim(), 'Siklus değişkenliği');
+    await page.locator('[data-egm-scenario=at-csos]').click();
+    const csosMeasures = await page.locator('.ep-measures').textContent();
+    assert.match(csosMeasures, /HA 3 344 ms/, 'CS ostium AT: HA caliper');
+    assert.match(csosMeasures, /HA 5 306 ms/, 'CS ostium AT: HA varies by 38 ms');
+    assert.match(await page.locator('.ep-compare').textContent(), /beş mekanizma/, 'CS ostium comparison note on the strip');
+    await page.locator('[data-ep-evidence]').click();
+    assert.equal(await page.locator('.ep-compare-card th').count(), 6, 'five-way CS ostium card');
+    assert.match(await page.locator('.egm-text').textContent(), /38 ms/);
+    await page.locator('[data-ep-evidence]').click();
+    await page.locator('[data-ep-case]').selectOption('ap-left-lateral');
+    await page.locator('[data-egm-scenario=avrt-cl-var]').click();
+    const avrtMeasures = await page.locator('.ep-measures').textContent();
+    assert.match(avrtMeasures, /HH 2 430 ms · AA 2 430 ms · HA 2 170 ms/, 'AVRT: HH predicts the subsequent AA, HA fixed');
 
     // Advanced cases (phase D): the BBR diagnosis carries H before V on the
     // strip, and the fascicular VT entrainment clip lives in the Maneuvers tab.

@@ -262,5 +262,98 @@ define({
   teachingNumbers: { TCL: 360, VA: 32, [LAST_EVENT_CALIPER.V]: 240 }
 });
 
+// ---------------------------------------------------------------------------
+// Cycle length variation during tachycardia (Handbook 6.3, Tracings 6.3a-b,
+// phase F22). On the His channel: HH k (H to the next H), AA k (from the first
+// A after each of those two H's: the subsequent AA) and HA k (H to the next A).
+// In AVRT and typical AVNRT the wobble is in the antegrade AV nodal limb (AH):
+// the HA stays fixed and each HH predicts the subsequent AA, which proves that
+// the AV node is in the circuit. In atrial tachycardia the AA changes come
+// first: the HA varies and the AA only approximately predicts the subsequent
+// HH. A node-dependent tachycardia can still vary its HA with His-Purkinje
+// disease or a decremental retrograde pathway (Handbook 6.7C).
+// ---------------------------------------------------------------------------
+const round2 = (x) => Math.round(x * 100) / 100;
+/** Pearson correlation of [x, y] pairs (two decimals), or null with fewer than three pairs or no spread. */
+function pearson(pairs) {
+  if (pairs.length < 3) return null;
+  const mean = (i) => pairs.reduce((s, p) => s + p[i], 0) / pairs.length;
+  const [mx, my] = [mean(0), mean(1)];
+  const sum = (f) => pairs.reduce((s, [x, y]) => s + f(x - mx, y - my), 0);
+  const den = Math.sqrt(sum((dx) => dx * dx) * sum((dx, dy) => dy * dy));
+  return den ? round2(sum((dx, dy) => dx * dy) / den) : null;
+}
+const firstAfter = (times, t) => times.find((x) => x > t);
+/** [lead interval, interval between the first follow events after each lead event] for consecutive lead events. */
+const subsequentPairs = (lead, follow) => lead.slice(1).flatMap((t, i) => {
+  const a = firstAfter(follow, lead[i]), b = firstAfter(follow, t);
+  return a != null && b != null ? [[t - lead[i], b - a]] : [];
+});
+
+/**
+ * Cycle length variation read from the events of one channel (default the His
+ * channel): HH with the subsequent AA, AA with the subsequent HH, every HA,
+ * the HA range and the two correlations. Antegrade His deflections only.
+ */
+export function cycleLengthVariation(recording, ch = 'his-d') {
+  const list = recording.events[ch] || [];
+  const times = (type) => list.filter((e) => e.type === type && !e.retro).map((e) => e.t).sort((x, y) => x - y);
+  const hs = times('H'), as = times('A');
+  const hhAa = subsequentPairs(hs, as), aaHh = subsequentPairs(as, hs);
+  const ha = hs.flatMap((h) => { const a = firstAfter(as, h); return a != null ? [a - h] : []; });
+  return Object.freeze({
+    hhAa, aaHh, ha, haRange: ha.length ? Math.max(...ha) - Math.min(...ha) : 0,
+    hhToAa: pearson(hhAa), aaToHh: pearson(aaHh)
+  });
+}
+
+/** Paired HH k / AA k and HA k calipers on the His channel; the first A after H k is A k + lag. */
+function clCalipers(beats, lag) {
+  const out = [];
+  for (let k = 0; k < beats; k++) {
+    if (k + 1 + lag < beats) out.push(cal(`HH ${k + 1}`, ref('his-d', 'H', k), ref('his-d', 'H', k + 1)), cal(`AA ${k + 1}`, ref('his-d', 'A', k + lag), ref('his-d', 'A', k + 1 + lag)));
+    if (k + lag < beats) out.push(cal(`HA ${k + 1}`, ref('his-d', 'H', k), ref('his-d', 'A', k + lag)));
+  }
+  return out;
+}
+const clNumbers = (hh, aa, ha) => Object.fromEntries([...hh.flatMap((v, k) => [[`HH ${k + 1}`, v], [`AA ${k + 1}`, aa[k]]]), ...ha.map((v, k) => [`HA ${k + 1}`, v])]);
+const cumulative = (start, steps) => steps.reduce((out, d) => [...out, out.at(-1) + d], [start]);
+
+// AVRT with cycle length variation (Handbook 6.3A, Tracing 6.3a): HH and HA as the tracing
+// (HA 165-175 ms); the AH alternates, probably fast and slow AV nodal conduction. Concealed left
+// lateral pathway as ap-ll-svt, its sequence moved so the His-channel HA is 170 ms.
+const CL_AVRT = Object.freeze({ hh: [320, 430, 320, 315, 430, 315], ha: [170, 170, 170, 170, 165, 175, 175] });
+const clAvrtH = cumulative(200, CL_AVRT.hh);
+define({
+  id: 'avrt-cl-var', caseId: 'ap-left-lateral', section: 'diagnosis', windowMs: 2700, channels: CH_CS_FULL,
+  events: onlyChannels(retroVia(merge(...clAvrtH.map((h, k) => svtBeat(h + HV, shiftBy(A_LEFT_LAT, CL_AVRT.ha[k] - HV - A_LEFT_LAT['his-d']), { ablV: -5 }))), 'ap-left'), CH_CS_FULL),
+  markers: [],
+  calipers: clCalipers(clAvrtH.length, 0),
+  teachingNumbers: clNumbers(CL_AVRT.hh, CL_AVRT.hh.map((v, k) => v + CL_AVRT.ha[k + 1] - CL_AVRT.ha[k]), CL_AVRT.ha)
+});
+
+// Low right atrial AT near the CS ostium (Handbook 6.3B and 6.7A, Tracings 6.3b): proximal CS
+// earliest, inverted P in II, long RP. The AA varies first and the AH follows it only a little
+// (shorter cycle, slightly longer AH), so the HA varies by up to 38 ms as the tracing; the AA
+// and AH values themselves are teaching values.
+const CL_AT = Object.freeze({ aa: [420, 440, 440, 410, 408, 435, 425], ah: [100, 100, 96, 96, 102, 102, 97, 99] });
+const A_CSOS = Object.freeze({ 'cs-910': 0, 'his-p': 18, 'his-d': 20, 'cs-56': 25, 'cs-12': 45, hra: 50 });
+const P_INVERTED = -0.15;
+const clAtA = cumulative(60, CL_AT.aa);
+define({
+  id: 'at-csos', caseId: 'focal-at', section: 'diagnosis', windowMs: 3400, channels: CH_SVT,
+  events: onlyChannels(merge(...clAtA.map((t, k) => conductedBeat(t, A_CSOS, CL_AT.ah[k], { pAmp: P_INVERTED }))), CH_SVT),
+  markers: [],
+  calipers: clCalipers(clAtA.length, 1),
+  teachingNumbers: clNumbers(
+    CL_AT.aa.slice(0, -1).map((v, k) => v + CL_AT.ah[k + 1] - CL_AT.ah[k]),
+    CL_AT.aa.slice(1),
+    CL_AT.aa.map((v, k) => v - CL_AT.ah[k])
+  )
+});
+
+/** The cycle length variation pair (Handbook 6.3): fixed HA in AVRT, varying HA in a CS ostium AT. */
+export const CL_VARIATION_PAIR = Object.freeze(['avrt-cl-var', 'at-csos']);
+
 /** Recording definitions of the handbook strips (merged into the catalog by ep-cases.js). */
 export const DX_DEFS = DEFS;

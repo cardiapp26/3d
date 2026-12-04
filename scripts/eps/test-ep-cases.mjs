@@ -81,7 +81,7 @@ for (const id of EP_RECORDING_IDS) {
     assert.ok(bodies.every((b) => !/^\s|Sentetik kayıt|Synthetic strip/.test(b)), `${id} ${lang}: no per-clip disclaimer`);
   }
 }
-assert.equal(EP_RECORDING_IDS.length, 69, '69 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants and the nine handbook strips (ep-cases-dx.js)');
+assert.equal(EP_RECORDING_IDS.length, 71, '71 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants and the eleven handbook strips (ep-cases-dx.js)');
 
 // Cases: separate axes and citations; text and clips in every section they claim.
 for (const c of EP_CASES) {
@@ -128,8 +128,8 @@ const ips = epRecording('ap-ips-svt');
 assert.ok(first(ips, 'abl-d', 'A').t < first(ips, 'cs-910', 'A').t, 'inferior paraseptal: earliest A at the CS ostium ABL');
 
 // CS ostium comparison (report section 5): five diagnosis clips from four cases (slow-fast AVNRT with posterior exit joins, Handbook 4.5B).
-assert.equal(CS_OSTIUM_COMPARISON.length, 5);
-assert.equal(new Set(CS_OSTIUM_COMPARISON.map((id) => epRecording(id).caseId)).size, 4, 'four different cases');
+assert.equal(CS_OSTIUM_COMPARISON.length, 6);
+assert.equal(new Set(CS_OSTIUM_COMPARISON.map((id) => epRecording(id).caseId)).size, 5, 'five different cases (the CS ostium AT added, phase F22)');
 assert.ok(CS_OSTIUM_COMPARISON.includes('avnrt-atyp-post'));
 for (const lang of ['tr', 'en']) assert.match(EP_TEXT[lang].csCompare, /posterior/, `${lang}: comparison names the posterior exit`);
 assert.ok(CS_OSTIUM_COMPARISON.every((id) => epRecording(id).section === 'diagnosis'));
@@ -427,7 +427,7 @@ assert.ok(measure(epRecording('ap-lm-uni-site1'), epRecording('ap-lm-uni-site1')
 // text and cards merged from ep-case-text-dx.js, the ladder reads each beat the way the book draws it.
 const ladderOf = (r) => buildLadder(inferLadderEvents(r.events, { mechanism: EP_CASES.find((c) => c.id === r.caseId).mechanism }), { until: r.windowMs });
 const dxIds = DX_DEFS.map((d) => d.id);
-assert.deepEqual(dxIds, ['his-extrasystole', 'ph-parahis-rva', 'v-extra-infrahis', 'two-for-one', 'at-onset', 'avnrt-term-a', 'ap-lm-term-a', 'at-term-v', 'ap-ll-term-v']);
+assert.deepEqual(dxIds, ['his-extrasystole', 'ph-parahis-rva', 'v-extra-infrahis', 'two-for-one', 'at-onset', 'avnrt-term-a', 'ap-lm-term-a', 'at-term-v', 'ap-ll-term-v', 'avrt-cl-var', 'at-csos']);
 for (const id of dxIds) {
   assert.ok(EP_RECORDING_IDS.includes(id) && epClips(epRecording(id).caseId, epRecording(id).section).includes(id), `${id} registered in its case and section`);
   assert.equal(EP_CLIP_TEXT[id], DX_CLIP_TEXT[id], `${id}: text merged from ep-case-text-dx.js`);
@@ -537,4 +537,4 @@ for (const lang of ['tr', 'en']) {
 for (const file of ['../../src/eps/ep-cases.js', '../../src/eps/ep-case-text.js', '../../src/eps/ep-cases-dx.js', '../../src/eps/ep-case-text-dx.js', '../../src/eps/ep-egm.js']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log('PASS ep-cases: 69 recordings with event-measured calipers, handbook strips (His extrasystole, para-Hisian RV apex, infra-His VA jump, two-for-one), AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');
+console.log('PASS ep-cases: 71 recordings with event-measured calipers, handbook strips (His extrasystole, para-Hisian RV apex, infra-His VA jump, two-for-one), AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');

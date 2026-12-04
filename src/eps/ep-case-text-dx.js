@@ -116,5 +116,63 @@ export const DX_CLIP_TEXT = Object.freeze({
       neutral: 'A narrow QRS tachycardia stops on its own and sinus rhythm returns. Find whether the last visible event is an A or a V (last-event caliper) and look at the atrial sequence on the last beats.',
       evidence: 'Throughout the tachycardia the earliest A is on the distal CS (eccentric; VA 32 ms on CS 1-2). No A follows the last QRS: the last visible event is a V (A-V (last) 240 ms on the His channel, from the previous A to the last V). Retrograde conduction blocked in the accessory pathway. This is an uncommon mode of termination for AVRT (Handbook 6.2C, Figure 6.2c); its AVNRT counterpart is block in the retrograde nodal limb. With a V last this termination does not separate it from atrial tachycardia; AV node-dependent tachycardias most often end with block in the AV node and an A last (6.2A and 6.2B). Its svt-dx finding, How it ends: "With a QRS".'
     }
+  },
+  // Cycle length variation pair (Handbook 6.3 and 6.7A, phase F22): the same paired calipers on both
+  // strips (HH k, the subsequent AA k, HA k on the His channel); r values as cycleLengthVariation.
+  'avrt-cl-var': {
+    tr: { btn: 'Siklus değişkenliği',
+      title: `AVRT'de siklus uzunluğu değişkenliği: HA sabit, HH sonraki AA'yı öngörür`,
+      neutral: `Dar QRS'li taşikardinin siklus uzunluğu gözle görülür biçimde değişiyor. His kanalında her vurunun HH aralığını, onu izleyen AA aralığını ve HA aralığını ölçün (kaliperler): HA sabit mi, önce HH mi değişiyor yoksa AA mı?`,
+      evidence: `Siklus uzunluğu değişir (HH 315-430 ms) ama HA her vuruda yaklaşık 170 ms'dir (165-175 ms). Değişkenliğin tamamı AH'dedir; büyük olasılıkla AV düğümün hızlı ve yavaş yolları arasındaki geçişlerdir. Her HH sonraki AA'yı öngörür: HH 2 430 ms, AA 2 430 ms (bu şeritte HH ile sonraki AA arasında r = 1,00; ters eşleme, AA ile sonraki HH, r = -0,68). Kural: HH aralığındaki değişiklikler sonraki AA aralığındaki değişiklikten önce gelir ve onu öngörürse AV düğüm reentran devrenin parçasıdır; taşikardi AV düğüme bağımlıdır (AVRT veya tipik AVNRT), düzensiz bir atriyal taşikardi HA'yı değişken gösterirdi. HA sabittir çünkü His-Purkinje sisteminden ventriküle ve yoldan (ya da hızlı yoldan) atriyuma ileti çok kararlıdır; siklusa ve otonom tonusa bağımlı olan antegrad AV nodal koldur (el kitabı 6.3A, Trase 6.3a). İki istisnada AV düğüme bağımlı taşikardide de HA değişebilir: His-Purkinje hastalığı (genellikle belirgindir, örneğin dal bloğu) ve retrograd iletimi dekremental olan aksesuar yol (el kitabı 6.7C). Fokal AT olgusundaki CS ağzı kaydıyla karşılaştırın.`
+    },
+    en: { btn: 'CL variation',
+      title: 'Cycle length variation in AVRT: fixed HA, the HH predicts the subsequent AA',
+      neutral: 'The cycle length of a narrow QRS tachycardia visibly varies. On the His channel measure each HH, the AA that follows it and the HA (calipers): does the HA stay constant, and does the HH or the AA change first?',
+      evidence: 'The cycle length varies (HH 315-430 ms) but the HA is about 170 ms on every beat (165-175 ms). All of the variation is in the AH, probably shifts between the fast and slow AV nodal pathways. Each HH predicts the subsequent AA: HH 2 430 ms, AA 2 430 ms (on this strip r = 1.00 between the HH and the subsequent AA; the reverse pairing, AA with the subsequent HH, r = -0.68). Rule: changes in the HH interval that precede and predict changes in the subsequent AA interval prove that the AV node participates in the reentrant circuit; the tachycardia is AV node-dependent (AVRT or typical AVNRT), and an irregular atrial tachycardia would show a varying HA. The HA is fixed because conduction over the His-Purkinje system to the ventricles and back over the pathway (or the fast pathway) is very stable; the antegrade AV nodal limb is what depends on cycle length and autonomic tone (Handbook 6.3A, Tracing 6.3a). Two exceptions can vary the HA in an AV node-dependent tachycardia too: His-Purkinje disease (usually obvious, for example bundle branch block) and an accessory pathway with decremental retrograde conduction (Handbook 6.7C). Compare with the CS ostium strip in the focal AT case.'
+    }
+  },
+  'at-csos': {
+    tr: { btn: 'Siklus değişkenliği',
+      title: `Alçak sağ atriyum (CS ağzı) atriyal taşikardisi: önce AA değişir, HA 38 ms oynar`,
+      neutral: `Uzun RP'li, siklusu düzensiz bir taşikardi. En erken A'yı bulun. His kanalında her vurunun HH aralığını, onu izleyen AA aralığını ve HA aralığını ölçün (kaliperler): HA sabit mi, önce HH mi değişiyor yoksa AA mı?`,
+      evidence: `En erken A proksimal CS'tedir (CS 9-10), DII'de P negatiftir ve RP uzundur: odak CS ağzına yakın alçak sağ atriyumdadır, ektopik odak için sık bir yerdir (el kitabı 6.7A). Siklus değişir ama değişiklik önce AA'dadır: HA en fazla 38 ms oynar (306-344 ms), AH ise yalnız biraz değişir (96-102 ms); bu, AV düğümün siklus değişikliğine normal yanıtıdır. HH sonraki AA'yı öngörmez (r = -0,17); AA sonraki HH'yi yaklaşık olarak öngörür (r = 0,97). HA'daki bu değişkenlik en çok atriyal taşikardiyle uyumludur (el kitabı 6.3B, Trase 6.3b). Bu odak uzun RP taşikardinin başlıca taklitçisidir: geri dönen yavaş kolu CS ağzına yakın çıkan atipik (fast-slow) AVNRT ve dekremental posteroseptal yol (PJRT) aynı erken proksimal CS A'sını verir. HA değişkenliği iki durumda tek başına AT kanıtı değildir: His-Purkinje hastalığı ve retrograd iletimi dekremental yol. Ayıran manevra: ventriküler overdrive sonrası A-A-V yanıtı; His-refrakter PVC A'yı değiştirmez. Uzun RP taşikardiler sık sık "inatçıdır" (sonlanıp hemen yeniden başlar), tam EFÇ çoğu zaman yapılamaz; tanıyı başlangıç, sonlanma, siklus değişkenliği ve ventriküler pacing etkisi koyar (el kitabı 6.7).`
+    },
+    en: { btn: 'CL variation',
+      title: 'Low right atrial (CS ostium) atrial tachycardia: the AA changes first, the HA varies by 38 ms',
+      neutral: 'A long RP tachycardia with an irregular cycle. Find the earliest A. On the His channel measure each HH, the AA that follows it and the HA (calipers): does the HA stay constant, and does the HH or the AA change first?',
+      evidence: 'The earliest A is on the proximal CS (CS 9-10), the P is negative in lead II and the RP is long: the focus is in the low right atrium near the CS ostium, a common site for an ectopic focus (Handbook 6.7A). The cycle length varies, but the change comes first in the AA: the HA varies by up to 38 ms (306-344 ms) while the AH changes only a little (96-102 ms), the normal response of the AV node to the change in cycle length. The HH does not predict the subsequent AA (r = -0.17); the AA approximately predicts the subsequent HH (r = 0.97). This HA variation is most compatible with an atrial tachycardia (Handbook 6.3B, Tracing 6.3b). This focus is the main long RP mimic: atypical (fast-slow) AVNRT, whose retrograde slow limb also exits near the CS ostium, and a decremental posteroseptal pathway (PJRT) give the same early proximal CS A. A varying HA alone is not proof of AT in two settings: His-Purkinje disease and a pathway with decremental retrograde conduction. Separating maneuver: an A-A-V response after ventricular overdrive; a His-refractory PVC does not change the A. Long RP tachycardias are often "incessant" (they stop and restart at once), so a full EP study is often not possible; onset, termination, cycle length variation and the effect of ventricular pacing make the diagnosis (Handbook 6.7).'
+    }
   }
 });
+
+/**
+ * Case names of hidden task cases that have no catalog entry (ep-task.js): ep-case-text.js merges
+ * them into EP_CASE_TEXT so the task can name the case after the answer.
+ */
+export const DX_CASE_TEXT = Object.freeze({
+  'focal-at-csos': {
+    tr: { name: 'Fokal atriyal taşikardi (alçak sağ atriyum, CS ağzı)', endpoint: 'Yalnız gizli görev olgusudur; tanı şeridi (CS ağzı, siklus değişkenliği) fokal AT olgusundadır, tedavi klibi yoktur.' },
+    en: { name: 'Focal atrial tachycardia (low right atrium, CS ostium)', endpoint: 'A hidden task case only; its diagnosis strip (CS ostium, cycle length variation) is in the focal AT case, with no treatment clip.' }
+  }
+});
+
+/** Five mechanisms with an early proximal CS A and the maneuver that separates each (Handbook 6.3, 6.7). */
+const CS_OSTIUM_CARD = Object.freeze({
+  tr: { title: 'CS ağzı karşılaştırması: erken proksimal CS A veren beş mekanizma', head: ['', 'Slow-fast AVNRT (posterior çıkış)', 'Fast-slow AVNRT', 'Ortodromik AVRT, inferior paraseptal yol', 'PJRT', 'CS ağzı AT'], rows: [
+    ['VA / RP', 'Septal VA çok kısa (70 ms altı)', 'Uzun RP', 'Septal VA 70 ms veya üzeri, kısa RP', 'Uzun RP', 'Uzun RP'],
+    ['Siklus değişkenliği', 'HH sonraki AA\'yı öngörür, HA sabit', 'HH sonraki AA\'yı öngörür, HA sabit', 'HH sonraki AA\'yı öngörür, HA sabit', 'HA değişebilir (dekremental retrograd yol)', 'Önce AA değişir, HA oynar (el kitabı örneğinde 38 ms)'],
+    ['His-refrakter PVC', 'Etkisiz', 'Etkisiz', 'A ilerler', 'A gecikir', 'Etkisiz'],
+    ['V overdrive sonrası', 'V-A-V', 'V-A-V', 'V-A-V', 'V-A-V', 'A-A-V'],
+    ['Ayıran manevra', 'Septal VA 70 ms altı AVRT aleyhine; overdrive PPI-TCL ve SA-VA uzun', 'Etkisiz His-refrakter PVC, overdrive PPI-TCL > 115 ms ve SA-VA > 85 ms; diferansiyel pacing nodal', 'His-refrakter PVC A\'yı ilerletir; para-Hisian ekstranodal yanıt', 'His-refrakter PVC A\'yı geciktirir', 'Overdrive sonrası A-A-V; HA değişken, AA HH\'den önce gelir']
+  ] },
+  en: { title: 'CS ostium comparison: five mechanisms with an early proximal CS A', head: ['', 'Slow-fast AVNRT (posterior exit)', 'Fast-slow AVNRT', 'Orthodromic AVRT, inferior paraseptal pathway', 'PJRT', 'CS ostium AT'], rows: [
+    ['VA / RP', 'Very short septal VA (below 70 ms)', 'Long RP', 'Septal VA of 70 ms or more, short RP', 'Long RP', 'Long RP'],
+    ['Cycle length variation', 'HH predicts the subsequent AA, fixed HA', 'HH predicts the subsequent AA, fixed HA', 'HH predicts the subsequent AA, fixed HA', 'HA can vary (decremental retrograde pathway)', 'The AA changes first, the HA varies (38 ms in the handbook example)'],
+    ['His-refractory PVC', 'No effect', 'No effect', 'A advances', 'A delayed', 'No effect'],
+    ['After V overdrive', 'V-A-V', 'V-A-V', 'V-A-V', 'V-A-V', 'A-A-V'],
+    ['Separating maneuver', 'Septal VA below 70 ms argues against AVRT; overdrive PPI-TCL and SA-VA long', 'His-refractory PVC without effect, overdrive PPI-TCL > 115 ms and SA-VA > 85 ms; differential pacing nodal', 'His-refractory PVC advances the A; extranodal para-Hisian response', 'His-refractory PVC delays the A', 'A-A-V after overdrive; varying HA, the AA leads the HH']
+  ] }
+});
+
+/** Comparison cards of the handbook strips, by recording id (ep-case-text.js merges them into EP_COMPARE). */
+export const DX_COMPARE = Object.freeze(Object.fromEntries(['at-csos', 'ap-ips-svt', 'pjrt-svt'].map((id) => [id, CS_OSTIUM_CARD])));
