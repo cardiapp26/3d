@@ -83,6 +83,9 @@ const fp = (over) => ({ ...BASE.fp, ...over });
  * (flutter per atrial site, VT from the RV apex); vt.atpCl/atpCaptures: a run
  * of captures at most atpCl long ends the VT (antitachycardia pacing).
  * snSuppression: extra sinus recovery after a paced atrial run (SNRT).
+ * sp.ante false: a retrograde-only slow pathway. rbbRetroErp / rbbDetour: an RV
+ * beat coupled inside rbbRetroErp reaches the His rbbDetour ms later (retrograde
+ * right bundle block, transseptal route up the left bundle).
  */
 export const LIVE_CASES = Object.freeze({
   normal: { ...BASE },
@@ -113,6 +116,18 @@ export const LIVE_CASES = Object.freeze({
   'vt-scar': { ...BASE, fp: fp({ retroErp: 1000 }), vt: { cl: 380, triggerCl: 300, ppiExtra: 80, atpCl: 320, atpCaptures: 6 } },
   // No retrograde AV nodal conduction (VA block on ventricular pacing); isoproterenol brings it out at long cycles.
   'va-block': { ...BASE, fp: fp({ retroErp: 700 }) },
+  // Dual retrograde AV nodal pathways (Handbook 4.3A, Tracing 4.3a): RV extrastimuli go up the fast
+  // pathway (His A first) until its retrograde ERP (~340 ms), then up a retrograde-only slow pathway
+  // (sp.ante false: it conceals antegrade waves but conducts none): a VA jump with the CS ostium
+  // earliest, the delay in the HA (VH unchanged), and an 'atypical' echo V' down the recovered fast
+  // pathway. The echo's His comes inside the slow pathway's retrograde ERP, so it stops at one beat.
+  // Teaching values; the handbook gives no numbers.
+  'avnrt-retro-dual': { ...BASE, fp: fp({ retroErp: 340 }), sp: { ante: false, ah: 260, dec: 90, tau: 50, erp: 300, retro: 200, retroErp: 300 } },
+  // Retrograde VA jump from infra-His delay (Handbook 4.3B, Tracing 4.3b): an RV extrastimulus coupled
+  // inside rbbRetroErp blocks retrogradely in the right bundle, crosses the septum and climbs the left
+  // bundle, so the retrograde His comes rbbDetour ms later (VH jump) and the HA does not lengthen
+  // (it shortens a little: the node had longer to recover). Teaching values (80-100 ms detour).
+  'retro-infrahis': { ...BASE, rbbRetroErp: 340, rbbDetour: 90 },
   // Sinus node dysfunction: slower sinus rate and a long recovery after overdrive pacing.
   'sinus-node-disease': { ...BASE, sinusCl: 1000, snSuppression: 1600 }
 });

@@ -37,6 +37,9 @@ export function notesAfterRun(rows, sum, { drugs = {}, s1 = null, sinusCl = null
     const first = rows.find((r) => r.capture);
     const retro = rows.find((r) => r.retro)?.retro ?? null;
     if (first && first.va == null) notes.push({ key: 'noVa', drug: nextDrug(drugs) });
+    // Handbook 4.3: a retrograde VA jump read at the retrograde His; infra-His delay is the commoner cause.
+    else if (sum.jump != null && sum.jumpSite === 'his-purkinje') notes.push({ key: 'vaJumpHps', coupling: sum.jump, label: sum.label });
+    else if (sum.jump != null && sum.jumpSite === 'nodal') notes.push({ key: 'vaJumpDual', coupling: sum.jump, label: sum.label, earliest: sum.jumpEarliest, echo: sum.echo });
     else if (retro === 'ap-left') notes.push({ key: 'vaEccentric', vaBlock: sum.vaBlock });
     else if (retro === 'ap-ps') notes.push({ key: 'vaSeptalAp', vaBlock: sum.vaBlock });
     else if (NODAL.has(retro)) notes.push({ key: 'vaNodal', vaBlock: sum.vaBlock });

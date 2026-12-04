@@ -194,12 +194,59 @@ assert.ok(!s2Retro('normal', curve[curve.length - 1].c - 10).his, 'VA block belo
 const apVa = [400, 360, 330, 300].map((c) => { const r = s2Retro('ort-left', c); assert.ok(r.cs12.t < r.his.t, `ORT S2 ${c}: eccentric`); return Math.round(r.cs12.t - r.v.t); });
 assert.ok(Math.max(...apVa) - Math.min(...apVa) <= 5, `pathway VA flat: ${apVa}`);
 
+// ---- WP22 (Handbook 4.3, ch. 2): retrograde His on RV paced beats, VH and HA, two causes of a VA jump ----
+{
+  const retroH = (h, v) => h.events(0, 7000)['his-d'].find((e) => e.type === 'H' && e.retro && Math.abs(e.v - v.t) < 1);
+  const split = (caseId, c) => {
+    const r = s2Retro(caseId, c), h = run(caseId, train('rv', c), 6500), H = retroH(h, r.v);
+    const e = h.events(0, 6500), csA = (e['cs-910'] || []).find((x) => x.type === 'A' && x.t > r.v.t && x.t < r.v.t + 350 && x.origin !== 'sinus');
+    return { ...r, vh: H ? Math.round(H.t - r.v.t) : null, ha: H && r.his ? Math.round(r.his.t - H.t) : null, va: r.his ? Math.round(r.his.t - r.v.t) : null, cs910: csA, h, H };
+  };
+  // Every RV paced beat draws a small retrograde His on His d (VH 70 ms), after its V; VA = VH + HA.
+  const n400 = split('normal', 400);
+  assert.ok(n400.H && n400.H.amp < 0.5 && n400.vh === 70 && n400.va === n400.vh + n400.ha, `normal RV beat: VH ${n400.vh} HA ${n400.ha} VA ${n400.va}`);
+  // Below the retrograde fast-pathway ERP the H is still there without an A: VA block in the node, not below it.
+  const nBlock = split('normal', 290);
+  assert.ok(nBlock.H && !nBlock.his, 'normal S2 290: retrograde H, no A (nodal VA block)');
+  // A retrograde His is never read as the H of an HV interval.
+  const hvOf = (retro) => liveIntervals({ 'his-d': [{ type: 'V', t: 800 }, { type: 'H', t: 900, retro }, { type: 'V', t: 1000 }] }).hv;
+  assert.deepEqual([hvOf(undefined), hvOf(true)], [100, null], 'no HV from a retrograde His');
+
+  // Infra-His VA jump (4.3B): inside the right bundle's retrograde ERP the His moves out of the V (VH +90),
+  // the HA does not lengthen; the retrograde sequence stays nodal, His first.
+  const ih340 = split('retro-infrahis', 340), ih330 = split('retro-infrahis', 330);
+  assert.equal(ih340.vh, 70); assert.equal(ih330.vh, 160, 'VH jumps by the transseptal detour');
+  assert.ok(ih330.va - ih340.va >= 50, `infra-His VA jump ${ih340.va} -> ${ih330.va}`);
+  assert.ok(ih330.ha <= ih340.ha, `HA does not lengthen: ${ih340.ha} -> ${ih330.ha}`);
+  assert.ok(ih330.his.origin === 'avn-fast' && ih330.his.t < ih330.cs12.t, 'infra-His: still His first, concentric');
+  assert.ok(split('retro-infrahis', 250).his, 'infra-His: the delayed His protects the node, VA conducts down to the VERP');
+  assert.deepEqual([350, 330].map((c) => split('normal', c).vh), [70, 70], 'normal substrate: no infra-His jump');
+
+  // Dual retrograde AV nodal pathways (4.3A): at the retrograde fast-pathway ERP the VA jumps by at least
+  // 50 ms in the HA (VH unchanged), CS 9-10 earliest; an 'atypical' echo V' comes back down the fast pathway.
+  const d340 = split('avnrt-retro-dual', 340), d330 = split('avnrt-retro-dual', 330);
+  assert.ok(d340.his.origin === 'avn-fast' && d340.his.t < d340.cs910.t, 'S2 340: fast pathway, His first');
+  assert.ok(d330.va - d340.va >= 50, `dual pathway VA jump ${d340.va} -> ${d330.va}`);
+  assert.equal(d330.his.origin, 'avn-slow'); assert.ok(d330.cs910.t < d330.his.t, 'after the jump CS 9-10 is earlier than the His A');
+  assert.ok(d330.vh === d340.vh && d330.ha - d340.ha >= 50, `jump in the HA: VH ${d340.vh}/${d330.vh}, HA ${d340.ha}/${d330.ha}`);
+  const after = (h, from, ch, type) => h.events(from, from + 1200)[ch].filter((e) => e.type === type);
+  const echoH = after(d330.h, d330.v.t, 'his-d', 'H').filter((e) => !e.retro);
+  assert.equal(echoH.length, 1, 'one V\' echo');
+  assert.ok(echoH[0].path === 'fast' && Math.abs(echoH[0].aj + 15 - d330.his.t) < 1, 'the echo goes down the fast pathway from the slow-pathway A');
+  assert.equal(after(d330.h, d330.v.t, 'his-d', 'A').filter((e) => e.origin !== 'sinus').length, 1, 'no second retrograde A: the echo stops at one beat');
+  assert.ok(after(d330.h, d330.v.t, 'rv', 'V').some((e) => e.origin === 'his' && e.t - d330.v.t < 500), 'the V\' follows within 500 ms');
+  assert.ok(!split('avnrt-retro-dual', 290).his && split('avnrt-retro-dual', 290).H, 'S2 290: both pathways block (H, no A)');
+  // The retrograde-only slow pathway conducts nothing down: no AH jump, no echo in sinus rhythm.
+  assert.equal(liveIntervals(run('avnrt-retro-dual', [], 6000).events(4000, 6000)).va, null, 'dual retro: no echo in sinus rhythm');
+  for (const c of [380, 340, 310]) assert.ok(run('avnrt-retro-dual', train('hra', c), 7500).beats().filter((b) => b.v > 5000 && b.origin === 'his').every((b) => b.h - b.aJunction < 200), `dual retro: atrial S2 ${c} has no slow-pathway AH`);
+}
+
 // Determinism: same case and train, same events.
 assert.deepEqual(run('avnrt-typical', train('hra', 340), 6000).events(0, 6000), run('avnrt-typical', train('hra', 340), 6000).events(0, 6000));
 assert.ok(Object.keys(LIVE_CASES).length >= 4);
 
 for (const f of ['../../src/eps/ep-live-model.js', '../../src/eps/ep-live-panel.js']) assert.ok(!readFileSync(new URL(f, import.meta.url), 'utf8').includes('\u2014'), `${f}: no em dash`);
-console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, slow-slow AVNRT by AH/HA, ORT, PJRT, WPW and pre-excited AF, focal AT (survives DC), CTI flutter 2:1, scar VT with AV dissociation, RF lesions (slow pathway, CTI, focus, wrong site, compact node block with junctional escape), decremental retrograde nodal VA vs flat pathway VA, cardioversion, determinism');
+console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, slow-slow AVNRT by AH/HA, ORT, PJRT, WPW and pre-excited AF, focal AT (survives DC), CTI flutter 2:1, scar VT with AV dissociation, RF lesions (slow pathway, CTI, focus, wrong site, compact node block with junctional escape), decremental retrograde nodal VA vs flat pathway VA, retrograde His on RV beats (VH/HA, infra-His and dual retrograde nodal VA jumps, atypical V\' echo), cardioversion, determinism');
 
 // Handbook 7.2A: a closely coupled RV extrastimulus gives a repetitive ventricular response
 // (paced shape, RV electrogram at QRS onset), never counted as VT induction.

@@ -33,6 +33,7 @@ export const LIVE_CHANNELS = Object.freeze(['ecg-i', 'ecg-ii', 'ecg-v1', 'hra', 
 export const RVR_WINDOW = 30;
 export const RVR_DELAY = Object.freeze([260, 280]);
 const PREEMPTS_RVR = new Set(['avn-ante', 'his', 'ventricle', 'ap-atrial']);
+const RV_VH = 70;   // RV apex to the retrograde His over the right bundle (teaching value)
 export const LIVE_SITES = Object.freeze(['hra', 'cs-prox', 'cs-78', 'cs-56', 'cs-34', 'cs-dist', 'cti', 'rv']);
 export const SITE_CHANNEL = Object.freeze({ hra: 'hra', 'cs-prox': 'cs-910', 'cs-78': 'cs-78', 'cs-56': 'cs-56', 'cs-34': 'cs-34', 'cs-dist': 'cs-12', cti: 'abl-d', rv: 'rv' });
 const ATRIAL_CHANNELS = ['hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'abl-d'];
@@ -186,7 +187,7 @@ export function createLiveHeart(caseId = 'normal') {
       ah = decremental(p.fp.ah, p.fp.dec, p.fp.tau, p.fp.erp, t - last.fp); path = 'fast';
       last.fp = t;
       if (spReady) { last.spTop = t; last.spAnte = t; }   // concealed into the slow pathway
-    } else if (spReady) {
+    } else if (spReady && p.sp.ante !== false) {   // a retrograde-only slow pathway conducts nothing down
       ah = decremental(p.sp.ah, p.sp.dec, p.sp.tau, p.sp.erp, t - last.spTop); path = 'slow';
       last.spTop = t; last.spAnte = t; last.spBottom = t + ah;
     } else return;   // AV nodal block
@@ -263,6 +264,10 @@ export function createLiveHeart(caseId = 'normal') {
     ap: { lag: 30, sigma: 16, v1: 0.6, i: -0.45 }, vt: { lag: 15, sigma: 18, v1: 0.8, i: -0.5 },
     rvr: { lag: 0, sigma: 16, v1: -0.5, i: 0.7 }   // paced shape; the RV electrogram sits at QRS onset
   };
+  // RV apex to the retrograde His (VH, Handbook 2.4 and 4.3B): RV_VH up the right bundle; an RV beat
+  // coupled inside the case's rbbRetroErp blocks there and reaches the His rbbDetour ms later
+  // through the septum and the left bundle (the VA jump of infra-His delay).
+  const rvToHis = (coupling) => RV_VH + (p.rbbRetroErp && coupling < p.rbbRetroErp ? p.rbbDetour : 0);
   // Degree of pre-excitation of a pathway beat at t (0.2-1): its lead over the His-Purkinje beat still on its way.
   function preexcitation(t) {
     const next = queue.map((q) => (q.kind === 'his' && q.data.path ? q.t + p.hv : q.kind === 'ventricle' && q.data.origin === 'his' ? q.t : null)).filter((x) => x != null);
@@ -270,6 +275,7 @@ export function createLiveHeart(caseId = 'normal') {
   }
   function ventricle(t, { origin, h = null, aJunction = null }, force = false) {
     if (!force && !ready('v', t, p.vErp)) return false;
+    const coupling = t - last.v;
     last.v = t;
     const q = QRS[origin] || QRS.rv;
     const pre = origin === 'ap' ? preexcitation(t) : null;
@@ -289,7 +295,7 @@ export function createLiveHeart(caseId = 'normal') {
     // Retrograde into the His and AV node (paced, pre-excited and VT beats; escape beats do not conduct back).
     // A repetitive response is modelled as local: it neither conducts back nor re-enters a pathway.
     if (origin === 'rvr') return true;
-    if (origin !== 'his' && origin !== 'escape') schedule(t + (origin === 'rv' ? 70 : origin === 'vt' ? 40 : 30), 'his-retro', { origin });
+    if (origin !== 'his' && origin !== 'escape') schedule(t + (origin === 'rv' ? rvToHis(coupling) : origin === 'vt' ? 40 : 30), 'his-retro', { origin, v: t });
     if (p.ap && origin !== 'ap' && ready('ap', t, p.ap.erp)) {
       const retro = (p.ap.retroDec ? decremental(p.ap.retro, p.ap.retroDec, p.ap.retroTau, p.ap.erp, t - last.ap) : p.ap.retro) + (origin === 'rv' ? p.ap.rvDelay ?? 0 : 0);
       last.ap = t;
@@ -436,7 +442,10 @@ export function createLiveHeart(caseId = 'normal') {
     'his-retro': (t, d) => {
       if (!ready('his', t, p.hpsErp)) return;
       last.his = t;
-      if (d.origin === 'vt') { record('his-d', ev('H', t, 0.45, 4)); record('his-p', ev('H', t, 0.2, 4)); }
+      // Retrograde His after a VT or an RV paced beat (v: its ventricular activation, for VH and HA).
+      // The RV one is small: in patients it is often buried in the local V until it moves out.
+      if (d.origin === 'vt') { record('his-d', ev('H', t, 0.45, 4, { retro: true, v: d.v })); record('his-p', ev('H', t, 0.2, 4, { retro: true, v: d.v })); }
+      if (d.origin === 'rv') { record('his-d', ev('H', t, 0.3, 4, { retro: true, v: d.v })); record('his-p', ev('H', t, 0.15, 4, { retro: true, v: d.v })); }
       avnRetro(t);
     },
     escape: (t, d) => {
@@ -546,7 +555,8 @@ export function liveIntervals(events) {
   const lastPair = (list) => (list.length >= 2 ? Math.round(list[list.length - 1] - list[list.length - 2]) : null);
   const hisA = times('his-d', 'A'), hisV = times('his-d', 'V'), rvV = times('rv', 'V');
   const lastV = hisV[hisV.length - 1];
-  const hEvent = of('his-d', 'H').filter((h) => lastV != null && h.t <= lastV && lastV - h.t < 150).pop();
+  // A retrograde His (after its own V) is never the H of an HV.
+  const hEvent = of('his-d', 'H').filter((h) => !h.retro && lastV != null && h.t <= lastV && lastV - h.t < 150).pop();
   const hBefore = hEvent?.t;
   // A His that no atrial wavefront brought down (junctional escape or junctional beat: no aj) has no AH.
   const conducted = hEvent?.aj != null;

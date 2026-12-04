@@ -173,7 +173,8 @@ export function analyzeOverdrive(events, stims, { correctAh = true } = {}) {
     const aTachy = hTachy != null ? after(hisA, hTachy) : null;
     const hPaced = hisH.find((h) => h > lastStim - (pacedCl || 0) && h <= lastStim + (pacedCl || 0) * 0.6);
     const aPaced = hPaced != null ? after(hisA, hPaced) : hisLast;
-    out.deltaHa = (hTachy != null && aTachy != null && hPaced != null && aPaced != null)
+    // Only for a V-A-V response: after V-A-A-V (AT) the A is not linked to the His and ΔHA means nothing.
+    out.deltaHa = (out.response === 'VAV' && hTachy != null && aTachy != null && hPaced != null && aPaced != null)
       ? Math.round((aPaced - hPaced) - (aTachy - hTachy)) : null;
     if (correctAh && captured && out.response === 'VAV' && ret != null && out.ppiTcl != null) {
       // aj explicitly ties a His to its own junctional A; do not guess from

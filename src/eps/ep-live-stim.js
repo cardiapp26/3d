@@ -14,8 +14,11 @@ export const STIM_RANGE = Object.freeze({ s1: [200, 1500], n: [1, 20], extra: [0
 export const JUMP_MS = 50;           // AH (or VA) prolongation for one step that reads as a jump
 const CAPTURE_MS = 40;               // paced activation within this time after the stimulus
 const RETRO = new Set(['avn-fast', 'avn-slow', 'ap-left', 'ap-ps']);
+const NODAL = new Set(['avn-fast', 'avn-slow']);
+const SEQUENCE_CHANNELS = ['his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'hra'];   // his-d first: it wins a tie
 const SUSTAINED_CL = 500;            // at least four beats faster than this after the drive
 const DRIVE_GAP_MS = 1000;           // shortest pause between drives (the readout window)
+const ECHO_AJ_MS = 70;               // a retrograde A reaches the His channel at most this long after its activation
 
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
 const of = (events, ch, type) => (events[ch] || []).filter((e) => e.type === type);
@@ -92,17 +95,38 @@ function sustainedAfter(events, t, end) {
   return !sinusOnly;
 }
 
+/**
+ * RV extrastimulus readout (Handbook ch. 2, 4.3): VA from the paced V to the retrograde His A; over
+ * the AV node it is split at the retrograde His into VH (His-Purkinje) and HA (node), an H without
+ * an A is block in the node and no H block below it; the channel with the earliest retrograde A
+ * (CS 9-10 before the His: slow-pathway exit); a ventricular echo V' (a His brought down by the
+ * retrograde A: the 'atypical' echo over the fast pathway).
+ */
+function ventricularReadout(events, last) {
+  const v = of(events, 'rv', 'V').find((e) => e.origin === 'rv' && e.t >= last.t && e.t <= last.t + CAPTURE_MS);
+  if (!v) return { ventricular: true, capture: false, va: null, vh: null, ha: null, retro: null, earliest: null, echo: false, rvr: 0 };
+  const retroA = (ch) => of(events, ch, 'A').find((e) => RETRO.has(e.origin) && e.t > v.t && e.t < v.t + 450) ?? null;
+  const a = retroA('his-d');
+  const firstA = SEQUENCE_CHANNELS.map((ch) => ({ ch, e: retroA(ch) })).filter((x) => x.e).sort((x, y) => x.e.t - y.e.t)[0];
+  const h = of(events, 'his-d', 'H').find((e) => e.retro && Math.abs(e.v - v.t) < 1) ?? null;
+  // An A over an accessory pathway is not conducted through the His: VA is not split there.
+  const split = h && (!a || NODAL.has(a.origin));
+  // A His whose junctional A is this beat's retrograde activation (aj up to ECHO_AJ_MS before its His-channel A).
+  const echo = a ? of(events, 'his-d', 'H').some((e) => e.aj != null && e.aj > v.t && a.t - e.aj >= 0 && a.t - e.aj <= ECHO_AJ_MS) : false;
+  const rvr = of(events, 'rv', 'V').filter((e) => e.origin === 'rvr' && e.t > v.t && e.t < v.t + 700).length;
+  return {
+    ventricular: true, capture: true, va: a ? Math.round(a.t - v.t) : null,
+    vh: split ? Math.round(h.t - v.t) : null, ha: split && a ? Math.round(a.t - h.t) : null,
+    retro: a?.origin ?? null, earliest: a && firstA ? firstA.ch : null, echo, rvr
+  };
+}
+
 /** One drive's readout from the events recorded during it (absolute times). */
 export function analyzeDrive(events, drive) {
   const last = drive.stims[drive.stims.length - 1];
   const coupling = drive.couplings[drive.couplings.length - 1];
   const base = { index: drive.index, site: drive.site, label: `S${drive.couplings.length + 1}`, coupling, sustained: sustainedAfter(events, last.t, drive.end) };
-  if (drive.site === 'rv') {
-    const v = of(events, 'rv', 'V').find((e) => e.origin === 'rv' && e.t >= last.t && e.t <= last.t + CAPTURE_MS);
-    const a = v ? of(events, 'his-d', 'A').find((e) => RETRO.has(e.origin) && e.t > v.t && e.t < v.t + 450) : null;
-    const rvr = v ? of(events, 'rv', 'V').filter((e) => e.origin === 'rvr' && e.t > v.t && e.t < v.t + 700).length : 0;
-    return { ...base, ventricular: true, capture: Boolean(v), va: a ? Math.round(a.t - v.t) : null, retro: a?.origin ?? null, rvr };
-  }
+  if (drive.site === 'rv') return { ...base, ...ventricularReadout(events, last) };
   const ch = SITE_CHANNEL[drive.site];
   const capture = of(events, ch, 'A').some((e) => e.origin === drive.site && e.t >= last.t && e.t <= last.t + CAPTURE_MS);
   // The His this extrastimulus produced: H events carry the time its wavefront entered the AV junction (aj).
@@ -116,12 +140,23 @@ export function analyzeDrive(events, drive) {
   return { ...base, ventricular: false, capture, a1a2, ah: h ? Math.round(h.t - aj.t) : null, path: h?.path ?? null, echo: Boolean(echo), echoOrigin: echo?.origin ?? null };
 }
 
-/** Readouts with the jump (one step prolonging the conduction time by JUMP_MS or more) marked. */
+/**
+ * Where a retrograde VA jump sits (Handbook 4.3): 'his-purkinje' when the VH grew at least as much as
+ * the HA (infra-His delay, 4.3B), 'nodal' when the HA grew more (dual retrograde AV nodal pathways,
+ * 4.3A), null without a retrograde His on both drives.
+ */
+const jumpSite = (r, prev) => {
+  if (r.vh == null || prev.vh == null || r.ha == null || prev.ha == null) return null;
+  return r.vh - prev.vh >= r.ha - prev.ha ? 'his-purkinje' : 'nodal';
+};
+
+/** Readouts with the jump (one step prolonging the conduction time by JUMP_MS or more) marked; a VA jump also names its site. */
 export function markJumps(rows) {
   const key = (r) => (r.ventricular ? r.va : r.ah);
   return rows.map((r, i) => {
     const prev = rows[i - 1];
-    return { ...r, jump: Boolean(prev && key(r) != null && key(prev) != null && key(r) - key(prev) >= JUMP_MS) };
+    const jump = Boolean(prev && key(r) != null && key(prev) != null && key(r) - key(prev) >= JUMP_MS);
+    return r.ventricular ? { ...r, jump, jumpSite: jump ? jumpSite(r, prev) : null } : { ...r, jump };
   });
 }
 
@@ -142,7 +177,9 @@ export function summarizeProgrammed(rows, { reason = null } = {}) {
     nodeErpA1A2: ventricular ? null : marked.find((r) => r.capture && r.ah == null)?.a1a2 ?? null,
     vaBlock: ventricular ? first((r) => r.capture && r.va == null) : null,
     jump: first((r) => r.jump),
-    echo: ventricular ? null : first((r) => r.echo),
+    jumpSite: ventricular ? marked.find((r) => r.jump)?.jumpSite ?? null : null,
+    jumpEarliest: ventricular ? marked.find((r) => r.jump)?.earliest ?? null : null,
+    echo: first((r) => r.echo),
     induced: first((r) => r.sustained),
     reason: reason ?? (!lastRow ? null : lastRow.sustained ? 'induced' : !lastRow.capture ? 'erp' : 'limit'),
     drives: marked.length

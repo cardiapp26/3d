@@ -51,6 +51,35 @@ const ECHO_SEQUENCE = {
   en: { concentric: 'CS proximal to distal, concentric', eccentric: 'eccentric' }
 };
 
+// RV extrastimulus rows (ep-live-stim.js ventricularReadout, markJumps): VA split at the retrograde
+// His into VH and HA, the site of a VA jump and the CS 9-10 exit (Handbook 4.3A-B, ch. 2).
+const VENT_ROW = {
+  tr: {
+    site: { nodal: 'HA\'da: ikili retrograd AV nodal yol', 'his-purkinje': 'VH\'de: His-Purkinje gecikmesi' },
+    jump: 'retrograd sıçrama', echo: 'V\' eko', csFirst: 'en erken A CS 9-10',
+    block: (r) => (r.vh != null ? `VA blok (VH ${r.vh}; H var, A yok: blok AV düğümde)` : 'VA blok (retrograd H yok: blok His-Purkinje\'de)')
+  },
+  en: {
+    site: { nodal: 'in the HA: dual retrograde AV nodal pathways', 'his-purkinje': 'in the VH: His-Purkinje delay' },
+    jump: 'retrograde jump', echo: 'V\' echo', csFirst: 'earliest A at CS 9-10',
+    block: (r) => (r.vh != null ? `VA block (VH ${r.vh}; an H but no A: block in the AV node)` : 'VA block (no retrograde H: block in the His-Purkinje system)')
+  }
+};
+/** Ventricular row body: VA with its VH and HA, the jump and its site, CS 9-10 first. */
+function ventRow(lang, r) {
+  const w = VENT_ROW[lang];
+  if (r.va == null) return w.block(r);
+  const split = r.vh != null && r.ha != null ? ` = VH ${r.vh} + HA ${r.ha}` : '';
+  const jump = r.jump ? ` (${w.jump}${r.jumpSite ? `, ${w.site[r.jumpSite]}` : ''})` : '';
+  return `VA ${r.va}${split}${jump}${r.earliest === 'cs-910' ? `, ${w.csFirst}` : ''}`;
+}
+/** Ventricular summary part: the VA jump with its site and a V' echo. */
+function ventSum(lang, x) {
+  const w = VENT_ROW[lang], word = lang === 'tr' ? 'sıçrama' : 'jump';
+  return [x.vaBlock != null ? `${lang === 'tr' ? 'VA blok' : 'VA block'} ${x.vaBlock}` : '',
+    x.jump ? `${word} ${x.label} ${x.jump}${x.jumpSite ? ` (${w.site[x.jumpSite]})` : ''}` : '', x.echo ? `${w.echo} ${x.label} ${x.echo}` : ''].filter(Boolean).join(' · ');
+}
+
 // Retrograde routes named after an adenosine bolus during RV pacing (ep-live-model.js readBolus).
 const RETRO_ROUTE = {
   tr: { 'avn-fast': 'AV düğüm (hızlı yol) üzerinden, konsantrik, His en erken', 'avn-slow': 'yavaş yol üzerinden, CS ağzı en erken, konsantrik', 'ap-left': 'sol lateral aksesuar yol üzerinden, eksantrik, CS distal en erken', 'ap-ps': 'posteroseptal aksesuar yol üzerinden, CS ağzı en erken' },
@@ -84,6 +113,8 @@ export const LIVE_TEXT = {
       vaNodal: (n) => `Retrograd A konsantrik ve His en erken: AV düğüm üzerinden. S2 kısaldıkça VA düzgün biçimde uzar (dekremental nodal iletim); bloğa kadar sabit kalan VA aksesuar yolu düşündürür.${n.vaBlock != null ? ` VA blok S2 ${n.vaBlock} ms.` : ''} Hızlı nodal iletim bir yolu gizleyebilir: RV pacing sürerken adenozin bolusu verin (el kitabı 5.2C).`,
       vaEccentric: () => 'Retrograd A eksantrik, CS distal en erken: sol lateral aksesuar yol lehine. His-refrakter PVC ile doğrulayın.',
       vaSeptalAp: () => 'Retrograd A en erken CS ağzında: posteroseptal aksesuar yol ya da yavaş yol. His-refrakter PVC ile ayırın.',
+      vaJumpHps: (n) => `${n.label} ${n.coupling} ms'de retrograd VA sıçraması, ama uzayan VH: retrograd His V'nin içinden çıkıp geç geldi, HA uzamadı. His-Purkinje gecikmesi (sağ dalda retrograd blok; uyarı septumu geçip sol daldan His'e çıkar), ikili retrograd AV nodal yol değil. El kitabı yazarlarının deneyiminde VA sıçramasının daha sık nedeni budur (el kitabı 4.3B).`,
+      vaJumpDual: (n) => `${n.label} ${n.coupling} ms'de retrograd VA sıçraması HA'da (VH değişmedi): retrograd hızlı yol bloke oldu, uyarı yavaş yoldan atriyuma çıktı.${n.earliest === 'cs-910' ? ' En erken A artık CS 9-10\'da, His kateterinden önce: yavaş yol çıkışı.' : ''}${n.echo != null ? ` ${n.label} ${n.echo} ms'de V' (atipik eko): atriyuma varıldığında hızlı yol toparlanmıştı, uyarı ondan aşağı indi.` : ''} İkili retrograd AV nodal yol (el kitabı 4.3A).`,
       drugOn: (n) => `${{ iso: 'İzoproterenol', atropine: 'Atropin' }[n.drug]} başladı, sinüs siklusu ${n.sinusCl} ms. ${n.drug === 'iso' ? 'Atriyum, AV düğüm (antegrad ve retrograd), His-Purkinje, ventrikül ve aksesuar yol refrakterliği kısaldı.' : 'Vagal tonus kalktı: sinüs düğümü ve AV düğüm iletimi kolaylaştı.'} Uyarıyı S1 sinüs siklusunun altında tekrarlayın.`,
       drugOff: (n) => `${{ iso: 'İzoproterenol', atropine: 'Atropin' }[n.drug]} kesildi, sinüs siklusu ${n.sinusCl} ms.`,
       bolusGiven: () => 'Adenozin bolusu: yaklaşık 1 s sonra AV düğüm yavaşlar, 6 s bloke olur, sonra düzelir (simülasyon zamanlaması). Aksesuar yol etkilenmez. Sinüste deltaya ve H\'ye, RV pacingde retrograd dizilime, taşikardide son görünen olaya bakın.',
@@ -108,13 +139,13 @@ export const LIVE_TEXT = {
     progRunning: 'Programlı uyarı sürüyor: her dizide son ekstrastimulus bir adım kısalır; yakalama kaybı, taşikardi ya da alt sınırda durur.',
     contOn: (site, cl) => `Sürekli pacing: ${site}, ${cl} ms (${Math.round(60000 / cl)}/dk). S1 değişince bir sonraki uyarıdan geçerli; durdurana kadar sürer.`,
     progRow: (r) => `${r.label} ${r.coupling}: ${!r.capture ? (r.sustained ? 'yakalama yok (taşikardi sürüyor)' : 'yakalama yok (refrakter)')
-      : r.ventricular ? (r.va == null ? 'VA blok' : `VA ${r.va}${r.jump ? ' (retrograd sıçrama)' : ''}`)
-        : r.ah == null ? 'AV nodal blok' : `A-H ${r.ah}${r.jump ? ' (sıçrama)' : ''}`}${r.echo ? ', echo' : ''}${r.rvr ? `, tekrarlayıcı ventrikül yanıtı ×${r.rvr} (VT indüksiyonu değil)` : ''}${r.sustained ? ', taşikardi başladı' : ''}`,
+      : r.ventricular ? ventRow('tr', r)
+        : r.ah == null ? 'AV nodal blok' : `A-H ${r.ah}${r.jump ? ' (sıçrama)' : ''}`}${r.echo ? (r.ventricular ? `, ${VENT_ROW.tr.echo}` : ', echo') : ''}${r.rvr ? `, tekrarlayıcı ventrikül yanıtı ×${r.rvr} (VT indüksiyonu değil)` : ''}${r.sustained ? ', taşikardi başladı' : ''}`,
     progSum: (x) => withNote([
       // A refractory period not reached is named only when the run went down to the lower limit.
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'ulaşılmadı'}` : '',
-      x.ventricular ? (x.vaBlock != null ? `VA blok ${x.vaBlock}` : '') : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP ulaşılmadı') : '',
-      x.jump ? `sıçrama ${x.label} ${x.jump}` : '', x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `taşikardi ${x.label} ${x.induced}` : ''
+      x.ventricular ? ventSum('tr', x) : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP ulaşılmadı') : '',
+      !x.ventricular && x.jump ? `sıçrama ${x.label} ${x.jump}` : '', !x.ventricular && x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `taşikardi ${x.label} ${x.induced}` : ''
     ].filter(Boolean).join(' · ') + `. ${{ induced: 'Taşikardi başladığı için durdu.', erp: 'Refrakter periyoda ulaşıldı.', limit: 'Alt sınıra ulaşıldı.', stopped: 'Durduruldu.' }[x.reason] || ''}`, refractoryNote('tr', x)),
     ablation: 'Ablasyon', target: 'Kateter ucu', rfOn: 'RF başlat', rfOff: 'RF durdur',
     rfRunning: (name) => `RF uygulanıyor: ${name}. Lezyon yaklaşık 4 s sürekli RF ile tamamlanır.`,
@@ -212,6 +243,8 @@ export const LIVE_TEXT = {
       vaNodal: (n) => `Concentric retrograde A with the His earliest: over the AV node. The VA lengthens smoothly as S2 shortens (decremental nodal conduction); a VA that stays flat down to block suggests an accessory pathway.${n.vaBlock != null ? ` VA block at S2 ${n.vaBlock} ms.` : ''} Brisk nodal conduction can hide a pathway: give an adenosine bolus during RV pacing (Handbook 5.2C).`,
       vaEccentric: () => 'Eccentric retrograde A, distal CS earliest: favours a left lateral accessory pathway. Confirm with a His-refractory PVC.',
       vaSeptalAp: () => 'Earliest retrograde A at the CS ostium: a posteroseptal accessory pathway or the slow pathway. Separate them with a His-refractory PVC.',
+      vaJumpHps: (n) => `Retrograde VA jump at ${n.label} ${n.coupling} ms, but it is the VH that grew: the retrograde His moved out of the V and the HA did not lengthen. His-Purkinje delay (retrograde right bundle block; the impulse crosses the septum and climbs the left bundle), not dual retrograde AV nodal pathways. In the handbook authors' experience this is the commoner cause of a VA jump (Handbook 4.3B).`,
+      vaJumpDual: (n) => `Retrograde VA jump at ${n.label} ${n.coupling} ms in the HA (VH unchanged): the retrograde fast pathway blocked and the impulse reached the atrium over the slow pathway.${n.earliest === 'cs-910' ? ' The earliest A is now at CS 9-10, before the His catheter: the slow-pathway exit.' : ''}${n.echo != null ? ` At ${n.label} ${n.echo} ms a V' ('atypical' echo): the fast pathway had recovered when the atrium was reached and the impulse came back down it.` : ''} Dual retrograde AV nodal pathways (Handbook 4.3A).`,
       drugOn: (n) => `${{ iso: 'Isoproterenol', atropine: 'Atropine' }[n.drug]} started, sinus cycle ${n.sinusCl} ms. ${n.drug === 'iso' ? 'Atrial, AV nodal (antegrade and retrograde), His-Purkinje, ventricular and accessory pathway refractoriness shortened.' : 'Vagal tone removed: easier sinus node and AV nodal conduction.'} Pace again with S1 below the sinus cycle.`,
       drugOff: (n) => `${{ iso: 'Isoproterenol', atropine: 'Atropine' }[n.drug]} stopped, sinus cycle ${n.sinusCl} ms.`,
       bolusGiven: () => 'Adenosine bolus: after about 1 s the AV node slows, blocks for 6 s, then recovers (simulation timing). The accessory pathway is not affected. Watch the delta wave and the H in sinus rhythm, the retrograde sequence with RV pacing, the last visible event in a tachycardia.',
@@ -236,12 +269,12 @@ export const LIVE_TEXT = {
     progRunning: 'Programmed stimulation running: the last extrastimulus shortens one step per drive; it stops at loss of capture, a tachycardia or the lower limit.',
     contOn: (site, cl) => `Continuous pacing: ${site}, ${cl} ms (${Math.round(60000 / cl)}/min). A new S1 applies from the next stimulus; it runs until stopped.`,
     progRow: (r) => `${r.label} ${r.coupling}: ${!r.capture ? (r.sustained ? 'no capture (tachycardia running)' : 'no capture (refractory)')
-      : r.ventricular ? (r.va == null ? 'VA block' : `VA ${r.va}${r.jump ? ' (retrograde jump)' : ''}`)
-        : r.ah == null ? 'AV nodal block' : `A-H ${r.ah}${r.jump ? ' (jump)' : ''}`}${r.echo ? ', echo' : ''}${r.rvr ? `, repetitive ventricular response ×${r.rvr} (not VT induction)` : ''}${r.sustained ? ', tachycardia started' : ''}`,
+      : r.ventricular ? ventRow('en', r)
+        : r.ah == null ? 'AV nodal block' : `A-H ${r.ah}${r.jump ? ' (jump)' : ''}`}${r.echo ? (r.ventricular ? `, ${VENT_ROW.en.echo}` : ', echo') : ''}${r.rvr ? `, repetitive ventricular response ×${r.rvr} (not VT induction)` : ''}${r.sustained ? ', tachycardia started' : ''}`,
     progSum: (x) => withNote([
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'not reached'}` : '',
-      x.ventricular ? (x.vaBlock != null ? `VA block ${x.vaBlock}` : '') : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP not reached') : '',
-      x.jump ? `jump ${x.label} ${x.jump}` : '', x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `tachycardia ${x.label} ${x.induced}` : ''
+      x.ventricular ? ventSum('en', x) : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP not reached') : '',
+      !x.ventricular && x.jump ? `jump ${x.label} ${x.jump}` : '', !x.ventricular && x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `tachycardia ${x.label} ${x.induced}` : ''
     ].filter(Boolean).join(' · ') + `. ${{ induced: 'Stopped: a tachycardia started.', erp: 'Refractory period reached.', limit: 'Lower limit reached.', stopped: 'Stopped.' }[x.reason] || ''}`, refractoryNote('en', x)),
     ablation: 'Ablation', target: 'Catheter tip', rfOn: 'Start RF', rfOff: 'Stop RF',
     rfRunning: (name) => `RF on: ${name}. A lesion needs about 4 s of continuous RF.`,
@@ -376,6 +409,14 @@ export const LIVE_CASE_TEXT = {
   'va-block': {
     tr: { name: 'Retrograd VA blok', hints: ['RV pacing ve RV ekstrastimulusta retrograd A yok: VA dissosiyasyon, sinüs P dalgaları kendi hızında sürer.', 'VA iletim yokluğu AVNRT ve ortodromik AVRT olasılığını azaltır, dışlamaz.', 'İzoproterenol altında RV S1 500 ile 1:1 konsantrik VA ortaya çıkar; retrograd hızlı yol ERP\'sine yakın çalıştığı için VA uzundur (~190 ms). Daha kısa S2\'de VA blok.', 'Atropin bu modelde retrograd iletimi açmaya yetmez.'] },
     en: { name: 'Retrograde VA block', hints: ['No retrograde A with RV pacing or RV extrastimuli: VA dissociation, the sinus P waves go on at their own rate.', 'Absent VA conduction makes AVNRT and orthodromic AVRT less likely, not impossible.', 'On isoproterenol, RV S1 500 brings out 1:1 concentric VA; the retrograde fast pathway runs close to its ERP, so the VA is long (~190 ms). VA block at a shorter S2.', 'In this model atropine alone does not open retrograde conduction.'] }
+  },
+  'avnrt-retro-dual': {
+    tr: { name: 'İkili retrograd AV nodal yol (atipik eko)', hints: ['RV S1 600 + S2, 10\'ar ms kısaltın: S2 340\'a kadar retrograd A konsantrik, His en erken; VA düzgün uzar (retrograd hızlı yol).', 'S2 ~330\'da retrograd hızlı yol bloke olur: VA en az 50 ms sıçrar (burada ~70) ve en erken A CS 9-10\'a geçer, His kateterinden önce: yavaş yol çıkışı (el kitabı 4.3A, Trase 4.3a).', 'Sıçrama HA\'dadır: retrograd His V\'den ~70 ms sonra yerinde kalır (VH sabit). VH sıçrasaydı neden His-Purkinje gecikmesi olurdu.', 'Aynı vuruda V\' (atipik eko): atriyuma varıldığında hızlı yol toparlanmıştır, uyarı ondan aşağı iner. Burada tek atımda kalır: eko His\'inde yavaş yol hâlâ retrograd refrakterdir (öğretim değeri).', 'S2 ~290\'da iki yol da bloke: VA blok, H var ama A yok (blok düğümde). Bu substratta yavaş yol yalnız retrograd iletir; atriyal ekstrastimulusta AH sıçraması olmaz.'] },
+    en: { name: 'Dual retrograde AV nodal pathways (atypical echo)', hints: ['RV S1 600 + S2 shortened by 10 ms: down to S2 340 the retrograde A is concentric with the His earliest; the VA lengthens smoothly (retrograde fast pathway).', 'At S2 ~330 the retrograde fast pathway blocks: the VA jumps by at least 50 ms (here ~70) and the earliest A moves to CS 9-10, before the His catheter: the slow-pathway exit (Handbook 4.3A, Tracing 4.3a).', 'The jump is in the HA: the retrograde His stays ~70 ms after the V (VH unchanged). A VH jump would point to His-Purkinje delay instead.', 'On the same beat a V\' (\'atypical\' echo): the fast pathway has recovered when the atrium is reached and the impulse comes back down it. Here it stops at one beat: at the echo\'s His the slow pathway is still retrogradely refractory (teaching value).', 'At S2 ~290 both pathways block: VA block, an H but no A (block in the node). In this substrate the slow pathway conducts retrogradely only; atrial extrastimuli give no AH jump.'] }
+  },
+  'retro-infrahis': {
+    tr: { name: 'Retrograd VA sıçraması: infra-His gecikmesi', hints: ['RV S1 600 + S2, 10\'ar ms kısaltın: S2 340\'a kadar VA düzgün uzar. Retrograd His V\'den ~70 ms sonra (VH); HA nodal kısımdır.', 'S2 ~330\'da VA ~60 ms sıçrar ama sıçrama VH\'dedir (~70 → ~160 ms): sağ dal retrograd refrakter, uyarı septumu geçip sol daldan His\'e çıkar; retrograd His V\'nin içinden dışarı çıkar (el kitabı 4.3B, Trase 4.3b).', 'HA uzamaz, biraz kısalır: His geç geldiği için düğüm daha çok toparlanmıştır. Retrograd dizilim değişmez: His en erken, konsantrik.', 'El kitabı yazarlarının deneyiminde VA sıçraması ikili retrograd AV nodal yoldan çok infra-His gecikmesinden olur: her sıçramada VA\'yı retrograd His\'te VH ve HA\'ya bölün.', 'Ventriküler ekstrastimulusta retrograd gecikme çoğunlukla His-Purkinje\'dedir (VH), inkremental ventrikül pacingde çoğunlukla düğümdedir (HA) (el kitabı bölüm 2). Sağ dal ERP\'si (340 ms) ve septal sapma (90 ms) öğretim değeridir.'] },
+    en: { name: 'Retrograde VA jump: infra-His delay', hints: ['RV S1 600 + S2 shortened by 10 ms: down to S2 340 the VA lengthens smoothly. The retrograde His is ~70 ms after the V (VH); the HA is the nodal part.', 'At S2 ~330 the VA jumps by ~60 ms, but the jump is in the VH (~70 → ~160 ms): the right bundle is retrogradely refractory, the impulse crosses the septum and climbs the left bundle; the retrograde His moves out of the V (Handbook 4.3B, Tracing 4.3b).', 'The HA does not lengthen; it shortens a little because the late His gives the node more time to recover. The retrograde sequence is unchanged: His earliest, concentric.', 'In the handbook authors\' experience a VA jump is more often infra-His delay than dual retrograde AV nodal pathways: split every jump into VH and HA at the retrograde His.', 'With ventricular extrastimuli retrograde delay is chiefly His-Purkinje (VH); with incremental ventricular pacing chiefly nodal (HA) (Handbook ch. 2). The right bundle ERP (340 ms) and the septal detour (90 ms) are teaching values.'] }
   },
   'sinus-node-disease': {
     tr: { name: 'Sinüs düğümü disfonksiyonu', hints: ['Sinüs hızı yavaş (siklus 1000 ms); AV iletim normal.', 'SNRT protokolü: HRA 600 ms × 30 sonrası ilk sinüs atımı geç gelir.', 'Düzeltilmiş SNRT (SNRT − sinüs siklusu) > 550 ms anormaldir; burada belirgin uzun.', 'Hiçbir protokol taşikardi başlatmaz.'] },

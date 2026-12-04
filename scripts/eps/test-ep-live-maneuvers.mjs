@@ -232,5 +232,61 @@ for (const [lang, re] of [['tr', /SNRT \d+ ms \(uzun; beklenen en uzun SNRT < 1,
   assert.ok(!/disfonksiyon|dysfunction/.test(t.sumSnrt(snrt)), `${lang}: normal SNRT not called dysfunction`);
 }
 
+// ---- WP22 (Handbook 4.3, ch. 2): RV extrastimulus rows with VH and HA columns; the site of a VA jump ----
+{
+  const { markJumps } = await import('../../src/eps/ep-live-stim.js');
+  const { notesAfterRun } = await import('../../src/eps/ep-live-coach.js');
+  const rvRun = (c) => {
+    const heart = createLiveHeart(c); heart.advanceTo(2500);
+    const rows = [];
+    for (const p of planProgrammed({ site: 'rv', s1: 600, n: 8, extras: [400], step: 10, limit: 200 })) {
+      const now = heart.now();
+      const d = placeDrive(p, driveStart(heart.events(now - 3000, now), now, p.site, p.s1));
+      heart.stimulate(d.stims); heart.advanceTo(d.end);
+      const r = analyzeDrive(heart.events(d.stims[0].t - 100, d.end), d);
+      rows.push(r); if (driveEnds(r)) break;
+    }
+    const marked = markJumps(rows), sum = summarizeProgrammed(rows);
+    return { rows: marked, sum, notes: notesAfterRun(marked, sum), at: (s2) => marked.find((r) => r.coupling === s2) };
+  };
+  // Normal node: VA = VH + HA on every conducted drive, the H stays at 70, the decrement is in the HA.
+  const norm = rvRun('normal');
+  assert.ok(norm.rows.filter((r) => r.va != null).every((r) => r.vh === 70 && r.va === r.vh + r.ha), 'VA split into VH and HA');
+  assert.ok(norm.at(300).ha > norm.at(400).ha, 'decremental HA');
+  assert.ok(norm.at(290).va == null && norm.at(290).vh === 70, 'S2 290: an H without an A');
+  assert.equal(norm.sum.jump, null); assert.equal(norm.notes[0].key, 'vaNodal');
+  // Dual retrograde AV nodal pathways: jump >= 50 ms in the HA, CS 9-10 earliest, a V' echo; coach names it.
+  const dual = rvRun('avnrt-retro-dual');
+  const dj = dual.rows.find((r) => r.jump), dPrev = dual.rows[dual.rows.indexOf(dj) - 1];
+  assert.ok(dj && dj.va - dPrev.va >= 50, `dual: VA jump ${dPrev.va} -> ${dj?.va}`);
+  assert.deepEqual([dj.coupling, dj.jumpSite, dj.earliest, dj.echo, dj.vh - dPrev.vh], [330, 'nodal', 'cs-910', true, 0]);
+  assert.equal(dPrev.earliest, 'his-d', 'before the jump the His A is earliest');
+  assert.deepEqual([dual.sum.jump, dual.sum.jumpSite, dual.sum.jumpEarliest, dual.sum.echo, dual.sum.induced], [330, 'nodal', 'cs-910', 330, null]);
+  assert.deepEqual(dual.notes.map((n) => n.key), ['vaJumpDual']);
+  // Infra-His delay: the same size of VA jump sits in the VH; the HA does not grow.
+  const ih = rvRun('retro-infrahis');
+  const ij = ih.rows.find((r) => r.jump), iPrev = ih.rows[ih.rows.indexOf(ij) - 1];
+  assert.ok(ij && ij.va - iPrev.va >= 50 && ij.vh - iPrev.vh >= 80 && ij.ha <= iPrev.ha, `infra-His: VH ${iPrev.vh} -> ${ij?.vh}, HA ${iPrev.ha} -> ${ij?.ha}`);
+  assert.deepEqual([ij.coupling, ij.jumpSite, ij.earliest, ih.sum.jumpSite], [330, 'his-purkinje', 'his-d', 'his-purkinje']);
+  assert.deepEqual(ih.notes.map((n) => n.key), ['vaJumpHps']);
+  // Over an accessory pathway the VA is not split at the His (that A did not come through it).
+  const ortRows = rvRun('ort-left').rows;
+  assert.ok(ortRows.every((r) => r.retro !== 'ap-left' || (r.vh == null && r.ha == null)), 'pathway VA: no VH/HA split');
+  for (const lang of ['tr', 'en']) {
+    const t = LIVE_TEXT[lang];
+    assert.match(t.progRow(dj), /^S2 330: VA \d+ = VH 70 \+ HA \d+ \(/, `${lang} dual row with VH and HA columns`);
+    assert.match(t.progRow(dj), lang === 'tr' ? /HA'da: ikili retrograd AV nodal yol\), en erken A CS 9-10, V' eko$/ : /in the HA: dual retrograde AV nodal pathways\), earliest A at CS 9-10, V' echo$/);
+    assert.match(t.progRow(ij), lang === 'tr' ? /= VH 160 \+ HA \d+ \(retrograd s\u0131\u00e7rama, VH'de: His-Purkinje gecikmesi\)$/ : /= VH 160 \+ HA \d+ \(retrograde jump, in the VH: His-Purkinje delay\)$/);
+    assert.match(t.progRow(norm.at(290)), lang === 'tr' ? /VA blok \(VH 70; H var, A yok: blok AV d\u00fc\u011f\u00fcmde\)/ : /VA block \(VH 70; an H but no A: block in the AV node\)/);
+    assert.match(t.progSum(dual.sum), lang === 'tr' ? /s\u0131\u00e7rama S2 330 \(HA'da: ikili retrograd AV nodal yol\) \u00b7 V' eko S2 330/ : /jump S2 330 \(in the HA: dual retrograde AV nodal pathways\) \u00b7 V' echo S2 330/);
+    assert.match(t.coach.vaJumpDual(dual.notes[0]), /CS 9-10.*4\.3A/);
+    assert.match(t.coach.vaJumpHps(ih.notes[0]), lang === 'tr' ? /His-Purkinje gecikmesi.*ikili retrograd AV nodal yol de\u011fil.*4\.3B/ : /His-Purkinje delay.*not dual retrograde AV nodal pathways.*4\.3B/);
+  }
+  // With the retrograde His recorded during RV entrainment, Ho's Delta HA reads > 0 in AVNRT; it is not
+  // reported after a V-A-A-V response (AT), where the A is not linked to the His.
+  assert.ok(overdrive('avnrt-typical').deltaHa > 0, 'AVNRT: Delta HA > 0');
+  assert.equal(overdrive('at-focal').deltaHa, null, 'AT: no Delta HA');
+}
+
 assert.ok(!readFileSync(new URL('../../src/eps/ep-live-maneuvers.js', import.meta.url), 'utf8').includes('\u2014'), 'no em dash');
-console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text)');
+console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text), RV rows with VH and HA columns and the VA jump site (dual pathway vs His-Purkinje), Delta HA only after V-A-V');
