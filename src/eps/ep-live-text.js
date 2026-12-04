@@ -65,6 +65,40 @@ const VENT_ROW = {
     block: (r) => (r.vh != null ? `VA block (VH ${r.vh}; an H but no A: block in the AV node)` : 'VA block (no retrograde H: block in the His-Purkinje system)')
   }
 };
+// VT induction protocol (ep-live-maneuvers.js VT_STAGES, nextVtStep, vtSpecificity): Handbook 7.1 (pp. 155-156,
+// Figure 7.1, Tracing 7.1) and 7.2B (pp. 157-158, Tracing 7.2b). Couplings are written drive first, as 400-270-220.
+const seqOf = (x) => [x.drive, ...x.couplings].join('-');
+const VT_PROTO = {
+  tr: {
+    kind: 'Programlı ventrikül uyarımı (VT indüksiyonu, 6 aşama, RV apeks)',
+    row: (r) => `Aşama ${r.stage + 1}/6 (S${r.extras + 1}) ${seqOf(r)}: ${!r.capture ? 'yakalama yok (refrakter)' : 'yakaladı'}${r.rvr ? `, tekrarlayıcı ventrikül yanıtı ×${r.rvr}` : ''}${r.pvt ? `, sürmeyen polimorfik koşu ×${r.pvt} (VT değil)` : ''}${r.vt ? `, sürekli monomorfik VT (siklus ${r.vtCl} ms)` : ''}`,
+    induced: (x) => `Sürekli monomorfik VT: aşama ${x.stage}/6, ${seqOf(x)} (S1 ${x.drive} ms, ${x.extras} ekstrastimulus), VT siklusu ${x.cl} ms. Protokol indükleyen aşamada durdu. Sürekli monomorfik VT nasıl indüklenirse indüklensin özgül bir bulgudur.`,
+    none: 'Sürekli monomorfik VT indüklenemedi: 3 ekstrastimulus ve 2 sürüş siklusunda (600 ve 400 ms) tüm aşamalar tamamlandı.',
+    partial: (x) => `Protokol ${x.stages}/6. aşamada bitti; sürekli VT indüklenmedi.`,
+    poly: (x) => `Sürmeyen polimorfik koşu (${x.beats} vuru) ${seqOf(x)}: VT indüksiyonu sayılmaz.`,
+    grade: { nonspecific: 'Üç ya da dört ekstrastimulusla polimorfik VT veya VF özgül olmayan bir bulgu olabilir; altta yatan kalp hastalığı ya da aritmik riskle ilişkili olmayabilir.', grey: 'Bir ya da iki ekstrastimulusla polimorfik VT veya VF gri bölgededir; bazıları özgül sayar.' },
+    iso: 'İzoproterenol duyarlılığı artırır, özgüllüğü azaltır.',
+    note: 'El kitabı 7.1 ve 7.2B: ekstrastimulus eklendikçe verim artar, özgüllük azalır. Risk değerlendirmesinde 3 ekstrastimulus, 2 sürüş siklusu ve 2 uyarı yeriyle (RV apeks ile RVOT veya LV) sınırlanır; ikinci yer de duyarlılığı artırıp özgüllüğü azaltır. Bu simülasyonda yalnız RV apeks uyarılır. Bilinen bir aritmiyi incelemek ya da ablasyon için indüklemek gerektiğinde gerektiği kadar agresif yöntem kullanılır.'
+  },
+  en: {
+    kind: 'Programmed ventricular stimulation (VT induction, 6 stages, RV apex)',
+    row: (r) => `Stage ${r.stage + 1}/6 (S${r.extras + 1}) ${seqOf(r)}: ${!r.capture ? 'no capture (refractory)' : 'captured'}${r.rvr ? `, repetitive ventricular response ×${r.rvr}` : ''}${r.pvt ? `, non-sustained polymorphic run ×${r.pvt} (not VT)` : ''}${r.vt ? `, sustained monomorphic VT (cycle ${r.vtCl} ms)` : ''}`,
+    induced: (x) => `Sustained monomorphic VT: stage ${x.stage}/6, ${seqOf(x)} (S1 ${x.drive} ms, ${x.extras} extrastimuli), VT cycle ${x.cl} ms. The protocol stopped at the inducing stage. A sustained monomorphic VT is a specific finding however it is induced.`,
+    none: 'No sustained monomorphic VT induced: every stage completed with 3 extrastimuli at 2 drive cycle lengths (600 and 400 ms).',
+    partial: (x) => `The protocol ended at stage ${x.stages}/6; no sustained VT induced.`,
+    poly: (x) => `Non-sustained polymorphic run (${x.beats} beats) at ${seqOf(x)}: not counted as VT induction.`,
+    grade: { nonspecific: 'Polymorphic VT or VF after three or four extrastimuli may be nonspecific: it need not reflect heart disease or a real arrhythmic risk.', grey: 'Polymorphic VT or VF after one or two extrastimuli sits in a grey zone; some regard it as specific.' },
+    iso: 'Isoproterenol raises sensitivity but lowers specificity.',
+    note: 'Handbook 7.1 and 7.2B: each added extrastimulus raises the yield and lowers the specificity. For risk assessment testing is limited to 3 extrastimuli, 2 drive cycle lengths and 2 sites (RV apex, and RVOT or LV); a second site also raises sensitivity but lowers specificity. Only the RV apex is paced in this simulation. To induce a known arrhythmia for study or ablation, more aggressive methods are used as needed.'
+  }
+};
+const sumVt = (lang, x) => {
+  const L = VT_PROTO[lang];
+  return [x.induced ? L.induced(x.induced) : x.notInducible ? L.none : L.partial(x),
+    x.polymorphic && !x.induced ? `${L.poly(x.polymorphic)} ${L.grade[x.specificity.grade] ?? ''}` : '',
+    x.specificity.lowered.includes('iso') ? L.iso : '', L.note].filter(Boolean).join(' ');
+};
+
 // Channel of the earliest retrograde A (ep-live-stim.js ventricularReadout).
 const EARLIEST_CH = Object.freeze({ 'his-d': 'His', 'cs-910': 'CS 9-10', 'cs-78': 'CS 7-8', 'cs-56': 'CS 5-6', 'cs-34': 'CS 3-4', 'cs-12': 'CS 1-2', hra: 'HRA' });
 // Retrograde sequence per RV extrastimulus (Handbook 5.2A-C): eccentric over a pathway, concentric again
@@ -212,7 +246,7 @@ export const LIVE_TEXT = {
     contOn: (site, cl) => `Sürekli pacing: ${site}, ${cl} ms (${Math.round(60000 / cl)}/dk). S1 değişince bir sonraki uyarıdan geçerli; durdurana kadar sürer.`,
     progRow: (r) => `${r.label} ${r.coupling}: ${!r.capture ? (r.sustained ? 'yakalama yok (taşikardi sürüyor)' : 'yakalama yok (refrakter)')
       : r.ventricular ? ventRow('tr', r)
-        : r.ah == null ? (r.delta ? 'A-H ölçülemez (H preeksite QRS içinde)' : 'AV nodal blok') : `A-H ${r.ah}${r.jump ? ' (sıçrama)' : ''}`}${r.delta ? ', delta (yoldan iletim)' : r.deltaLost ? ', delta kayboldu (yolda antegrad blok)' : ''}${r.echo ? (r.ventricular ? `, ${VENT_ROW.tr.echo}` : ', echo') : ''}${r.rvr ? `, tekrarlayıcı ventrikül yanıtı ×${r.rvr} (VT indüksiyonu değil)` : ''}${r.sustained ? ', taşikardi başladı' : ''}`,
+        : r.ah == null ? (r.delta ? 'A-H ölçülemez (H preeksite QRS içinde)' : 'AV nodal blok') : `A-H ${r.ah}${r.jump ? ' (sıçrama)' : ''}`}${r.delta ? ', delta (yoldan iletim)' : r.deltaLost ? ', delta kayboldu (yolda antegrad blok)' : ''}${r.echo ? (r.ventricular ? `, ${VENT_ROW.tr.echo}` : ', echo') : ''}${r.rvr ? `, tekrarlayıcı ventrikül yanıtı ×${r.rvr} (VT indüksiyonu değil)` : ''}${r.pvt ? `, sürmeyen polimorfik koşu ×${r.pvt} (VT indüksiyonu değil)` : ''}${r.sustained ? ', taşikardi başladı' : ''}`,
     progSum: (x) => withNote([
       // A refractory period not reached is named only when the run went down to the lower limit.
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'ulaşılmadı'}` : '',
@@ -254,10 +288,10 @@ export const LIVE_TEXT = {
       vaUnlinked: 'ΔVA ≥ 10 ms (VA bağımsız): atriyal taşikardi lehine (retrograd VA sabit bir iletim yoluna bağlı değil).'
     },
     protocols: 'Protokoller', protocolStart: 'Protokolü başlat', protocolStop: 'Protokolü durdur',
-    protocolKinds: { avbcl: 'İnkremental atriyal pacing (560 ms\'den 10\'ar ms, AV blok siklusu)', erp: 'Programlı atriyal ekstrastimulus (ERP)', snrt: 'Sinüs düğümü toparlanma zamanı (SNRT)' },
+    protocolKinds: { avbcl: 'İnkremental atriyal pacing (560 ms\'den 10\'ar ms, AV blok siklusu)', erp: 'Programlı atriyal ekstrastimulus (ERP)', snrt: 'Sinüs düğümü toparlanma zamanı (SNRT)', vt: VT_PROTO.tr.kind },
     rowAvbcl: (r) => `S1 ${r.cl}: ${r.block ? 'blok (Wenckebach)' : `1:1, AH ${r.ah}, PR ${r.pr}${r.prOverPp ? ' > PP' : ''}`}`,
     rowErp: (r) => `S2 ${r.s2}: ${!r.capture ? 'atriyal yakalama yok' : r.ah == null ? 'AV nodal blok' : `AH ${r.ah}`}${r.echo ? `, echo${r.echoSequence ? ` (${ECHO_SEQUENCE.tr[r.echoSequence]})` : ''}` : ''}${r.sustained ? ', taşikardi' : ''}`,
-    rowSnrt: (r) => `Son uyarıdan ilk sinüs atımına: ${r.snrt ?? 'yok'} ms`,
+    rowSnrt: (r) => `Son uyarıdan ilk sinüs atımına: ${r.snrt ?? 'yok'} ms`, rowVt: VT_PROTO.tr.row, sumVt: (x) => sumVt('tr', x),
     sumAvbcl: (x) => [
       x.avbcl ? `AV blok siklusu (Wenckebach): ${x.avbcl} ms.` : 'Denenen aralıkta AV blok yok.',
       x.jump ? `AH sıçraması ${x.jump} ms'de (10 ms kısalmada ≥ 50 ms).` : '',
@@ -344,7 +378,7 @@ export const LIVE_TEXT = {
     contOn: (site, cl) => `Continuous pacing: ${site}, ${cl} ms (${Math.round(60000 / cl)}/min). A new S1 applies from the next stimulus; it runs until stopped.`,
     progRow: (r) => `${r.label} ${r.coupling}: ${!r.capture ? (r.sustained ? 'no capture (tachycardia running)' : 'no capture (refractory)')
       : r.ventricular ? ventRow('en', r)
-        : r.ah == null ? (r.delta ? 'A-H not measurable (H inside the pre-excited QRS)' : 'AV nodal block') : `A-H ${r.ah}${r.jump ? ' (jump)' : ''}`}${r.delta ? ', delta (over the pathway)' : r.deltaLost ? ', delta lost (antegrade block in the pathway)' : ''}${r.echo ? (r.ventricular ? `, ${VENT_ROW.en.echo}` : ', echo') : ''}${r.rvr ? `, repetitive ventricular response ×${r.rvr} (not VT induction)` : ''}${r.sustained ? ', tachycardia started' : ''}`,
+        : r.ah == null ? (r.delta ? 'A-H not measurable (H inside the pre-excited QRS)' : 'AV nodal block') : `A-H ${r.ah}${r.jump ? ' (jump)' : ''}`}${r.delta ? ', delta (over the pathway)' : r.deltaLost ? ', delta lost (antegrade block in the pathway)' : ''}${r.echo ? (r.ventricular ? `, ${VENT_ROW.en.echo}` : ', echo') : ''}${r.rvr ? `, repetitive ventricular response ×${r.rvr} (not VT induction)` : ''}${r.pvt ? `, non-sustained polymorphic run ×${r.pvt} (not VT induction)` : ''}${r.sustained ? ', tachycardia started' : ''}`,
     progSum: (x) => withNote([
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'not reached'}` : '',
       x.ventricular ? ventSum('en', x) : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP not reached') : '',
@@ -385,10 +419,10 @@ export const LIVE_TEXT = {
       vaUnlinked: 'ΔVA ≥ 10 ms (VA unlinked): favors atrial tachycardia (the return VA is not fixed to a retrograde pathway).'
     },
     protocols: 'Protocols', protocolStart: 'Start protocol', protocolStop: 'Stop protocol',
-    protocolKinds: { avbcl: 'Incremental atrial pacing (from 560 ms in 10 ms steps, AV block cycle length)', erp: 'Programmed atrial extrastimuli (ERP)', snrt: 'Sinus node recovery time (SNRT)' },
+    protocolKinds: { avbcl: 'Incremental atrial pacing (from 560 ms in 10 ms steps, AV block cycle length)', erp: 'Programmed atrial extrastimuli (ERP)', snrt: 'Sinus node recovery time (SNRT)', vt: VT_PROTO.en.kind },
     rowAvbcl: (r) => `S1 ${r.cl}: ${r.block ? 'block (Wenckebach)' : `1:1, AH ${r.ah}, PR ${r.pr}${r.prOverPp ? ' > PP' : ''}`}`,
     rowErp: (r) => `S2 ${r.s2}: ${!r.capture ? 'no atrial capture' : r.ah == null ? 'AV nodal block' : `AH ${r.ah}`}${r.echo ? `, echo${r.echoSequence ? ` (${ECHO_SEQUENCE.en[r.echoSequence]})` : ''}` : ''}${r.sustained ? ', tachycardia' : ''}`,
-    rowSnrt: (r) => `Last stimulus to the first sinus beat: ${r.snrt ?? 'n/a'} ms`,
+    rowSnrt: (r) => `Last stimulus to the first sinus beat: ${r.snrt ?? 'n/a'} ms`, rowVt: VT_PROTO.en.row, sumVt: (x) => sumVt('en', x),
     sumAvbcl: (x) => [
       x.avbcl ? `AV block cycle length (Wenckebach): ${x.avbcl} ms.` : 'No AV block in the tested range.',
       x.jump ? `AH jump at ${x.jump} ms (≥ 50 ms for a 10 ms shorter cycle).` : '',
@@ -430,8 +464,8 @@ export const LIVE_TEXT = {
 /** Substrate names (also the quiz choices) and hints, per case id. */
 export const LIVE_CASE_TEXT = {
   normal: {
-    tr: { name: 'Normal iletim', hints: ['AH 55–125, HV 35–55 ms; PP = RR, 1:1 AV iletim.', 'Atriyal ekstrastimulusta AH sıçraması yok; hiçbir protokol taşikardi başlatmaz.', 'RV pacingde retrograd A konsantrik: AV düğüm üzerinden.'] },
-    en: { name: 'Normal conduction', hints: ['AH 55–125, HV 35–55 ms; PP = RR, 1:1 AV conduction.', 'No AH jump with atrial extrastimuli; no protocol induces a tachycardia.', 'With RV pacing the retrograde A is concentric: over the AV node.'] }
+    tr: { name: 'Normal iletim', hints: ['AH 55–125, HV 35–55 ms; PP = RR, 1:1 AV iletim.', 'Atriyal ekstrastimulusta AH sıçraması yok; hiçbir protokol taşikardi başlatmaz.', 'RV pacingde retrograd A konsantrik: AV düğüm üzerinden.', 'VT indüksiyon protokolü 6 aşamayı bitirir, sürekli VT yoktur. Üç sıkı kuplajlı ekstrastimulus sürmeyen polimorfik bir koşu başlatabilir: VT değil, özgül olmayan bir bulgu (el kitabı 7.2B).'] },
+    en: { name: 'Normal conduction', hints: ['AH 55–125, HV 35–55 ms; PP = RR, 1:1 AV conduction.', 'No AH jump with atrial extrastimuli; no protocol induces a tachycardia.', 'With RV pacing the retrograde A is concentric: over the AV node.', 'The VT induction protocol completes all 6 stages without a sustained VT. Three closely coupled extrastimuli can set off a non-sustained polymorphic run: not VT but a nonspecific finding (Handbook 7.2B).'] }
   },
   'avnrt-typical': {
     tr: { name: 'Tipik AVNRT (yavaş-hızlı)', hints: ['HRA S1 600 + S2, 10\'ar ms kısaltın: hızlı yol ERP\'sinde (S2 ~370 ms) AH en az 50 ms sıçrar.', 'İnkremental pacing protokolünde (560 ms\'den 10\'ar ms): ~370 ms\'de AH sıçrar, ~350 ms\'den itibaren PR > PP (uyarı yavaş yoldan iner).', 'Sıçramadan sonra tipik AVNRT: VA ≤ 70 ms (burada ~40); A ve V neredeyse eşzamanlı.', 'Retrograd aktivasyon konsantrik: His\'te A en erken, CS proksimalden distale.', 'Ablasyon: yavaş yol (CS ağzının önü); RF sırasında kavşak atımları beklenen bir işarettir.', 'Kompakt düğüm / His bölgesinde RF tam AV bloğa yol açar.', 'Manevralar: His-refrakter PVC etkisiz; V overdrive sonrası V-A-V, PPI−TCL > 115, SA−VA > 85 ms.', 'Adenozin bolusu taşikardiyi AV düğümde blokla sonlandırır: son görünen olay A (el kitabı 6.2A).'] },
@@ -510,7 +544,7 @@ export const LIVE_CASE_TEXT = {
     en: { name: 'Sinus node dysfunction', hints: ['Slow sinus rate (cycle 1000 ms); normal AV conduction.', 'SNRT protocol: after HRA 600 ms × 30 the first sinus beat comes late.', 'A corrected SNRT (SNRT − sinus cycle) > 550 ms is abnormal; here clearly prolonged.', 'No protocol induces a tachycardia.'] }
   },
   'vt-scar': {
-    tr: { name: 'Skar ilişkili monomorfik VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) ile başlar: geniş QRS, siklus ~380 ms.', 'AV dissosiyasyon: sinüs A\'ları VT\'den bağımsız; arada dar capture atımları.', 'His V\'den sonra (retrograd) ya da hiç görülmez.', 'Kardiyoversiyon sonlandırır; ablasyon hedefi skar istmusudur.', 'RV apeksten entrainment: PPI−TCL > 30 ms (devre dışı). TCL − 80 ms ile hızlı pacing (ATP) VT\'yi sonlandırabilir.'] },
-    en: { name: 'Scar-related monomorphic VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) induces it: wide QRS, cycle ~380 ms.', 'AV dissociation: sinus A waves independent of the VT; occasional narrow capture beats.', 'The His appears after the V (retrograde) or not at all.', 'Cardioversion ends it; the ablation target is the scar isthmus.', 'Entrainment from the RV apex: PPI−TCL > 30 ms (outside the circuit). Fast pacing at TCL − 80 ms (ATP) can end the VT.'] }
+    tr: { name: 'Skar ilişkili monomorfik VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) ile başlar: geniş QRS, siklus ~380 ms. VT indüksiyon protokolü 2. aşamada (600 ms sürüş, S2S3) sürekli monomorfik VT ile durur: özgül bulgu.', 'AV dissosiyasyon: sinüs A\'ları VT\'den bağımsız; arada dar capture atımları.', 'His V\'den sonra (retrograd) ya da hiç görülmez.', 'Kardiyoversiyon sonlandırır; ablasyon hedefi skar istmusudur.', 'RV apeksten entrainment: PPI−TCL > 30 ms (devre dışı). TCL − 80 ms ile hızlı pacing (ATP) VT\'yi sonlandırabilir.'] },
+    en: { name: 'Scar-related monomorphic VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) induces it: wide QRS, cycle ~380 ms. The VT induction protocol stops at stage 2 (600 ms drive, S2S3) with a sustained monomorphic VT: a specific finding.', 'AV dissociation: sinus A waves independent of the VT; occasional narrow capture beats.', 'The His appears after the V (retrograde) or not at all.', 'Cardioversion ends it; the ablation target is the scar isthmus.', 'Entrainment from the RV apex: PPI−TCL > 30 ms (outside the circuit). Fast pacing at TCL − 80 ms (ATP) can end the VT.'] }
   }
 };

@@ -12,7 +12,9 @@
  * pathways they reach. Focal AT, CTI flutter, AF and scar VT start after
  * rapid capture (substrates.js triggers) and run until cardioversion (focal
  * AT is automatic and resumes after a shock) or an RF lesion removes their
- * substrate. Junctional ectopic tachycardia (JET) is an automatic focus
+ * substrate. Three closely coupled RV extrastimuli set off a non-sustained
+ * polymorphic run (nonspecific, not VT induction; Handbook 7.2B).
+ * Junctional ectopic tachycardia (JET) is an automatic focus
  * that fires the His on its own cycle and is not reset by pacing. Block in
  * the compact node leaves a narrow junctional escape
  * from the His bundle; without a nodal lesion the backup is a wide
@@ -35,6 +37,13 @@ export const LIVE_CHANNELS = Object.freeze(['ecg-i', 'ecg-ii', 'ecg-v1', 'hra', 
 export const RVR_WINDOW = 30;
 export const RVR_DELAY = Object.freeze([260, 280]);
 const PREEMPTS_RVR = new Set(['avn-ante', 'his', 'ventricle', 'ap-atrial']);
+// Handbook 7.2B, Tracing 7.2b: closely coupled extrastimuli can set off non-sustained polymorphic VT, a
+// nonspecific finding (not VT induction). Here: `extras` captured RV extrastimuli in a row, each within
+// `window` ms of the VERP, give a run of `beats` beats at an irregular `cl` with a beat-to-beat changing
+// QRS that stops by itself and does not conduct back (a local run). Teaching values; any heart.
+export const PVT = Object.freeze({ window: 30, extras: 3, beats: Object.freeze([4, 8]), cl: Object.freeze([200, 260]) });
+// Twisting QRS of the polymorphic run: lead II, I and V1 amplitudes turn through a cycle of six beats.
+const pvtQrs = (k) => { const a = (k * Math.PI) / 3; return { lag: 10, sigma: 20, ii: 0.9 * Math.cos(a), i: 0.6 * Math.sin(a), v1: 0.7 * Math.cos(a + 1) }; };
 const RV_VH = 70;   // RV apex to the retrograde His over the right bundle (teaching value)
 export const LIVE_SITES = Object.freeze(['hra', 'cs-prox', 'cs-78', 'cs-56', 'cs-34', 'cs-dist', 'cti', 'rv']);
 export const SITE_CHANNEL = Object.freeze({ hra: 'hra', 'cs-prox': 'cs-910', 'cs-78': 'cs-78', 'cs-56': 'cs-56', 'cs-34': 'cs-34', 'cs-dist': 'cs-12', cti: 'abl-d', rv: 'rv' });
@@ -132,6 +141,8 @@ export function createLiveHeart(caseId = 'normal') {
   let lastAtrium = null;
   let pacedRun = 0;
   let lastFlutterCapture = null;   // consecutive paced atrial captures since the last sinus beat
+  let closeRun = 0;                // captured RV extrastimuli in a row within PVT.window of the VERP
+  let pvtToken = null;             // the polymorphic run in progress (any RV stimulus ends it)
 
   const schedule = (t, kind, data = {}) => {
     const item = { t, kind, data };
@@ -280,15 +291,16 @@ export function createLiveHeart(caseId = 'normal') {
     const next = queue.map((q) => (q.kind === 'his' && q.data.path ? q.t + p.hv : q.kind === 'ventricle' && q.data.origin === 'his' ? q.t : null)).filter((x) => x != null);
     return next.length ? Math.min(1, Math.max(0.2, (Math.min(...next) - t) / PRE_FULL_MS)) : 1;
   }
-  function ventricle(t, { origin, h = null, aJunction = null }, force = false) {
+  function ventricle(t, { origin, h = null, aJunction = null, beat = 0 }, force = false) {
     if (!force && !ready('v', t, p.vErp)) return false;
     const coupling = t - last.v;
     last.v = t;
-    const q = (origin === 'ap' && p.ap?.qrs) || QRS[origin] || QRS.rv;   // ap.qrs: a case's own pre-excited QRS shape
+    // ap.qrs: a case's own pre-excited QRS shape; a polymorphic beat its own turn of the axis.
+    const q = (origin === 'ap' && p.ap?.qrs) || (origin === 'pvt' && pvtQrs(beat)) || QRS[origin] || QRS.rv;
     const pre = origin === 'ap' ? preexcitation(t) : null;
     if (pre != null) record('ecg-ii', ev('delta', t, 0.1 + 0.3 * pre, 4 + 4.4 * pre, { mono: true, pre: Math.round(pre * 100) / 100 }));
     const sigma = pre != null ? 12 + 6 * pre : q.sigma;   // the more pre-excited, the wider
-    record('ecg-ii', ev('V', t + q.lag, origin === 'vt' ? -0.8 : 0.9, sigma));
+    record('ecg-ii', ev('V', t + q.lag, origin === 'vt' ? -0.8 : q.ii ?? 0.9, sigma));
     record('ecg-i', ev('V', t + q.lag, q.i, sigma));
     record('ecg-v1', ev('V', t + q.lag, q.v1, sigma));
     record('rv', ev('V', origin === 'rv' || origin === 'rvr' ? t : t + (origin === 'vt' ? 40 : 5), 0.9, 5, { origin }));
@@ -300,8 +312,8 @@ export function createLiveHeart(caseId = 'normal') {
     // Backup rhythm if nothing else comes: the His fires p.hv before its QRS, so V-V = junctionalCl.
     schedule(t + (p.blockLevel === 'node' ? p.junctionalCl - p.hv : p.escapeCl), 'escape', { token: t });
     // Retrograde into the His and AV node (paced, pre-excited and VT beats; escape beats do not conduct back).
-    // A repetitive response is modelled as local: it neither conducts back nor re-enters a pathway.
-    if (origin === 'rvr') return true;
+    // A repetitive response or a polymorphic run is modelled as local: it neither conducts back nor re-enters a pathway.
+    if (origin === 'rvr' || origin === 'pvt') return true;
     if (origin !== 'his' && origin !== 'escape') schedule(t + (origin === 'rv' ? rvToHis(coupling) : origin === 'vt' ? 40 : 30), 'his-retro', { origin, v: t });
     // ap.retroErp: a retrograde refractory period shorter than the antegrade one (ap.erp), else the same.
     const apRetroErp = p.ap?.retroErp ?? p.ap?.erp;
@@ -400,14 +412,18 @@ export function createLiveHeart(caseId = 'normal') {
     if (site === 'rv') {
       // Only an extrastimulus after a paced beat counts; a first S1 landing just after a sinus QRS does not.
       const prevV = last.v, afterPaced = beats[beats.length - 1]?.origin === 'rv';
+      pvtToken = null;   // pacing takes the ventricle: a polymorphic run in progress ends
       const captured = ventricle(t + 10, { origin: 'rv' });
       const margin = t + 10 - prevV - p.vErp;
-      if (captured && afterPaced && !active.vt && margin < RVR_WINDOW) {
+      closeRun = captured && afterPaced && margin < PVT.window ? closeRun + 1 : 0;
+      const rvr = captured && afterPaced && !active.vt && margin < RVR_WINDOW;   // judged before this stimulus can start a VT
+      onStim('v', t, captured, site);
+      if (closeRun >= PVT.extras && !active.vt) startPvt(t + 10);
+      else if (rvr) {
         const beats = margin < RVR_WINDOW / 2 ? 2 : 1;
         let at = t + 10;
         for (let i = 0; i < beats; i++) { at += RVR_DELAY[i]; schedule(at, 'ventricle', { origin: 'rvr' }); }
       }
-      onStim('v', t, captured, site);
     }
     else {
       const captured = paceAtrium(t, site);
@@ -415,6 +431,17 @@ export function createLiveHeart(caseId = 'normal') {
       // A stimulus that did not capture leaves the circuit to return from the last capture.
       if (!captured && active.flutter && lastFlutterCapture && !flutterPending()) scheduleFlutterReturn(lastFlutterCapture);
     }
+  }
+
+  // Non-sustained polymorphic run after the captured beat at t (PVT); it replaces any repetitive response.
+  function startPvt(t) {
+    closeRun = 0;
+    for (let i = queue.length - 1; i >= 0; i--) if (queue[i].kind === 'ventricle' && queue[i].data.origin === 'rvr') queue.splice(i, 1);
+    const [lo, hi] = PVT.beats, [cMin, cMax] = PVT.cl;
+    const n = lo + Math.floor(rand() * (hi - lo + 1));
+    pvtToken = t;
+    let at = t;
+    for (let k = 0; k < n; k++) { at += cMin + rand() * (cMax - cMin); schedule(at, 'pvt', { token: t, beat: k }); }
   }
 
   function afOffsets() {
@@ -462,6 +489,8 @@ export function createLiveHeart(caseId = 'normal') {
       if (p.blockLevel === 'node') junctionalBeat(t);
       else ventricle(t, { origin: 'escape' });
     },
+    // A polymorphic beat fires on its own cycle (forced: the run is faster than the VERP allows a paced beat).
+    pvt: (t, d) => { if (pvtToken === d.token) ventricle(t, { origin: 'pvt', beat: d.beat }, true); },
     'at-fire': (t) => { if (!active.at || !p.at) return; activateAtrium(t, p.at.origin); schedule(t + p.at.cl, 'at-fire'); },
     // JET focus: entrance block, so paced or retrograde waves neither reset nor stop it; a discharge
     // that finds the His refractory is simply lost and the cycle goes on.

@@ -87,8 +87,8 @@ export function driveStart(events, now, site, s1) {
  */
 function sustainedAfter(events, t, end) {
   const inRun = (e) => e.t > t + 60 && e.t < end;
-  // A repetitive ventricular response (one or two beats) is never counted as an induced run.
-  const vEvents = of(events, 'rv', 'V').filter((e) => inRun(e) && e.origin !== 'rvr'), vs = vEvents.map((e) => e.t);
+  // A repetitive ventricular response (one or two beats) or a non-sustained polymorphic run (Handbook 7.2B) is never an induced run.
+  const vEvents = of(events, 'rv', 'V').filter((e) => inRun(e) && e.origin !== 'rvr' && e.origin !== 'pvt'), vs = vEvents.map((e) => e.t);
   if (vs.length < 4) return false;
   const cl = vs.slice(1).map((v, i) => v - vs[i]);
   if (!cl.slice(-3).every((c) => c < SUSTAINED_CL)) return false;
@@ -105,7 +105,7 @@ function sustainedAfter(events, t, end) {
  */
 function ventricularReadout(events, last) {
   const v = of(events, 'rv', 'V').find((e) => e.origin === 'rv' && e.t >= last.t && e.t <= last.t + CAPTURE_MS);
-  if (!v) return { ventricular: true, capture: false, va: null, vh: null, ha: null, retro: null, earliest: null, echo: false, rvr: 0 };
+  if (!v) return { ventricular: true, capture: false, va: null, vh: null, ha: null, retro: null, earliest: null, echo: false, rvr: 0, pvt: 0 };
   const retroA = (ch) => of(events, ch, 'A').find((e) => RETRO.has(e.origin) && e.t > v.t && e.t < v.t + 450) ?? null;
   const a = retroA('his-d');
   const firstA = SEQUENCE_CHANNELS.map((ch) => ({ ch, e: retroA(ch) })).filter((x) => x.e).sort((x, y) => x.e.t - y.e.t)[0];
@@ -115,10 +115,11 @@ function ventricularReadout(events, last) {
   // A His whose junctional A is this beat's retrograde activation (aj up to ECHO_AJ_MS before its His-channel A).
   const echo = a ? of(events, 'his-d', 'H').some((e) => e.aj != null && e.aj > v.t && a.t - e.aj >= 0 && a.t - e.aj <= ECHO_AJ_MS) : false;
   const rvr = of(events, 'rv', 'V').filter((e) => e.origin === 'rvr' && e.t > v.t && e.t < v.t + 700).length;
+  const pvt = of(events, 'rv', 'V').filter((e) => e.origin === 'pvt' && e.t > v.t).length;   // beats of a polymorphic run
   return {
     ventricular: true, capture: true, va: a ? Math.round(a.t - v.t) : null,
     vh: split ? Math.round(h.t - v.t) : null, ha: split && a ? Math.round(a.t - h.t) : null,
-    retro: a?.origin ?? null, earliest: a && firstA ? firstA.ch : null, echo, rvr
+    retro: a?.origin ?? null, earliest: a && firstA ? firstA.ch : null, echo, rvr, pvt
   };
 }
 

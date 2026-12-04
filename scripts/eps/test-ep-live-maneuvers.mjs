@@ -5,11 +5,12 @@
 // AV block cycle length, programmed extrastimuli and SNRT. Read from events.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createLiveHeart, planTrain } from '../../src/eps/ep-live-model.js';
+import { createLiveHeart, planTrain, PVT } from '../../src/eps/ep-live-model.js';
 import {
   tclBefore, tclWobble, hisPvcTime, analyzeHisPvc, overdriveStart, planOverdrive, atriumEntrained, analyzeOverdrive, interpretOverdrive,
   interpretSite, planProtocol, analyzeStep, summarizeProtocol, atrialCycle, AVBCL_PLAN, analyzeVaLinking,
-  REFRACTORY_RANGE, SINUS_NODE_RANGE, CSNRT_LIMIT, ERP_DRIVES, gradeRange, gradeRefractory, autonomicState
+  REFRACTORY_RANGE, SINUS_NODE_RANGE, CSNRT_LIMIT, ERP_DRIVES, gradeRange, gradeRefractory, autonomicState,
+  VT_STAGES, VT_PROTOCOL, nextVtStep, vtSpecificity
 } from '../../src/eps/ep-live-maneuvers.js';
 import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, summarizeProgrammed } from '../../src/eps/ep-live-stim.js';
 import { LIVE_TEXT } from '../../src/eps/ep-live-text.js';
@@ -366,5 +367,82 @@ for (const [lang, re] of [['tr', /SNRT \d+ ms \(uzun; beklenen en uzun SNRT < 1,
   }
 }
 
+// ---- Handbook 7.1-7.2B: staged programmed ventricular stimulation, polymorphic run, specificity ----
+assert.deepEqual(VT_STAGES.map((s) => `${s.drive}x${s.extras}`), ['600x1', '600x2', '400x1', '400x2', '600x3', '400x3'], 'Figure 7.1 order');
+// The adaptive protocol as the panel runs it: each next step from the readout, placed after the last one.
+const vtProtocol = (c, drugs = []) => {
+  const h = createLiveHeart(c); for (const d of drugs) h.setDrug(d, true);
+  h.advanceTo(2500);
+  let step = planProtocol('vt', { start: 3000 })[0];
+  const rows = [], steps = [];
+  while (step) {
+    steps.push(step); h.stimulate(step.stims); h.advanceTo(step.end);
+    const r = analyzeStep('vt', h.events(step.stims[0].t - 3000, step.end), step);
+    rows.push(r);
+    const next = nextVtStep(step, r), now = h.now();
+    step = next ? placeDrive(next, driveStart(h.events(now - 3000, now), now, 'rv', next.drive)) : null;
+  }
+  return { h, rows, steps, sum: summarizeProtocol('vt', rows, { drugs: h.drugs() }) };
+};
+{
+  // Scar VT: the protocol stops at the stage that induced a sustained monomorphic VT (S2S3 at 600 ms).
+  const scar = vtProtocol('vt-scar');
+  const last = scar.rows.at(-1);
+  assert.ok(last.vt && last.stage === 1 && scar.h.status().vtActive, `stops at the inducing stage ${JSON.stringify(last)}`);
+  assert.deepEqual(scar.sum.induced, { stage: 2, drive: 600, extras: 2, couplings: [240, 240], cl: 380 });
+  assert.equal(scar.rows.filter((r) => r.stage > 1).length, 0, 'no stage after the inducing one');
+  assert.equal(scar.sum.specificity.grade, 'specific');
+  // Stage 1 ends at refractoriness; S1S2 is then held ERP + hold and S3 starts there.
+  const erp = scar.rows.find((r) => r.stage === 0 && !r.capture).coupling;
+  assert.deepEqual(scar.steps.find((s) => s.stage === 1).couplings, [erp + VT_PROTOCOL.hold, erp + VT_PROTOCOL.hold]);
+  assert.equal(scar.steps[0].couplings[0], VT_PROTOCOL.s2Start[600]);
+  // Normal heart: all six stages, no sustained VT; triple extrastimuli near the VERP give a non-sustained polymorphic run.
+  const norm = vtProtocol('normal');
+  assert.ok(norm.sum.notInducible && norm.sum.induced == null && norm.sum.stages === 6, `not inducible ${JSON.stringify(norm.sum)}`);
+  assert.ok(!norm.rows.some((r) => r.vt) && !norm.h.status().vtActive, 'a polymorphic run is not VT');
+  assert.deepEqual(new Set(norm.rows.map((r) => r.stage)).size, 6);
+  assert.ok(norm.steps.filter((s) => s.drive === 400).every((s) => s.stims[1].t - s.stims[0].t === 400), '400 ms drives');
+  const poly = norm.rows.filter((r) => r.pvt);
+  assert.ok(poly.length && poly.every((r) => r.extras === 3 && r.pvt >= PVT.beats[0] && r.pvt <= PVT.beats[1]), `polymorphic runs only after three extrastimuli ${JSON.stringify(poly)}`);
+  assert.deepEqual([norm.sum.polymorphic.stage, norm.sum.polymorphic.extras, norm.sum.specificity.grade], [5, 3, 'nonspecific']);
+  // Polymorphic: the QRS axis turns from beat to beat (lead II changes sign within the run).
+  const pvtV = norm.h.events(0, 1e9).rv.filter((e) => e.origin === 'pvt');
+  assert.ok(pvtV.length >= PVT.beats[0], 'polymorphic beats recorded');
+  // Free stimulator: the same triple extrastimuli; the run is reported, never read as an induced tachycardia.
+  const heart = createLiveHeart('normal'); heart.advanceTo(2500);
+  const [plan] = planProgrammed({ site: 'rv', s1: 600, n: 8, extras: [250, 250, 250], step: 10, limit: 250 });
+  const now = heart.now(), d = placeDrive(plan, driveStart(heart.events(now - 3000, now), now, 'rv', 600));
+  heart.stimulate(d.stims); heart.advanceTo(d.end);
+  const row = analyzeDrive(heart.events(d.stims[0].t - 100, d.end), d);
+  assert.ok(row.pvt >= PVT.beats[0] && !row.sustained && !driveEnds(row), `free run ${JSON.stringify(row)}`);
+  assert.equal(summarizeProgrammed([row]).induced, null);
+  const runV = heart.events(0, 1e9).rv.filter((e) => e.origin === 'pvt').map((e) => e.t);
+  const ii = heart.events(0, 1e9)['ecg-ii'].filter((e) => e.type === 'V' && runV.some((v) => Math.abs(e.t - v) <= 15));
+  assert.equal(ii.length, runV.length, 'one surface QRS per polymorphic beat');
+  assert.ok(ii.some((e) => e.amp > 0.3) && ii.some((e) => e.amp < -0.3), 'lead II changes polarity within the run');
+  // Two closely coupled extrastimuli give no polymorphic run (only the repetitive response).
+  const two = createLiveHeart('normal'); two.advanceTo(2500);
+  two.stimulate(planTrain({ site: 'rv', start: 3000, s1: 600, n: 8, extras: [250, 250] })); two.advanceTo(10000);
+  assert.equal(two.events(0, 1e9).rv.filter((e) => e.origin === 'pvt').length, 0);
+  // Isoproterenol: flagged as raising sensitivity at the cost of specificity.
+  assert.deepEqual(vtProtocol('normal', ['iso']).sum.specificity.lowered, ['iso']);
+  // Handbook 7.2B grades.
+  assert.equal(vtSpecificity({ monomorphic: true, polymorphic: true, extras: 3 }).grade, 'specific', 'monomorphic VT is specific however induced');
+  assert.deepEqual([1, 2, 3, 4].map((extras) => vtSpecificity({ polymorphic: true, extras }).grade), ['grey', 'grey', 'nonspecific', 'nonspecific']);
+  assert.deepEqual(vtSpecificity(), { grade: null, lowered: [] });
+  assert.deepEqual(vtSpecificity({ polymorphic: true, extras: 3, iso: true, secondSite: true }).lowered, ['iso', 'site']);
+  for (const lang of ['tr', 'en']) {
+    const t = LIVE_TEXT[lang];
+    assert.ok(t.protocolKinds.vt && t.rowVt && t.sumVt);
+    assert.match(t.sumVt(scar.sum), lang === 'tr' ? /aşama 2\/6, 600-240-240.*VT siklusu 380 ms.*indükleyen aşamada durdu.*özgül/ : /stage 2\/6, 600-240-240.*VT cycle 380 ms.*stopped at the inducing stage.*specific/);
+    const ns = t.sumVt(norm.sum);
+    assert.match(ns, lang === 'tr' ? /3 ekstrastimulus ve 2 sürüş siklusunda/ : /3 extrastimuli at 2 drive cycle lengths/);
+    assert.match(ns, lang === 'tr' ? /polimorfik koşu.*VT indüksiyonu sayılmaz.*özgül olmayan/ : /polymorphic run.*not counted as VT induction.*nonspecific/);
+    assert.match(ns, lang === 'tr' ? /RVOT veya LV/ : /RVOT or LV/);
+    assert.match(t.rowVt(poly[0]), lang === 'tr' ? /^Aşama 5\/6 \(S4\) 600-250-250-250: yakaladı, .*polimorfik koşu ×\d \(VT değil\)/ : /^Stage 5\/6 \(S4\) 600-250-250-250: captured, .*polymorphic run ×\d \(not VT\)/);
+    assert.match(t.progRow({ ...row, label: 'S4', coupling: 250 }), lang === 'tr' ? /polimorfik koşu ×\d \(VT indüksiyonu değil\)/ : /polymorphic run ×\d \(not VT induction\)/);
+  }
+}
+
 assert.ok(!readFileSync(new URL('../../src/eps/ep-live-maneuvers.js', import.meta.url), 'utf8').includes('\u2014'), 'no em dash');
-console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text), RV rows with VH and HA columns and the VA jump site (dual pathway vs His-Purkinje), Delta HA only after V-A-V, V overdrive dissociation (A-A = TCL during pacing, AVRT excluded; AVNRT lower common pathway variant)');
+console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text), RV rows with VH and HA columns and the VA jump site (dual pathway vs His-Purkinje), Delta HA only after V-A-V, V overdrive dissociation (A-A = TCL during pacing, AVRT excluded; AVNRT lower common pathway variant), VT induction protocol (6 stages, stops at the inducing stage in scar VT, not inducible in a normal heart; polymorphic run after triple extrastimuli is not VT; specificity grades)');

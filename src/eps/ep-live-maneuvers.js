@@ -3,7 +3,8 @@
  * their readouts, all computed from the recorded events (ms). His-refractory
  * PVC, overdrive pacing (entrainment: PPI - TCL, SA - VA, V-A-V versus
  * V-A-A-V; a ventricle dissociated from an atrium that keeps its cycle), incremental atrial pacing (AV block cycle length), programmed
- * atrial extrastimuli (ERPs, AH jump, echo) and sinus node recovery time.
+ * atrial extrastimuli (ERPs, AH jump, echo), sinus node recovery time and the
+ * staged programmed ventricular stimulation of VT induction with the specificity of its result.
  * Thresholds are the classic teaching cut-offs, not a diagnostic algorithm.
  */
 
@@ -275,8 +276,49 @@ export function planProtocol(kind, { start, site = 'hra' }) {
   } else if (kind === 'snrt') {
     const stims = Array.from({ length: 30 }, (_, i) => ({ t: t + i * 600, site }));
     steps.push({ cl: 600, stims, end: stims[29].t + 3500 });
+  } else if (kind === 'vt') {
+    // Adaptive: only the first step; nextVtStep gives each next one from the readout.
+    const first = vtStep(0, VT_PROTOCOL.s2Start[VT_STAGES[0].drive], {});
+    steps.push({ ...first, stims: first.stims.map((x) => ({ ...x, t: x.t + t })), end: first.end + t });
   }
   return steps;
+}
+
+// Handbook 7.1 (pp. 155-156, Figure 7.1): abbreviated programmed ventricular stimulation from the RV apex.
+// Eight-beat drives; S2 at 600 ms, S2S3 at 600, S2 at 400, S2S3 at 400, then S2S3S4 at 600 and at 400.
+// The newest extrastimulus is shortened until VT or refractoriness; the earlier ones are held just above
+// their ERP (hold). For risk assessment the handbook stops at three extrastimuli, two drive cycle lengths
+// and two sites (p. 158); only the RV apex is paced here.
+export const VT_STAGES = Object.freeze([[600, 1], [600, 2], [400, 1], [400, 2], [600, 3], [400, 3]].map(([drive, extras]) => Object.freeze({ drive, extras })));
+// S2 start per drive, step, lower limit, hold above ERP and readout after the last extrastimulus (teaching values;
+// the handbook gives the sequence, not these numbers). A new S3 or S4 starts at the held coupling before it.
+export const VT_PROTOCOL = Object.freeze({ n: 8, s2Start: Object.freeze({ 600: 350, 400: 300 }), step: 10, limit: 200, hold: 20, readMs: 2500 });
+
+/** One VT protocol step (stimuli from t = 0; place it with ep-live-stim.js placeDrive). */
+function vtStep(stage, coupling, held) {
+  const { drive, extras } = VT_STAGES[stage];
+  const couplings = [...(held[drive] || []).slice(0, extras - 1), coupling];
+  const stims = Array.from({ length: VT_PROTOCOL.n }, (_, i) => ({ t: i * drive, site: 'rv' }));
+  let at = stims[stims.length - 1].t;
+  for (const c of couplings) { at += c; stims.push({ t: at, site: 'rv' }); }
+  return { stage, drive, extras, couplings, coupling, held, label: `S${extras + 1}`, stims, end: at + VT_PROTOCOL.readMs };
+}
+
+/**
+ * Next step of the VT protocol after a step's readout, from t = 0, or null when it is over: a sustained
+ * monomorphic VT stops it at the inducing stage; refractoriness (or the lower limit) ends a stage and
+ * holds that extrastimulus ERP + hold for the stages after it; after the sixth stage it ends.
+ */
+export function nextVtStep(step, row) {
+  if (row.vt) return null;
+  const { step: dec, limit, hold, s2Start } = VT_PROTOCOL;
+  if (row.capture && step.coupling - dec >= limit) return vtStep(step.stage, step.coupling - dec, step.held);
+  const kept = (step.held[step.drive] || []).slice(0, step.extras - 1);
+  const held = { ...step.held, [step.drive]: Object.freeze([...kept, row.capture ? limit : step.coupling + hold]) };
+  const stage = step.stage + 1;
+  if (stage >= VT_STAGES.length) return null;
+  const { drive, extras } = VT_STAGES[stage];
+  return vtStep(stage, extras === 1 ? s2Start[drive] : held[drive][extras - 2], held);
 }
 
 /** Retrograde A sequence on the CS after t: 'concentric' (proximal first) or 'eccentric', or null. */
@@ -327,6 +369,16 @@ export function analyzeStep(kind, events, step) {
     const sustained = vs.length >= 4 && cycles(vs).slice(-3).every((c) => c < 500);
     return { s2: step.s2, a1a2, h1h2, capture: cap, ah, ahS1: conducted(s1), echo, echoSequence: echo ? csSequence(events, h) : null, sustained };
   }
+  if (kind === 'vt') {
+    // Monomorphic VT ('vt' beats) against a polymorphic run ('pvt' beats, Handbook 7.2B) and a repetitive response.
+    const last = step.stims[step.stims.length - 1].t;
+    const rv = of(events, 'rv', 'V').filter((e) => e.t > last && e.t <= step.end);
+    const vt = rv.filter((e) => e.origin === 'vt').map((e) => e.t);
+    const sustained = vt.length >= 4;
+    return { stage: step.stage, drive: step.drive, extras: step.extras, couplings: step.couplings, coupling: step.coupling,
+      capture: rv.some((e) => e.origin === 'rv' && e.t - last <= 40), vt: sustained, vtCl: sustained ? Math.round(median(cycles(vt))) : null,
+      pvt: rv.filter((e) => e.origin === 'pvt').length, rvr: rv.filter((e) => e.origin === 'rvr').length };
+  }
   if (kind === 'snrt') {
     const last = step.stims[step.stims.length - 1].t;
     const sinusA = of(events, 'hra', 'A').find((a) => a.t > last + 30 && a.origin === 'sinus');
@@ -336,7 +388,7 @@ export function analyzeStep(kind, events, step) {
 }
 
 /** Protocol summary from the step readouts. */
-export function summarizeProtocol(kind, rows, { sinusCl = 800 } = {}) {
+export function summarizeProtocol(kind, rows, { sinusCl = 800, drugs = {} } = {}) {
   if (kind === 'avbcl') {
     // Rows after the first block are not read (the panel stops the train there).
     const stop = rows.findIndex((r) => r.block);
@@ -365,12 +417,37 @@ export function summarizeProtocol(kind, rows, { sinusCl = 800 } = {}) {
     const avnFrp = blocked && outputs.length ? Math.min(...outputs) : null;
     return { aerp, avnErp, avnErpS2, avnFrp, jump, echo: echoRow?.s2 ?? null, echoSequence: echoRow?.echoSequence ?? null, induced: rows.find((r) => r.sustained)?.s2 ?? null };
   }
+  if (kind === 'vt') return summarizeVt(rows, drugs);
   if (kind === 'snrt') {
     const snrt = rows[0]?.snrt ?? null, csnrt = snrt != null ? snrt - sinusCl : null;
     const snrtLong = snrt != null && snrt > SINUS_NODE_RANGE.snrt, csnrtLong = csnrt != null && csnrt > CSNRT_LIMIT;
     return { snrt, csnrt, snrtLong, csnrtLong, abnormal: snrtLong || csnrtLong };
   }
   return {};
+}
+
+/**
+ * Handbook 7.2B (pp. 157-158): specificity of an induced ventricular arrhythmia. A sustained monomorphic VT
+ * is specific however it was induced; a polymorphic run (or VF) from three or more extrastimuli may be
+ * nonspecific, from one or two it is a grey zone. Isoproterenol or a second site raise sensitivity at the
+ * cost of specificity (flagged in `lowered`). null: nothing induced.
+ */
+export function vtSpecificity({ monomorphic = false, polymorphic = false, extras = 0, iso = false, secondSite = false } = {}) {
+  const grade = monomorphic ? 'specific' : polymorphic ? (extras >= 3 ? 'nonspecific' : 'grey') : null;
+  return { grade, lowered: [iso && 'iso', secondSite && 'site'].filter(Boolean) };
+}
+
+/** VT protocol summary: the inducing stage, the first polymorphic run, and whether all six stages were run. */
+function summarizeVt(rows, drugs) {
+  const at = (r) => (r ? { stage: r.stage + 1, drive: r.drive, extras: r.extras, couplings: r.couplings } : null);
+  const vt = rows.find((r) => r.vt), pvt = rows.find((r) => r.pvt > 0);
+  const last = rows[rows.length - 1];
+  const done = Boolean(last && !vt && last.stage === VT_STAGES.length - 1 && (!last.capture || last.coupling - VT_PROTOCOL.step < VT_PROTOCOL.limit));
+  return {
+    induced: vt ? { ...at(vt), cl: vt.vtCl } : null, polymorphic: pvt ? { ...at(pvt), beats: pvt.pvt } : null,
+    stages: last ? last.stage + 1 : 0, notInducible: done,
+    specificity: vtSpecificity({ monomorphic: Boolean(vt), polymorphic: Boolean(pvt), extras: pvt?.extras ?? 0, iso: Boolean(drugs.iso) })
+  };
 }
 
 /** A value against an expected [low, high] range: 'short', 'normal' or 'long' (null without a value). */

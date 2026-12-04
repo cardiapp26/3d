@@ -20,7 +20,7 @@ import { notesAfterRun, noteForDrug, addNotes } from './ep-live-coach.js';
 import { LIVE_TEXT, LIVE_CASE_TEXT } from './ep-live-text.js';
 import {
   tclBefore, atrialCycle, hisPvcTime, analyzeHisPvc, overdriveStart, planOverdrive, atriumEntrained, analyzeOverdrive,
-  interpretOverdrive, interpretSite, planProtocol, analyzeStep, summarizeProtocol, analyzeVaLinking, gradeRefractory, ERP_PROTOCOL_S1
+  interpretOverdrive, interpretSite, planProtocol, nextVtStep, analyzeStep, summarizeProtocol, analyzeVaLinking, gradeRefractory, ERP_PROTOCOL_S1
 } from './ep-live-maneuvers.js';
 import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, markJumps, summarizeProgrammed, STIM_DEFAULTS } from './ep-live-stim.js';
 import { CALIPER_SNAP_MS, SATURATION_MV, noCaliper, snapTime, placeCaliper, peakToPeak } from './ep-user-caliper.js';
@@ -300,7 +300,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   // ---- Protocols ----
   function startProtocol() {
     if (!state.running) freeze(false);
-    const site = siteSel.value === 'rv' ? 'hra' : siteSel.value;
+    const site = state.protocolKind === 'vt' ? 'rv' : siteSel.value === 'rv' ? 'hra' : siteSel.value;   // VT induction: RV apex
     const steps = planProtocol(state.protocolKind, { start: simNow + 500, site });
     state.protocol = { kind: state.protocolKind, steps, index: 0 };
     state.protocolRows = [];
@@ -314,8 +314,8 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     if (!pr) return;
     const t = T();
     // CSNRT subtracts the sinus cycle the heart runs at now (a drug changes it), not the case table value.
-    const summary = summarizeProtocol(pr.kind, state.protocolRows, { sinusCl: heart.param('sinusCl') });
-    state.protocolSummary = pr.kind === 'avbcl' ? t.sumAvbcl(summary)
+    const summary = summarizeProtocol(pr.kind, state.protocolRows, { sinusCl: heart.param('sinusCl'), drugs: state.drugs });
+    state.protocolSummary = pr.kind === 'vt' ? t.sumVt(summary) : pr.kind === 'avbcl' ? t.sumAvbcl(summary)
       : pr.kind === 'erp' ? t.sumErp(gradeRefractory(summary, { drive: ERP_PROTOCOL_S1, drugs: state.drugs })) : t.sumSnrt(summary);
     state.protocol = null;
     renderProtocol();
@@ -331,6 +331,8 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     // block (Wenckebach) ends incremental pacing, whose train is cut there.
     const blocked = pr.kind === 'avbcl' && row.block;
     if (blocked) heart.stopPacing();
+    const next = pr.kind === 'vt' && nextVtStep(step, row);   // adaptive VT induction: none after VT or the sixth stage
+    if (next) pr.steps.push(placeDrive(next, driveStart(heart.events(simNow - 3000, simNow), simNow, 'rv', next.drive)));
     if (blocked || (pr.kind === 'erp' && row.sustained) || pr.index >= pr.steps.length) finishProtocol();
     else { if (!step.continuous) heart.stimulate(pr.steps[pr.index].stims); renderProtocol(); }
   }
@@ -641,13 +643,13 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   function renderProtocol() {
     const t = T();
     protoTitle.textContent = t.protocols;
-    protoSel.replaceChildren(...['avbcl', 'erp', 'snrt'].map((id) => option(id, t.protocolKinds[id])));
+    protoSel.replaceChildren(...['avbcl', 'erp', 'snrt', 'vt'].map((id) => option(id, t.protocolKinds[id])));
     protoSel.value = state.protocolKind;
     protoSel.disabled = Boolean(state.protocol);
     protoBtn.textContent = state.protocol ? t.protocolStop : t.protocolStart;
     protoBtn.setAttribute('aria-pressed', String(Boolean(state.protocol)));
     const kind = state.protocol?.kind ?? state.protocolKind;
-    const fmt = kind === 'avbcl' ? t.rowAvbcl : kind === 'erp' ? t.rowErp : t.rowSnrt;
+    const fmt = { avbcl: t.rowAvbcl, erp: t.rowErp, vt: t.rowVt }[kind] || t.rowSnrt;
     protoRows.replaceChildren(...state.protocolRows.map((r) => { const li = el('li'); li.textContent = fmt(r); return li; }));
     protoRows.hidden = !state.protocolRows.length;
     protoSummary.textContent = state.protocolSummary;
