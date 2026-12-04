@@ -77,7 +77,18 @@ const waves = GROUPS.find((g) => g.id === 'waves');
 assert.equal(groupEnabled(waves, {}), false, 'waves wait for a persisting block');
 assert.deepEqual(left({ waves: 'sawtooth' }), [...MECHANISMS].sort(), 'a locked group is ignored');
 assert.deepEqual(left({ adeno: 'blockPersists', waves: 'sawtooth' }), ['flutter'], 'saw-tooth: flutter');
-assert.ok(!left({ adeno: 'blockPersists', waves: 'isoelectric' }).includes('flutter') && !left({ adeno: 'blockPersists', waves: 'isoelectric' }).includes('avrt'), 'isoelectric P waves: flutter and AVRT excluded');
+// Handbook ch. 3: an isoelectric baseline does not exclude a macroreentrant AT (atypical flutter).
+assert.ok(left({ adeno: 'blockPersists', waves: 'isoelectric' }).includes('flutter'), 'isoelectric baseline: flutter not excluded');
+assert.ok(!left({ adeno: 'blockPersists', waves: 'isoelectric' }).includes('avrt'), 'isoelectric P waves with persisting block: AVRT excluded');
+assert.equal(status({ adeno: 'blockPersists', waves: 'isoelectric' }, 'at'), 'favored');
+assert.equal(status({ adeno: 'blockPersists', waves: 'isoelectric' }, 'flutter'), 'possible');
+for (const lang of ['tr', 'en']) assert.match(JSON.stringify(SVT_DX_TEXT[lang].groups.waves), /makroreentran AT|macroreentrant AT/i, `${lang}: isoelectric note keeps macroreentry open`);
+// Handbook ch. 6: V > A carries the dissociation rule; no "usual" upper common pathway block.
+for (const lang of ['tr', 'en']) {
+  const text = JSON.stringify(SVT_DX_TEXT[lang]);
+  assert.ok(!/olağan|typical AVNRT mechanism is block/.test(text), `${lang}: no "usual" upper common pathway block`);
+  assert.match(text, /ne AVNRT ne AVRT|neither AVNRT nor AVRT/, `${lang}: dissociation rule`);
+}
 
 // P wave morphology.
 assert.ok(!left({ pwave: 'negInferior' }).includes('snrt'), 'negative inferior P excludes SNRT');
@@ -89,7 +100,7 @@ assert.ok(!left({ pwave: 'sinusLike' }).includes('avnrtTyp'));
 const conflict = evaluate({ activation: 'superiorInferior', bbb: 'vaPlus30' });
 assert.equal(conflict.conflict, true);
 assert.deepEqual(conflict.remaining, []);
-assert.equal(evaluate({ activation: 'superiorInferior', pwave: 'differs', adeno: 'blockPersists', waves: 'isoelectric' }).single, 'at');
+assert.deepEqual(evaluate({ activation: 'superiorInferior', pwave: 'differs', adeno: 'blockPersists', waves: 'isoelectric' }).remaining.sort(), ['at', 'flutter'], 'AT favored, macroreentry still open');
 
 // Every group and option is described in both languages, and no em dash.
 for (const lang of ['tr', 'en']) {

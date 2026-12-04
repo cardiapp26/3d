@@ -34,7 +34,7 @@ export const SVT_DX_TEXT = {
         options: {
           oneToOne: { label: 'Birebir (1:1)', why: 'Hepsine izin verir.' },
           aMoreV: { label: 'A > V (AV blok, taşikardi sürüyor)', why: 'AVRT olamaz: ventrikül devrenin zorunlu parçasıdır, ventriküle iletilemeyen atriyal vuru devreyi kırar.' },
-          vMoreA: { label: 'V > A', why: 'AVRT ve atriyal ritimler olamaz; olağan mekanizma AVNRT\'de üst ortak yol blokudur (seyrek olarak çift antegrat yol ile 1:2 iletim ya da nodoventriküler devreler kalabilir).' }
+          vMoreA: { label: 'V > A', why: 'AVRT ve atriyal ritimler olamaz. Kural olarak atriyum taşikardiden ayrışabiliyorsa (dissosiye) tanı ne AVNRT ne AVRT\'dir; üst ortak yol bloğuyla süren AVNRT çok nadirdir. Kavşak ektopik taşikardisi (JET), nodoventriküler devreler ve seyrek olarak çift antegrat yol ile 1:2 iletim de düşünülür.' }
         }
       },
       pseudo: {
@@ -75,7 +75,7 @@ export const SVT_DX_TEXT = {
         hint: 'Yalnızca blok olup taşikardi sürdüğünde sorulur.',
         options: {
           sawtooth: { label: 'Testere dişi dalgalar', why: 'Atriyal flutter tanısı.' },
-          isoelectric: { label: 'İzoelektrik hatlı P dalgaları', why: 'Flutter elenir; AT veya SNRT devam eder. AVNRT\'nin 2:1 blokla sürmesi çok seyrektir.' }
+          isoelectric: { label: 'İzoelektrik hatlı P dalgaları', why: 'Tipik testere dişi flutter olası değil; AT veya SNRT lehine. Makroreentran AT (atipik flutter, özellikle skar veya cerrahi sonrası) izoelektrik hatla görülebilir, dışlanmaz: ayrım için aktivasyon haritası ve entrainment gerekir. AVNRT\'nin 2:1 blokla sürmesi çok seyrektir.' }
         }
       },
       pwave: {
@@ -150,7 +150,7 @@ export const SVT_DX_TEXT = {
         options: {
           oneToOne: { label: 'One to one (1:1)', why: 'Allows all of them.' },
           aMoreV: { label: 'A > V (AV block, tachycardia goes on)', why: 'Not AVRT: the ventricle is an obligatory part of the circuit; an atrial beat failing to reach the ventricle breaks the circuit.' },
-          vMoreA: { label: 'V > A', why: 'Not AVRT and not an atrial rhythm; typical AVNRT mechanism is block in the upper common pathway (rarely dual antegrade with 1:2 conduction or nodoventricular circuits remain).' }
+          vMoreA: { label: 'V > A', why: 'Not AVRT and not an atrial rhythm. As a rule, if the atria can be dissociated from the tachycardia the diagnosis is neither AVNRT nor AVRT; AVNRT continuing with upper common pathway block is very rare. Also consider junctional ectopic tachycardia (JET), nodoventricular circuits and, rarely, dual antegrade pathways with 1:2 conduction.' }
         }
       },
       pseudo: {
@@ -191,7 +191,7 @@ export const SVT_DX_TEXT = {
         hint: 'Asked only when the block occurred and the tachycardia continued.',
         options: {
           sawtooth: { label: 'Saw-tooth waves', why: 'Atrial flutter.' },
-          isoelectric: { label: 'P waves with an isoelectric baseline', why: 'Not flutter; AT or SNRT goes on. AVNRT carrying on with 2:1 block is very rare.' }
+          isoelectric: { label: 'P waves with an isoelectric baseline', why: 'Typical saw-tooth flutter is unlikely; favors AT or SNRT. A macroreentrant AT (atypical flutter, especially after scar or surgery) can show an isoelectric baseline and is not excluded: activation mapping and entrainment separate them. AVNRT carrying on with 2:1 block is very rare.' }
         }
       },
       pwave: {

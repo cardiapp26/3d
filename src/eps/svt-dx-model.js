@@ -42,7 +42,9 @@ export const GROUPS = Object.freeze([
   } },
   { id: 'waves', step: 'drug', requires: { adeno: 'blockPersists' }, options: {
     sawtooth: { excludes: without(MECHANISMS, ['flutter']) },
-    isoelectric: { excludes: ['flutter'] }
+    // Handbook ch. 3: an isoelectric baseline argues against typical saw-tooth flutter
+    // but does not exclude a macroreentrant (atypical) flutter, so it only favors AT/SNRT.
+    isoelectric: { favors: ['at', 'snrt'] }
   } },
   { id: 'pwave', step: 'drug', options: {
     negInferior: { excludes: ['snrt'] },

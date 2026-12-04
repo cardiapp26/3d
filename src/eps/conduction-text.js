@@ -93,7 +93,7 @@ const TR = {
       name: 'AV düğüm', short: 'AVN',
       location: 'Koch üçgeninin tepesinde, RA tarafında interatriyal septumda: Todaro tendonu, triküspit septal yaprak tutunması ve koroner sinüs ağzı arasında.',
       function: 'Fizyolojik gecikme: ventriküller kasılmadan önce kulakçık sistolünün ventrikül dolumunu tamamlamasını sağlar; hızlı atriyal ritimlerde ventrikülü korur (dekremental ileti). Kaçış odağı.',
-      ecg: 'PR segmentinin büyük kısmı. EPS\'de AH aralığı (normal yaklaşık 50-120 ms); PR 120-200 ms.',
+      ecg: 'PR segmentinin büyük kısmı. EPS\'de AH aralığı (normal 55-125 ms); PR 120-200 ms.',
       supply: 'AV düğüm arteri: kalplerin yaklaşık %80-90\'ında RCA (sağ dominans, krux), sol dominansta LCx.',
       note: 'Kaynakta gecikme 0,09-0,12 sn deniyor; bu AH düzeyindedir, PR ise ayrıca atriyum ve His-Purkinje (HV 35-55 ms) iletisini içerir. Fibröz iskeleti delen kısım düğümün kendisi değil, penetran His demetidir.'
     },
@@ -280,7 +280,7 @@ const EN = {
       name: 'AV node', short: 'AVN',
       location: 'At the apex of Koch\'s triangle, on the RA side of the interatrial septum, between the tendon of Todaro, the septal tricuspid leaflet hinge and the coronary sinus mouth.',
       function: 'Physiological delay that lets atrial systole complete ventricular filling before the ventricles contract; protects the ventricles from fast atrial rhythms (decremental conduction). An escape focus.',
-      ecg: 'Most of the PR segment. AH interval on EPS (normal about 50-120 ms); PR 120-200 ms.',
+      ecg: 'Most of the PR segment. AH interval on EPS (normal 55-125 ms); PR 120-200 ms.',
       supply: 'AV nodal artery: the RCA in about 80-90% of hearts (right dominance, crux), the LCx in left dominance.',
       note: 'The source gives a delay of 0.09-0.12 s; that is the AH range, while PR also includes atrial and His-Purkinje conduction (HV 35-55 ms). The part that pierces the fibrous skeleton is the penetrating His bundle, not the node itself.'
     },

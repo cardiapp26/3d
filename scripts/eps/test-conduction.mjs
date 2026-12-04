@@ -9,6 +9,8 @@ import {
 import { CONDUCTION_TEXT, CONDUCTION_REFERENCES } from '../../src/eps/conduction-text.js';
 import { ATLAS_CONDUCTION_EXTRAS } from '../../src/eps/conduction-atlas-extras.js';
 import { ATLAS_CONDUCTION } from '../../src/ecg/ecg-atlas-conduction.js';
+import { NORMAL_RANGE } from '../../src/eps/egm-basics-model.js';
+import { readdirSync, readFileSync } from 'node:fs';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; };
@@ -61,10 +63,18 @@ test('normal beat: order SA > atria > AV node > His > bundles > Purkinje > QRS',
   assert.ok((s.avn.end - s.avn.start) / b.intervals.pr > 0.45);
 });
 
+test('one AH normal range across the EPS app (handbook appendix: 55-125 ms)', () => {
+  const [lo, hi] = NORMAL_RANGE.ah;
+  assert.deepEqual([lo, hi], [55, 125]);
+  for (const lang of ['tr', 'en']) assert.match(JSON.stringify(CONDUCTION_TEXT[lang]), new RegExp(`AH[^.]*${lo}-${hi} ms`), `${lang}: lesson quotes the shared range`);
+  const dir = new URL('../../src/eps/', import.meta.url);
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.js'))) assert.ok(!/AH[^.\n]{0,40}50-120/.test(readFileSync(new URL(f, dir), 'utf8')), `${f}: no stale AH 50-120`);
+});
+
 test('normal intervals inside the normal ranges', () => {
   const iv = beatTimeline('normal').intervals;
   assert.ok(iv.pr >= 120 && iv.pr <= 200, `PR ${iv.pr}`);
-  assert.ok(iv.ah >= 50 && iv.ah <= 120, `AH ${iv.ah}`);
+  assert.ok(iv.ah >= NORMAL_RANGE.ah[0] && iv.ah <= NORMAL_RANGE.ah[1], `AH ${iv.ah}`);
   assert.ok(iv.hv >= 35 && iv.hv <= 55, `HV ${iv.hv}`);
   assert.ok(iv.qrs < 120 && iv.p < 120);
   assert.ok(iv.rate >= 60 && iv.rate <= 100);
