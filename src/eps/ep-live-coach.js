@@ -34,6 +34,17 @@ function onsetAh(rows) {
 }
 
 /**
+ * Loss of pre-excitation on the extrastimulus that started a tachycardia (Handbook 5.4): the delta was
+ * there on the drive before (lastAt) and gone on this one (lostAt), so the S2 blocked antegradely in the
+ * pathway, went down the node and came back up the pathway. Null otherwise; needs rows from markJumps.
+ */
+function deltaOnset(rows) {
+  const i = rows.findIndex((r) => r.sustained);
+  if (i < 1 || !rows[i].deltaLost) return null;
+  return { lostAt: rows[i].coupling, lastAt: rows[i - 1].coupling };
+}
+
+/**
  * Retrograde sequence segments of an RV run (summarizeProgrammed sequence) with the concentric returns
  * marked late against the first concentric VA (Handbook 5.2A-C); null without a change of sequence.
  */
@@ -47,7 +58,7 @@ function sequenceNote(sum) {
 
 /**
  * Notes after a programmed run.
- * @param {object[]} rows drive readouts (ep-live-stim.js analyzeDrive, jumps marked)
+ * @param {object[]} rows drive readouts (ep-live-stim.js analyzeDrive, marked by markJumps)
  * @param {object} sum summarizeProgrammed(rows)
  * @param {{ drugs?: object, s1?: number, sinusCl?: number }} ctx
  * @returns {{ key: string }[]}
@@ -61,7 +72,7 @@ export function notesAfterRun(rows, sum, { drugs = {}, s1 = null, sinusCl = null
     notes.push({ key: 'syncS1', s1, sinusCl });
   }
   if (sum.induced != null) {
-    notes.push({ key: onDrug ? 'inducedOnDrug' : 'induced', coupling: sum.induced, label: sum.label, onset: onsetAh(rows) });
+    notes.push({ key: onDrug ? 'inducedOnDrug' : 'induced', coupling: sum.induced, label: sum.label, onset: onsetAh(rows), delta: deltaOnset(rows) });
     return notes;
   }
   if (sum.ventricular) {

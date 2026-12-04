@@ -277,7 +277,7 @@ export function createLiveHeart(caseId = 'normal') {
     if (!force && !ready('v', t, p.vErp)) return false;
     const coupling = t - last.v;
     last.v = t;
-    const q = QRS[origin] || QRS.rv;
+    const q = (origin === 'ap' && p.ap?.qrs) || QRS[origin] || QRS.rv;   // ap.qrs: a case's own pre-excited QRS shape
     const pre = origin === 'ap' ? preexcitation(t) : null;
     if (pre != null) record('ecg-ii', ev('delta', t, 0.1 + 0.3 * pre, 4 + 4.4 * pre, { mono: true, pre: Math.round(pre * 100) / 100 }));
     const sigma = pre != null ? 12 + 6 * pre : q.sigma;   // the more pre-excited, the wider
@@ -296,8 +296,10 @@ export function createLiveHeart(caseId = 'normal') {
     // A repetitive response is modelled as local: it neither conducts back nor re-enters a pathway.
     if (origin === 'rvr') return true;
     if (origin !== 'his' && origin !== 'escape') schedule(t + (origin === 'rv' ? rvToHis(coupling) : origin === 'vt' ? 40 : 30), 'his-retro', { origin, v: t });
-    if (p.ap && origin !== 'ap' && ready('ap', t, p.ap.erp)) {
-      const retro = (p.ap.retroDec ? decremental(p.ap.retro, p.ap.retroDec, p.ap.retroTau, p.ap.erp, t - last.ap) : p.ap.retro) + (origin === 'rv' ? p.ap.rvDelay ?? 0 : 0);
+    // ap.retroErp: a retrograde refractory period shorter than the antegrade one (ap.erp), else the same.
+    const apRetroErp = p.ap?.retroErp ?? p.ap?.erp;
+    if (p.ap && origin !== 'ap' && ready('ap', t, apRetroErp)) {
+      const retro = (p.ap.retroDec ? decremental(p.ap.retro, p.ap.retroDec, p.ap.retroTau, apRetroErp, t - last.ap) : p.ap.retro) + (origin === 'rv' ? p.ap.rvDelay ?? 0 : 0);
       last.ap = t;
       schedule(t + retro, 'atrium', { origin: p.ap.origin });
     }

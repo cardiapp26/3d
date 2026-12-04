@@ -75,7 +75,8 @@ const fp = (over) => ({ ...BASE.fp, ...over });
  * Cases. sp.retro: slow-pathway retrograde time (atypical AVNRT); sp.retroLimb:
  * a second, retrograde-only slow limb (slow-slow AVNRT); ap.insertion:
  * 'ap' (left lateral) or 'aps' (posteroseptal); ap.retroDec/retroTau: a
- * decremental retrograde pathway (PJRT); ap.rvDelay: extra retrograde time
+ * decremental retrograde pathway (PJRT); ap.retroErp: a retrograde ERP apart
+ * from the antegrade ap.erp; ap.qrs: the case's own pre-excited QRS shape; ap.rvDelay: extra retrograde time
  * from the RV apex to a distant pathway; at / flutter / af: triggered by
  * rapid atrial capture (count captures at a cycle of at most triggerCl);
  * vt: triggered by two ventricular captures coupled at most triggerCl.
@@ -87,6 +88,9 @@ const fp = (over) => ({ ...BASE.fp, ...over });
  * beat coupled inside rbbRetroErp reaches the His rbbDetour ms later (retrograde
  * right bundle block, transseptal route up the left bundle).
  */
+// Pre-excited QRS of a septal pathway: positive in lead I, small negative in V1, unlike the negative
+// lead I and positive V1 of a left lateral one (ep-live-model.js QRS.ap). Teaching shape.
+const PS_QRS = Object.freeze({ lag: 30, sigma: 16, v1: -0.3, i: 0.5 });
 export const LIVE_CASES = Object.freeze({
   normal: { ...BASE },
   'avnrt-typical': { ...BASE, fp: fp({ erp: 380, retroErp: 250 }), sp: { ah: 260, dec: 90, tau: 50, erp: 250 } },
@@ -117,6 +121,15 @@ export const LIVE_CASES = Object.freeze({
   // 5.2c, where S2 300 falls inside the pathway's refractory period. Teaching values otherwise.
   'ort-left-shift': { ...BASE, fp: fp({ erp: 250, dec: 120, tau: 130, retroDec: 140, retroErp: 270 }), ap: { insertion: 'ap', origin: 'ap-left', ante: false, retro: 116, rvDelay: 50, erp: 310, anteDelay: 25 } },
   pjrt: { ...BASE, fp: fp({ erp: 250, dec: 120, tau: 130, retroErp: 700 }), ap: { insertion: 'aps', origin: 'ap-ps', ante: false, retro: 190, retroDec: 60, retroTau: 90, erp: 200, anteDelay: 25 } },
+  // Manifest posteroseptal pathway whose antegrade ERP (ap.erp 300 ms) is longer than the AV node's
+  // (fp.erp 250 ms), as in Handbook 5.4 (Tracing 5.4: S1 600 pre-excited, S2 290 blocked in the pathway):
+  // an atrial S2 between the two refractory periods loses the delta, goes down the node with a normal
+  // QRS and a long AH, finds the pathway excitable at its ventricular end and returns retrogradely
+  // (CS ostium earliest): the delta is lost on the very beat that starts orthodromic AVRT. The
+  // retrograde ERP (ap.retroErp) is shorter so the circuit can keep running; anteDelay places the
+  // pre-excited QRS onset just before the His, as with a septal pathway close to the node. Teaching
+  // values; the handbook gives only S1 600 / S2 290.
+  'ort-manifest-ps': { ...BASE, fp: fp({ erp: 250, dec: 120, tau: 130 }), ap: { insertion: 'aps', origin: 'ap-ps', ante: true, retro: 90, erp: 300, retroErp: 230, anteDelay: 45, qrs: PS_QRS } },
   'wpw-left': { ...BASE, ap: { insertion: 'ap', origin: 'ap-left', ante: true, retro: 70, erp: 240, anteDelay: 25 }, af: { triggerCl: 250, triggerCount: 6, min: 130, max: 210 } },
   'at-focal': { ...BASE, fp: fp({ retroErp: 220 }), at: { cl: 380, origin: 'la-focus', triggerCl: 330, triggerCount: 4 } },
   'flutter-cti': { ...BASE, flutter: { tcl: FLUTTER_TCL, triggerCl: 260, triggerCount: 6, ppiExtra: { hra: 20, 'cs-prox': 10, 'cs-dist': 120, cti: 5 } } },
@@ -149,7 +162,7 @@ export const LIVE_CASES = Object.freeze({
  * the sinus node and the AV node only. Designed teaching factors.
  */
 export const DRUGS = Object.freeze({
-  iso: Object.freeze({ sinusCl: 0.7, aErp: 0.9, vErp: 0.9, hpsErp: 0.92, 'fp.ah': 0.75, 'fp.erp': 0.8, 'fp.retroErp': 0.65, 'sp.ah': 0.85, 'sp.erp': 0.8, 'sp.retroErp': 0.8, 'ap.erp': 0.85, 'at.cl': 0.85 }),
+  iso: Object.freeze({ sinusCl: 0.7, aErp: 0.9, vErp: 0.9, hpsErp: 0.92, 'fp.ah': 0.75, 'fp.erp': 0.8, 'fp.retroErp': 0.65, 'sp.ah': 0.85, 'sp.erp': 0.8, 'sp.retroErp': 0.8, 'ap.erp': 0.85, 'ap.retroErp': 0.85, 'at.cl': 0.85 }),
   atropine: Object.freeze({ sinusCl: 0.75, 'fp.ah': 0.85, 'fp.erp': 0.85, 'fp.retroErp': 0.75, 'sp.erp': 0.9, 'sp.retroErp': 0.85 })
 });
 

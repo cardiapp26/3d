@@ -19,6 +19,7 @@ const SEQUENCE_CHANNELS = ['his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12'
 const SUSTAINED_CL = 500;            // at least four beats faster than this after the drive
 const DRIVE_GAP_MS = 1000;           // shortest pause between drives (the readout window)
 const ECHO_AJ_MS = 70;               // a retrograde A reaches the His channel at most this long after its activation
+const DELTA_MS = 200;                // a pre-excited QRS starts at most this long after an atrial stimulus
 
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
 const of = (events, ch, type) => (events[ch] || []).filter((e) => e.type === type);
@@ -137,7 +138,9 @@ export function analyzeDrive(events, drive) {
   const prev = drive.stims[drive.stims.length - 2];
   const a1 = prev ? of(events, 'his-d', 'A').find((e) => e.origin === drive.site && e.t >= prev.t && e.t <= prev.t + 120) : null;
   const a1a2 = a1 && aj ? Math.round(aj.t - a1.t) : null;
-  return { ...base, ventricular: false, capture, a1a2, ah: h ? Math.round(h.t - aj.t) : null, path: h?.path ?? null, echo: Boolean(echo), echoOrigin: echo?.origin ?? null };
+  // Handbook 5.4: a delta wave on this extrastimulus's QRS means it went down an accessory pathway.
+  const delta = capture && of(events, 'ecg-ii', 'delta').some((e) => e.t > last.t && e.t <= last.t + DELTA_MS);
+  return { ...base, ventricular: false, capture, a1a2, ah: h ? Math.round(h.t - aj.t) : null, path: h?.path ?? null, echo: Boolean(echo), echoOrigin: echo?.origin ?? null, delta };
 }
 
 /**
@@ -155,14 +158,16 @@ export const sequenceOf = (origin) => (origin == null ? null : NODAL.has(origin)
 
 /**
  * Readouts with the jump (one step prolonging the conduction time by JUMP_MS or more) marked; a VA jump
- * also names its site. RV rows carry their retrograde sequence (seq) and seqShift when it changed from the
- * row before (Handbook 5.2A-C, node to pathway or back): a route change, not a VA jump.
+ * also names its site, an atrial row the loss of the delta wave (deltaLost). RV rows carry their retrograde
+ * sequence (seq) and seqShift when it changed from the row before (Handbook 5.2A-C, node to pathway or
+ * back): a route change, not a VA jump.
  */
 export function markJumps(rows) {
   const key = (r) => (r.ventricular ? r.va : r.ah);
   return rows.map((r, i) => {
     const prev = rows[i - 1];
-    if (!r.ventricular) return { ...r, jump: Boolean(prev && key(r) != null && key(prev) != null && key(r) - key(prev) >= JUMP_MS) };
+    // deltaLost: pre-excited on the drive before, not on this one (antegrade block in the pathway, Handbook 5.4B).
+    if (!r.ventricular) return { ...r, jump: Boolean(prev && key(r) != null && key(prev) != null && key(r) - key(prev) >= JUMP_MS), deltaLost: Boolean(prev?.delta && r.capture && !r.delta) };
     const seq = sequenceOf(r.retro), prevSeq = sequenceOf(prev?.retro);
     const seqShift = Boolean(seq && prevSeq && seq !== prevSeq);
     const jump = Boolean(!seqShift && prev && key(r) != null && key(prev) != null && key(r) - key(prev) >= JUMP_MS);
@@ -175,6 +180,8 @@ const sequenceSegments = (marked) => {
   const first = marked.find((r) => r.seq);
   return marked.filter((r) => r === first || r.seqShift).map((r) => ({ seq: r.seq, from: r.coupling, va: r.va, earliest: r.earliest }));
 };
+
+const nodalBlock = (r) => r.capture && r.ah == null && !r.delta;
 
 /** True when the run should stop after this readout: refractory, or a tachycardia started. */
 export const driveEnds = (row) => !row.capture || row.sustained;
@@ -189,8 +196,9 @@ export function summarizeProgrammed(rows, { reason = null } = {}) {
     ventricular,
     label: marked[0]?.label ?? 'S2',
     erp: first((r) => !r.capture && !r.sustained),   // a running tachycardia, not refractoriness, explains that loss of capture
-    nodeErp: ventricular ? null : first((r) => r.capture && r.ah == null),
-    nodeErpA1A2: ventricular ? null : marked.find((r) => r.capture && r.ah == null)?.a1a2 ?? null,
+    // A pre-excited beat (delta) loses its H in the QRS (retrograde His collision): no AH, but no nodal block either.
+    nodeErp: ventricular ? null : first(nodalBlock),
+    nodeErpA1A2: ventricular ? null : marked.find(nodalBlock)?.a1a2 ?? null,
     vaBlock: ventricular ? first((r) => r.capture && r.va == null) : null,
     jump: first((r) => r.jump),
     jumpSite: ventricular ? marked.find((r) => r.jump)?.jumpSite ?? null : null,

@@ -372,6 +372,18 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /preeksitasyon derecesi %70 iken blokta %100.*H görülmedi.*5\.1B/);
     assert.ok((await page.evaluate(() => window.epsLab.live.intervals())).hv != null, 'H back after the window');
     assert.ok(await page.locator('[data-ep-live-case] option[value=ort-left-nodal]').count(), 'case ort-left-nodal');
+    // Handbook 5.4 (F19): in the manifest posteroseptal case an auto-decremented HRA S2 loses the delta at 290 and starts ORT on that beat.
+    await page.evaluate(() => window.epsLab.live.setCase('ort-manifest-ps'));
+    await page.locator('[data-ep-live-stim=site]').selectOption('hra');
+    for (const [k, v] of [['s1', '600'], ['n', '8'], ['s2', '400'], ['s3', '0'], ['step', '10']]) await page.locator(`[data-ep-live-stim=${k}]`).fill(v);
+    await page.locator('[data-ep-live-action=prog]').click();
+    if (await page.evaluate(() => window.epsLab.live.getState().running)) await page.locator('[data-ep-live-run]').click();
+    await page.evaluate(() => { window.epsLab.live.advance(90000); });
+    assert.match(await page.locator('[data-ep-live-prog-summary]').textContent(), /taşikardi S2 290\. Taşikardi başladığı için durdu\./);
+    assert.doesNotMatch(await page.locator('[data-ep-live-prog-summary]').textContent(), /AV nodal ERP/, 'pre-excited rows are not read as nodal block');
+    assert.match(await page.locator('[data-ep-live-prog-rows] li').last().textContent(), /^S2 290: A-H \d+, delta kayboldu \(yolda antegrad blok\)/);
+    assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /S2 290 ms'de delta kayboldu ve taşikardi aynı vuruda başladı.*5\.4/);
+    await page.locator('[data-ep-live-run]').click();
 
     // Ring (LAO): the flutter circuit beside lead II, in the console; locked on a hidden case.
     const freezeLive = async (on) => { if ((await page.evaluate(() => window.epsLab.live.getState().running)) === on) await page.locator('[data-ep-live-run]').click(); };

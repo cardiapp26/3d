@@ -347,3 +347,87 @@ console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, slo
   assert.equal(notesAfterRun(...Object.values(prog('at-focal', 'hra', 400, 300)))[0].onset, null);
   console.log('PASS ep-live F16: concentric -> eccentric (S2 380) -> late concentric (S2 300) -> nodal VA block on ort-left-shift, rows name each sequence, coach sums it up; initiating AH after an atrial induction');
 }
+
+// Handbook 5.4 (Tracing 5.4), F19: a manifest posteroseptal pathway whose antegrade ERP is longer than the
+// AV node's. An auto-decremented HRA S2 from 400 stays pre-excited down to S2 300; at S2 290 (the book's
+// S2) the delta is lost and orthodromic AVRT starts on that same beat: narrow QRS, CS ostium before the
+// His, sustained. Below the nodal ERP nothing conducts. The rows mark the loss, the coach names it.
+{
+  const { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, markJumps, summarizeProgrammed } = await import('../../src/eps/ep-live-stim.js');
+  const { notesAfterRun } = await import('../../src/eps/ep-live-coach.js');
+  const { LIVE_TEXT, LIVE_CASE_TEXT } = await import('../../src/eps/ep-live-text.js');
+  const c = LIVE_CASES['ort-manifest-ps'];
+  assert.ok(c.ap.ante && c.ap.insertion === 'aps', 'manifest posteroseptal pathway');
+  assert.ok(c.ap.erp > c.fp.erp, 'antegrade pathway ERP longer than the AV nodal ERP (the reverse of wpw-left)');
+  assert.ok(LIVE_CASES['wpw-left'].ap.erp < LIVE_CASES['wpw-left'].fp.erp, 'wpw-left unchanged');
+
+  // Sinus: every beat pre-excited, the His inside the QRS (after the delta onset), positive lead I.
+  const sin = run('ort-manifest-ps', [], 6000).events(2000, 6000);
+  const deltas = sin['ecg-ii'].filter((e) => e.type === 'delta');
+  assert.equal(deltas.length, times(sin, 'rv', 'V').length, 'delta on every sinus beat');
+  const hd = deltas.map((d) => times(sin, 'his-d', 'H').find((h) => Math.abs(h - d.t) < 80) - d.t);
+  assert.ok(hd.every((x) => x > 10 && x < 40), `H after the delta onset ${hd}`);
+  assert.ok(sin['ecg-i'].filter((e) => e.type === 'V').every((e) => e.amp > 0), 'septal pathway: positive lead I');
+
+  // Single S2 per coupling: delta present at 300, lost with sustained ORT from 290 to the nodal ERP, nothing below.
+  const s2Beat = (s2) => {
+    const tr = train('hra', s2), h = run('ort-manifest-ps', tr, 9000), last = tr[tr.length - 1].t, e = h.events(last, 9000);
+    const vs = times(e, 'rv', 'V');
+    return { h, e, last, delta: e['ecg-ii'].some((d) => d.type === 'delta' && d.t < last + 200), vs, ort: vs.length >= 8 && lastCl(h, 9000) < 400 };
+  };
+  for (const s2 of [400, 350, 300]) { const b = s2Beat(s2); assert.ok(b.delta && !b.ort, `S2 ${s2}: pre-excited, no tachycardia`); }
+  for (const s2 of [290, 270, 250]) {
+    const b = s2Beat(s2);
+    assert.ok(!b.delta && b.ort, `S2 ${s2}: delta lost and ORT started on the same beat`);
+    assert.equal(b.e['ecg-ii'].filter((d) => d.type === 'delta').length, 0, `S2 ${s2}: narrow ORT, no delta`);
+    const iv = liveIntervals(b.h.events(7000, 9000));
+    assert.ok(iv.va >= 80 && iv.va <= 130 && iv.rr > 260 && iv.rr < 340, `S2 ${s2}: ORT VA ${iv.va}, CL ${iv.rr}`);
+    const firstA = (ch) => b.e[ch].find((a) => a.type === 'A' && a.origin === 'ap-ps').t;
+    assert.ok(firstA('cs-910') < firstA('his-d'), `S2 ${s2}: first retrograde A at the CS ostium before the His`);
+  }
+  const blocked = s2Beat(240);
+  assert.ok(!blocked.ort && times(blocked.e, 'his-d', 'H').every((h) => h > blocked.last + 400), 'S2 240: below the nodal ERP, no conduction');
+
+  // The tachycardia is node dependent (adenosine ends it) and pathway dependent (posteroseptal RF ends it and removes the delta).
+  const ade = s2Beat(290).h; ade.giveBolus('adenosine', 9000); ade.advanceTo(18000);
+  assert.equal(lastCl(ade, 18000), 800, 'adenosine bolus ends the ORT, sinus resumes');
+  const rf = s2Beat(290).h; rf.rfStart('posteroseptal', 9000); rf.advanceTo(18000);
+  assert.equal(lastCl(rf, 18000), 800, 'posteroseptal RF ends the ORT');
+  assert.equal(rf.events(15000, 18000)['ecg-ii'].filter((d) => d.type === 'delta').length, 0, 'no delta after ablation');
+
+  // Programmed run: rows read the delta, the inducing row marks its loss, the coach names it.
+  const heart = createLiveHeart('ort-manifest-ps');
+  heart.advanceTo(2500);
+  const rows = [];
+  for (const p of planProgrammed({ site: 'hra', s1: 600, n: 8, extras: [400], step: 10, limit: 200 })) {
+    const now = heart.now();
+    const d = placeDrive(p, driveStart(heart.events(now - 3000, now), now, p.site, p.s1));
+    heart.stimulate(d.stims); heart.advanceTo(d.end);
+    const r = analyzeDrive(heart.events(d.stims[0].t - 100, d.end), d);
+    rows.push(r);
+    if (driveEnds(r)) break;
+  }
+  const marked = markJumps(rows), sum = summarizeProgrammed(rows);
+  assert.equal(sum.induced, 290, 'induced at S2 290 (Tracing 5.4)');
+  assert.ok(marked.slice(0, -1).every((r) => r.delta && !r.deltaLost && !r.sustained), 'pre-excited and no tachycardia down to S2 300');
+  const ind = marked[marked.length - 1];
+  assert.ok(ind.sustained && !ind.delta && ind.deltaLost, 'the inducing row: delta lost and tachycardia started');
+  const note = notesAfterRun(marked, sum)[0];
+  assert.equal(note.key, 'induced');
+  assert.deepEqual(note.delta, { lostAt: 290, lastAt: 300 });
+  // Pre-excited S2 beats lose their H in the QRS: no AH there, and no AV nodal ERP is reported from them.
+  assert.ok(marked.slice(0, -1).every((r) => r.ah == null) && ind.ah > 100, `AH only on the non-pre-excited beat (${ind.ah})`);
+  assert.equal(sum.nodeErp, null, 'a pre-excited beat without an H is not AV nodal block');
+  assert.equal(note.onset, null, 'no reference AH before it');
+  for (const lang of ['tr', 'en']) {
+    const t = LIVE_TEXT[lang];
+    assert.match(t.coach.induced(note), lang === 'tr' ? /S2 290 ms'de delta kayboldu ve taşikardi aynı vuruda başladı \(S2 300'de hâlâ preeksite\).*5\.4/ : /At S2 290 ms the delta was lost and the tachycardia started on the same beat \(still pre-excited at S2 300\).*5\.4/);
+    assert.match(t.progRow(marked[0]), lang === 'tr' ? /A-H ölçülemez \(H preeksite QRS içinde\), delta \(yoldan iletim\)$/ : /A-H not measurable \(H inside the pre-excited QRS\), delta \(over the pathway\)$/);
+    assert.match(t.progRow(ind), lang === 'tr' ? /^S2 290: A-H \d+, delta kayboldu \(yolda antegrad blok\), echo, taşikardi başladı$/ : /^S2 290: A-H \d+, delta lost \(antegrade block in the pathway\), echo, tachycardia started$/);
+    assert.ok(LIVE_CASE_TEXT['ort-manifest-ps'][lang].hints.some((h) => /5\.4/.test(h) && /290/.test(h)));
+  }
+  // A concealed pathway or a node-only case never reads a delta; its induced note carries none.
+  const avnrt = notesAfterRun(...Object.values((() => { const h = createLiveHeart('ort-left-shift'); h.advanceTo(2500); const rs = []; for (const p of planProgrammed({ site: 'hra', s1: 600, n: 8, extras: [400], step: 10, limit: 200 })) { const now = h.now(); const d = placeDrive(p, driveStart(h.events(now - 3000, now), now, p.site, p.s1)); h.stimulate(d.stims); h.advanceTo(d.end); const r = analyzeDrive(h.events(d.stims[0].t - 100, d.end), d); rs.push(r); if (driveEnds(r)) break; } assert.ok(rs.every((r) => !r.delta)); return { rows: markJumps(rs), sum: summarizeProgrammed(rs) }; })()))[0];
+  assert.equal(avnrt.delta, null, 'no delta reading without pre-excitation');
+  console.log('PASS ep-live F19: manifest posteroseptal pathway (AP ERP > nodal ERP): S2 pre-excited to 300, delta lost with sustained ORT at 290 (Tracing 5.4), none below the nodal ERP; rows and coach name the loss of delta');
+}
