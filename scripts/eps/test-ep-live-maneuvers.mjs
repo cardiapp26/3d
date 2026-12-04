@@ -16,6 +16,9 @@ import {
 } from '../../src/eps/ep-live-maneuvers.js';
 import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, summarizeProgrammed } from '../../src/eps/ep-live-stim.js';
 import { LIVE_TEXT, LIVE_CASE_TEXT } from '../../src/eps/ep-live-text.js';
+import { SINUS_NODE, suppressionWeight } from '../../src/eps/ep-live-model.js';
+import { SNRT_PLAN, TRT_TOLERANCE, SACT_PLAN, SACT_TOLERANCE, placeSact, sactResponse } from '../../src/eps/ep-live-maneuvers.js';
+import { standardEpsRecording, standardEpsMeasurements, STANDARD_EPS_TEXT, STANDARD_EPS_EXAMPLES } from '../../src/eps/eps-standard-recordings.js';
 import { simulate, simMeasures, defaultChoices, SIM_CASES, SIM_SITES, SIM_VOD_VARIANTS, VOD_VARIANT_CASES } from '../../src/eps/ep-maneuver-sim.js';
 import { EP_SIM_TEXT, EP_COMPARE, EP_MANEUVERS, EP_CLIP_TEXT } from '../../src/eps/ep-case-text.js';
 
@@ -140,7 +143,7 @@ assert.equal(interpretSite(dist), 'outside'); assert.ok(dist.ppiTcl > 100);
 // Protocols.
 const protocol = (kind, c, drugs = [], opts = {}) => {
   const h = createLiveHeart(c); for (const d of drugs) h.setDrug(d, true);
-  const steps = planProtocol(kind, { start: 2000, ...opts });
+  const steps = planProtocol(kind, { start: 2000, sinusCl: h.param('sinusCl'), ...opts });
   for (const s of steps) h.stimulate(s.stims);
   h.advanceTo(steps[steps.length - 1].end + 100);
   const ev = h.events(0, 1e9);
@@ -234,7 +237,7 @@ assert.match(LIVE_TEXT.en.sumErp(isoErp), /on isoproterenol\. A shift is expecte
 assert.ok(!snrt.snrtLong && !snrt.csnrtLong);
 assert.ok(snd.snrtLong && snd.snrt > SINUS_NODE_RANGE.snrt, 'sinus node disease exceeds the maximum SNRT too');
 assert.ok(snd.csnrt === snd.snrt - 1000, 'CSNRT subtracts the case sinus cycle');
-for (const [lang, re] of [['tr', /SNRT \d+ ms \(uzun; beklenen en uzun SNRT < 1,5 s\)/], ['en', /SNRT \d+ ms \(long; expected maximum SNRT < 1.5 s\)/]]) {
+for (const [lang, re] of [['tr', /SNRT \d+ ms \(uzun; beklenen en uzun SNRT < 1,5 s; S1 500\)/], ['en', /SNRT \d+ ms \(long; expected maximum SNRT < 1.5 s; S1 500\)/]]) {
   const t = LIVE_TEXT[lang];
   assert.match(t.sumSnrt(snd), re);
   for (const s of ['< 5 s', '50-115 ms', '800-350 ms']) assert.ok(t.sumSnrt(snrt).includes(s), `${lang} SNRT text ${s}`);
@@ -457,7 +460,7 @@ const vtProtocol = (c, drugs = []) => {
 {
 const run = (kind, c, opts = {}) => {
   const h = createLiveHeart(c);
-  const steps = planProtocol(kind, { start: 2000, ...opts });
+  const steps = planProtocol(kind, { start: 2000, sinusCl: h.param('sinusCl'), ...opts });
   for (const s of steps) h.stimulate(s.stims);
   h.advanceTo(steps[steps.length - 1].end + 100);
   const ev = h.events(0, 1e9), rows = steps.map((s) => analyzeStep(kind, ev, s));
@@ -474,7 +477,8 @@ assert.deepEqual([va[0].cl, va.at(-1).cl, av.at(-1).cl, planProtocol('avbcl', { 
 assert.ok(va.every((s) => s.continuous && s.stims.every((x) => x.site === 'rv')), 'incremental ventricular pacing from the RV apex');
 assert.ok(av.every((s) => s.stims.every((x) => x.site === 'hra')));
 assert.deepEqual([protocolSite('vabcl', 'hra'), protocolSite('vt', 'cs-prox'), protocolSite('avbcl', 'rv'), protocolSite('erp', 'cs-dist')], ['rv', 'rv', 'hra', 'cs-dist']);
-assert.deepEqual(PROTOCOL_KINDS, ['avbcl', 'vabcl', 'erp', 'snrt', 'vt']);
+assert.deepEqual(PROTOCOL_KINDS, ['avbcl', 'vabcl', 'erp', 'snrt', 'sact', 'vt']);
+assert.deepEqual([protocolSite('sact', 'cs-prox'), protocolSite('snrt', 'cs-prox')], ['hra', 'cs-prox'], 'SACT from the HRA');
 assert.ok(HV_WINDOW > LIVE_CASES['hps-disease'].hv && VA_DECREMENT_MS > 0);
 
 // ---- Drive-dependent retrograde fast pathway ERP (Handbook 2.4A, Tracing 2.4a-iv): longer only under a drive below 600 ----
@@ -575,8 +579,134 @@ for (const lang of ['tr', 'en']) {
 
 }
 
+// ---- F43 (WP43b): SNRT series 800-350 with TRT and the "not measurable" rule; SACT (Handbook 2.2A-B, p. 51, p. 236) ----
+{
+  assert.deepEqual([...SNRT_PLAN.drives], [800, 600, 500, 400, 350], 'Handbook minimum protocol cycles');
+  assert.deepEqual([SNRT_PLAN.beats, SNRT_PLAN.readMs, TRT_TOLERANCE], [30, 10000, 0.05]);
+  assert.equal(SINUS_NODE.sact, 75, 'Tracing 2.2b worked example');
+  assert.deepEqual([800, 600, 500, 400, 350, 1000, 300, null].map((d) => +suppressionWeight(d).toFixed(2)), [0.7, 1, 1.1, 0.95, 0.85, 0.7, 0.85, 1]);
+  const series = planProtocol('snrt', { start: 2000, sinusCl: 800 });
+  assert.deepEqual(series.map((x) => [x.cl, x.stims.length]), [[800, 30], [600, 30], [500, 30], [400, 30], [350, 30]]);
+  assert.ok(series.every((x, i) => i === 0 || x.stims[0].t > series[i - 1].end), 'one drive after the other');
+  const snrtRows = (c, drugs = []) => {
+    const h = createLiveHeart(c); for (const d of drugs) h.setDrug(d, true); h.advanceTo(2500);
+    const steps = planProtocol('snrt', { start: 3000, sinusCl: h.param('sinusCl') });
+    for (const x of steps) h.stimulate(x.stims);
+    h.advanceTo(steps.at(-1).end + 100);
+    const ev = h.events(0, 1e9), rows = steps.map((x) => analyzeStep('snrt', ev, x));
+    return { rows, sum: summarizeProtocol('snrt', rows, { sinusCl: h.param('sinusCl') }) };
+  };
+  // Normal: within all limits; the 800 ms drive does not overdrive an 800 ms sinus cycle: not measurable.
+  const nrm = snrtRows('normal');
+  assert.deepEqual(nrm.rows.map((r) => r.measurable), [false, true, true, true, true]);
+  assert.equal(nrm.rows[0].reason, 'noOverdrive');
+  assert.deepEqual([nrm.sum.snrt, nrm.sum.snrtAt, nrm.sum.csnrt, nrm.sum.csnrtAt], [1229, 500, 429, 500], 'longest at a mid-range drive');
+  assert.ok(nrm.sum.trt > 0 && nrm.sum.trt < SINUS_NODE_RANGE.trt && !nrm.sum.trtLong && !nrm.sum.abnormal, `normal TRT ${nrm.sum.trt}`);
+  const r600 = nrm.rows[1], k = r600.returnCycles.findIndex((c) => c <= 800 * (1 + TRT_TOLERANCE));
+  assert.equal(r600.csnrt, r600.snrt - 800);
+  assert.ok(k > 0 && r600.returnCycles[0] > 800 * (1 + TRT_TOLERANCE), `first cycles after recovery stay long ${r600.returnCycles}`);
+  assert.equal(r600.trt, r600.snrt + r600.returnCycles.slice(0, k + 1).reduce((a, b) => a + b, 0), 'TRT ends at the beat closing the first basic cycle');
+  // Sinus node disease: every limit exceeded, the longest CSNRT at 500 ms is flagged, TRT beyond 5 s.
+  const sd = snrtRows('sinus-node-disease');
+  assert.ok(sd.rows.every((r) => r.measurable));
+  assert.deepEqual([sd.sum.csnrtAt, sd.sum.snrtLong, sd.sum.csnrtLong, sd.sum.trtLong, sd.sum.abnormal], [500, true, true, true, true]);
+  assert.ok(sd.sum.trt > SINUS_NODE_RANGE.trt && sd.sum.csnrt > CSNRT_LIMIT, `SND ${JSON.stringify(sd.sum)}`);
+  // First atrial activity after pacing not sinus (an automatic atrial focus returns first): not measurable, no later sinus beat read.
+  const auto = snrtRows('at-automatic', ['iso']);
+  // (On isoproterenol the sinus cycle is 560 ms: the 800 and 600 ms drives do not overdrive it.)
+  assert.deepEqual(auto.rows.map((r) => r.reason), ['noOverdrive', 'noOverdrive', 'notSinus', 'notSinus', 'notSinus']);
+  assert.ok(auto.rows.every((r) => r.measurable === false && r.snrt == null) && auto.rows[2].firstOrigin === 'la-focus', 'automatic AT returns first');
+  assert.equal(auto.sum.snrt, null); assert.equal(auto.sum.notMeasurable.length, 5);
+  // Synthetic: a junctional (retrograde) A before the sinus beat.
+  const last = 10000, step = { cl: 600, sinusCl: 800, stims: [{ t: last - 600, site: 'hra' }, { t: last, site: 'hra' }], end: last + 10000 };
+  const synth = analyzeStep('snrt', { hra: [{ type: 'A', t: last + 2, origin: 'hra' }, { type: 'A', t: last + 900, origin: 'avn-fast' }, { type: 'A', t: last + 1300, origin: 'sinus' }, { type: 'A', t: last + 2100, origin: 'sinus' }] }, step);
+  assert.deepEqual([synth.measurable, synth.reason, synth.snrt, synth.firstOrigin], [false, 'notSinus', null, 'avn-fast']);
+  for (const lang of ['tr', 'en']) {
+    const t = LIVE_TEXT[lang];
+    assert.match(t.rowSnrt(synth), lang === 'tr' ? /^S1 600: ölçülemez \(pacing sonrası ilk atriyal aktivite sinüs değil: retrograd iletim/ : /^S1 600: not measurable \(the first atrial activity after pacing is not sinus: retrograde conduction/);
+    assert.match(t.rowSnrt(nrm.rows[0]), lang === 'tr' ? /^S1 800: ölçülemez \(.*overdrive yok\)$/ : /^S1 800: not measurable \(.*no overdrive\)$/);
+    assert.match(t.rowSnrt(r600), /^S1 600: SNRT \d+, CSNRT \d+ ms, TRT \d+ ms/);
+    const sNrm = protocolSummaryText(t, 'snrt', nrm.sum, {}), sAuto = t.sumSnrt(auto.sum), sSd = t.sumSnrt(sd.sum);
+    assert.match(sNrm, lang === 'tr' ? /Ölçülemez: S1 800 \(overdrive yok\)/ : /Not measurable: S1 800 \(no overdrive\)/);
+    assert.match(sNrm, lang === 'tr' ? /en uzun TRT \d+ ms \(normal; beklenen < 5 s; S1 500\)/ : /maximum TRT \d+ ms \(normal; expected < 5 s; S1 500\)/);
+    assert.match(sNrm, lang === 'tr' ? /olduğundan uzun gösterir/ : /overestimates true recovery/);
+    assert.match(sAuto, lang === 'tr' ? /hiçbir siklusta ölçülemedi.*sinüs düğümünden gelmiyorsa/ : /could not be measured at any cycle.*arises elsewhere than the sinus node/);
+    assert.match(sSd, lang === 'tr' ? /en uzun CSNRT \d+ ms \(uzun; beklenen < 550 ms; S1 500\).*en uzun TRT \d+ ms \(uzun/ : /maximum CSNRT \d+ ms \(long; expected < 550 ms; S1 500\).*maximum TRT \d+ ms \(long/);
+    assert.match(LIVE_CASE_TEXT['sinus-node-disease'][lang].hints.join(' '), /800-350.*TRT > 5 s.*SACT/);
+  }
+
+  // SACT: single HRA S2 in sinus rhythm, placed on the next sinus A, several cycles apart; four responses by the sums.
+  assert.deepEqual({ ...SACT_PLAN }, { start: 0.9, step: 40, limit: 200, rest: 4 });
+  assert.deepEqual([sactResponse(800, 1600), sactResponse(800, 1594), sactResponse(800, 1554), sactResponse(800, 810), sactResponse(800, 700), sactResponse(null, 900)],
+    ['compensatory', 'compensatory', 'reset', 'interpolated', 'echo', null], 'Figure 2.2b i-iv');
+  assert.equal(SACT_TOLERANCE, 20);
+  const plan = planProtocol('sact', { start: 0, sinusCl: 800 });
+  assert.deepEqual([plan[0].coupling, plan[1].coupling, plan.at(-1).coupling, plan[0].stims.length, plan[0].stims[0].site], [720, 680, 200, 1, 'hra'], 'n = 0 (no drive), S2 only');
+  const placedStep = placeSact(plan[0], { hra: [{ type: 'A', t: 1000, origin: 'sinus' }, { type: 'A', t: 1800, origin: 'sinus' }] }, 2000);
+  assert.deepEqual([placedStep.stims[0].t, placedStep.end], [2520, 2520 + 4 * 800], 'coupled to the last sinus A, then four sinus cycles');
+  const sactRun = (c) => {
+    const h = createLiveHeart(c); h.advanceTo(2500);
+    const rows = [];
+    for (const x of planProtocol('sact', { start: 0, sinusCl: h.param('sinusCl') })) {
+      const at = h.now(), p = placeSact(x, h.events(at - 4000, at), at);
+      h.stimulate(p.stims); h.advanceTo(p.end);
+      const r = analyzeStep('sact', h.events(p.stims[0].t - 3000, p.end), p); rows.push(r);
+      if (!r.capture) break;
+    }
+    return { rows, sum: summarizeProtocol('sact', rows) };
+  };
+  const sa = sactRun('normal');
+  assert.deepEqual([sa.sum.sact, sa.sum.grade, sa.sum.a1a1, sa.sum.plateau, sa.sum.flat], [75, 'normal', 800, 950, true], 'SACT about 75 ms in the normal case');
+  assert.ok(sa.sum.sact >= SINUS_NODE_RANGE.sact[0] && sa.sum.sact <= SINUS_NODE_RANGE.sact[1]);
+  assert.ok(sa.sum.counts.compensatory >= 2 && sa.sum.counts.reset >= 5, `late S2 no reset, earlier S2 reset ${JSON.stringify(sa.sum.counts)}`);
+  const late = sa.rows[0], early = sa.rows.find((r) => r.response === 'reset');
+  assert.deepEqual([late.response, late.sum], ['compensatory', 2 * late.a1a1], 'full compensatory pause: collision outside the node');
+  assert.ok(early.sum < 2 * early.a1a1 && early.a2a3 === early.a1a1 + 2 * SINUS_NODE.sact, 'zone of reset: A2A3 = A1A1 + 2 x SACT');
+  assert.equal(sa.rows.at(-1).capture, false, 'ends at the atrial ERP');
+  for (const lang of ['tr', 'en']) {
+    const t = LIVE_TEXT[lang];
+    assert.ok(t.protocolKinds.sact && /800-350/.test(t.protocolKinds.snrt));
+    const txt = protocolSummaryText(t, 'sact', sa.sum, {});
+    assert.match(txt, /SACT = \(A2A3 − A1A1\) \/ 2 = \(950 − 800\) \/ 2 = 75 ms/);
+    assert.match(txt, lang === 'tr' ? /normal; beklenen 50-115 ms.*Sıfırlama bölgesi A1A2 \d+-\d+ ms: A2A3 sabit/ : /normal; expected 50-115 ms.*Zone of reset A1A2 \d+-\d+ ms: A2A3 constant/);
+    assert.match(txt, lang === 'tr' ? /ambulatuvar monitorizasyona ektir/ : /adjunct to ambulatory monitoring/);
+    assert.match(t.rowSact(late), lang === 'tr' ? /^A1A2 724: A2A3 876, toplam 1600 \(2 × A1A1 = 1600\): sıfırlama yok/ : /^A1A2 724: A2A3 876, sum 1600 \(2 × A1A1 = 1600\): no reset/);
+    assert.match(t.rowSact(early), lang === 'tr' ? /sinüs düğümü sıfırlandı$/ : /sinus node reset$/);
+    assert.match(t.rowSact({ coupling: 200, capture: false }), lang === 'tr' ? /atriyal yakalama yok/ : /no atrial capture/);
+    assert.match(t.sumSact(summarizeProtocol('sact', [])), lang === 'tr' ? /SACT hesaplanamadı/ : /SACT not calculated/);
+  }
+  // Sinus node card (Tracing 2.2b): no reset at 756, reset at 592 with A2A3 1040, SACT 75; the SNRT card names the overestimation.
+  assert.ok(STANDARD_EPS_EXAMPLES.some(([id]) => id === 'eps-sact'));
+  assert.deepEqual(standardEpsMeasurements(standardEpsRecording('eps-sact')), { A1A1: 890, 'A1A2 (i)': 756, 'A2A3 (i)': 1024, 'A1A2 (ii)': 592, 'A2A3 (ii)': 1040,
+    'A1A3 (i)': 1780, 'A1A3 (ii)': 1632, '2 × SACT': 150 });
+  assert.match(STANDARD_EPS_TEXT['eps-sact'].en, /SACT = \(A2A3 − A1A1\) \/ 2 = \(1040 − 890\) \/ 2 = 75 ms/);
+  assert.match(STANDARD_EPS_TEXT['eps-snrt'].tr, /olduğundan uzun gösterir/);
+  assert.match(STANDARD_EPS_TEXT['eps-snrt'].en, /overestimates true recovery/);
+
+  // Protocol box: SACT runs on the sinus rhythm from the HRA (even with a CS site chosen) and stops at the atrial ERP.
+  const nodes = [];
+  const node = (tag) => {
+    const n = { tag, children: [], attributes: {}, listeners: {}, textContent: '', hidden: false, disabled: false, value: '' };
+    n.setAttribute = (key, v) => { n.attributes[key] = v; }; n.append = (...c) => n.children.push(...c); n.replaceChildren = (...c) => { n.children = c; };
+    n.addEventListener = (key, f) => { n.listeners[key] = f; }; nodes.push(n); return n;
+  };
+  const el = (tag, cls, attrs = {}) => { const n = node(tag); for (const [key, v] of Object.entries(attrs)) n.setAttribute(key, v); return n; };
+  const heart = createLiveHeart('normal'); let now = 2500; heart.advanceTo(now);
+  const box = createProtocolBox({ createElement: node }, { el, option: (v, txt) => { const o = node('option'); o.value = v; o.textContent = txt; return o; }, text: () => LIVE_TEXT.tr,
+    heart: () => heart, now: () => now, site: () => 'cs-prox', drugs: () => ({}), wake: () => {} });
+  box.render();
+  const sel = nodes.find((n) => n.attributes['data-ep-live-protocol'] === '');
+  sel.value = 'sact'; sel.listeners.change();
+  nodes.find((n) => n.attributes['data-ep-live-protocol-run'] === '').listeners.click();
+  while (box.state().running && now < 200000) { now += 100; heart.advanceTo(now); box.tick(); }
+  const st = box.state();
+  assert.equal(st.running, false);
+  assert.match(st.summary, /= 75 ms \(normal; beklenen 50-115 ms\)/);
+  assert.deepEqual([st.rows[0].a1a2, st.rows[0].response, st.rows.at(-1).capture], [724, 'compensatory', false]);
+}
+
 assert.ok(!readFileSync(new URL('../../src/eps/ep-live-maneuvers.js', import.meta.url), 'utf8').includes('\u2014'), 'no em dash');
-for (const f of ['ep-live-protocols.js', 'ep-live-text.js', 'ep-live-substrates.js']) {
+for (const f of ['ep-live-protocols.js', 'ep-live-text.js', 'ep-live-text-sn.js', 'ep-live-substrates.js']) {
   assert.ok(!readFileSync(new URL(`../../src/eps/${f}`, import.meta.url), 'utf8').includes(String.fromCharCode(0x2014)), `no em dash in ${f}`);
 }
-console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text), RV rows with VH and HA columns and the VA jump site (dual pathway vs His-Purkinje), Delta HA only after V-A-V, V overdrive dissociation (A-A = TCL during pacing, AVRT excluded; AVNRT lower common pathway variant), VT induction protocol (6 stages, stops at the inducing stage in scar VT, not inducible in a normal heart; polymorphic run after triple extrastimuli is not VT; specificity grades); F42 incremental pacing: 300 ms floor, VA WCL 330 (300-350) with HA delay and nodal block, retrograde ERP longer at a faster drive, no VA / fixed eccentric VA / concentric to eccentric, HV block 2:1 at 440 ms in His-Purkinje disease, AH block in the normal node, protocol box');
+console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text), RV rows with VH and HA columns and the VA jump site (dual pathway vs His-Purkinje), Delta HA only after V-A-V, V overdrive dissociation (A-A = TCL during pacing, AVRT excluded; AVNRT lower common pathway variant), VT induction protocol (6 stages, stops at the inducing stage in scar VT, not inducible in a normal heart; polymorphic run after triple extrastimuli is not VT; specificity grades); F42 incremental pacing: 300 ms floor, VA WCL 330 (300-350) with HA delay and nodal block, retrograde ERP longer at a faster drive, no VA / fixed eccentric VA / concentric to eccentric, HV block 2:1 at 440 ms in His-Purkinje disease, AH block in the normal node, protocol box; F43 sinus node: SNRT series 800-350 (longest CSNRT at 500 ms, TRT, normal within all limits, sinus node disease beyond all; not measurable without overdrive or when the first return is not sinus), SACT 75 ms from single HRA S2 in sinus rhythm (no reset, zone of reset, interpolation and echo by the sums), Tracing 2.2b card, protocol box');

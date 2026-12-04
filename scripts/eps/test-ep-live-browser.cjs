@@ -223,6 +223,29 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(hpsProto.summary, /440 ms'de HV blok: H var, QRS yok; blok His'in altında.*HV 70 ms: uzun/);
     assert.match((await page.locator('[data-ep-live-protocol-rows] li').allTextContents()).at(-1), /^S1 440: HV blok \(H var, QRS yok: His altında\)/);
 
+    // Sinus node (Handbook 2.2A-B): the SNRT series 800-350 with TRT (800 ms does not overdrive an 800 ms sinus: not
+    // measurable), then SACT from single HRA extrastimuli in sinus rhythm (about 75 ms in the normal case).
+    await page.evaluate(() => window.epsLab.live.setCase('normal'));
+    await page.locator('[data-ep-live-protocol]').selectOption('snrt');
+    await page.locator('[data-ep-live-protocol-run]').click();
+    await page.locator('[data-ep-live-run]').click();
+    await page.evaluate(() => { window.epsLab.live.advance(150000); });
+    const snrtProto = await page.evaluate(() => window.epsLab.live.protocol());
+    assert.equal(snrtProto.running, false, 'SNRT series ended');
+    assert.match(snrtProto.summary, /En uzun SNRT \d+ ms \(normal; .*S1 500\).*en uzun TRT \d+ ms \(normal; beklenen < 5 s/);
+    const snrtRows = await page.locator('[data-ep-live-protocol-rows] li').allTextContents();
+    assert.equal(snrtRows.length, 5);
+    assert.match(snrtRows[0], /^S1 800: ölçülemez \(.*overdrive yok\)$/);
+    assert.match(snrtRows[2], /^S1 500: SNRT \d+, CSNRT \d+ ms, TRT \d+ ms/);
+    await page.locator('[data-ep-live-protocol]').selectOption('sact');
+    await page.locator('[data-ep-live-protocol-run]').click();
+    await page.locator('[data-ep-live-run]').click();
+    await page.evaluate(() => { window.epsLab.live.advance(90000); });
+    const sactProto = await page.evaluate(() => window.epsLab.live.protocol());
+    assert.equal(sactProto.running, false, 'SACT ended at the atrial ERP');
+    assert.match(sactProto.summary, /SACT = \(A2A3 − A1A1\) \/ 2 = \(950 − 800\) \/ 2 = 75 ms \(normal; beklenen 50-115 ms\)/);
+    assert.match((await page.locator('[data-ep-live-protocol-rows] li').allTextContents())[0], /^A1A2 \d+: A2A3 \d+, toplam 1600 \(2 × A1A1 = 1600\): sıfırlama yok/);
+
     // Dual AV nodal physiology with incremental pacing: AH jump, then PR > PP down to the 300 ms floor.
     await page.evaluate(() => window.epsLab.live.setCase('avnrt-typical'));
     await page.locator('[data-ep-live-protocol]').selectOption('avbcl');
@@ -698,7 +721,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.panel.afmap.getState().playing), false, 'DF map: nothing to play');
 
     assert.deepEqual(errors, []);
-    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, crista functional block only during flutter, atypical perimitral flutter off the RA ring, EN, locked on a hidden case, sinus origin); incremental pacing to 300 ms, VA WCL 330 ms (node), HV block at 440 ms in His-Purkinje disease');
+    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, crista functional block only during flutter, atypical perimitral flutter off the RA ring, EN, locked on a hidden case, sinus origin); incremental pacing to 300 ms, VA WCL 330 ms (node), HV block at 440 ms in His-Purkinje disease; SNRT series 800-350 with TRT and not measurable without overdrive, SACT 75 ms');
   } finally {
     await browser.close();
   }

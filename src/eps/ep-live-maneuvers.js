@@ -4,8 +4,9 @@
  * PVC, overdrive pacing (entrainment: PPI - TCL, SA - VA, V-A-V versus
  * V-A-A-V; a ventricle dissociated from an atrium that keeps its cycle), incremental atrial pacing (AV block cycle length
  * and its level, AH or HV), incremental ventricular pacing (VA block cycle length, VH and HA), programmed
- * atrial extrastimuli (ERPs, AH jump, echo), sinus node recovery time and the
- * staged programmed ventricular stimulation of VT induction with the specificity of its result.
+ * atrial extrastimuli (ERPs, AH jump, echo), sinus node recovery time over a series of drive cycles (SNRT, CSNRT,
+ * TRT, not measurable when the first return is not sinus), sino-atrial conduction time from single atrial extrastimuli
+ * in sinus rhythm (SACT, the four responses) and the staged programmed ventricular stimulation of VT induction with the specificity of its result.
  * Thresholds are the classic teaching cut-offs, not a diagnostic algorithm.
  */
 
@@ -26,6 +27,18 @@ export const REFRACTORY_RANGE = Object.freeze({
 // Handbook ch. 2.2A and ch. 9 p. 236: maximum SNRT < 1.5 s, maximum CSNRT < 550 ms, maximum TRT < 5 s, SACT 50-115 ms.
 export const SINUS_NODE_RANGE = Object.freeze({ snrt: 1500, csnrt: 550, trt: 5000, sact: Object.freeze([50, 115]) });
 export const CSNRT_LIMIT = SINUS_NODE_RANGE.csnrt;   // corrected SNRT upper limit
+// Handbook 2.2A (pp. 20-21) and the minimum protocol (p. 51): SNRT after pacing at 800, 600, 500, 400 and 350 ms, the
+// longest SNRT, CSNRT and TRT used. The handbook paces about 30 s and repeats each cycle twice; here 30 beats once each,
+// read for readMs after the last stimulus (long enough for a TRT beyond 5 s in sinus node disease).
+export const SNRT_PLAN = Object.freeze({ drives: Object.freeze([800, 600, 500, 400, 350]), beats: 30, readMs: 10000 });
+// TRT ends at the sinus beat closing the first A-A within this share of the basic sinus cycle (teaching tolerance).
+export const TRT_TOLERANCE = 0.05;
+// Handbook 2.2B (pp. 22-24): single HRA extrastimuli during sinus rhythm (no drive train), from start x SCL down by step,
+// with `rest` sinus cycles between tests so automaticity is not suppressed (teaching values; the handbook gives none).
+export const SACT_PLAN = Object.freeze({ start: 0.9, step: 40, limit: 200, rest: 4 });
+// A1A2 + A2A3 within this of 2 x A1A1 (no reset) or of A1A1 (interpolation); reset rows whose A2A3 stay within it are a
+// flat zone of reset (teaching tolerance).
+export const SACT_TOLERANCE = 20;
 // Handbook ch. 2 (refractory periods): ERP and FRP depend on cycle length; they are measured at two
 // drive cycles at least (e.g. 600 and 400 ms) and annotated with S1S1 and S1S2.
 export const ERP_DRIVES = Object.freeze([600, 400]);
@@ -268,7 +281,7 @@ const SINUS_COLLISION_MS = 200;
  * A continuous plan (incremental pacing) is delivered as one train; the
  * other plans deliver one step at a time.
  */
-export function planProtocol(kind, { start, site = 'hra', drive = ERP_PROTOCOL_S1, floor = AVBCL_PLAN.floor }) {
+export function planProtocol(kind, { start, site = 'hra', drive = ERP_PROTOCOL_S1, floor = AVBCL_PLAN.floor, sinusCl = 800 }) {
   const steps = [];
   let t = start;
   if (kind === 'avbcl' || kind === 'vabcl') {
@@ -290,8 +303,18 @@ export function planProtocol(kind, { start, site = 'hra', drive = ERP_PROTOCOL_S
       t = stims[8].t + 1800;
     }
   } else if (kind === 'snrt') {
-    const stims = Array.from({ length: 30 }, (_, i) => ({ t: t + i * 600, site }));
-    steps.push({ cl: 600, stims, end: stims[29].t + 3500 });
+    const { drives, beats, readMs } = SNRT_PLAN;
+    for (const cl of drives) {
+      const stims = Array.from({ length: beats }, (_, i) => ({ t: t + i * cl, site }));
+      steps.push({ cl, sinusCl, stims, end: stims[beats - 1].t + readMs });
+      t = stims[beats - 1].t + readMs + 100;
+    }
+  } else if (kind === 'sact') {
+    // Placed on the sinus rhythm with placeSact (stimulus times from the A1 here).
+    const { start: k, step, limit, rest } = SACT_PLAN;
+    for (let c = Math.round((k * sinusCl) / 10) * 10; c >= limit; c -= step) {
+      steps.push({ coupling: c, sinusCl, stims: [{ t: c, site: 'hra' }], end: c + rest * sinusCl });
+    }
   } else if (kind === 'vt') {
     // Adaptive: only the first step; nextVtStep gives each next one from the readout.
     const first = vtStep(0, VT_PROTOCOL.s2Start[VT_STAGES[0].drive], {});
@@ -400,12 +423,95 @@ export function analyzeStep(kind, events, step) {
       capture: rv.some((e) => e.origin === 'rv' && e.t - last <= CAPTURE_MS), vt: sustained, vtCl: sustained ? Math.round(median(cycles(vt))) : null,
       pvt: rv.filter((e) => e.origin === 'pvt').length, rvr: rv.filter((e) => e.origin === 'rvr').length };
   }
-  if (kind === 'snrt') {
-    const last = step.stims[step.stims.length - 1].t;
-    const sinusA = of(events, 'hra', 'A').find((a) => a.t > last + 30 && a.origin === 'sinus');
-    return { lastStim: last, snrt: sinusA ? Math.round(sinusA.t - last) : null };
-  }
+  if (kind === 'snrt') return analyzeSnrtStep(events, step);
+  if (kind === 'sact') return analyzeSactStep(events, step);
   return null;
+}
+
+/**
+ * One SNRT drive (Handbook 2.2A): last stimulus to the first atrial activity after it on the HRA. Not measurable when that
+ * activity is not sinus (P axis and activation sequence; here its origin; reason 'notSinus'), and a later sinus beat is
+ * not read instead; nor when the drive is not faster than the basic sinus cycle (no overdrive pacing: 'noOverdrive').
+ * TRT runs from the last stimulus to the sinus beat closing the first cycle back at the basic sinus cycle (TRT_TOLERANCE).
+ */
+function analyzeSnrtStep(events, step) {
+  const last = step.stims[step.stims.length - 1].t, scl = step.sinusCl ?? null;
+  const hra = of(events, 'hra', 'A').filter((a) => a.t > last + CAPTURE_MS && a.t <= step.end);
+  const first = hra[0];
+  const out = { cl: step.cl, lastStim: last, firstOrigin: first?.origin ?? null, reason: null, snrt: null, csnrt: null, trt: null, returnCycles: [] };
+  if (scl != null && step.cl >= scl) return { ...out, measurable: false, reason: 'noOverdrive' };
+  if (!first || first.origin !== 'sinus') return { ...out, measurable: first ? false : null, reason: first ? 'notSinus' : null };
+  const snrt = Math.round(first.t - last);
+  const sinus = hra.filter((a) => a.origin === 'sinus').map((a) => a.t), back = cycles(sinus);
+  const at = scl != null ? back.findIndex((c) => c <= scl * (1 + TRT_TOLERANCE)) : -1;
+  return { ...out, measurable: true, snrt, csnrt: scl != null ? snrt - scl : null, trt: at >= 0 ? Math.round(sinus[at + 1] - last) : null,
+    returnCycles: back.slice(0, 4).map(Math.round) };
+}
+
+/** SACT step (Handbook 2.2B) on the sinus rhythm: S2 coupled to the next sinus A (A1) after `now`, then the rest. */
+export function placeSact(step, events, now) {
+  const scl = step.sinusCl, last = of(events, 'hra', 'A').filter((a) => a.origin === 'sinus' && a.t <= now).at(-1)?.t ?? now;
+  let a1 = last;
+  while (a1 + step.coupling < now + 20) a1 += scl;
+  const s2 = Math.round(a1 + step.coupling);
+  return { ...step, stims: [{ t: s2, site: step.stims[0].site }], end: s2 + SACT_PLAN.rest * scl };
+}
+
+/** Response to an atrial extrastimulus in sinus rhythm from A1A1 and A1A2 + A2A3 (Handbook 2.2B, Figure 2.2b i-iv). */
+export function sactResponse(a1a1, sum, tol = SACT_TOLERANCE) {
+  if (a1a1 == null || sum == null) return null;
+  if (sum >= 2 * a1a1 - tol) return 'compensatory';   // collision outside the node, no reset
+  if (Math.abs(sum - a1a1) <= tol) return 'interpolated';   // entrance into the node blocked
+  return sum < a1a1 - tol ? 'echo' : 'reset';        // a very early A3 (sinus node echo); else the node reset
+}
+
+/** One SACT step: A1A1 (the sinus cycle before), A1A2, A2A3 on the HRA and the response. */
+function analyzeSactStep(events, step) {
+  const s2 = step.stims[0].t, hra = of(events, 'hra', 'A');
+  const sinus = hra.filter((a) => a.origin === 'sinus' && a.t < s2).map((a) => a.t), [a0, a1] = sinus.slice(-2);
+  const a2 = hra.find((a) => a.t >= s2 && a.t <= s2 + CAPTURE_MS);
+  const out = { coupling: step.coupling, capture: Boolean(a2), a1a1: null, a1a2: null, a2a3: null, sum: null, response: null };
+  if (!a2 || a1 == null) return out;
+  const a3 = hra.find((a) => a.t > a2.t + CAPTURE_MS);
+  const a1a1 = a0 != null ? Math.round(a1 - a0) : step.sinusCl, a1a2 = Math.round(a2.t - a1), a2a3 = a3 ? Math.round(a3.t - a2.t) : null;
+  const sum = a2a3 != null ? a1a2 + a2a3 : null;
+  return { ...out, a1a1, a1a2, a2a3, sum, response: sactResponse(a1a1, sum) };
+}
+
+/**
+ * SACT summary (Handbook 2.2B): the zone of reset is the A1A2 range over which A2A3 does not vary; there
+ * SACT = (A2A3 - A1A1) / 2, graded against 50-115 ms (p. 236). Counts of the four responses; the coupling that
+ * no longer captured the atrium ends the protocol.
+ */
+function summarizeSact(rows) {
+  const read = rows.filter((r) => r.capture && r.response), reset = read.filter((r) => r.response === 'reset');
+  const a2a3 = reset.map((r) => r.a2a3), a1a2 = reset.map((r) => r.a1a2);
+  const a1a1 = read.length ? median(read.map((r) => r.a1a1)) : null, plateau = reset.length ? median(a2a3) : null;
+  const sact = plateau != null && a1a1 != null ? Math.round((plateau - a1a1) / 2) : null;
+  const counts = Object.fromEntries(['compensatory', 'reset', 'interpolated', 'echo'].map((k) => [k, read.filter((r) => r.response === k).length]));
+  return {
+    sact, grade: gradeRange(sact, SINUS_NODE_RANGE.sact), a1a1, plateau, zone: reset.length ? [Math.min(...a1a2), Math.max(...a1a2)] : null,
+    flat: reset.length ? Math.max(...a2a3) - Math.min(...a2a3) <= SACT_TOLERANCE : null, counts, noCapture: rows.find((r) => !r.capture)?.coupling ?? null
+  };
+}
+
+/**
+ * SNRT series summary (Handbook 2.2A, p. 236): the longest SNRT, CSNRT and TRT over the measurable drives, each with
+ * its drive cycle, against < 1.5 s, < 550 ms and < 5 s; a drive without a return to the basic cycle in the window
+ * counts as TRT beyond it. Drives not measurable (no overdrive, first return not sinus) are listed with the reason.
+ */
+function summarizeSnrt(rows, sinusCl) {
+  const ok = rows.filter((r) => r.measurable).map((r) => ({ ...r, csnrt: r.csnrt ?? r.snrt - sinusCl }));
+  const top = (k) => ok.reduce((b, r) => (r[k] != null && (b == null || r[k] > b[k]) ? r : b), null);
+  const s = top('snrt'), c = top('csnrt'), tr = top('trt');
+  const trtOver = ok.some((r) => r.trt == null);
+  const snrtLong = s != null && s.snrt > SINUS_NODE_RANGE.snrt, csnrtLong = c != null && c.csnrt > CSNRT_LIMIT;
+  const trtLong = trtOver || (tr != null && tr.trt > SINUS_NODE_RANGE.trt);
+  return {
+    snrt: s?.snrt ?? null, snrtAt: s?.cl ?? null, csnrt: c?.csnrt ?? null, csnrtAt: c?.cl ?? null, trt: tr?.trt ?? null, trtAt: tr?.cl ?? null,
+    trtOver, snrtLong, csnrtLong, trtLong, abnormal: snrtLong || csnrtLong || trtLong, drives: rows.map((r) => r.cl),
+    notMeasurable: rows.filter((r) => r.measurable === false).map((r) => ({ cl: r.cl, reason: r.reason, origin: r.firstOrigin }))
+  };
 }
 
 /**
@@ -482,11 +588,8 @@ export function summarizeProtocol(kind, rows, { sinusCl = 800, drugs = {} } = {}
     return { aerp, avnErp, avnErpS2, avnFrp, jump, echo: echoRow?.s2 ?? null, echoSequence: echoRow?.echoSequence ?? null, induced: rows.find((r) => r.sustained)?.s2 ?? null };
   }
   if (kind === 'vt') return summarizeVt(rows, drugs);
-  if (kind === 'snrt') {
-    const snrt = rows[0]?.snrt ?? null, csnrt = snrt != null ? snrt - sinusCl : null;
-    const snrtLong = snrt != null && snrt > SINUS_NODE_RANGE.snrt, csnrtLong = csnrt != null && csnrt > CSNRT_LIMIT;
-    return { snrt, csnrt, snrtLong, csnrtLong, abnormal: snrtLong || csnrtLong };
-  }
+  if (kind === 'snrt') return summarizeSnrt(rows, sinusCl);
+  if (kind === 'sact') return summarizeSact(rows);
   return {};
 }
 

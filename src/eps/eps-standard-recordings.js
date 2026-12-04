@@ -13,6 +13,7 @@ const sinus = (t) => merge(sinusBeat(t, { ablA: null }), {
 export const STANDARD_EPS_EXAMPLES = Object.freeze([
   ['eps-baseline', 'Normal EPS: PA / AH / HV / PR', 'Normal EPS: PA / AH / HV / PR'],
   ['eps-snrt', 'Sinüs düğümü: SNRT / cSNRT', 'Sinus node: SNRT / cSNRT'],
+  ['eps-sact', 'Sinüs düğümü: SACT (sıfırlama yok / sıfırlama)', 'Sinus node: SACT (no reset / reset)'],
   ['eps-block-intranodal', 'AV Blok: İntranodal (uzamış AH)', 'AV Block: Intranodal (prolonged AH)'],
   ['eps-block-intrahis', 'AV Blok: İntrahisian (Split His / H-H\')', 'AV Block: Intra-Hisian (Split His / H-H\')'],
   ['eps-block-infrahis', 'AV Blok: İnfrahisian (patolojik HV / H var V yok)', 'AV Block: Infra-Hisian (prolonged HV / H without V)'],
@@ -50,6 +51,29 @@ const recordings = {
       cal('SNRT', ref('hra', 'S', 2), ref('hra', 'A', 5), 'hra')
     ],
     derivedMeasurements: [{ label: 'cSNRT', subtract: ['SNRT', 'Sinus CL'] }]
+  },
+  // Handbook 2.2B, Tracing 2.2b (SCL about 890): (i) HRA extrastimulus at A1A2 756, no reset (A1A2 + A2A3 = 2 x A1A1);
+  // (ii) at A1A2 592 the node is reset and A2A3 is about 1040, so SACT = (1040 - 890) / 2 = 75 ms.
+  'eps-sact': {
+    id: 'eps-sact', mechanism: 'sinus', windowMs: 6400, channels: CH_SVT,
+    events: merge(sinus(100), sinus(990), atrialPacedBeat(1741, 80), sinus(2770), sinus(3660), atrialPacedBeat(4247, 90),
+      sinus(5292), sinus(6182)),
+    markers: [
+      { t: 1741, label: { tr: '(i) A1A2 756: sıfırlama yok', en: '(i) A1A2 756: no reset' } },
+      { t: 4247, label: { tr: '(ii) A1A2 592: sinüs düğümü sıfırlandı', en: '(ii) A1A2 592: sinus node reset' } }
+    ],
+    calipers: [
+      cal('A1A1', ref('hra', 'A', 0), ref('hra', 'A', 1), 'hra'),
+      cal('A1A2 (i)', ref('hra', 'A', 1), ref('hra', 'A', 2), 'hra'),
+      cal('A2A3 (i)', ref('hra', 'A', 2), ref('hra', 'A', 3), 'hra'),
+      cal('A1A2 (ii)', ref('hra', 'A', 4), ref('hra', 'A', 5), 'hra'),
+      cal('A2A3 (ii)', ref('hra', 'A', 5), ref('hra', 'A', 6), 'hra'),
+      // A1 to A3 spans A1A2 + A2A3: against 2 x A1A1 it tells reset from no reset.
+      cal('A1A3 (i)', ref('hra', 'A', 1), ref('hra', 'A', 3), 'hra'),
+      cal('A1A3 (ii)', ref('hra', 'A', 4), ref('hra', 'A', 6), 'hra')
+    ],
+    // A2A3 - A1A1 in the zone of reset is 2 x SACT (SACT = 150 / 2 = 75 ms).
+    derivedMeasurements: [{ label: '2 × SACT', subtract: ['A2A3 (ii)', 'A1A1'] }]
   },
   'eps-ppi': {
     id: 'eps-ppi', mechanism: 'avnrt-typical', windowMs: 2500, channels: CH_SVT,
@@ -259,9 +283,14 @@ export const STANDARD_EPS_TEXT = Object.freeze({
     source: 'https://pubmed.ncbi.nlm.nih.gov/832344/'
   },
   'eps-snrt': {
-    tr: 'SNRT, son HRA stimulusundan ilk dönen sinüs A’sına ölçülür; son paced A veya ilk V başlangıcı kullanılmaz. cSNRT = SNRT − pacing öncesi temel sinüs CL. Burada pacing 500 ms, temel CL 800 ms, SNRT 1200 ms ve cSNRT 400 ms. Üç pacing atımı gösterim için kısaltılmıştır; klinik sinüs düğümü değerlendirmesi farklı hızlarda yeterli pacing süresi ve klinik bağlam gerektirir.',
-    en: 'SNRT runs from the last HRA stimulus to the first returned sinus A, not from the last paced A or to the first V. cSNRT = SNRT − baseline sinus CL before pacing. Here pacing is 500 ms, baseline CL 800 ms, SNRT 1200 ms and cSNRT 400 ms. Three pacing beats abbreviate the display; clinical sinus node assessment requires adequate pacing duration at different rates and clinical context.',
+    tr: 'SNRT, son HRA stimulusundan ilk dönen sinüs A’sına ölçülür; son paced A veya ilk V başlangıcı kullanılmaz. cSNRT = SNRT − pacing öncesi temel sinüs CL. Burada pacing 500 ms, temel CL 800 ms, SNRT 1200 ms ve cSNRT 400 ms. Üç pacing atımı gösterim için kısaltılmıştır; klinik sinüs düğümü değerlendirmesi farklı hızlarda yeterli pacing süresi ve klinik bağlam gerektirir. SNRT gerçek toparlanmayı olduğundan uzun gösterir: pacing uyarılarının düğüme girmesi ve sinüs uyarısının çıkması zaman alır (el kitabı 2.2A).',
+    en: 'SNRT runs from the last HRA stimulus to the first returned sinus A, not from the last paced A or to the first V. cSNRT = SNRT − baseline sinus CL before pacing. Here pacing is 500 ms, baseline CL 800 ms, SNRT 1200 ms and cSNRT 400 ms. Three pacing beats abbreviate the display; clinical sinus node assessment requires adequate pacing duration at different rates and clinical context. SNRT overestimates true recovery, as paced impulses take time to invade the node and the sinus impulse to escape (Handbook 2.2A).',
     source: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC481954/'
+  },
+  'eps-sact': {
+    tr: 'Sinoatriyal ileti zamanı (el kitabı 2.2B, Trase 2.2b; Strauss 1973): sinüs ritminde, sürüş olmadan tek HRA ekstrastimulusu; testler arasında birkaç sinüs siklusu bırakılır. Temel siklus A1A1 890 ms. (i) A1A2 756 ms: ekstrastimulus düğüm dışında sinüs uyarısıyla çarpışır, sonraki sinüs atımı zamanında gelir: A1A2 + A2A3 (A1A3) = 2 × A1A1 (1780 ms, tam kompansatuvar duraklama). (ii) A1A2 592 ms: uyarı düğümü sıfırlar; sonraki sinüs atımı bir siklus sonra çıkar ve atriyuma iletilir: A1A2 + A2A3 (A1A3, 1632 ms) < 2 × A1A1 ve A2A3 ≈ 1040 ms. Sıfırlama bölgesi, A2A3\'ün değişmediği A1A2 aralığıdır; orada SACT = (A2A3 − A1A1) / 2 = (1040 − 890) / 2 = 75 ms (beklenen 50-115 ms). Daha erken ekstrastimulus düğüme girişte bloke olursa interpole olur (A1A2 + A2A3 = A1A1), yerel reentri çok erken bir A3 verir (A1A2 + A2A3 < A1A1). Tutarlı ölçüm zordur, öngörü değeri tartışmalıdır; invaziv testler ambulatuvar monitorizasyona ektir.',
+    en: 'Sino-atrial conduction time (Handbook 2.2B, Tracing 2.2b; Strauss 1973): single HRA extrastimuli in sinus rhythm without a drive train, several sinus cycles between tests. Basic cycle A1A1 890 ms. (i) A1A2 756 ms: the extrastimulus collides with the sinus impulse outside the node and the next sinus beat comes on time: A1A2 + A2A3 (A1A3) = 2 × A1A1 (1780 ms, a full compensatory pause). (ii) A1A2 592 ms: the impulse resets the node; the next sinus beat leaves one cycle later and conducts out to the atrium: A1A2 + A2A3 (A1A3, 1632 ms) < 2 × A1A1 and A2A3 ≈ 1040 ms. The zone of reset is the A1A2 range over which A2A3 does not vary; there SACT = (A2A3 − A1A1) / 2 = (1040 − 890) / 2 = 75 ms (expected 50-115 ms). An earlier extrastimulus blocked on entering the node is interpolated (A1A2 + A2A3 = A1A1); local reentry gives a very early A3 (A1A2 + A2A3 < A1A1). A consistent measurement is hard to obtain and its predictive value is questionable; invasive tests are an adjunct to ambulatory monitoring.',
+    source: 'https://pubmed.ncbi.nlm.nih.gov/4686607/'
   },
   'eps-block-intranodal': {
     tr: 'İntranodal 2:1 AV blok (Ho 2019 Şekil 1-12 ve 1-40; Narula 1971): İletilen atımda AH belirgin uzamıştır (180 ms), ancak HV aralığı tamamen normaldir (45 ms). Bloke P dalgasında HRA ve His kateterinde A potansiyeli kaydedilir, fakat AV düğüm içinde blok nedeniyle His (H) defleksiyonu ve ventrikül (V) oluşmaz (A var, H ve V yok). Genellikle vagal tonus, iskemi veya ilaç kaynaklıdır; prognozu daha iyi seyreder.',

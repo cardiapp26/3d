@@ -143,8 +143,8 @@ const sp = run('avnrt-typical', train('hra', 370), 8000);
 sp.rfStart('slow-pathway', 8000); sp.advanceTo(12500); sp.rfStop(); sp.advanceTo(14000);
 assert.ok(sp.beats().some((b) => b.v > 8000 && b.v < 12100 && b.aJunction == null && b.origin === 'his'), 'junctional beat during RF');
 assert.ok(!sp.status().sp && rrs(sp, 13000, 14000).every((x) => x > 700), 'AVNRT ended');
-sp.stimulate(planTrain({ site: 'hra', start: 14500, s1: 600, n: 8, extras: [340] })); sp.advanceTo(22000);
-assert.equal(lastCl(sp, 22000), 800, 'non-inducible after slow-pathway ablation');
+sp.stimulate(planTrain({ site: 'hra', start: 14500, s1: 600, n: 8, extras: [340] })); sp.advanceTo(23000);
+assert.equal(lastCl(sp, 23000), 800, 'non-inducible after slow-pathway ablation');
 // RF stopped early: no lesion. Wrong site: no effect. Compact node: complete AV block, escape rhythm.
 const early = run('avnrt-typical', [], 3000); early.rfStart('slow-pathway', 3000); early.advanceTo(5000); early.rfStop(); early.advanceTo(9000);
 assert.ok(early.status().sp && early.lesions().length === 0, 'RF stopped before 4 s: no lesion');

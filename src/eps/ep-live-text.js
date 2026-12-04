@@ -2,9 +2,11 @@
 // expert hints with an induction protocol, RF targets and lesion results,
 // and the diagnosis quiz. Teaching wording on designed model values.
 
-import { REFRACTORY_RANGE, SINUS_NODE_RANGE } from './ep-live-maneuvers.js';
+import { REFRACTORY_RANGE } from './ep-live-maneuvers.js';
 import { LADDER } from './ep-live-stim.js';
 import { RESTITUTION } from './ep-live-substrates.js';
+// Sinus node protocols (SNRT series, TRT, not measurable; SACT): their own module, merged into LIVE_TEXT below.
+import { SN_TEXT } from './ep-live-text-sn.js';
 
 // Shortening of the atrial and ventricular ERP at S1 400 against 600 (RESTITUTION), in per cent.
 const SHORTER_AT_400 = Math.round((RESTITUTION.k * (RESTITUTION.ref - 400) / RESTITUTION.ref) * 100);
@@ -21,10 +23,6 @@ const NORMS = {
     onDrug: 'İlaç altında kayma beklenir; bazal ölçümle karşılaştırın.',
     repeat: (x) => `ERP ve FRP siklusa bağlıdır: ${x.repeatAt.join(' ve ')} ms sürüşte de ölçün, her değeri S1S1 ve S1S2 ile yazın. Bu simülasyonda atriyum ve ventrikül ERP'si 600 ms'den kısa sürüşte kısalır (400 ms'de yaklaşık %${SHORTER_AT_400}); antegrad AV nodal refrakterlik sürüşle değişmez.`,
     caveat: 'Normal değerler literatür derlemesidir: kesim değil, beklentidir; laboratuvarlar arasında biraz farklıdır, siklus uzunluğu, otonom tonus, antiaritmik ve anestezik ilaçlarla değişir.',
-    snrt: (x) => [
-      `SNRT ${x.snrt ?? 'yok'} ms${x.snrt != null ? ` (${x.snrtLong ? 'uzun' : 'normal'}; beklenen en uzun SNRT < ${String(SINUS_NODE_RANGE.snrt / 1000).replace('.', ',')} s)` : ''}`,
-      `düzeltilmiş SNRT ${x.csnrt ?? 'yok'} ms${x.csnrt != null ? ` (${x.csnrtLong ? 'uzun' : 'normal'}; beklenen < ${SINUS_NODE_RANGE.csnrt} ms)` : ''}`
-    ].join(' · ') + `. ${x.abnormal ? 'Sinüs düğümü disfonksiyonu ile uyumlu. ' : ''}Tek siklusta (600 ms) ölçüldü; el kitabı 800-350 ms arasında birkaç siklusta tekrarlayıp en uzun SNRT ve CSNRT'yi almayı önerir. Burada ölçülmeyen diğer değerler: en uzun toplam toparlanma zamanı (TRT, pacing bitiminden bazal sinüs siklusuna dönüşe) < ${SINUS_NODE_RANGE.trt / 1000} s; sinoatriyal ileti zamanı (SACT, sinüs düğümünü sıfırlayan atriyal ekstrastimulusla) ${SINUS_NODE_RANGE.sact.join('-')} ms.`
   },
   en: {
     grade: { normal: 'normal', short: 'short', long: 'long' }, expected: 'expected', graded: 'Against expected values',
@@ -34,10 +32,6 @@ const NORMS = {
     onDrug: 'A shift is expected on a drug; compare with the baseline measurement.',
     repeat: (x) => `ERP and FRP depend on cycle length: measure at ${x.repeatAt.join(' and ')} ms drive as well and write each value with S1S1 and S1S2. In this simulation the atrial and ventricular ERP shorten at a drive faster than 600 ms (about ${SHORTER_AT_400}% at 400 ms); antegrade AV nodal refractoriness does not change with the drive here.`,
     caveat: 'Normal values come from a literature survey: an expectation, not a cutoff; laboratories differ slightly, and cycle length, autonomic tone, anti-arrhythmic and anaesthetic drugs shift them.',
-    snrt: (x) => [
-      `SNRT ${x.snrt ?? 'n/a'} ms${x.snrt != null ? ` (${x.snrtLong ? 'long' : 'normal'}; expected maximum SNRT < ${SINUS_NODE_RANGE.snrt / 1000} s)` : ''}`,
-      `corrected SNRT ${x.csnrt ?? 'n/a'} ms${x.csnrt != null ? ` (${x.csnrtLong ? 'long' : 'normal'}; expected < ${SINUS_NODE_RANGE.csnrt} ms)` : ''}`
-    ].join(' · ') + `. ${x.abnormal ? 'Consistent with sinus node dysfunction. ' : ''}Measured at one cycle (600 ms); the handbook repeats pacing at several cycles (800-350 ms) and takes the longest SNRT and CSNRT. Other values not measured here: maximum total recovery time (TRT, end of pacing to the return of the baseline sinus cycle) < ${SINUS_NODE_RANGE.trt / 1000} s; sinoatrial conduction time (SACT, from atrial extrastimuli that reset the sinus node) ${SINUS_NODE_RANGE.sact.join('-')} ms.`
   }
 };
 
@@ -472,10 +466,10 @@ export const LIVE_TEXT = {
       vaUnlinked: 'ΔVA ≥ 10 ms (VA bağımsız): atriyal taşikardi lehine (retrograd VA sabit bir iletim yoluna bağlı değil).'
     },
     protocols: 'Protokoller', protocolStart: 'Protokolü başlat', protocolStop: 'Protokolü durdur',
-    protocolKinds: { avbcl: 'İnkremental atriyal pacing (560 ms\'den 10\'ar ms 300\'e: AV WCL, blok düzeyi AH/HV)', vabcl: 'İnkremental ventriküler pacing (RV, 560 ms\'den 10\'ar ms 300\'e: VA WCL)', erp: 'Programlı atriyal ekstrastimulus (ERP)', snrt: 'Sinüs düğümü toparlanma zamanı (SNRT)', vt: VT_PROTO.tr.kind },
+    protocolKinds: { avbcl: 'İnkremental atriyal pacing (560 ms\'den 10\'ar ms 300\'e: AV WCL, blok düzeyi AH/HV)', vabcl: 'İnkremental ventriküler pacing (RV, 560 ms\'den 10\'ar ms 300\'e: VA WCL)', erp: 'Programlı atriyal ekstrastimulus (ERP)', snrt: SN_TEXT.tr.kindSnrt, sact: SN_TEXT.tr.kindSact, vt: VT_PROTO.tr.kind },
     rowAvbcl: INC.tr.avRow, rowVabcl: INC.tr.vaRow, sumVabcl: (x) => vaSum('tr', x),
     rowErp: (r) => `S2 ${r.s2}: ${!r.capture ? 'atriyal yakalama yok' : r.ah == null ? 'AV nodal blok' : `AH ${r.ah}`}${r.echo ? `, echo${r.echoSequence ? ` (${ECHO_SEQUENCE.tr[r.echoSequence]})` : ''}` : ''}${r.sustained ? ', taşikardi' : ''}`,
-    rowSnrt: (r) => `Son uyarıdan ilk sinüs atımına: ${r.snrt ?? 'yok'} ms`, rowVt: VT_PROTO.tr.row, sumVt: (x) => sumVt('tr', x),
+    rowSnrt: SN_TEXT.tr.rowSnrt, rowSact: SN_TEXT.tr.rowSact, rowVt: VT_PROTO.tr.row, sumVt: (x) => sumVt('tr', x),
     sumAvbcl: (x) => [
       avSum('tr', x),
       x.jump ? `AH sıçraması ${x.jump} ms'de (10 ms kısalmada ≥ 50 ms).` : '',
@@ -484,7 +478,7 @@ export const LIVE_TEXT = {
           : `PR, PP'yi ${x.prOverPp} ms'de aştı (AH ${x.prAh} ms) ama AH sıçraması yok: hızlı yolun dekremental uzaması da olabilir; tek başına dual yol kanıtı değil.`
     ].filter(Boolean).join(' '),
     sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'ölçülmedi'} ms${x.jump ? ` · AH sıçraması S2 ${x.jump}` : ''}${x.echo ? ` · echo S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.tr[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · taşikardi S2 ${x.induced} (protokol durdu)` : ''}`, refractoryNote('tr', x)),
-    sumSnrt: (x) => `${NORMS.tr.snrt(x)} ${NORMS.tr.caveat}`,
+    sumSnrt: (x) => `${SN_TEXT.tr.sumSnrt(x)} ${NORMS.tr.caveat}`, sumSact: (x) => `${SN_TEXT.tr.sumSact(x)} ${NORMS.tr.caveat}`,
     protocolRunning: 'Protokol sürüyor; oynatma hızını artırabilirsiniz.', vt12: VT12.tr,
     delivered: (txt) => `Verildi: ${txt}`, rampTag: (step) => `, rampa −${step} ms/aralık`, vtPace: VT_PACE.tr, shocked: 'Senkronize DC şok verildi.', stopped: 'Uyarı durduruldu.', stoppedRhythm: (bpm) => `Uyarı durdu ama ritim sürüyor (~${bpm}/dk): pacing ile başlayan taşikardi kendi kendine devam eder. Sonlandırmak için hızlı pacing (burst, ATP) ya da kardiyoversiyon uygulayın.`,
     circuitBtn: 'Halka (LAO)', circuitHint: 'Sağ atriyumu LAO açısından, triküspit halkaya karşıdan gösterir: flutter devresi ve DII aynı renklerle.',
@@ -618,10 +612,10 @@ export const LIVE_TEXT = {
       vaUnlinked: 'ΔVA ≥ 10 ms (VA unlinked): favors atrial tachycardia (the return VA is not fixed to a retrograde pathway).'
     },
     protocols: 'Protocols', protocolStart: 'Start protocol', protocolStop: 'Stop protocol',
-    protocolKinds: { avbcl: 'Incremental atrial pacing (from 560 ms in 10 ms steps to 300: AV WCL, block level AH/HV)', vabcl: 'Incremental ventricular pacing (RV, from 560 ms in 10 ms steps to 300: VA WCL)', erp: 'Programmed atrial extrastimuli (ERP)', snrt: 'Sinus node recovery time (SNRT)', vt: VT_PROTO.en.kind },
+    protocolKinds: { avbcl: 'Incremental atrial pacing (from 560 ms in 10 ms steps to 300: AV WCL, block level AH/HV)', vabcl: 'Incremental ventricular pacing (RV, from 560 ms in 10 ms steps to 300: VA WCL)', erp: 'Programmed atrial extrastimuli (ERP)', snrt: SN_TEXT.en.kindSnrt, sact: SN_TEXT.en.kindSact, vt: VT_PROTO.en.kind },
     rowAvbcl: INC.en.avRow, rowVabcl: INC.en.vaRow, sumVabcl: (x) => vaSum('en', x),
     rowErp: (r) => `S2 ${r.s2}: ${!r.capture ? 'no atrial capture' : r.ah == null ? 'AV nodal block' : `AH ${r.ah}`}${r.echo ? `, echo${r.echoSequence ? ` (${ECHO_SEQUENCE.en[r.echoSequence]})` : ''}` : ''}${r.sustained ? ', tachycardia' : ''}`,
-    rowSnrt: (r) => `Last stimulus to the first sinus beat: ${r.snrt ?? 'n/a'} ms`, rowVt: VT_PROTO.en.row, sumVt: (x) => sumVt('en', x),
+    rowSnrt: SN_TEXT.en.rowSnrt, rowSact: SN_TEXT.en.rowSact, rowVt: VT_PROTO.en.row, sumVt: (x) => sumVt('en', x),
     sumAvbcl: (x) => [
       avSum('en', x),
       x.jump ? `AH jump at ${x.jump} ms (≥ 50 ms for a 10 ms shorter cycle).` : '',
@@ -630,7 +624,7 @@ export const LIVE_TEXT = {
           : `The PR exceeded the PP at ${x.prOverPp} ms (AH ${x.prAh} ms) without an AH jump: decremental fast-pathway delay is also possible; not proof of dual pathways on its own.`
     ].filter(Boolean).join(' '),
     sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'not reached'} ms${x.jump ? ` · AH jump at S2 ${x.jump}` : ''}${x.echo ? ` · echo at S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.en[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · tachycardia at S2 ${x.induced} (protocol stopped)` : ''}`, refractoryNote('en', x)),
-    sumSnrt: (x) => `${NORMS.en.snrt(x)} ${NORMS.en.caveat}`,
+    sumSnrt: (x) => `${SN_TEXT.en.sumSnrt(x)} ${NORMS.en.caveat}`, sumSact: (x) => `${SN_TEXT.en.sumSact(x)} ${NORMS.en.caveat}`,
     protocolRunning: 'Protocol running; you can raise the playback speed.', vt12: VT12.en,
     delivered: (txt) => `Delivered: ${txt}`, rampTag: (step) => `, ramp −${step} ms per interval`, vtPace: VT_PACE.en, shocked: 'Synchronized DC shock delivered.', stopped: 'Pacing stopped.', stoppedRhythm: (bpm) => `Pacing stopped but the rhythm continues (~${bpm}/min): a tachycardia started by pacing runs on by itself. Terminate it with rapid pacing (burst, ATP) or cardioversion.`,
     circuitBtn: 'Ring (LAO)', circuitHint: 'Shows the right atrium in LAO, en face on the tricuspid annulus: the flutter circuit and lead II in the same colours.',
@@ -788,8 +782,8 @@ export const LIVE_CASE_TEXT = {
     en: { name: 'His-Purkinje disease (infra-His block)', hints: ['1:1 conduction in sinus rhythm with a normal AH and a long HV (70 ms; expected 35-55 ms): slow conduction in the His-Purkinje system (Handbook 2.8, basic intervals).', 'Incremental atrial pacing protocol: the AH lengthens only a little; at ~440 ms an H comes without a QRS (HV block, 2:1), long before the AV node\'s own Wenckebach point. The His catheter shows the level: an A without an H is block in the node (AH block), an H without a QRS block below the His (HV block).', 'Rate-dependent block below the His during incremental pacing is abnormal; the usual finding is Wenckebach in the AV node.', 'Retrograde conduction is normal: incremental ventricular pacing gives a VA WCL of ~330 ms. The bundle branch ERPs (450 ms at a 500 ms cycle) and the HV are teaching values; the handbook gives only the reading rule.'] }
   },
   'sinus-node-disease': {
-    tr: { name: 'Sinüs düğümü disfonksiyonu', hints: ['Sinüs hızı yavaş (siklus 1000 ms); AV iletim normal.', 'SNRT protokolü: HRA 600 ms × 30 sonrası ilk sinüs atımı geç gelir.', 'Düzeltilmiş SNRT (SNRT − sinüs siklusu) > 550 ms anormaldir; burada belirgin uzun.', 'Hiçbir protokol taşikardi başlatmaz.'] },
-    en: { name: 'Sinus node dysfunction', hints: ['Slow sinus rate (cycle 1000 ms); normal AV conduction.', 'SNRT protocol: after HRA 600 ms × 30 the first sinus beat comes late.', 'A corrected SNRT (SNRT − sinus cycle) > 550 ms is abnormal; here clearly prolonged.', 'No protocol induces a tachycardia.'] }
+    tr: { name: 'Sinüs düğümü disfonksiyonu', hints: ['Sinüs hızı yavaş (siklus 1000 ms); AV iletim normal.', 'SNRT protokolü (HRA 800-350 ms, 30\'ar atım): her siklustan sonra ilk sinüs atımı geç gelir; en uzun değerler 500 ms\'de, ardından gelen sikluslar da uzun kalır (TRT > 5 s).', 'Düzeltilmiş SNRT (SNRT − sinüs siklusu) > 550 ms anormaldir; burada belirgin uzun.', 'SACT protokolü normal (~75 ms): bu vakada bozulan sinüs düğümünün kendi toparlanmasıdır, düğümle atriyum arasındaki iletim değil.', 'Hiçbir protokol taşikardi başlatmaz.'] },
+    en: { name: 'Sinus node dysfunction', hints: ['Slow sinus rate (cycle 1000 ms); normal AV conduction.', 'SNRT protocol (HRA 800-350 ms, 30 beats each): after each cycle the first sinus beat comes late; the longest values come at 500 ms and the cycles after it stay long too (TRT > 5 s).', 'A corrected SNRT (SNRT − sinus cycle) > 550 ms is abnormal; here clearly prolonged.', 'The SACT protocol is normal (~75 ms): what fails in this case is the sinus node\'s own recovery, not conduction between the node and the atrium.', 'No protocol induces a tachycardia.'] }
   },
   'vt-scar': {
     tr: { name: 'Skar ilişkili monomorfik VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) ile başlar: geniş QRS, siklus ~380 ms. VT indüksiyon protokolü 2. aşamada (600 ms sürüş, S2S3) sürekli monomorfik VT ile durur: özgül bulgu.', 'AV dissosiyasyon: sinüs A\'ları VT\'den bağımsız; arada dar capture atımları.', 'His V\'den sonra (retrograd) ya da hiç görülmez.', 'Kardiyoversiyon sonlandırır; ablasyon hedefi skar istmusudur.', 'RV apeksten entrainment: PPI−TCL > 30 ms (devre dışı).', 'Pace ile sonlandırma (el kitabı 7.3D): RV apeksten Burst (S1 sayısı 8) önce TCL\'den biraz hızlı, TCL − 20 = 360 ms; sonra her denemede 10 ms daha kısa (burst merdiveni). 360-330 ms VT\'yi sonlandırmaz, ≤ 320 ms (TCL − 60) sonlandırır. Uygun zamanlanmış iki ekstrauyarı da sonlandırır: kolay sonlanma geniş uyarılabilir aralıklı makro-reentriyi düşündürür. Rampa düğmesi (S1 ilk aralık, her aralık dekrement kadar kısa) ICD rampasıdır.', 'Agresif pacing VT\'yi sonlandırmak yerine hızlandırabilir: TCL\'nin %70\'inden kısa (≤ 265 ms) iki yakalama VT\'yi 280 ms siklusa hızlandırır; bu modelde onu artık pacing sonlandırmaz, kardiyoversiyon gerekir. Sonuçlar ICD seçimi ve ATP programlaması için yol gösterir. Eşikler öğretim değeridir, el kitabı sayı vermez (Trase 7.3d: 360 ms VT, sekiz atımlık 280 ms burst ile sonlanır).', 'VT sürerken 12 kanal kaydedin: V1 terminali pozitif (RBBB morfolojisi), superior aks, QRS > 140 ms. Klinik VT kaydıyla 12 derivasyonun hepsinde karşılaştırıp klinik ya da klinik dışı diye sınıflayın (el kitabı 7.3B).'] },

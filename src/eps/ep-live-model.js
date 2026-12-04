@@ -58,6 +58,19 @@ const pvtQrs = (k) => { const a = (k * Math.PI) / 3; return { lag: 10, sigma: 20
 const RV_VH = 70;   // RV apex to the retrograde His over the right bundle (teaching value)
 // Paced atrial captures in a row that overdrive-suppress the sinus node (SNRT) or an automatic AT focus.
 const OVERDRIVE_RUN = 8;
+// Handbook 2.2 (pp. 20-24, Figure 2.2b): sino-atrial conduction takes `sact` ms each way. An atrial wave reaching the node before its next
+// discharge resets it, and the next sinus beat reaches the atrium one sinus cycle plus 2 x SACT later (zone of reset); one arriving after the
+// discharge meets the sinus impulse outside the node (no reset, full compensatory pause). After warmRun captures in a row (an SNRT train) the
+// next cycles stay long (warm x the suppression, halving each beat: TRT). sact 75: Tracing 2.2b. warm, warmRun and the drive weights of the
+// suppression (largest at a mid-range drive, fewer paced beats entering the node at the fastest; 600 ms keeps the case value) are teaching values.
+export const SINUS_NODE = Object.freeze({ sact: 75, warm: 0.4, warmRun: 20, drive: Object.freeze([[800, 0.7], [600, 1], [500, 1.1], [400, 0.95], [350, 0.85]]) });
+/** Weight of the overdrive suppression at a paced drive (linear between SINUS_NODE.drive points; 1 without a steady drive). */
+export function suppressionWeight(drive) {
+  const pts = SINUS_NODE.drive, i = drive == null ? -2 : pts.findIndex(([cl]) => cl <= drive);
+  if (i <= 0) return i === -2 ? 1 : (i === 0 ? pts[0] : pts[pts.length - 1])[1];
+  const [[c0, w0], [c1, w1]] = [pts[i - 1], pts[i]];
+  return w1 + ((w0 - w1) * (drive - c1)) / (c0 - c1);
+}
 // Slow pathway ablation endpoints (Handbook 8.3C). The usual outcome: no jump in the AV nodal curve and a
 // shorter fast pathway ERP, so AV block comes at a shorter A1A2 than the pre-ablation jump. A case with
 // sp.residual keeps a modified slow pathway after its first lesion: it still conducts antegradely (the
@@ -169,6 +182,7 @@ export function createLiveHeart(caseId = 'normal') {
   let now = 0;
   let lastAtrium = null;
   let pacedRun = 0;
+  let snWarm = 0; const sact = () => p.sact ?? SINUS_NODE.sact;   // extra sinus cycle after suppression; SA conduction time
   let lastFlutterCapture = null;   // consecutive paced atrial captures since the last sinus beat
   let closeRun = 0;                // captured RV extrastimuli in a row within PVT.window of the VERP
   let pvtToken = null;             // the polymorphic run in progress (any RV stimulus ends it)
@@ -231,17 +245,23 @@ export function createLiveHeart(caseId = 'normal') {
     if (o.f != null) record('ecg-ii', mono('F', t + o.f, o.fAmp ?? -0.16, 45));   // flutter F wave (also a concealed CTI capture)
     else if (origin === 'af') record('ecg-ii', mono('f', t + 20, (rand() - 0.5) * 0.08, 12));
     else if (o.p != null) record('ecg-ii', mono('P', t + o.p, o.pAmp, 10));
-    // Another wavefront reaching the sinus node (or an automatic focus) resets it;
-    // after a paced run the node recovers late (overdrive suppression: SNRT).
-    if (origin !== 'sinus') {
-      unschedule('sinus');
-      schedule(t + (o.hra ?? 0) + p.sinusCl + 40 + (pacedRun >= OVERDRIVE_RUN ? p.snSuppression : 0), 'sinus');
-    }
+    if (origin !== 'sinus') resetSinus(t + (o.hra ?? 0));   // another wave resets the sinus node unless it fired first
     // Any other wavefront resets the AT focus; a paced capture is then handled by paceAt.
     if (active.at && origin !== p.at.origin) { unschedule('at-fire'); schedule(t + 40 + atCl(), 'at-fire'); }
     schedule(t + o.avj, 'avn-ante');
     if (p.ap && origin !== p.ap.origin) schedule(t + o[p.ap.insertion], 'ap-atrial');
     return true;
+  }
+
+  // The sinus cycle; the first ones after overdrive suppression stay long, by a warm-up halving each beat (TRT).
+  const sinusCycle = () => { const cl = p.sinusCl + snWarm; snWarm = snWarm >= 20 ? Math.round(snWarm / 2) : 0; return cl; };
+  // SINUS_NODE: the wave reaches the node SACT after the HRA; after a paced run it recovers late (suppression at the drive: SNRT).
+  function resetSinus(atHra) {
+    const arrive = atHra + sact(), next = queue.find((q) => q.kind === 'sinus'); unschedule('sinus');
+    if (next && next.t - sact() <= arrive) { schedule(next.t + sinusCycle(), 'sinus'); return; }   // fired first: collision, next on time
+    const supp = pacedRun >= OVERDRIVE_RUN ? Math.round(p.snSuppression * suppressionWeight(cycle.atrium.drive)) : 0;
+    if (pacedRun >= SINUS_NODE.warmRun) snWarm = Math.round(supp * SINUS_NODE.warm);
+    schedule(arrive + p.sinusCl + sact() + supp, 'sinus');
   }
 
   function avnAnte(t) {
@@ -600,7 +620,7 @@ export function createLiveHeart(caseId = 'normal') {
   }
 
   const handlers = {
-    sinus: (t) => { pacedRun = 0; activateAtrium(t, 'sinus'); if (!queue.some((q) => q.kind === 'sinus')) schedule(t + p.sinusCl, 'sinus'); },
+    sinus: (t) => { pacedRun = 0; activateAtrium(t, 'sinus'); if (!queue.some((q) => q.kind === 'sinus')) schedule(t + sinusCycle(), 'sinus'); },
     stim: (t, d) => stim(t, d.site),
     atrium: (t, d) => activateAtrium(t, d.origin),
     'avn-ante': (t) => avnAnte(t),
@@ -690,7 +710,7 @@ export function createLiveHeart(caseId = 'normal') {
       for (const k of Object.keys(last)) last[k] = t;
       active.flutter = active.af = active.vt = false;
       if (p.at?.mech !== 'automatic') active.at = false;
-      atWarm = 0;
+      atWarm = 0; snWarm = 0;
       rf = null;
       record('ecg-i', ev('DC', t, 1.2, 3)); record('ecg-ii', ev('DC', t, 1.6, 3)); record('ecg-v1', ev('DC', t, -1.4, 3));
       schedule(t + 900, 'sinus');
