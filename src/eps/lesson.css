@@ -329,6 +329,7 @@
 .svt-note { grid-column: 1; font-size: 11px; color: var(--muted); }
 .svt-badge { grid-column: 2; grid-row: 1 / span 2; align-self: center; font: 11px var(--mono); color: #c8d9f0; }
 .svt-candidate[data-status=favored] { border-left-color: #fcd34d; }
+.svt-candidate[data-status=certain] { border-left-color: #34d399; font-weight: 600; }
 .svt-candidate[data-status=excluded] { border-left-color: #f87171; opacity: .5; text-decoration: line-through; }
 .svt-candidate[data-status=excluded] .svt-badge { text-decoration: none; color: #fca5a5; }
 .svt-verdict { font-size: 12.5px; line-height: 1.5; padding: 6px 9px; border-radius: 4px; background: var(--panel-2); border-left: 3px solid var(--accent); }

@@ -8,7 +8,7 @@ const STORE_KEY = 'cardia.eps.nav';
 
 /** Groups in display order: section ids of EP_VIEWS, and 3D lessons by mode id. */
 export const EP_NAV_GROUPS = Object.freeze([
-  { id: 'cases', label: word('Tanı ve vaka', 'Diagnosis and cases'), sections: ['diagnosis', 'maneuver', 'treatment', 'svt'] },
+  { id: 'cases', label: word('Tanı ve vaka', 'Diagnosis and cases'), sections: ['diagnosis', 'maneuver', 'treatment', 'svt', 'wct'] },
   { id: 'recording', label: word('Kayıt', 'Recording'), sections: ['live', 'basics', 'recording'] },
   { id: 'mapping', label: word('Haritalama', 'Mapping'), sections: ['mapbasics', 'mapping', 'pacemap', 'substrate', 'afmap', 'eam3d'] },
   { id: 'localization', label: word('Lokalizasyon', 'Localization'), sections: ['wpw', 'ves'] },

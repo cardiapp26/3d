@@ -41,7 +41,7 @@ const tabOf = (list, id) => list.children.find((b) => b.attributes['data-ep-sect
 const row = byClass('egm-scenarios');
 const text = byClass('egm-text');
 const title = byClass('egm-title');
-assert.equal(tabs.children.length, 17, 'three lesson sections, live recording, mapping, pace map, substrate, mapping basics, AF mapping, EGM basics, SVT, WPW, VES localization, EGM recording, CSP / LBBAP, conduction system and 3D map tabs');
+assert.equal(tabs.children.length, 18, 'three lesson sections, live recording, mapping, pace map, substrate, mapping basics, AF mapping, EGM basics, SVT, wide QRS, WPW, VES localization, EGM recording, CSP / LBBAP, conduction system and 3D map tabs');
 assert.deepEqual(tabGroups.map((g) => g.attributes['data-ep-group']), ['cases', 'recording', 'mapping', 'localization', 'pacing', 'anatomy'], 'six section groups');
 assert.deepEqual(tabGroups.flatMap((g) => g.children.filter((c) => c.tagName === 'a').map((a) => a.attributes.href)), ['./anatomy/#/mode/pacemaker', './anatomy/#/mode/bachmann', './anatomy/#/mode/ablation'], '3D EP anatomy lessons in the pacing and anatomy groups');
 

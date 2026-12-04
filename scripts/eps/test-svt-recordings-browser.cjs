@@ -240,7 +240,28 @@ async function walkReading(scope) {
     await page.evaluate(() => window.epsLab.setLang('tr'));
     assert.match(await page.locator('[data-ep-pvi-energy]').textContent(), /geri dönüşümsüz elektroporasyon/);
     await page.locator('[data-ep-section=svt]').click();
+    // Wide QRS algorithm tab (phase F45, handbook Figure 9c): footnote effects in the page.
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await page.goto(`${process.env.APP_URL || 'http://127.0.0.1:5198'}/eps/#/wct`);
+    await page.locator('[data-wct]').waitFor();
+    assert.equal(await page.locator('[data-ep-section=wct]').getAttribute('aria-selected'), 'true', 'wide QRS tab selected from #/wct');
+    assert.equal(await page.locator('[data-svt]').isHidden(), true, 'SVT algorithm hidden');
+    assert.equal(await page.locator('[data-wct-mechanism]').count(), 10);
+    await page.locator('[data-wct-option="av:oneToOne"]').click();
+    await page.locator('[data-wct-option="activation:concentric"]').click();
+    assert.equal(await page.locator('[data-wct-mechanism=vt]').getAttribute('data-status'), 'possible', '1:1 concentric VA keeps VT');
+    await page.locator('[data-wct-option="av:aMoreV"]').click();
+    assert.equal(await page.locator('[data-wct-mechanism=antidromic]').getAttribute('data-status'), 'excluded', '** impossible with AV dissociation');
+    assert.equal(await page.locator('[data-wct-mechanism=atByst]').getAttribute('data-status'), 'favored', '* very likely with AV dissociation');
+    await page.locator('[data-wct-option="av:vMoreA"]').click();
+    assert.equal(await page.locator('[data-wct-mechanism=vt]').getAttribute('data-status'), 'certain', '† certain with VA dissociation');
+    assert.match(await page.locator('[data-wct-verdict]').textContent(), /VT kesin/);
+    await page.locator('[data-wct-reset]').click();
+    assert.equal(await page.locator('[data-wct-mechanism][data-status=possible]').count(), 10);
+    await page.locator('[data-ep-section=svt]').click();
+    assert.match(page.url(), /#\/svt$/);
+    assert.equal(await page.locator('[data-wct]').isHidden(), true);
     assert.deepEqual(errors, []);
-    console.log('PASS EPS recordings browser: 49 examples, reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, SACT (Tracing 2.2b), PPI/cPPI, gap strip pair (Tracing 2.6a), localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text');
+    console.log('PASS EPS recordings browser: 49 examples, reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, SACT (Tracing 2.2b), PPI/cPPI, gap strip pair (Tracing 2.6a), localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text, wide QRS algorithm tab (Fig 9c footnotes)');
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });
