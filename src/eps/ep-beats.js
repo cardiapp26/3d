@@ -110,13 +110,23 @@ export function pacedBeat(s, aOffsets, { capture = true } = {}) {
 }
 
 
+/**
+ * Para-Hisian nodal response: S-A lengthening when His capture is lost. The
+ * handbook (ch. 5, p. 105-106) asks for at least 50 ms without a pathway.
+ */
+export const PARAHIS_NODAL_SHIFT = 60;
+/** Stimulus to RV apex: early over the His-Purkinje system, late over myocardium. */
+export const PARAHIS_S_RVA = Object.freeze({ his: 40, rv: 85 });
+
 // Para-Hisian paced beat: with His capture the QRS is narrower and earlier;
-// without it the wavefront takes the myocardial route (wide QRS). Retrograde
-// A times are absolute offsets after the stimulus.
+// without it the wavefront takes the myocardial route (wide QRS). The RV apex
+// catheter (rva) shows the same difference: early apex with His capture, late
+// apex without. Retrograde A times are absolute offsets after the stimulus.
 export function paraHisBeat(s, aOffsets, hisCapture) {
   const v = s + (hisCapture ? 6 : 12);
   const events = merge(surfaceBeat(v + 15, { wide: !hisCapture }), {
     rv: [ev('S', s, 0.5, 2), ev('V', v, 0.9)],
+    rva: [ev('V', s + (hisCapture ? PARAHIS_S_RVA.his : PARAHIS_S_RVA.rv), 0.9)],
     'his-p': [far('V', v + (hisCapture ? 6 : 22), 0.5, hisCapture ? 7 : 12)],
     'his-d': [far('V', v + (hisCapture ? 6 : 22), 0.6, hisCapture ? 7 : 12)],
     'cs-910': [far('V', v + 25, 0.4, 10)],
@@ -140,6 +150,8 @@ export const A_NODAL_PACED = { 'his-d': 140, 'his-p': 138, 'cs-910': 150, 'cs-56
 
 export const CH_SVT = ['ecg-ii', 'ecg-v1', 'hra', 'his-p', 'his-d', 'cs-910', 'cs-56', 'cs-12', 'rv'];
 export const CH_CS_FULL = ['ecg-ii', 'ecg-v1', 'hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'rv', 'abl-d'];
+/** Para-Hisian recordings add the RV apex catheter right after the pacing (RV) channel. */
+export const withRva = (channels) => channels.flatMap((ch) => (ch === 'rv' ? ['rv', 'rva'] : [ch]));
 export const CH_LEGACY = ['ecg-ii', 'hra', 'his-p', 'his-d', 'cs-910', 'cs-12', 'abl-d'];
 
 export function svtRun(vs, aOffsets, options) {

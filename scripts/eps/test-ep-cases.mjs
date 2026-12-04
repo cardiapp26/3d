@@ -242,7 +242,10 @@ for (const lang of ['tr', 'en']) {
 // the capture preconditions and the masking pitfall.
 const saOf = (id) => { const r = epRecording(id); return r.calipers.map((c) => measure(r, c)); };
 const nodal = saOf('avnrt-typ-parahis');
-assert.ok(nodal[1] - nodal[0] >= 30, `nodal: S-A lengthens (${nodal})`);
+assert.ok(nodal[1] - nodal[0] >= 50, `nodal: S-A lengthens by at least 50 ms, handbook ch. 5 (${nodal})`);
+// RV apex catheter: early with His capture, late without.
+assert.ok(nodal[3] > nodal[2], `nodal: S-RVA lengthens without His capture (${nodal})`);
+for (const lang of ['tr', 'en']) assert.match(EP_MANEUVERS['para-his'][lang].expected, /50 ms/, `${lang}: card states the 50 ms criterion`);
 const extranodal = saOf('ap-ips-parahis');
 assert.equal(extranodal[0], extranodal[1], 'extranodal: S-A unchanged');
 for (const lang of ['tr', 'en']) {
@@ -336,7 +339,7 @@ assert.equal(measure(phx, phx.calipers[0]), measure(phx, phx.calipers[1]), 'extr
 assert.ok(phx.markers.some((m) => /His\+RV/.test(m.label.en)) && phx.markers.some((m) => /RV-only/.test(m.label.en)), 'capture labels');
 const nodalHa = epRecording('ph-parahis-nodal-ha');
 const m4 = Object.fromEntries(nodalHa.calipers.map((c) => [c.label, measure(nodalHa, c)]));
-assert.ok(m4['S-A (RV)'] > m4['S-A (His+RV)'] && m4['H-A (RV)'] === m4['H-A (His+RV)'], 'nodal: S-A lengthens, H-A constant');
+assert.ok(m4['S-A (RV)'] - m4['S-A (His+RV)'] >= 50 && m4['H-A (RV)'] === m4['H-A (His+RV)'], 'nodal: S-A lengthens by at least 50 ms, H-A constant');
 assert.equal(epRecording('ph-parahis-direct-a').result, 'invalidCapture');
 assert.ok(measure(epRecording('ph-parahis-direct-a'), epRecording('ph-parahis-direct-a').calipers[0]) < 30, 'direct A capture: A with the stimulus');
 for (const lang of ['tr', 'en']) assert.match(EP_MANEUVERS['para-his'][lang].name, lang === 'tr' ? /entrainment değil/ : /not entrainment/);

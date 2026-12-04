@@ -29,6 +29,8 @@ export const EP_CHANNELS = Object.freeze([
   // Circular (Lasso) catheter summary channel of the PVI exercise; no atlas electrode.
   { id: 'pv', label: 'PV (Lasso)', noElectrode: true },
   { id: 'rv', label: 'RV' },
+  // RV apex catheter of the para-Hisian recordings (pacing is from the His region); no atlas electrode.
+  { id: 'rva', label: 'RVA', noElectrode: true },
   // Left ventricular septal catheter, basal and apical bipoles (phase D, fascicular VT); no atlas electrode.
   { id: 'lv-sep-b', label: 'LVS baz', noElectrode: true },
   { id: 'lv-sep-a', label: 'LVS apx', noElectrode: true },
@@ -46,7 +48,7 @@ export const EP_CHANNELS = Object.freeze([
 
 import {
   FLUTTER_CCW, flutterRun, atrialSitePacing, unipolar, hisPvcClip,
-  AH, A_ATYPICAL, A_INF_PS, A_LEFT_LAT, A_NODAL_PACED, A_PJRT, A_TYPICAL, CH_CS_FULL, CH_LEGACY, CH_SVT, HV, afBeat, atrialPacedBeat, ev, fWaves, far, junctionalBeat, merge, pacedBeat, paraHisBeat, sinusBeat, surfaceBeat, svtBeat, svtRun
+  AH, A_ATYPICAL, A_INF_PS, A_LEFT_LAT, A_NODAL_PACED, A_PJRT, A_TYPICAL, CH_CS_FULL, CH_LEGACY, CH_SVT, HV, PARAHIS_NODAL_SHIFT, afBeat, atrialPacedBeat, ev, fWaves, far, junctionalBeat, merge, pacedBeat, paraHisBeat, sinusBeat, surfaceBeat, svtBeat, svtRun, withRva
 } from './ep-beats.js';
 import { ref, cal, resolveRef, measure } from './ep-caliper.js';
 import { ADVANCED_DEFS, ADVANCED_CASES } from './ep-cases-advanced.js';
@@ -109,10 +111,10 @@ define({
 {
   // Para-Hisian pacing: first stimulus captures His and RV, the second only RV.
   const nodal1 = { 'his-d': 100, 'his-p': 98, 'cs-910': 110, hra: 120, 'cs-12': 145 };
-  const nodal2 = { 'his-d': 145, 'his-p': 143, 'cs-910': 155, hra: 165, 'cs-12': 190 };
+  const nodal2 = Object.fromEntries(Object.entries(nodal1).map(([ch, t]) => [ch, t + PARAHIS_NODAL_SHIFT]));
   define({
     id: 'avnrt-typ-parahis', caseId: 'avnrt-typical', section: 'maneuver', maneuver: 'para-his', result: 'valid',
-    windowMs: 1400, channels: CH_SVT,
+    windowMs: 1400, channels: withRva(CH_SVT),
     events: merge(paraHisBeat(150, nodal1, true), paraHisBeat(750, nodal2, false)),
     markers: [
       { t: 150, label: { tr: 'S: His+RV', en: 'S: His+RV' } },
@@ -120,14 +122,16 @@ define({
     ],
     calipers: [
       cal('S-A (His+RV)', ref('rv', 'S', 0), ref('his-d', 'A', 0), 'his-d'),
-      cal('S-A (RV)', ref('rv', 'S', 1), ref('his-d', 'A', 1), 'his-d')
+      cal('S-A (RV)', ref('rv', 'S', 1), ref('his-d', 'A', 1), 'his-d'),
+      cal('S-RVA (His+RV)', ref('rv', 'S', 0), ref('rva', 'V', 0), 'rva'),
+      cal('S-RVA (RV)', ref('rv', 'S', 1), ref('rva', 'V', 1), 'rva')
     ],
-    teachingNumbers: { 'S-A (His+RV)': 100, 'S-A (RV)': 145 }
+    teachingNumbers: { 'S-A (His+RV)': 100, 'S-A (RV)': 160, 'S-RVA (His+RV)': 40, 'S-RVA (RV)': 85 }
   });
   const extra1 = { 'abl-d': 95, 'cs-910': 110, 'his-d': 125, 'his-p': 123, hra: 160, 'cs-12': 175 };
   define({
     id: 'ap-ips-parahis', caseId: 'ap-inf-paraseptal', section: 'maneuver', maneuver: 'para-his', result: 'valid',
-    windowMs: 1400, channels: CH_CS_FULL,
+    windowMs: 1400, channels: withRva(CH_CS_FULL),
     events: merge(paraHisBeat(150, extra1, true), paraHisBeat(750, extra1, false)),
     markers: [
       { t: 150, label: { tr: 'S: His+RV', en: 'S: His+RV' } },
@@ -574,7 +578,7 @@ define({
 });
 define({
   id: 'ph-parahis-extranodal', caseId: 'ap-parahisian', section: 'maneuver', maneuver: 'para-his', result: 'valid',
-  windowMs: 1400, channels: CH_SVT,
+  windowMs: 1400, channels: withRva(CH_SVT),
   events: merge(paraHisBeat(150, A_PARAHIS, true), paraHisBeat(750, A_PARAHIS, false)),
   markers: [
     { t: 150, label: { tr: 'S: His+RV yakalama', en: 'S: His+RV capture' } },
@@ -588,14 +592,14 @@ define({
 });
 define({
   id: 'ph-parahis-nodal-ha', caseId: 'ap-parahisian', section: 'maneuver', maneuver: 'para-his', result: 'valid',
-  windowMs: 1400, channels: CH_SVT,
+  windowMs: 1400, channels: withRva(CH_SVT),
   // After ablation of the pathway (reference comparison): nodal response. With
   // RV-only capture the retrograde H appears after V; H-A stays constant while S-A lengthens.
   events: merge(
     paraHisBeat(150, { 'his-d': 100, 'his-p': 98, 'cs-910': 110, hra: 120, 'cs-12': 145 }, true),
     { 'his-d': [ev('H', 150 + 45, 0.4, 4)] },
-    paraHisBeat(750, { 'his-d': 145, 'his-p': 143, 'cs-910': 155, hra: 165, 'cs-12': 190 }, false),
-    { 'his-d': [ev('H', 750 + 90, 0.4, 4)] }
+    paraHisBeat(750, { 'his-d': 160, 'his-p': 158, 'cs-910': 170, hra: 180, 'cs-12': 205 }, false),
+    { 'his-d': [ev('H', 750 + 105, 0.4, 4)] }
   ),
   markers: [
     { t: 150, label: { tr: 'S: His+RV yakalama', en: 'S: His+RV capture' } },
@@ -607,11 +611,11 @@ define({
     cal('H-A (His+RV)', ref('his-d', 'H', 0), ref('his-d', 'A', 0), 'his-p'),
     cal('H-A (RV)', ref('his-d', 'H', 1), ref('his-d', 'A', 1), 'his-p')
   ],
-  teachingNumbers: { 'S-A (His+RV)': 100, 'S-A (RV)': 145, 'H-A (His+RV)': 55, 'H-A (RV)': 55 }
+  teachingNumbers: { 'S-A (His+RV)': 100, 'S-A (RV)': 160, 'H-A (His+RV)': 55, 'H-A (RV)': 55 }
 });
 define({
   id: 'ph-parahis-direct-a', caseId: 'ap-parahisian', section: 'maneuver', maneuver: 'para-his', result: 'invalidCapture',
-  windowMs: 1400, channels: CH_SVT,
+  windowMs: 1400, channels: withRva(CH_SVT),
   // High output: the stimulus also captures the atrium directly: A appears with the stimulus.
   events: merge(
     paraHisBeat(150, { 'his-d': 12, 'his-p': 10, 'cs-910': 35, hra: 45, 'cs-12': 70 }, true),

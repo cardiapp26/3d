@@ -1,6 +1,6 @@
 import {
   AH, HV, A_TYPICAL, A_ATYPICAL, A_LEFT_LAT, A_INF_PS, A_PJRT, CH_SVT, CH_CS_FULL,
-  ev, merge, svtBeat, sinusBeat, pacedBeat, paraHisBeat
+  ev, merge, svtBeat, sinusBeat, pacedBeat, paraHisBeat, PARAHIS_NODAL_SHIFT, PARAHIS_S_RVA, withRva
 } from './ep-beats.js';
 import { ref, cal, measure } from './ep-cases.js';
 
@@ -51,6 +51,8 @@ export const HIS_PVC_RANGE = Object.freeze({ min: -80, max: 50, step: 5 });
 export const HIS_PVC_EARLIEST = -50;
 /** A PVC later than this after the H meets refractory ventricle (no capture). */
 const PVC_LATEST = HV - 10;
+/** Share of the A advance taken back by the longer AH of the next beat (teaching value). */
+export const PVC_AH_COMPENSATION = 0.7;
 
 const shifted = (offsets, dt) => Object.fromEntries(Object.entries(offsets).map(([ch, t]) => [ch, t + dt]));
 
@@ -88,10 +90,14 @@ function hisPvc(model, timing) {
     return { events, markers, calipers, windowMs: v3 + tcl + 260, feedback: { capture: true, hisRefractory: false }, result: 'insufficientEvidence', reason: 'hisNotRefractory' };
   }
   // Valid His-refractory PVC: the committed H and V of this beat stay; the A moves by `pull`.
+  // The AV node meets the advanced A earlier and lengthens the next AH (handbook ch. 6,
+  // p. 135-136), so the next V advances less than the A did.
   const pull = model.pull;
+  const comp = pull > 0 ? Math.round(pull * PVC_AH_COMPENSATION) : 0;
   const events = merge(base, svtBeat(v3, {}, options),
     Object.fromEntries(Object.entries(model.a).map(([ch, dt]) => [ch, [ev('A', v3 + dt - pull, ch === 'abl-d' ? 0.35 : 0.7)]])),
-    { rv: [ev('S', s, 0.5, 2)] }, svtBeat(v3 + tcl - pull, model.a, options));
+    { rv: [ev('S', s, 0.5, 2)] }, svtBeat(v3 + tcl - pull + comp, model.a, options));
+  calipers.push(cal('V-V', ref('his-d', 'V', 2), ref('his-d', 'V', 3)));
   const reason = pull > 0 ? 'aAdvanced' : pull < 0 ? 'aDelayed' : 'aUnchanged';
   return { events, markers, calipers, windowMs: v3 + tcl + 260, feedback: { capture: true, hisRefractory: true }, result: 'valid', reason };
 }
@@ -159,7 +165,7 @@ function paraHis(model, output) {
   }
   if (output === 'pure-his') {
     // His captured without local RV myocardium: the V-capture condition fails.
-    const events = merge(paraHisBeat(150, nodalA, true), { rv: [ev('S', 750, 0.5, 2)], 'his-d': [ev('H', 752, 0.6, 4), ev('V', 797, 0.9)] }, { 'ecg-ii': [ev('V', 797, 0.9, 8)] });
+    const events = merge(paraHisBeat(150, nodalA, true), { rv: [ev('S', 750, 0.5, 2)], rva: [ev('V', 750 + PARAHIS_S_RVA.his, 0.9)], 'his-d': [ev('H', 752, 0.6, 4), ev('V', 797, 0.9)] }, { 'ecg-ii': [ev('V', 797, 0.9, 8)] });
     return {
       events, markers: markers(pair, { tr: 'S: yalnız His (RV yok)', en: 'S: His only (no RV)' }),
       calipers: [cal('S-A (His+RV)', ref('rv', 'S', 0), ref('his-d', 'A', 0), 'his-d')], windowMs: 1400,
@@ -168,11 +174,14 @@ function paraHis(model, output) {
   }
   const extranodal = model.paraHis === 'extranodal';
   const a1 = extranodal ? extraA : nodalA;
-  const a2 = extranodal ? extraA : shifted(nodalA, 45);
+  const a2 = extranodal ? extraA : shifted(nodalA, PARAHIS_NODAL_SHIFT);
   return {
     events: merge(paraHisBeat(150, a1, true), paraHisBeat(750, a2, false)),
     markers: markers(pair, rvOnly),
-    calipers: [cal('S-A (His+RV)', ref('rv', 'S', 0), ref('his-d', 'A', 0), 'his-d'), cal('S-A (RV)', ref('rv', 'S', 1), ref('his-d', 'A', 1), 'his-d')],
+    calipers: [
+      cal('S-A (His+RV)', ref('rv', 'S', 0), ref('his-d', 'A', 0), 'his-d'), cal('S-A (RV)', ref('rv', 'S', 1), ref('his-d', 'A', 1), 'his-d'),
+      cal('S-RVA (His+RV)', ref('rv', 'S', 0), ref('rva', 'V', 0), 'rva'), cal('S-RVA (RV)', ref('rv', 'S', 1), ref('rva', 'V', 1), 'rva')
+    ],
     windowMs: 1400, feedback: { capture: true, rvCapture: true, directA: false }, result: 'valid', reason: extranodal ? 'extranodal' : 'nodal'
   };
 }
@@ -193,7 +202,7 @@ export function simulate(choices) {
       : hisPvc(model, timing);
   const recording = {
     id: `sim:${choiceKey({ ...c, timing, pcl, site })}`, caseId: c.caseId, section: 'maneuver', maneuver: c.maneuver,
-    channels: model.channels, markers: out.markers, calipers: out.calipers, windowMs: out.windowMs, events: out.events,
+    channels: c.maneuver === 'para-his' ? withRva(model.channels) : model.channels, markers: out.markers, calipers: out.calipers, windowMs: out.windowMs, events: out.events,
     result: out.result, reason: out.reason, feedback: out.feedback, choices: { ...c, timing, pcl, site }, teachingNumbers: {}, simulated: true
   };
   return deepFreeze(recording);

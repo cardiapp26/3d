@@ -69,6 +69,13 @@ for (const caseId of Object.keys(SIM_CASES)) {
   assert.ok(priorH && s.t - priorH.t === 15);
 }
 assert.equal(hisPvc('ap-left-lateral', 15).reason, 'aAdvanced');
+// Handbook ch. 6: after an advanced A the next AH lengthens, so the next V advances less than the A.
+for (const caseId of ['ap-left-lateral', 'ap-inf-paraseptal', 'ap-parahisian']) {
+  const m = simMeasures(hisPvc(caseId, 15));
+  const aAdvance = m.TCL - m['A-A'], vAdvance = m.TCL - m['V-V'];
+  assert.ok(aAdvance > vAdvance && vAdvance > 0, `${caseId}: A advances ${aAdvance}, next V ${vAdvance}`);
+}
+assert.equal(simMeasures(hisPvc('avnrt-typical', 15))['V-V'], SIM_CASES['avnrt-typical'].tcl, 'no advance, no compensation');
 assert.equal(hisPvc('ap-left-lateral', -30).reason, 'aAdvanced', 'book plan: -30 ms advances the A over the pathway');
 assert.equal(hisPvc('avnrt-typical', -30).reason, 'aUnchanged', 'book plan: -30 ms leaves AVNRT unchanged');
 assert.equal(hisPvc('avnrt-typical', -60).result, 'insufficientEvidence');
@@ -101,6 +108,12 @@ assert.ok(!('PPI' in simMeasures(vop('avnrt-typical', 400))), 'no PPI when pacin
 const ph = (caseId, output) => simulate({ caseId, maneuver: 'para-his', output });
 assert.equal(ph('ap-parahisian', 'standard').reason, 'extranodal');
 assert.equal(ph('avnrt-typical', 'standard').reason, 'nodal');
+{
+  const m = simMeasures(ph('avnrt-typical', 'standard'));
+  assert.ok(m['S-A (RV)'] - m['S-A (His+RV)'] >= 50, 'nodal: S-A lengthens by at least 50 ms');
+  assert.ok(m['S-RVA (RV)'] > m['S-RVA (His+RV)'], 'RV apex late without His capture');
+  assert.ok(ph('avnrt-typical', 'standard').channels.includes('rva'), 'para-Hisian shows the RV apex channel');
+}
 assert.equal(ph('pjrt', 'standard').reason, 'nodal', 'decremental pathway masked by nodal conduction');
 assert.equal(ph('ap-left-lateral', 'standard').reason, 'nodal', 'far left pathway masked');
 assert.match(EP_SIM_TEXT.tr.reasons.nodal, /maskelenebilir/);

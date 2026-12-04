@@ -50,18 +50,18 @@ export const EP_MANEUVERS = Object.freeze({
     tr: {
       name: 'His-refrakter PVC',
       goal: 'Aksesuar yolun taşikardi devresine katılıp katılmadığını sınamak.',
-      precondition: 'Uyarı His refrakterken verilmeli ve ventrikül yakalaması doğrulanmalı.',
+      precondition: 'Uyarı His refrakterken verilmeli (H yerinde kalmalı) ve ventrikül yakalaması doğrulanmalı. PVC öncesinde TCL kararlı olmalı: vurudan vuruya oynama beklenen A ilerlemesinden belirgin küçük (yaklaşık 10 ms altı) olmazsa A değişimi PVC\'ye bağlanamaz.',
       expected: 'A ilerler veya gecikir, devre resetlenir ya da araya yeni A girmeden taşikardi sonlanır.',
       inference: 'A ilerlemesi retrograd bağlantı lehinedir; reset veya uygun terminasyon katılım için daha güçlü kanıttır.',
-      pitfall: 'Negatif yanıt AP\'yi dışlamaz. A ilerlese de sonraki siklus değişmiyorsa bystander bağlantı düşünülür; nadiren nodofasiküler bağlantı benzer yanıt verir.'
+      pitfall: 'Negatif yanıt AP\'yi dışlamaz. Öne gelen A\'dan sonra AV düğüm bir sonraki AH\'yi uzatır; bu yüzden sonraki V, A\'dan daha az ilerler. Devrenin kısmen ilerlemesi beklenen bir durumdur ve tek başına bystander göstermez. A ilerleyip sonraki siklus hiç değişmiyorsa bystander bağlantı düşünülür; nadiren nodofasiküler bağlantı benzer yanıt verir.'
     },
     en: {
       name: 'His-refractory PVC',
       goal: 'Test whether an accessory pathway participates in the tachycardia circuit.',
-      precondition: 'The stimulus must fall while the His is refractory, with confirmed ventricular capture.',
+      precondition: 'The stimulus must fall while the His is refractory (the H stays in place), with confirmed ventricular capture. The TCL must be stable before the PVC: unless the beat-to-beat wobble is clearly smaller than the expected A advance (below about 10 ms), an A change cannot be attributed to the PVC.',
       expected: 'A advances or delays, the circuit resets, or the tachycardia terminates without an intervening A.',
       inference: 'Advancing the A favors a retrograde connection; reset or appropriate termination is stronger evidence of participation.',
-      pitfall: 'A negative response does not exclude a pathway. If A advances but the next cycle is unchanged, consider a bystander; rarely a nodofascicular connection mimics the response.'
+      pitfall: 'A negative response does not exclude a pathway. After an advanced A the AV node lengthens the next AH, so the next V advances less than the A did. Partial advancement of the circuit is expected and is not by itself a sign of a bystander. If the A advances and the next cycle does not change at all, consider a bystander; rarely a nodofascicular connection mimics the response.'
     }
   },
   'a-extra': {
@@ -123,7 +123,7 @@ export const EP_MANEUVERS = Object.freeze({
       name: 'Para-Hisian pacing (sinüste; entrainment değil)',
       goal: 'Retrograd iletimin AV düğüm üzerinden mi, septal aksesuar yol üzerinden mi olduğunu ayırmak.',
       precondition: 'Her iki atımda da ventrikül yakalaması sürmeli; doğrudan atriyal capture dışlanmalı; saf His capture ve dal hastalığı ayrıca kontrol edilmelidir. "VA" yerine doğru S-A ölçümü kullanılır.',
-      expected: 'His/RB capture kaybolurken S-A uzuyor ve dizi korunuyorsa nodal yanıt; S-A ve dizi değişmiyorsa extranodal (yol) yanıt.',
+      expected: 'His/RB capture kaybolurken S-A en az 50 ms uzuyor ve dizi korunuyorsa nodal yanıt; S-A ve dizi değişmiyorsa (yalnız birkaç ms) extranodal (yol) yanıt. His capture ile QRS dar ve RV apeksi erken; capture kaybında QRS geniş ve uyarı-RV apeks aralığı uzun.',
       inference: 'Extranodal yanıt septal AP lehinedir; dizinin değişmesi birleşik iletimi düşündürür.',
       pitfall: '"Nodal yanıt = AP yok" kuralı kullanılmaz: uzak sol yol veya yavaş retrograd AP nodal iletim tarafından maskelenebilir. Sinüsteki para-Hisian pacing, taşikardi sırasındaki para-Hisian entrainment ile aynı test değildir.'
     },
@@ -131,7 +131,7 @@ export const EP_MANEUVERS = Object.freeze({
       name: 'Para-Hisian pacing (in sinus; not entrainment)',
       goal: 'Separate retrograde conduction over the AV node from conduction over a septal accessory pathway.',
       precondition: 'Ventricular capture must persist on both beats; direct atrial capture must be excluded; pure His capture and bundle branch disease are checked separately. The correct S-A measurement is used, not a loose "VA".',
-      expected: 'If losing His/RB capture lengthens the S-A with a preserved sequence, the response is nodal; an unchanged S-A and sequence is extranodal.',
+      expected: 'If losing His/RB capture lengthens the S-A by 50 ms or more with a preserved sequence, the response is nodal; an unchanged S-A (a few ms at most) and sequence is extranodal. With His capture the QRS is narrow and the RV apex early; without it the QRS is wide and the stimulus to RV apex interval long.',
       inference: 'An extranodal response favors a septal pathway; a changing sequence suggests combined conduction.',
       pitfall: 'The rule "nodal response = no pathway" is not used: a far left-sided or slowly conducting pathway can be masked by nodal conduction. Para-Hisian pacing in sinus is not the same test as para-Hisian entrainment during tachycardia.'
     }
@@ -416,8 +416,8 @@ export const EP_CLIP_TEXT = Object.freeze({
     }
   },
   'avnrt-typ-parahis': {
-    tr: { title: 'Para-Hisian pacing: nodal yanıt', text: `İlk uyarı His ve RV'yi birlikte yakalıyor (S-A 100 ms); ikincisinde His capture kayboluyor, S-A 145 ms'ye uzuyor ve retrograd dizi değişmiyor: nodal yanıt desteklenir. "Nodal yanıt = AP yok" kuralı kullanılmaz; uzak veya yavaş retrograd yol maskelenebilir (R4). Her iki atımda ventrikül yakalaması doğrulanmıştır.` },
-    en: { title: 'Para-Hisian pacing: nodal response', text: `The first stimulus captures His and RV together (S-A 100 ms); on the second His capture is lost, the S-A lengthens to 145 ms and the retrograde sequence is unchanged: a nodal response is supported. The rule "nodal response = no pathway" is not used; a far or slowly conducting pathway can be masked (R4). Ventricular capture is confirmed on both beats.` }
+    tr: { title: 'Para-Hisian pacing: nodal yanıt', text: `İlk uyarı His ve RV'yi birlikte yakalıyor (S-A 100 ms, uyarı-RV apeks 40 ms); ikincisinde His capture kayboluyor, QRS genişliyor, uyarı-RV apeks 85 ms'ye ve S-A 160 ms'ye uzuyor (60 ms, en az 50 ms ölçütünü karşılar) ve retrograd dizi değişmiyor: nodal yanıt desteklenir. "Nodal yanıt = AP yok" kuralı kullanılmaz; uzak veya yavaş retrograd yol maskelenebilir (R4). Her iki atımda ventrikül yakalaması doğrulanmıştır.` },
+    en: { title: 'Para-Hisian pacing: nodal response', text: `The first stimulus captures His and RV together (S-A 100 ms, stimulus to RV apex 40 ms); on the second His capture is lost, the QRS widens, the stimulus to RV apex lengthens to 85 ms and the S-A to 160 ms (60 ms, meeting the 50 ms or more criterion) and the retrograde sequence is unchanged: a nodal response is supported. The rule "nodal response = no pathway" is not used; a far or slowly conducting pathway can be masked (R4). Ventricular capture is confirmed on both beats.` }
   },
   'ap-ips-parahis': {
     tr: { title: 'Para-Hisian pacing: extranodal yanıt', text: `His capture kaybolduğunda S-A değişmiyor (95 ms) ve dizi korunuyor: retrograd iletim His-Purkinje'den bağımsız, septal aksesuar yol üzerinden. Doğrudan atriyal capture dışlanmıştır; S-A ölçümü stimulustan atriyal olaya yapılır (R4).` },
@@ -508,8 +508,8 @@ export const EP_CLIP_TEXT = Object.freeze({
     en: { title: 'Para-Hisian pacing: extranodal response', text: `The first stimulus captures His+RV, the second RV only (narrow versus wide QRS). The S-A is 60 ms on both beats with the same sequence: retrograde conduction is independent of the His-Purkinje system, over the septal pathway. Ventricular capture persists on both beats and there is no direct atrial capture.` }
   },
   'ph-parahis-nodal-ha': {
-    tr: { title: 'Karşılaştırma: nodal yanıt, S-A ve H-A', text: `Ablasyon sonrası aynı test: His capture kaybolunca S-A 100'den 145 ms'ye uzuyor ama H-A 55 ms'de sabit ve dizi korunuyor. Nodal yanıt: retrograd iletim His üzerinden. S-A ile H-A ayrı ölçülür; uzayan S-A tek başına yolu kanıtlamaz. "Nodal yanıt = AP yok" kuralı yine kullanılmaz.` },
-    en: { title: 'Comparison: nodal response, S-A and H-A', text: `The same test after ablation: when His capture is lost the S-A lengthens from 100 to 145 ms but the H-A stays at 55 ms with the same sequence. A nodal response: retrograde conduction runs through the His. S-A and H-A are measured separately; a longer S-A alone proves nothing about a pathway. The rule "nodal response = no pathway" is still not used.` }
+    tr: { title: 'Karşılaştırma: nodal yanıt, S-A ve H-A', text: `Ablasyon sonrası aynı test: His capture kaybolunca S-A 100'den 160 ms'ye uzuyor ama H-A 55 ms'de sabit ve dizi korunuyor. Nodal yanıt: retrograd iletim His üzerinden. S-A ile H-A ayrı ölçülür; uzayan S-A tek başına yolu kanıtlamaz. "Nodal yanıt = AP yok" kuralı yine kullanılmaz.` },
+    en: { title: 'Comparison: nodal response, S-A and H-A', text: `The same test after ablation: when His capture is lost the S-A lengthens from 100 to 160 ms but the H-A stays at 55 ms with the same sequence. A nodal response: retrograde conduction runs through the His. S-A and H-A are measured separately; a longer S-A alone proves nothing about a pathway. The rule "nodal response = no pathway" is still not used.` }
   },
   'ph-parahis-direct-a': {
     tr: { title: 'Para-Hisian pacing: doğrudan A yakalaması', text: `Yüksek çıkışta uyarı atriyumu da doğrudan yakalıyor: A uyarıyla hemen birlikte (S-A 12 ms). Retrograd iletim ölçülemez; test yorumlanamaz. Çıkış azaltılıp kateter konumu düzeltilerek tekrarlanmalıdır.` },
@@ -662,7 +662,7 @@ export const EP_SIM_TEXT = Object.freeze({
     results: { valid: 'Tanısal sonuç', invalidCapture: 'Yorumlanamaz: yakalama koşulu', insufficientEvidence: 'Tanısal değil' },
     reasons: {
       aUnchanged: 'His refrakterken verilen PVC A zamanlamasını değiştirmedi: bu siklusta yol katılımı gösterilmedi. Negatif yanıt AP\'yi dışlamaz.',
-      aAdvanced: 'His refrakterken A ilerledi ve sonraki siklus da ilerledi: retrograd yol katılımı lehine güçlü kanıt.',
+      aAdvanced: 'His refrakterken A ilerledi ve sonraki siklus da ilerledi: retrograd yol katılımı lehine güçlü kanıt. Sonraki V, A\'dan daha az ilerler (V-V ile TCL\'yi karşılaştırın): AV düğüm bir sonraki AH\'yi uzatır.',
       aDelayed: 'His refrakterken A gecikti ve siklus uzadı: decremental retrograd yolun katılımı lehine.',
       hisNotRefractory: 'Uyarı beklenen H\'den 50 ms\'den daha erken geldi: impuls His\'e ulaşıp onu öne aldı (H yeri değişti), yanıt His üzerinden gelmiş olabilir. A değişse de tanısal değil. RV apeksinden verilen PVC, H ile eş zamanlı ya da en çok yaklaşık 50 ms önce gelirse His\'e zamanında ulaşamaz ve His-refrakter sayılır; koşul H\'nin yerinden oynamamasıdır.',
       pvcNoCapture: 'Uyarı ventrikül refrakterken geldi ve yakalamadı. Tanısal değil; uyarıyı öne alın.',
@@ -670,7 +670,7 @@ export const EP_SIM_TEXT = Object.freeze({
       AAV: 'Pacing sonrası A-A-V dizisi: fokal AT lehine. Pseudo-A-A-V (uzun VA ile son retrograd A\'nın yanlış sayılması) tuzağına dikkat.',
       notFaster: 'Pacing siklusu TCL\'den kısa değil: entrainment olamaz, PPI hesaplanmaz. Siklusu TCL\'nin 10-40 ms altına alın.',
       terminated: 'Pacing taşikardiyi sonlandırdı: dönüş dizisi yok, sonuç tanısal değil. Daha uzun siklusla tekrar deneyin.',
-      nodal: 'His yakalaması kaybolunca S-A uzadı, dizi aynı: nodal yanıt. Uzak sol yol veya yavaş (decremental) retrograd yol nodal iletimle maskelenebilir; "AP yok" sonucu çıkarılmaz.',
+      nodal: 'His yakalaması kaybolunca S-A en az 50 ms uzadı, dizi aynı: nodal yanıt. RV apeks de geç aktive oldu (S-RVA). Uzak sol yol veya yavaş (decremental) retrograd yol nodal iletimle maskelenebilir; "AP yok" sonucu çıkarılmaz.',
       extranodal: 'His yakalaması kaybolunca S-A değişmedi ve dizi aynı: extranodal yanıt, septal yol lehine.',
       directA: 'Uyarı atriyumu doğrudan yakaladı: A uyarıyla birlikte. Retrograd iletim ölçülemez; yorumlanamaz.',
       pureHis: 'Yalnız His yakalandı, lokal RV miyokardı yakalanmadı: karşılaştırmanın V yakalama koşulu yok; yorumlanamaz.'
@@ -686,7 +686,7 @@ export const EP_SIM_TEXT = Object.freeze({
     results: { valid: 'Diagnostic result', invalidCapture: 'Uninterpretable: capture condition', insufficientEvidence: 'Not diagnostic' },
     reasons: {
       aUnchanged: 'The PVC delivered while the His is refractory left the atrial timing unchanged: no pathway participation shown in this cycle. A negative response does not exclude a pathway.',
-      aAdvanced: 'With the His refractory the A advanced and the next cycle advanced with it: strong evidence of retrograde pathway participation.',
+      aAdvanced: 'With the His refractory the A advanced and the next cycle advanced with it: strong evidence of retrograde pathway participation. The next V advances less than the A did (compare V-V with the TCL): the AV node lengthens the next AH.',
       aDelayed: 'With the His refractory the A was delayed and the cycle lengthened: favors participation of a decremental retrograde pathway.',
       hisNotRefractory: 'The stimulus came more than 50 ms before the expected H: the impulse reached and advanced the His (the H moved), so the response may have used the His. Even if the A changes it is not diagnostic. An RV apical PVC delivered with the H or up to about 50 ms before it cannot reach the His in time and counts as His-refractory; the condition is that the H does not move.',
       pvcNoCapture: 'The stimulus fell in refractory ventricle and did not capture. Not diagnostic; deliver it earlier.',
@@ -694,7 +694,7 @@ export const EP_SIM_TEXT = Object.freeze({
       AAV: 'An A-A-V sequence after pacing: favors focal AT. Beware the pseudo-A-A-V trap (a long VA making the last retrograde A look like a second A).',
       notFaster: 'The pacing cycle length is not shorter than the TCL: no entrainment is possible and no PPI is computed. Pace 10-40 ms below the TCL.',
       terminated: 'Pacing terminated the tachycardia: there is no return sequence and the result is not diagnostic. Try again with a longer cycle length.',
-      nodal: 'When His capture was lost the S-A lengthened with the same sequence: a nodal response. A far left-sided or slowly conducting (decremental) retrograde pathway can be masked by nodal conduction; no "no pathway" conclusion is drawn.',
+      nodal: 'When His capture was lost the S-A lengthened by 50 ms or more with the same sequence: a nodal response. The RV apex also activated late (S-RVA). A far left-sided or slowly conducting (decremental) retrograde pathway can be masked by nodal conduction; no "no pathway" conclusion is drawn.',
       extranodal: 'When His capture was lost the S-A stayed the same with the same sequence: an extranodal response, favoring a septal pathway.',
       directA: 'The stimulus captured the atrium directly: the A comes with the stimulus. Retrograde conduction cannot be measured; uninterpretable.',
       pureHis: 'Only the His was captured, not the local RV myocardium: the ventricular capture condition of the comparison is missing; uninterpretable.'
