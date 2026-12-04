@@ -13,7 +13,10 @@
  * electrodes, on the full grid or on a 64-pole basket (8 x 8, 6 mm apart),
  * optionally with half the electrodes out of contact (their signal
  * interpolated). Ablation turns pixels into lesions and the run continues
- * from the same moment.
+ * from the same moment. In the multiple wavelet scenario the refractory
+ * period (ERP) and the conduction velocity (CV) can be changed from that same
+ * moment too: the wavelength (CV x ERP) sets how many wavelets the sheet
+ * holds, and with too few AF dies out (Handbook 3.6A).
  * After Cardiac Mapping 5th ed. (Wiley 2019), chapters 38 (rotor mapping),
  * 52 (electrogram-based mapping, CFAE and DF) and 53 (phase mapping).
  * Schematic medium; the numbers are the model's own.
@@ -60,9 +63,27 @@ export const SCENARIOS = Object.freeze({
   },
   wavelets: {
     medium: { eps: 0.07, a: 0.84, b: 0.07, breakup: true, dx: 1.0 }, msPerUnit: 28, warmup: 140,
-    start: { x: 24, y: 24 }, fibrosis: [], sites: { centre: [24, 24], edge: [6, 6] }
+    start: { x: 24, y: 24 }, fibrosis: [], sites: { centre: [24, 24], edge: [6, 6] }, levers: true
   }
 });
+
+// ---- substrate levers (Handbook 3.6A) --------------------------------------------
+// ERP and CV as multiples of the medium's own. Scaling time by f (ms per unit) and
+// space by f (mm per unit) multiplies the ERP by f at the same CV; scaling space by g
+// multiplies the CV by g. On the fixed 1 mm grid both shrink dx, so the wavelength
+// (CV x ERP) grows against the 48 mm sheet. Teaching steps, chosen so that the
+// sheet holds AF at the baseline and loses it from 1.6 x ERP or 1.25 x CV.
+export const ERP_SCALES = Object.freeze([0.8, 1, 1.25, 1.6, 2]);
+export const CV_SCALES = Object.freeze([0.8, 1, 1.25]);
+export const BASE_SUBSTRATE = Object.freeze({ erp: 1, cv: 1 });
+const substrateKey = (sub) => `${sub.erp}x${sub.cv}`;
+
+/** The medium and time scale of a scenario with a substrate ({ erp, cv } multiples); only scenarios with levers change. */
+function scaled(id, sub = BASE_SUBSTRATE) {
+  const s = SCENARIOS[id];
+  if (!s.levers) return { m: s.medium, msPerUnit: s.msPerUnit };
+  return { m: { ...s.medium, dx: s.medium.dx / (sub.erp * sub.cv) }, msPerUnit: s.msPerUnit * sub.erp };
+}
 
 // ---- simulation ---------------------------------------------------------------
 const cache = new Map();
@@ -118,9 +139,11 @@ function initial(s) {
  * noise in the derivative), after a warm-up. lesions: pixel keys ablated at the
  * start of the recording (the AF state before them is the same).
  */
-export function simulate(id, lesions = []) {
-  return cached(`sim|${id}|${[...lesions].sort((a, b) => a - b).join(',')}`, () => {
-    const s = SCENARIOS[id], m = s.medium;
+export function simulate(id, lesions = [], substrate = BASE_SUBSTRATE) {
+  const sub = SCENARIOS[id].levers ? substrate : BASE_SUBSTRATE;
+  const simKey = `${id}|${substrateKey(sub)}|${[...lesions].sort((a, b) => a - b).join(',')}`;
+  return cached(`sim|${simKey}`, () => {
+    const s = SCENARIOS[id], { m, msPerUnit } = scaled(id, sub);
     const blocked = new Uint8Array(N * N);
     for (const k of s.fibrosis) blocked[k] = 1;
     const start = warm(id);
@@ -134,14 +157,14 @@ export function simulate(id, lesions = []) {
     };
     store();
     // Store a frame each time the simulated time passes the next FRAME_MS.
-    const units = ((FRAMES - 1) * FRAME_MS) / s.msPerUnit;
-    integrate(m, u, v, blocked, units + DT, (step) => { if (frame < FRAMES && (step + 1) * DT * s.msPerUnit >= frame * FRAME_MS) store(); }, excitability(s));
+    const units = ((FRAMES - 1) * FRAME_MS) / msPerUnit;
+    integrate(m, u, v, blocked, units + DT, (step) => { if (frame < FRAMES && (step + 1) * DT * msPerUnit >= frame * FRAME_MS) store(); }, excitability(s));
     while (frame < FRAMES) store();
-    return { id, U, V, blocked, lesions: new Set(lesions) };
+    return { id, key: simKey, substrate: sub, U, V, blocked, lesions: new Set(lesions) };
   });
 }
 
-/** The state after the warm-up (shared by every run of a scenario). */
+/** The state after the warm-up at the baseline substrate (shared by every run of a scenario: levers and lesions act from the same moment). */
 function warm(id) {
   return cached(`warm|${id}`, () => {
     const s = SCENARIOS[id];
@@ -178,7 +201,7 @@ function footprint(x, y) {
  * fibrosis, gives several deflections). Arbitrary units, one value per frame.
  */
 export function electrogram(sim, [x, y]) {
-  return cached(`egm|${sim.id}|${[...sim.lesions].join(',')}|${x},${y}`, () => {
+  return cached(`egm|${sim.key}|${x},${y}`, () => {
     const cells = footprint(x, y).filter((k) => !sim.blocked[k]);
     const out = new Float32Array(FRAMES);
     if (!cells.length) return out;
@@ -328,7 +351,7 @@ export function electrodes(resolution) {
  * Returns { w, h, phases: Float32Array per lattice point, at(x, y) -> pixel }.
  */
 export function mappedPhase(sim, resolution) {
-  return cached(`ph|${sim.id}|${[...sim.lesions].join(',')}|${resolution}`, () => {
+  return cached(`ph|${sim.key}|${resolution}`, () => {
     const { points, lost } = electrodes(resolution);
     if (!points) {
       const phases = [];
@@ -360,7 +383,7 @@ export function mappedPs(sim, resolution, frame) {
 
 /** Mean position of the true PS over the recording (the rotor core region), with its spread (mm); null without PS. */
 export function rotorCore(sim) {
-  return cached(`core|${sim.id}|${[...sim.lesions].join(',')}`, () => {
+  return cached(`core|${sim.key}`, () => {
     const ps = [];
     for (let f = 0; f < FRAMES; f += 10) ps.push(...truePs(sim, f));
     if (!ps.length) return null;
@@ -376,7 +399,7 @@ export function rotorCore(sim) {
  * share of frames where the true PS were all seen.
  */
 export function psStats(sim, resolution) {
-  return cached(`pss|${sim.id}|${[...sim.lesions].join(',')}|${resolution}`, () => {
+  return cached(`pss|${sim.key}|${resolution}`, () => {
     let t = 0, m = 0, matched = 0, frames = 0;
     for (let f = 50; f < FRAMES - 50; f += 10) {
       const truth = truePs(sim, f), mapped = mappedPs(sim, resolution, f);
@@ -390,7 +413,7 @@ export function psStats(sim, resolution) {
 // ---- maps ---------------------------------------------------------------------------
 /** Per-site readings on a coarse lattice (every 3 mm): DF, regularity, CFE-mean, CFAE. */
 export function siteMaps(sim) {
-  return cached(`maps|${sim.id}|${[...sim.lesions].join(',')}`, () => {
+  return cached(`maps|${sim.key}`, () => {
     const out = [];
     for (let y = 4; y < N - 2; y += 3) for (let x = 4; x < N - 2; x += 3) {
       const egm = electrogram(sim, [x, y]);
@@ -408,6 +431,53 @@ export function persists(sim) {
   let active = 0;
   for (let f = FRAMES - 100; f < FRAMES; f++) for (let k = 0; k < N * N; k++) if (sim.U[f * N * N + k] > LEVEL / 2) { active++; break; }
   return active > 50;
+}
+
+/** Time (ms) after which no tissue is activated any more, or null when AF lasts to the end. */
+export function activityEnd(sim) {
+  if (persists(sim)) return null;
+  for (let f = FRAMES - 1; f >= 0; f--) for (let k = 0; k < N * N; k++) if (sim.U[f * N * N + k] > LEVEL / 2) return (f + 1) * FRAME_MS;
+  return 0;
+}
+
+/** Mean number of true PS (wavelet ends) per frame over a time window (ms). */
+export function meanPs(sim, [from, to] = [0, RECORD_MS]) {
+  let n = 0, frames = 0;
+  for (let f = Math.round(from / FRAME_MS); f < Math.min(FRAMES, Math.round(to / FRAME_MS)); f += 10) { n += truePs(sim, f).length; frames++; }
+  return frames ? n / frames : 0;
+}
+
+/** Plane wave from the left edge (one or two stimuli, coupling in time units): activation times (units) at x = 10 and x = 40, row 24. */
+function planeWave(m, coupling) {
+  const u = new Float32Array(N * N), v = new Float32Array(N * N), blocked = new Uint8Array(N * N);
+  const hit = { 10: [], 40: [] }, up = { 10: false, 40: false }, every = Math.round(0.1 / DT);
+  const stim = () => { for (let y = 0; y < N; y++) for (let x = 0; x < 3; x++) u[key(x, y)] = 1; };
+  stim();
+  const span = (coupling ?? 0) + 40 * m.dx / 1.2 + 4;   // time units: a front crosses 40 pixels in about 20 dx (the medium's speed is about 2 units of space per unit of time)
+  integrate(m, u, v, blocked, span, (step) => {
+    if (coupling != null && step === Math.round(coupling / DT)) stim();
+    if (step % every) return;
+    for (const x of [10, 40]) { const on = u[key(x, 24)] > 0.5; if (on && !up[x]) hit[x].push(step * DT); up[x] = on; }
+  });
+  return hit;
+}
+
+/**
+ * Conduction velocity (mm/ms), refractory period (ms, the shortest S1-S2 that
+ * still propagates across the sheet) and wavelength (CV x ERP, mm) of a
+ * scenario's medium with a substrate, measured with plane waves on the sheet.
+ */
+export function mediumProperties(id, substrate = BASE_SUBSTRATE) {
+  const sub = SCENARIOS[id].levers ? substrate : BASE_SUBSTRATE;
+  return cached(`props|${id}|${substrateKey(sub)}`, () => {
+    const { m, msPerUnit } = scaled(id, sub);
+    const one = planeWave(m, null);
+    const cv = 30 / ((one[40][0] - one[10][0]) * msPerUnit);
+    let lo = 0.5, hi = 10;   // time units: blocked at lo, conducts at hi
+    while (hi - lo > 0.05) { const c = (lo + hi) / 2; if (planeWave(m, c)[40].length >= 2) hi = c; else lo = c; }
+    const erp = hi * msPerUnit;
+    return { cv, erp, wavelength: cv * erp, perSide: N / (cv * erp) };
+  });
 }
 
 /** Ablation lesions: a disc (radius in mm) around a point, or a line between two points (2 mm wide). */

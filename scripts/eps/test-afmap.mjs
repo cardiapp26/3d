@@ -7,9 +7,14 @@
 // (chapter 53); the Hilbert phase follows a signal through amplitude
 // changes; ablation of the core anchors the wave (organized reentry), a
 // line to the edge terminates AF, ablation of the CFAE area does not; with
-// multiple wavelets many short-lived PS and no single target.
+// multiple wavelets many short-lived PS and no single target. Substrate
+// levers (Handbook 3.6A, plan F54 "ERP uzayınca AF biter"): from the same
+// moment of AF, a longer ERP (or a faster CV) lengthens the wavelength
+// (CV x ERP), fewer wavelets fit and AF ends by itself; a shorter ERP or a
+// slower CV keeps it going with more PS. The model has no random element:
+// every run from the same lever setting is identical.
 import assert from 'node:assert/strict';
-import { N, FRAMES, FRAME_MS, CFAE_MS, RESOLUTIONS, ABLATIONS, SCENARIOS, simulate, electrogram, deflections, cfeMean, dominantFrequency, hilbertPhase, truePs, psStats, rotorCore, siteMaps, ablationLesions, outcome, inPatch, electrodes } from '../../src/eps/afmap-model.js';
+import { N, FRAMES, FRAME_MS, CFAE_MS, RESOLUTIONS, ABLATIONS, SCENARIOS, simulate, electrogram, deflections, cfeMean, dominantFrequency, hilbertPhase, truePs, psStats, rotorCore, siteMaps, ablationLesions, outcome, inPatch, electrodes, ERP_SCALES, CV_SCALES, BASE_SUBSTRATE, mediumProperties, activityEnd, meanPs } from '../../src/eps/afmap-model.js';
 import { AFMAP_TEXT } from '../../src/eps/afmap-text.js';
 
 const rotor = simulate('rotor');
@@ -69,6 +74,41 @@ const sample = [200, 700, 1200].map((f) => truePs(waves, f).map((p) => `${p.x},$
 assert.ok(sample[0].filter((p) => sample[2].includes(p)).length < sample[0].length / 2, 'PS do not stay in place');
 for (const a of ['core', 'line']) assert.equal(after('wavelets', a), 'persists', `wavelets: ${a} ablation does not stop AF`);
 
+// Substrate levers: ERP and CV change the wavelength; a long wavelength ends AF.
+assert.deepEqual([...ERP_SCALES], [0.8, 1, 1.25, 1.6, 2]);
+assert.deepEqual([...CV_SCALES], [0.8, 1, 1.25]);
+const props = (erp, cv = 1) => mediumProperties('wavelets', { erp, cv });
+const base = props(1);
+assert.ok(base.erp > 95 && base.erp < 125 && base.cv > 0.06 && base.cv < 0.08, `baseline medium: ERP ${base.erp.toFixed(0)} ms, CV ${base.cv.toFixed(3)} mm/ms`);
+assert.ok(Math.abs(base.wavelength - base.cv * base.erp) < 1e-9 && Math.abs(base.perSide - N / base.wavelength) < 1e-9, 'wavelength = CV x ERP');
+for (const k of ERP_SCALES) assert.ok(Math.abs(props(k).erp / (base.erp * k) - 1) < 0.06 && Math.abs(props(k).cv / base.cv - 1) < 0.08, `ERP x ${k}: the measured ERP scales, the CV stays (${props(k).erp.toFixed(0)} ms, ${props(k).cv.toFixed(3)})`);
+for (let i = 1; i < ERP_SCALES.length; i++) assert.ok(props(ERP_SCALES[i]).wavelength > props(ERP_SCALES[i - 1]).wavelength, 'a longer ERP, a longer wavelength');
+assert.ok(props(1, 0.8).cv < base.cv && props(1, 0.8).wavelength < base.wavelength && props(1, 1.25).wavelength > base.wavelength, 'CV scales the wavelength');
+assert.equal(mediumProperties('rotor', { erp: 2, cv: 1 }).erp, mediumProperties('rotor').erp, 'the rotor scenario has no levers');
+const lever = (erp, cv = 1) => simulate('wavelets', [], { erp, cv });
+assert.equal(lever(1, 1), waves, 'the baseline lever setting is the plain scenario');
+assert.deepEqual(BASE_SUBSTRATE, { erp: 1, cv: 1 });
+const run = Object.fromEntries(ERP_SCALES.map((k) => [k, lever(k)]));
+for (const k of [0.8, 1, 1.25]) { assert.equal(outcome(run[k]), 'persists', `ERP x ${k}: AF persists`); assert.equal(activityEnd(run[k]), null); }
+for (const k of [1.6, 2]) {
+  assert.equal(outcome(run[k]), 'terminated', `ERP x ${k}: AF ends (wavelength ${props(k).wavelength.toFixed(1)} mm)`);
+  const end = activityEnd(run[k]);
+  assert.ok(end > 200 && end < 1600, `ERP x ${k}: AF ends within the recording, not at once (${end} ms)`);
+  assert.equal(meanPs(run[k], [2000, 3000]), 0, `ERP x ${k}: no wavelet left`);
+}
+assert.ok(activityEnd(run[2]) < activityEnd(run[1.6]), 'the longer the ERP, the sooner AF ends');
+const ps = ERP_SCALES.map((k) => meanPs(run[k]));
+for (let i = 1; i < ps.length; i++) assert.ok(ps[i] < ps[i - 1], `fewer PS (wavelet ends) as the ERP lengthens (${ps.map((x) => x.toFixed(1)).join(' > ')})`);
+const terminating = ERP_SCALES.filter((k) => outcome(run[k]) === 'terminated').map((k) => props(k).wavelength), sustaining = ERP_SCALES.filter((k) => outcome(run[k]) === 'persists').map((k) => props(k).wavelength);
+assert.ok(Math.min(...terminating) > Math.max(...sustaining), 'one wavelength threshold separates AF that ends from AF that persists');
+// CV: slowing it rescues AF at a long ERP; speeding it ends AF at a moderately long ERP.
+assert.equal(outcome(lever(1.6, 0.8)), 'persists', 'ERP x 1.6 with a slower CV: AF persists');
+assert.ok(meanPs(lever(1.6, 0.8)) > 3 * meanPs(run[1.6]), 'slower CV: more PS');
+assert.equal(outcome(lever(1.25, 1.25)), 'terminated', 'ERP x 1.25 with a faster CV: AF ends');
+assert.ok(meanPs(lever(1, 0.8)) > meanPs(waves), 'slower CV at the baseline ERP: more PS');
+// The levers act from the same moment as an ablation: the first frame is the warm AF state.
+assert.deepEqual(run[2].U.subarray(0, N * N), waves.U.subarray(0, N * N), 'the same AF moment at the start of the recording');
+
 // Texts in both languages.
 for (const lang of ['tr', 'en']) {
   const x = AFMAP_TEXT[lang];
@@ -76,6 +116,10 @@ for (const lang of ['tr', 'en']) {
   for (const id of RESOLUTIONS) assert.ok(x.resolutions[id], `${lang} ${id}`);
   for (const id of ABLATIONS) assert.ok(x.ablations[id] && x.ablationText[id], `${lang} ${id}`);
   for (const id of ['persists', 'organized', 'terminated']) assert.ok(x.outcomes[id], `${lang} ${id}`);
+  for (const id of ['erp', 'cv']) assert.ok(x[id], `${lang} lever ${id}`);
+  for (const id of ['substrate', 'erp', 'cv', 'wavelength', 'perSide', 'psStart', 'afEnd']) assert.ok(x.readout[id], `${lang} readout ${id}`);
+  assert.ok(x.verdicts.leverEnded && x.verdicts.leverShort && x.leverOption(1.6, '171 ms').includes('171 ms'), `${lang} lever texts`);
+  assert.ok(/6|altı|six/.test(x.scenarios.wavelets.lesson) && /3\.6A/.test(x.scenarios.wavelets.lesson), `${lang}: the lesson cites the Handbook (six or more wavelets, 3.6A)`);
   for (const id of ['core', ...Object.keys(SCENARIOS.rotor.sites), ...Object.keys(SCENARIOS.wavelets.sites)]) assert.ok(x.sites[id], `${lang} site ${id}`);
 }
 console.log('PASS AF mapping model');

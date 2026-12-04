@@ -1,4 +1,4 @@
-import { N, FRAMES, FRAME_MS, CFAE_MS, LEVEL, RESOLUTIONS, ABLATIONS, SCENARIOS, simulate, ablationLesions, outcome, electrogram, deflections, cfeMean, dominantFrequency, truePs, mappedPs, mappedPhase, psStats, rotorCore, siteMaps, electrodes, inPatch } from './afmap-model.js';
+import { N, FRAMES, FRAME_MS, CFAE_MS, LEVEL, RESOLUTIONS, ABLATIONS, SCENARIOS, ERP_SCALES, CV_SCALES, simulate, ablationLesions, outcome, activityEnd, meanPs, mediumProperties, electrogram, deflections, cfeMean, dominantFrequency, truePs, mappedPs, mappedPhase, psStats, rotorCore, siteMaps, electrodes, inPatch } from './afmap-model.js';
 import { COLORS } from './amap-model.js';
 import { AFMAP_TEXT } from './afmap-text.js';
 
@@ -10,7 +10,9 @@ import { AFMAP_TEXT } from './afmap-text.js';
  * (click to move); below, its electrogram over three seconds with the
  * deflections and the power spectrum with the DF. The side column holds
  * the controls, the reading at the catheter and over the sheet, the
- * ablation outcome and the lesson.
+ * ablation outcome and the lesson. In the multiple wavelet scenario two more
+ * controls change the ERP and the CV from the start of the recording; the
+ * reading adds the wavelength (CV x ERP) and whether AF ends (Handbook 3.6A).
  */
 
 const BG = '#0b101b', MUTED = '#9fabc7', NO_DATA = '#1e2a48', LESION = '#7f1d1d';
@@ -29,7 +31,7 @@ export function createAfMappingPanel(doc, { getLang = () => 'tr', onOpenEam3d } 
     return n;
   };
   const T = () => AFMAP_TEXT[getLang() === 'en' ? 'en' : 'tr'];
-  const state = { scenario: 'rotor', map: 'phase', resolution: 'full', ablation: 'none', site: null, frame: START_FRAME, playing: false, truth: true, active: false };
+  const state = { scenario: 'rotor', map: 'phase', resolution: 'full', ablation: 'none', erp: 1, cv: 1, site: null, frame: START_FRAME, playing: false, truth: true, active: false };
 
   const root = el('section', 'amap pmap afmap', { 'data-afmap': '' });
   const view = el('div', 'amap-view');
@@ -48,7 +50,8 @@ export function createAfMappingPanel(doc, { getLang = () => 'tr', onOpenEam3d } 
   const intro = el('p', 'amap-note');
   const field = (labelKey, control) => { const l = el('label', 'amap-field'); const s = el('span'); s.dataset.key = labelKey; l.append(s, control); return l; };
   const select = (name) => el('select', '', { [`data-afmap-${name}`]: '' });
-  const sel = { scenario: select('scenario'), map: select('map'), resolution: select('resolution'), ablation: select('ablation'), site: select('site') };
+  const sel = { scenario: select('scenario'), map: select('map'), resolution: select('resolution'), ablation: select('ablation'), erp: select('erp'), cv: select('cv'), site: select('site') };
+  const leverFields = [field('erp', sel.erp), field('cv', sel.cv)];
   const truthBtn = el('button', 'amap-toggle', { type: 'button', 'data-afmap-truth': '' });
   const open3dBtn = el('button', 'amap-toggle eam3d-bridge-btn', { type: 'button', 'data-open-eam3d': 'afmap' });
   open3dBtn.addEventListener('click', () => {
@@ -62,18 +65,20 @@ export function createAfMappingPanel(doc, { getLang = () => 'tr', onOpenEam3d } 
   const lesson = el('p', 'amap-lesson');
   const truth = el('p', 'amap-truth');
   const source = el('p', 'amap-source');
-  side.append(heading, intro, field('scenario', sel.scenario), field('map', sel.map), field('resolution', sel.resolution), field('ablation', sel.ablation), field('site', sel.site),
+  side.append(heading, intro, field('scenario', sel.scenario), field('map', sel.map), field('resolution', sel.resolution), field('ablation', sel.ablation), ...leverFields, field('site', sel.site),
     toggles, verdict, readout, ablationNote, lesson, truth, source);
   root.append(view, side);
 
   const option = (value, text) => { const o = doc.createElement('option'); o.value = value; o.textContent = text; return o; };
   const defaultSite = (id) => { const core = rotorCore(simulate(id)); return core && core.perFrame < 2 ? [Math.round(core.x), Math.round(core.y)] : [N / 2, N / 2]; };
+  const base = () => mediumProperties(state.scenario);
   const sites = () => ({ ...(state.scenario === 'rotor' ? { core: defaultSite('rotor') } : {}), ...SCENARIOS[state.scenario].sites });
 
-  sel.scenario.addEventListener('change', () => { state.scenario = sel.scenario.value; state.ablation = 'none'; state.site = null; state.frame = START_FRAME; render(); });
+  sel.scenario.addEventListener('change', () => { state.scenario = sel.scenario.value; state.ablation = 'none'; state.erp = 1; state.cv = 1; state.site = null; state.frame = START_FRAME; render(); });
   sel.map.addEventListener('change', () => { state.map = sel.map.value; render(); });
   sel.resolution.addEventListener('change', () => { state.resolution = sel.resolution.value; render(); });
   sel.ablation.addEventListener('change', () => { state.ablation = sel.ablation.value; render(); });
+  for (const name of ['erp', 'cv']) sel[name].addEventListener('change', () => { state[name] = Number(sel[name].value); state.frame = 0; render(); });
   sel.site.addEventListener('change', () => { const p = sites()[sel.site.value]; if (p) { state.site = p; render(); } });
   truthBtn.addEventListener('click', () => { state.truth = !state.truth; render(); });
   slider.addEventListener('input', () => { state.frame = Number(slider.value); drawOnly(); });
@@ -104,13 +109,16 @@ export function createAfMappingPanel(doc, { getLang = () => 'tr', onOpenEam3d } 
   }
 
   function compute() {
-    const sim = simulate(state.scenario, ablationLesions(state.scenario, state.ablation));
+    const substrate = levers() ? { erp: state.erp, cv: state.cv } : undefined;
+    const sim = simulate(state.scenario, ablationLesions(state.scenario, state.ablation), substrate);
     if (!state.site) state.site = defaultSite(state.scenario);
     const egm = electrogram(sim, state.site);
     const times = deflections(egm);
     const spectrum = dominantFrequency(egm);
-    return { sim, egm, times, spectrum, cfe: cfeMean(times), maps: siteMaps(sim), stats: psStats(sim, state.resolution), core: rotorCore(sim), result: state.ablation === 'none' ? null : outcome(sim) };
+    return { sim, egm, times, spectrum, cfe: cfeMean(times), maps: siteMaps(sim), stats: psStats(sim, state.resolution), core: rotorCore(sim), result: state.ablation === 'none' && !changed() ? null : outcome(sim), medium: levers() ? mediumProperties(state.scenario, substrate) : null, end: activityEnd(sim) };
   }
+  const levers = () => Boolean(SCENARIOS[state.scenario].levers);
+  const changed = () => levers() && (state.erp !== 1 || state.cv !== 1);
   let last = null;
 
   function canvasContext(canvas) {
@@ -250,11 +258,18 @@ export function createAfMappingPanel(doc, { getLang = () => 'tr', onOpenEam3d } 
       ...row(r.precision, c.stats.precision == null ? '-' : `${Math.round(c.stats.precision * 100)} %`)
     ];
     if (c.core && c.core.perFrame < 2) items.push(...row(r.core, `${Math.round(c.core.x)}, ${Math.round(c.core.y)} mm`), ...row(r.spread, `${c.core.spread.toFixed(1)} mm`));
-    if (c.result) items.push(...row(r.outcome, tt.outcomes[c.result]));
+    if (c.medium) {
+      const m = c.medium;
+      items.push(...row(r.erp, `${Math.round(m.erp)} ms`), ...row(r.cv, `${m.cv.toFixed(3)} mm/ms`), ...row(r.wavelength, `${m.wavelength.toFixed(1)} mm`), ...row(r.perSide, m.perSide.toFixed(1)), ...row(r.psStart, meanPs(c.sim, [0, 500]).toFixed(1)));
+    }
+    if (c.result) items.push(...row(state.ablation === 'none' ? r.substrate : r.outcome, tt.outcomes[c.result]));
+    if (c.medium && c.end != null) items.push(...row(r.afEnd, `${c.end} ms`));
     readout.replaceChildren(...items);
     const v = tt.verdicts;
     let text, level;
     if (state.resolution !== 'full' && c.stats.precision != null && c.stats.precision < 0.5) { text = v.falsePs; level = 'poor'; }
+    else if (c.medium && c.result === 'terminated') { text = v.leverEnded; level = 'good'; }
+    else if (changed() && c.medium.wavelength < base().wavelength) { text = v.leverShort; level = 'close'; }
     else if (state.scenario === 'wavelets') { text = v.wavelets; level = 'close'; }
     else if (c.core && c.core.perFrame < 2 && Math.hypot(state.site[0] - c.core.x, state.site[1] - c.core.y) <= 5) { text = v.rotorCore; level = 'good'; }
     else if (c.cfe && c.cfe < CFAE_MS) { text = v.cfaeSite; level = 'poor'; }
@@ -286,6 +301,13 @@ export function createAfMappingPanel(doc, { getLang = () => 'tr', onOpenEam3d } 
     sel.resolution.value = state.resolution;
     sel.ablation.replaceChildren(...ABLATIONS.filter((id) => id !== 'cfae' || s.patch).map((id) => option(id, tt.ablations[id])));
     sel.ablation.value = state.ablation;
+    for (const f of leverFields) f.hidden = !levers();
+    if (levers()) {
+      const b = base();
+      sel.erp.replaceChildren(...ERP_SCALES.map((k) => option(String(k), tt.leverOption(k, `${Math.round(b.erp * k)} ms`))));
+      sel.cv.replaceChildren(...CV_SCALES.map((k) => option(String(k), tt.leverOption(k, `${(b.cv * k).toFixed(3)} mm/ms`))));
+      sel.erp.value = String(state.erp); sel.cv.value = String(state.cv);
+    }
     const c = compute();
     last = c;
     const named = sites();
