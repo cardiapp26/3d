@@ -38,6 +38,23 @@ import {
   relativeLat,
   summarizeSession
 } from '../../src/eps/eam3d-mapping-model.js';
+import { PLACEMENT_CATHETERS, PLACEMENT_SITES, SPINE, VENOUS_ENTRY } from '../../src/eps/eam3d-anatomy.js';
+import {
+  PLACEMENT_TOLERANCE,
+  projectFluoro,
+  spineBand,
+  siteOf,
+  ruleBipole,
+  evaluatePlacement,
+  evaluateAll,
+  startPositions,
+  nearestSite,
+  stepSite,
+  routeOf,
+  catheterPath,
+  tipOf
+} from '../../src/eps/eam3d-placement.js';
+import { stimOutput, stimVerdictText, rhythmLine } from '../../src/eps/eam3d-readouts.js';
 
 // 1. Scenarios, map modes, wall layers and catheters match the workstation specification
 assert.equal(EAM3D_SCENARIOS.includes('avnrt'), true);
@@ -402,4 +419,94 @@ for (const lang of ['tr', 'en']) {
   assert.match(t.scenarioNotes['atrial-scar-flutter'], /200 ms/, `${lang}: atypical flutter CL note (Handbook 3.5C)`);
 }
 
-console.log('PASS test-eam3d: four-chamber 3D EAM model, catheters, polygraph, stimulation, RF ablation & probabilistic circuit survey');
+// Four-wire placement (Handbook 1.3A-B): every catheter has an anatomic and a signal pass rule
+const standardPositions = Object.fromEntries(PLACEMENT_CATHETERS.map((id) => [id, PLACEMENT_SITES[id].standard]));
+assert.deepEqual(PLACEMENT_CATHETERS, ['hra', 'his', 'cs', 'rv']);
+assert.equal(evaluateAll(standardPositions).passed, 4, 'the standard four-wire positions all pass');
+assert.equal(evaluateAll(startPositions()).passed, 0, 'the exercise starts with every catheter off target');
+for (const id of PLACEMENT_CATHETERS) {
+  assert.deepEqual(evaluatePlacement(id, PLACEMENT_SITES[id].standard), { anatomy: true, signal: true, pass: true }, `${id} standard`);
+  for (const site of PLACEMENT_SITES[id].sites.filter((x) => x.id !== PLACEMENT_SITES[id].standard)) {
+    assert.equal(evaluatePlacement(id, site.id).pass, false, `${id} ${site.id} does not pass`);
+  }
+}
+// The anatomic rule alone fails where the electrogram looks right ...
+assert.deepEqual(evaluatePlacement('hra', 'low-lateral'), { anatomy: false, signal: true, pass: false }, 'low lateral RA: good A, but not at the SVC/RA junction');
+assert.deepEqual(evaluatePlacement('rv', 'mid'), { anatomy: false, signal: true, pass: false }, 'mid RV: large V, but not as apical as possible');
+assert.deepEqual(evaluatePlacement('cs', 'deep'), { anatomy: false, signal: true, pass: false }, 'deep CS: A and V, but the proximal bipole is off the vertebral border');
+// ... and the signal rule fails where the electrogram is wrong
+assert.equal(evaluatePlacement('his', 'inferior-ta').signal, false, 'A and V without a clear His electrogram');
+assert.equal(evaluatePlacement('his', 'atrial').signal, false, 'atrial side: large A, no His');
+assert.equal(evaluatePlacement('hra', 'svc').signal, false, 'in the SVC: small atrial signal');
+assert.equal(evaluatePlacement('cs', 'shallow').signal, false, 'proximal bipole out in the RA: no V');
+assert.equal(evaluatePlacement('rv', 'inflow').signal, false, 'RV inflow: atrial signal near the annulus');
+assert.deepEqual(evaluatePlacement('rv', 'nowhere'), evaluatePlacement('rv', 'apex'), 'unknown position falls back to the standard one');
+
+// Vertebra landmark: on the PA view the standard proximal CS bipole overlies the lateral border of the spine
+const paSpine = spineBand('pa');
+const csStdBipole = projectFluoro(ruleBipole(siteOf('cs', 'os-at-spine')), 'pa');
+assert.equal(paSpine.landmarkX, SPINE.borderX);
+assert.ok(Math.abs(csStdBipole[0] - paSpine.left) < 1e-6, 'standard CS 9-10 sits on the vertebral border in PA');
+assert.ok(paSpine.right - paSpine.left > 0.8, 'the vertebral column has a body width');
+for (const off of ['shallow', 'deep']) {
+  const x = projectFluoro(ruleBipole(siteOf('cs', off)), 'pa')[0];
+  assert.ok(Math.abs(x - SPINE.borderX) > PLACEMENT_TOLERANCE.csToSpineBorder, `${off} CS: proximal bipole away from the border`);
+}
+const laoSpine = spineBand('lao30');
+assert.equal(laoSpine.landmarkX, null, 'the vertebral rule is read on the PA view');
+assert.ok(laoSpine.left + laoSpine.right > paSpine.left + paSpine.right, 'LAO moves the spine to the right of the image');
+assert.ok(projectFluoro(VENOUS_ENTRY.femoral)[1] < 0 && projectFluoro(VENOUS_ENTRY.superior)[1] > 0, 'femoral entry below, SVC entry above');
+assert.deepEqual(projectFluoro([0.5, 0.2, 0.4], 'pa'), [0.5, 0.2], 'PA keeps the frontal plane');
+assert.ok(projectFluoro([0, 0, 1], 'lao30')[0] < 0 && projectFluoro([0, 0, -1], 'lao30')[0] > 0, 'LAO: anterior left, posterior right');
+
+// Drag and drop: a tip dropped at a projected position settles there in either view; buttons step and clamp
+for (const view of ['pa', 'lao30']) {
+  for (const id of PLACEMENT_CATHETERS) {
+    for (const site of PLACEMENT_SITES[id].sites) {
+      assert.equal(nearestSite(id, view, projectFluoro(tipOf(id, site), view)), site.id, `${view} ${id} ${site.id}`);
+    }
+  }
+}
+assert.equal(stepSite('cs', 'shallow', 1), 'os-at-spine');
+assert.equal(stepSite('cs', 'deep', 1), 'deep', 'advance stops at the last position');
+assert.equal(stepSite('cs', 'shallow', -1), 'shallow', 'withdraw stops at the first position');
+assert.equal(routeOf('cs', 'femoral'), 'femoral');
+assert.equal(routeOf('cs'), 'superior', 'CS: from above via the SVC by default (usually easiest)');
+assert.equal(routeOf('his', 'superior'), 'femoral', 'HRA, His and RVA come from a femoral vein');
+const csPath = catheterPath('cs', 'os-at-spine', 'pa', 'superior');
+assert.equal(csPath.electrodes.length, 10);
+assert.deepEqual(csPath.electrodes[0], projectFluoro(siteOf('cs', 'os-at-spine').electrodes[0]), 'the CS shaft joins the proximal electrode');
+assert.deepEqual(csPath.tip, projectFluoro(siteOf('cs', 'os-at-spine').electrodes[9]), 'the CS tip is the distal electrode');
+assert.deepEqual(csPath.landmark, csStdBipole);
+assert.ok(catheterPath('cs', 'os-at-spine', 'pa', 'femoral').entry[1] < 0, 'femoral CS shaft enters from below');
+
+// Placement text (TR / EN) and the stimulator output at twice the site threshold (Handbook 1.4A)
+for (const lang of ['tr', 'en']) {
+  const p = EAM3D_TEXT[lang].placement;
+  for (const id of PLACEMENT_CATHETERS) {
+    assert.ok(p.catheters[id] && p.kit[id] && p.rules[id].anatomy && p.rules[id].signal, `${lang} ${id} text`);
+    for (const site of PLACEMENT_SITES[id].sites) assert.ok(p.sites[id][site.id], `${lang} ${id} ${site.id} label`);
+  }
+  assert.match(p.rules.cs.anatomy, /vertebra/i, `${lang}: CS vertebral landmark`);
+  assert.match(p.access, /Seldinger/);
+  assert.ok(p.routes.femoral && p.routes.superior && p.csRouteNote.femoral && p.spine);
+  assert.equal(p.summary(3).includes('3/4'), true);
+  const label = EAM3D_TEXT[lang].stim.output(stimOutput('rv-d'));
+  assert.match(label, /1\.2 mA/);
+  assert.match(label, /2x/);
+  assert.ok(!label.includes('10.0 mA'), `${lang}: no fixed 10 mA label`);
+  const idle = stimVerdictText({ t: EAM3D_TEXT[lang], result: null, mapMode: 'live', channelId: 'cs-9-10' });
+  assert.match(idle, /5\.0 mA/);
+  assert.equal(stimVerdictText({ t: EAM3D_TEXT[lang], result: { summaryCode: 'fixedPacing' }, mapMode: 'live', channelId: 'rv-d' }), EAM3D_TEXT[lang].stim.verdicts.fixedPacing());
+  assert.match(rhythmLine(scenarioSpec('avnrt'), EAM3D_TEXT[lang]), /392 ms/);
+}
+for (const ch of PACING_CHANNELS) {
+  const o = stimOutput(ch.id);
+  assert.equal(o.pw, 2, 'thresholds are read at a 2 ms pulse width');
+  assert.ok(o.threshold > 0 && Math.abs(o.ma - 2 * o.threshold) < 1e-9, `${ch.id}: output is twice threshold`);
+}
+assert.ok(stimOutput('rv-d').threshold < 2 && stimOutput('hra-d').threshold < 3, 'ventricle under 2 mA, atrium under 3 mA');
+assert.ok(stimOutput('cs-9-10').threshold > stimOutput('hra-d').threshold, 'CS: higher threshold accepted at an unusual site');
+assert.ok(stimOutput('grid-a12').diseased && stimOutput('grid-a12').threshold > 2, 'scar border: diseased myocardium');
+
+console.log('PASS test-eam3d: four-chamber 3D EAM model, catheters, polygraph, stimulation, RF ablation, probabilistic circuit survey, four-wire placement rules and the 2x threshold output');

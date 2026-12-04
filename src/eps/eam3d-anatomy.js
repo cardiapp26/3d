@@ -1,7 +1,8 @@
 /*
  * Fixed anatomy and lab set-up of the 3D EAM workstation (pure data, no physiology):
  * scenario and view lists, default tissue levers, anchor points, the six catheters with their
- * electrodes, the 26 polygraph channels, pacing sites and the predefined RF ablation lines.
+ * electrodes, the 26 polygraph channels, pacing sites, the predefined RF ablation lines, and the
+ * candidate catheter positions, vertebral column and venous entries of the four-wire placement exercise.
  * Coordinates live in the normalized 3D atlas frame (see eam3d-model.js).
  */
 import { ATLAS_CONDUCTION as C } from '../ecg/ecg-atlas-conduction.js';
@@ -258,3 +259,74 @@ export const EAM3D_ABLATION_LINES = Object.freeze({
     points: [[-0.22, 0.70, 0.60], [-0.18, 0.73, 0.63], [-0.14, 0.75, 0.61]]
   }
 });
+
+// ---- Four-wire catheter placement under fluoroscopy (Handbook 1.3A-B, Figures 1.3b-i and 1.3b-ii) ----
+// Candidate positions of each diagnostic catheter, its venous access and the bipolar electrogram it records
+// there (relative amplitudes 0..1, teaching values): `egm` is the distal bipole, for the CS the proximal one
+// (CS 9-10), whose position the landmark rule reads. The list order is the order of the Previous / Next buttons. The standard positions reuse the workstation's
+// catheters, except the RV apex (the workstation's RV catheter lies near the moderator band).
+export const FLUORO_VIEWS = Object.freeze(['pa', 'lao30']);
+export const PLACEMENT_CATHETERS = Object.freeze(['hra', 'his', 'cs', 'rv']);
+export const CS_ROUTES = Object.freeze(['superior', 'femoral']);
+
+const shifted = (pts, [dx, dy, dz]) => Object.freeze(pts.map(([x, y, z]) => [x + dx, y + dy, z + dz].map((v) => Number(v.toFixed(3)))));
+/** Four electrodes from the tip towards `toward`, `step` apart (atlas units). */
+function quadFrom(tip, toward, step) {
+  const d = toward.map((v, i) => v - tip[i]);
+  const n = Math.hypot(...d) || 1;
+  return Object.freeze([0, 1, 2, 3].map((k) => tip.map((v, i) => Number((v + (d[i] / n) * step * k).toFixed(3)))));
+}
+// CS course from the RA through the os along the posterior AV groove (two RA points, the ten standard
+// electrodes, then the great cardiac vein): a CS position is ten consecutive points of it.
+const CS_TRACK = Object.freeze([[-1.02, -0.26, -0.02], [-0.86, -0.21, -0.14], ...CS_ELECTRODES, [0.50, 0.31, -0.36], [0.57, 0.40, -0.30]]);
+const csAt = (k) => Object.freeze(CS_TRACK.slice(k, k + 10));
+const RV_TOWARD = [-0.30, -0.30, 0.55];
+
+export const PLACEMENT_SITES = Object.freeze({
+  hra: Object.freeze({
+    standard: 'svc-ra-junction',
+    start: 'low-lateral',
+    sites: Object.freeze([
+      { id: 'low-lateral', electrodes: shifted(HRA_ELECTRODES, [-0.08, -0.75, -0.02]), egm: { a: 0.9, h: 0, v: 0.15 } },
+      { id: 'svc-ra-junction', electrodes: HRA_ELECTRODES, egm: { a: 0.9, h: 0, v: 0.05 } },
+      { id: 'svc', electrodes: shifted(HRA_ELECTRODES, [0.04, 0.55, -0.10]), egm: { a: 0.2, h: 0, v: 0 } },
+      { id: 'high-septal', electrodes: shifted(HRA_ELECTRODES, [0.50, -0.30, -0.20]), egm: { a: 0.85, h: 0, v: 0.1 } }
+    ])
+  }),
+  his: Object.freeze({
+    standard: 'superior-ta',
+    start: 'atrial',
+    sites: Object.freeze([
+      { id: 'atrial', electrodes: shifted(HIS_ELECTRODES, [-0.36, 0, -0.18]), egm: { a: 0.9, h: 0.1, v: 0.1 } },
+      { id: 'superior-ta', electrodes: HIS_ELECTRODES, egm: { a: 0.5, h: 0.5, v: 0.6 } },
+      { id: 'ventricular', electrodes: shifted(HIS_ELECTRODES, [0.25, -0.12, 0.18]), egm: { a: 0.1, h: 0.1, v: 1 } },
+      { id: 'inferior-ta', electrodes: shifted(HIS_ELECTRODES, [-0.12, -0.42, -0.18]), egm: { a: 0.6, h: 0, v: 0.5 } }
+    ])
+  }),
+  cs: Object.freeze({
+    standard: 'os-at-spine',
+    start: 'shallow',
+    sites: Object.freeze([
+      { id: 'shallow', electrodes: csAt(0), egm: { a: 0.8, h: 0, v: 0.1 } },
+      { id: 'os-at-spine', electrodes: csAt(2), egm: { a: 0.7, h: 0, v: 0.5 } },
+      { id: 'deep', electrodes: csAt(4), egm: { a: 0.6, h: 0, v: 0.6 } }
+    ])
+  }),
+  rv: Object.freeze({
+    standard: 'apex',
+    start: 'mid',
+    sites: Object.freeze([
+      { id: 'inflow', electrodes: quadFrom([-0.25, -0.40, 0.55], [-0.62, -0.05, 0.22], 0.12), egm: { a: 0.35, h: 0, v: 0.8 } },
+      { id: 'mid', electrodes: quadFrom([0.45, -0.85, 0.95], RV_TOWARD, 0.15), egm: { a: 0, h: 0, v: 1 } },
+      { id: 'apex', electrodes: quadFrom([0.90, -1.24, 0.86], RV_TOWARD, 0.15), egm: { a: 0, h: 0, v: 1 } },
+      { id: 'rvot', electrodes: quadFrom([-0.10, 0.66, 0.66], [-0.30, -0.10, 0.55], 0.15), egm: { a: 0.05, h: 0, v: 0.9 } }
+    ])
+  })
+});
+
+// Vertebral bodies behind the heart (teaching geometry). Placed so that in the PA projection the proximal CS
+// bipole of the standard position (CS 9-10, near the os) overlies their lateral border (Handbook 1.3B).
+const CS_PROXIMAL_X = (CS_ELECTRODES[0][0] + CS_ELECTRODES[1][0]) / 2;
+export const SPINE = Object.freeze({ halfWidth: 0.45, halfDepth: 0.38, centerX: Number((CS_PROXIMAL_X + 0.45).toFixed(3)), centerZ: -1.45, top: 1.9, bottom: -1.9, body: 0.5, disc: 0.12, borderX: Number(CS_PROXIMAL_X.toFixed(3)) });
+// Venous entry of the shafts: femoral catheters come up through the IVC, superior ones down through the SVC.
+export const VENOUS_ENTRY = Object.freeze({ femoral: Object.freeze([-1.10, -1.95, -0.22]), superior: Object.freeze([-1.00, 1.95, -0.05]) });

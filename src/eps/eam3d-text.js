@@ -214,7 +214,8 @@ export const EAM3D_TEXT = Object.freeze({
       bcl: 'S1 / BCL (ms)',
       s2: 'S2 (ms)',
       channel: 'Pacing kanalı',
-      output: '10.0 mA · 2.0 ms',
+      // Constant-current output at twice the site's diastolic threshold, 2 ms pulses (Handbook 1.4A).
+      output: (o) => `Çıkış ${o.ma.toFixed(1)} mA = 2x eşik (${o.threshold.toFixed(1)} mA${o.diseased ? ', hasta miyokard' : ''}) · ${o.pw.toFixed(1)} ms · ${o.label}`,
       deliver: 'Stim Uygula',
       openRf: 'RF ablasyon paneli ▸',
       backToStim: '◂ Stimülatör',
@@ -227,6 +228,47 @@ export const EAM3D_TEXT = Object.freeze({
         extrastimulusCaptured: () => 'Ekstrastimülüs dokuyu yakaladı ve döngüyü sıfırladı.',
         fixedPacing: () => 'Sabit hızda (S1) komuta pacing aktif.'
       }
+    },
+    // Four-wire placement exercise (eam3d-placement-card.js; Handbook 1.3A-B, Figures 1.3b-i and 1.3b-ii).
+    placement: {
+      title: 'Dört kateteri yerleştir (floroskopi)',
+      intro: 'Standart SVT çalışması dört kateterle yapılır: HRA, His, KS ve RVA. Floroskopide bir kateterin ucunu sürükleyip bırakın (ya da Önceki / Sonraki konum); en yakın konuma oturur. Kateter hem anatomik kuralı hem de sinyal kuralını sağlayınca geçer.',
+      access: 'Erişim: kateterler hemen her zaman lokal anestezi altında Seldinger tekniğiyle girilir. Bazı merkezler yalnız femoral venleri kullanır; subklavyen veya juguler yol özellikle KS kanülasyonunda yararlıdır; median bazilik ven ara sıra kullanılır.',
+      views: { pa: 'PA', lao30: 'LAO 30' },
+      catheters: { hra: 'HRA', his: 'His', cs: 'KS', rv: 'RVA' },
+      routes: { femoral: 'femoral ven', superior: 'subklavyen veya juguler ven (SVC yoluyla)' },
+      csRoute: 'KS erişim yolu',
+      csRouteNote: { superior: 'Üstten (SVC yoluyla) giriş genellikle en kolayıdır.', femoral: 'Femoral yol, yönlendirilebilir kateter kullanılırsa genellikle başarılıdır.' },
+      kit: {
+        hra: 'Şekilli kuadripolar, 5-5-5 mm',
+        his: 'Kıvrık uçlu veya yönlendirilebilir kuadripolar, 2-2-2 mm (distal ve proksimal His)',
+        cs: 'Dekapolar, 2-8-2 mm: 1 cm aralıklı beş bipol; arter ponksiyonu olmadan LA ve LV elektrogramı',
+        rv: 'Kuadripolar, 5 veya 10 mm'
+      },
+      rules: {
+        hra: { anatomy: 'Uç lateral duvarda, SVC/RA birleşkesine yakın', signal: 'Keskin büyük A, V yok (algılama ve pacing yeterli)' },
+        his: { anatomy: 'Triküspit anülüsün üst kısmının üzerinde (anülüsü aşar)', signal: 'A ile V arasında net His elektrogramı' },
+        cs: { anatomy: 'PA görüntüde proksimal bipol (KS 9-10) vertebra gövdelerinin lateral kenarının üzerinde: yaklaşık KS ağzına denk gelir, asıl önemlisi tekrarlanabilir bir işarettir', signal: 'Proksimal bipolde A ve V birlikte (mitral anülüs boyunca LA ve LV)' },
+        rv: { anatomy: 'Uç RV apeksine olabildiğince yakın', signal: 'Büyük V, A yok' }
+      },
+      sites: {
+        hra: { svc: 'SVC içinde, atriyumun üstünde', 'svc-ra-junction': 'Lateral duvar, SVC/RA birleşkesi', 'high-septal': 'Yüksek septum', 'low-lateral': 'Alt lateral RA' },
+        his: { atrial: 'Atriyum tarafına çekilmiş', 'superior-ta': 'Triküspit anülüsün üst kısmı', ventricular: 'RV içine ilerlemiş', 'inferior-ta': 'Anülüsün alt kısmı (KS ağzına yakın)' },
+        cs: { shallow: 'Sığ: proksimal bipol RA içinde', 'os-at-spine': 'Proksimal bipol KS ağzında', deep: 'Derin: proksimal bipol KS içinde, ağzın ötesinde' },
+        rv: { inflow: 'RV giriş yolu, anülüse yakın', mid: 'RV orta kısmı', apex: 'RV apeksi', rvot: 'RV çıkış yolu' }
+      },
+      levels: { big: 'büyük', mid: 'orta', small: 'küçük', none: 'yok' },
+      anatomy: 'Anatomi',
+      signal: 'Sinyal',
+      pass: 'Geçti',
+      fail: 'Geçmedi',
+      prev: '◂ Önceki konum',
+      next: 'Sonraki konum ▸',
+      reset: 'Baştan başla',
+      spine: 'vertebra kenarı',
+      laoNote: 'LAO 30: vertebra sağa kayar; KS vertebra kuralı PA görüntüsünde okunur.',
+      summary: (n) => `${n}/4 kateter yerinde`,
+      canvasLabel: 'Floroskopi: vertebra kolonu, kalp gölgesi, triküspit anülüs ve dört tanı kateteri'
     }
   },
   en: {
@@ -440,7 +482,8 @@ export const EAM3D_TEXT = Object.freeze({
       bcl: 'S1 / BCL (ms)',
       s2: 'S2 (ms)',
       channel: 'Pacing channel',
-      output: '10.0 mA · 2.0 ms',
+      // Constant-current output at twice the site's diastolic threshold, 2 ms pulses (Handbook 1.4A).
+      output: (o) => `Output ${o.ma.toFixed(1)} mA = 2x threshold (${o.threshold.toFixed(1)} mA${o.diseased ? ', diseased myocardium' : ''}) · ${o.pw.toFixed(1)} ms · ${o.label}`,
       deliver: 'Deliver Stim',
       openRf: 'RF ablation panel ▸',
       backToStim: '◂ Stimulator',
@@ -453,6 +496,47 @@ export const EAM3D_TEXT = Object.freeze({
         extrastimulusCaptured: () => 'Extrastimulus captured tissue and reset the cycle.',
         fixedPacing: () => 'Fixed-rate (S1) drive pacing active.'
       }
+    },
+    // Four-wire placement exercise (eam3d-placement-card.js; Handbook 1.3A-B, Figures 1.3b-i and 1.3b-ii).
+    placement: {
+      title: 'Place the four wires (fluoroscopy)',
+      intro: 'A standard SVT study uses four catheters: HRA, His, CS and RVA. Drag a catheter tip on the fluoroscopy and drop it (or Previous / Next position); it settles at the nearest position. A catheter passes when both its anatomic rule and its signal rule hold.',
+      access: 'Access: catheters are almost always inserted with the Seldinger technique under local anaesthesia. Some centres use the femoral veins only; the subclavian or jugular approach is useful, especially for CS cannulation; the median basilic vein is occasionally used.',
+      views: { pa: 'PA', lao30: 'LAO 30' },
+      catheters: { hra: 'HRA', his: 'His', cs: 'CS', rv: 'RVA' },
+      routes: { femoral: 'femoral vein', superior: 'subclavian or jugular vein (via the SVC)' },
+      csRoute: 'CS access',
+      csRouteNote: { superior: 'Entering from above (via the SVC) is usually easiest.', femoral: 'The femoral approach is usually successful with a steerable catheter.' },
+      kit: {
+        hra: 'Shaped quadripolar, 5-5-5 mm',
+        his: 'Curved-tip or steerable quadripolar, 2-2-2 mm (distal and proximal His)',
+        cs: 'Decapolar, 2-8-2 mm: five bipoles 1 cm apart; LA and LV electrograms without arterial puncture',
+        rv: 'Quadripolar, 5 or 10 mm'
+      },
+      rules: {
+        hra: { anatomy: 'Tip on the lateral wall, near the SVC/RA junction', signal: 'Sharp large A, no V (satisfactory sensing and pacing)' },
+        his: { anatomy: 'Straddling the superior tricuspid annulus', signal: 'A clear His electrogram between A and V' },
+        cs: { anatomy: 'In the PA view the proximal bipole (CS 9-10) overlies the lateral border of the vertebral bodies: it approximates the CS os, and more importantly is a reproducible landmark', signal: 'A and V together on the proximal bipole (LA and LV along the mitral annulus)' },
+        rv: { anatomy: 'Tip as close as possible to the RV apex', signal: 'Large V, no A' }
+      },
+      sites: {
+        hra: { svc: 'In the SVC, above the atrium', 'svc-ra-junction': 'Lateral wall, SVC/RA junction', 'high-septal': 'High septum', 'low-lateral': 'Low lateral RA' },
+        his: { atrial: 'Pulled back to the atrial side', 'superior-ta': 'Superior tricuspid annulus', ventricular: 'Advanced into the RV', 'inferior-ta': 'Inferior annulus (near the CS os)' },
+        cs: { shallow: 'Shallow: proximal bipole in the RA', 'os-at-spine': 'Proximal bipole at the CS os', deep: 'Deep: proximal bipole inside the CS, beyond the os' },
+        rv: { inflow: 'RV inflow, near the annulus', mid: 'Mid RV', apex: 'RV apex', rvot: 'RV outflow tract' }
+      },
+      levels: { big: 'large', mid: 'medium', small: 'small', none: 'none' },
+      anatomy: 'Anatomy',
+      signal: 'Signal',
+      pass: 'Pass',
+      fail: 'Not yet',
+      prev: '◂ Previous position',
+      next: 'Next position ▸',
+      reset: 'Start again',
+      spine: 'vertebral border',
+      laoNote: 'LAO 30: the spine moves right; the CS vertebral rule is read on the PA view.',
+      summary: (n) => `${n}/4 catheters in place`,
+      canvasLabel: 'Fluoroscopy: vertebral column, cardiac shadow, tricuspid annulus and the four diagnostic catheters'
     }
   }
 });

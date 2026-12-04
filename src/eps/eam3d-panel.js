@@ -23,6 +23,8 @@ import { createSurveyCard, SURVEY_PRESETS } from './eam3d-survey-card.js';
 import { createStimBar } from './eam3d-stim-bar.js';
 import { createMappingCard } from './eam3d-mapping-card.js';
 import { MAPPING_CATHETERS, MAP_PALETTES } from './eam3d-mapping-model.js';
+import { createPlacementCard } from './eam3d-placement-card.js';
+import { rhythmLine, stimVerdictText } from './eam3d-readouts.js';
 
 const RAILS = Object.freeze(['case', 'map', 'ablate', 'survey']);
 const RAIL_ICONS = Object.freeze({ case: '3D', map: 'MAP', ablate: 'RF', survey: 'AI' });
@@ -318,7 +320,9 @@ export function createEam3dPanel(doc, { getLang = () => 'tr' } = {}) {
     },
   });
   sectionEls.survey = surveyCard.card;
-  deckEl.appendChild(surveyCard.card);
+  // Card 7: four-wire catheter placement under fluoroscopy (eam3d-placement-card.js, Handbook 1.3A-B).
+  const placementCard = createPlacementCard(doc);
+  deckEl.append(surveyCard.card, placementCard.card);
 
   // --- 2. Center Column (3D Viewport + Top C-arm Bar + Bottom Opacity/Inspect Bar) ---
   const centerCol = el(doc, 'div', 'eam3d-center', null, {
@@ -422,6 +426,8 @@ export function createEam3dPanel(doc, { getLang = () => 'tr' } = {}) {
     onDeliver: deliverStim,
     onOpenRf: openRf,
   });
+  // A new pacing channel changes the output line (twice that site's threshold).
+  stimBar.element.addEventListener('change', () => syncAll());
 
   root.append(leftCol, centerCol, rightCol, stimBar.element, rfConsole.card);
 
@@ -580,18 +586,6 @@ export function createEam3dPanel(doc, { getLang = () => 'tr' } = {}) {
     inspectReadout.textContent = `${p.chamber} · ${tissue} · LAT ${p.lat} ms · Bipolar ${p.bipolar} mV · Unipolar ${p.unipolar} mV${tagStr}`;
   }
 
-  /** Atrial cycle and ventricular rate of a rhythm; they differ in 2:1 flutter and in AF. */
-  function rhythmLine(spec, t) {
-    const bpm = Math.round(60000 / Math.max(120, spec.vTcl));
-    if (spec.irregularV) {
-      return `${t.polygraph.atrial} ${t.polygraph.cl} ${spec.tcl} ms · ${t.polygraph.ventricular} ~${bpm} ${t.polygraph.bpm} (${t.polygraph.irregular})`;
-    }
-    if (spec.avRatio > 1) {
-      return `${t.polygraph.atrial} ${t.polygraph.cl} ${spec.tcl} ms · ${t.polygraph.ventricular} ${bpm} ${t.polygraph.bpm} (${spec.avRatio}:1)`;
-    }
-    return `${t.polygraph.cl} ${spec.tcl} ms · ${bpm} ${t.polygraph.bpm}`;
-  }
-
   /** Rhythm on the monitor right now: the pacing train while it runs, else the segment's rhythm. */
   function liveRhythmLine(t) {
     const seg = timeline.at(state.simTimeMs);
@@ -600,14 +594,6 @@ export function createEam3dPanel(doc, { getLang = () => 'tr' } = {}) {
       return `${t.status.pacing} · ${seg.stim.mode === 's1s2' ? 'S1' : t.polygraph.cl} ${cycle} ms`;
     }
     return rhythmLine(scenarioSpec(seg.scenarioId, state.levers, new Set(seg.ablated)), t);
-  }
-
-  /** Outcome of the last maneuver, or the stimulator output while nothing was delivered. */
-  function stimVerdictText(t) {
-    const res = state.lastStimResult;
-    if (!res || !res.summaryCode) return `${t.mapModes[state.mapMode]} · ${t.stim.output}`;
-    const verdict = t.stim.verdicts[res.summaryCode];
-    return typeof verdict === 'function' ? verdict(res.ppi, res.ppiMinusTcl) : String(res.summaryCode);
   }
 
   function syncAll() {
@@ -650,6 +636,7 @@ export function createEam3dPanel(doc, { getLang = () => 'tr' } = {}) {
       selectedCircuit: state.selectedCircuitIndex,
       report: lastSurveyReport,
     });
+    placementCard.sync(t);
 
     // Center viewport labels
     carmBtns.forEach((btn, id) => {
@@ -677,7 +664,8 @@ export function createEam3dPanel(doc, { getLang = () => 'tr' } = {}) {
       toggleClass(btn, 'is-active', state.sweepSpeed === spd);
     });
 
-    stimBar.sync({ t, running: state.running, verdictText: stimVerdictText(t) });
+    const verdictText = stimVerdictText({ t, result: state.lastStimResult, mapMode: state.mapMode, channelId: stimBar.getSettings().stimChannel });
+    stimBar.sync({ t, running: state.running, verdictText });
 
     if (atlasInstance && atlasInstance.ok) {
       atlasInstance.setState({
@@ -840,7 +828,7 @@ export function createEam3dPanel(doc, { getLang = () => 'tr' } = {}) {
       syncAll();
     },
     getState() {
-      return { ...state, ...stimBar.getSettings(), rf: rfConsole.getState() };
+      return { ...state, ...stimBar.getSettings(), rf: rfConsole.getState(), placement: placementCard.getState() };
     },
     /** RF console (tests: deliverNow, applyIdeal, clear). */
     rf: rfConsole,

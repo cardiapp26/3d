@@ -119,6 +119,62 @@ const painted = (page, sel) =>
       );
     }
 
+    // Stimulator output (Handbook 1.4A): twice the diastolic threshold of the pacing site at 2 ms, not a
+    // fixed 10 mA; a new pacing channel changes the line.
+    const verdictLine = () => ws.locator('[data-eam3d-stim-verdict]').textContent();
+    assert.match(await verdictLine(), /1\.2 mA = 2x eşik \(0\.6 mA\) · 2\.0 ms · RV d/);
+    await ws.locator('[data-eam3d-stim-channel]').selectOption('cs-9-10');
+    assert.match(await verdictLine(), /5\.0 mA = 2x eşik \(2\.5 mA\)/, 'CS: higher threshold, output 5 mA');
+    await ws.locator('[data-eam3d-stim-channel]').selectOption('rv-d');
+    assert.ok(!(await verdictLine()).includes('10.0 mA'));
+
+    // Four-wire placement under fluoroscopy (Handbook 1.3A-B): anatomic and signal rules per catheter, the
+    // vertebral border as the CS landmark on the PA view.
+    const placement = ws.locator('[data-eam3d-placement]');
+    const placeState = () => page.evaluate(() => window.epsLab.panel.eam3d.getState().placement);
+    await placement.scrollIntoViewIfNeeded();
+    assert.equal((await placeState()).passed, 0, 'every catheter starts off target');
+    assert.match(await placement.locator('[data-eam3d-placement-summary]').textContent(), /0\/4/);
+    assert.match(await placement.locator('[data-eam3d-placement-access]').textContent(), /Seldinger/);
+    assert.match(await placement.locator('[data-eam3d-placement-row="cs"]').textContent(), /vertebra gövdelerinin lateral kenarı/);
+    const placeCanvas = placement.locator('[data-eam3d-placement-canvas]');
+    assert.ok((await painted(page, '[data-eam3d-placement-canvas]')) > 20, 'fluoroscopy image painted');
+    // Drag the CS tip one position deeper on the PA image: the proximal bipole lands on the vertebral border.
+    const { projectFluoro, siteOf, tipOf } = await import('../../src/eps/eam3d-placement.js');
+    const csTipAt = (siteId) => projectFluoro(tipOf('cs', siteOf('cs', siteId)), 'pa');
+    const csDrop = { from: csTipAt('shallow'), to: csTipAt('os-at-spine') };
+    const box = await placeCanvas.boundingBox();
+    const toScreen = ([x, y]) => {
+      const scale = Math.min(320 / 3.7, 300 / 3.95);
+      return [box.x + ((x + 2.05) * scale * box.width) / 320, box.y + ((1.95 - y) * scale * box.height) / 356];
+    };
+    const [fx, fy] = toScreen(csDrop.from);
+    const [tx, ty] = toScreen(csDrop.to);
+    await page.mouse.move(fx, fy);
+    await page.mouse.down();
+    await page.mouse.move((fx + tx) / 2, (fy + ty) / 2, { steps: 4 });
+    await page.mouse.move(tx, ty, { steps: 4 });
+    await page.mouse.up();
+    let placed = await placeState();
+    assert.equal(placed.positions.cs, 'os-at-spine', 'CS dropped at the os, proximal bipole on the vertebral border');
+    assert.deepEqual(placed.results.cs, { anatomy: true, signal: true, pass: true });
+    // The other three by the position buttons; the low lateral RA passes the signal rule only.
+    assert.deepEqual(placed.results.hra, { anatomy: false, signal: true, pass: false });
+    for (const id of ['hra', 'his', 'rv']) {
+      await placement.locator(`[data-eam3d-placement-catheter="${id}"]`).click();
+      await placement.locator('[data-eam3d-placement-step="1"]').click();
+    }
+    placed = await placeState();
+    assert.equal(placed.passed, 4, `all four in place: ${JSON.stringify(placed.positions)}`);
+    assert.equal(await placement.locator('[data-eam3d-placement-row][data-pass="true"]').count(), 4);
+    await placement.locator('[data-eam3d-placement-view="lao30"]').click();
+    assert.match(await placement.locator('[data-eam3d-placement-access]').textContent(), /PA görüntüsünde/);
+    await placement.locator('[data-eam3d-placement-route]').selectOption('femoral');
+    assert.match(await placement.locator('[data-eam3d-placement-row="cs"]').textContent(), /yönlendirilebilir/);
+    assert.equal((await placeState()).passed, 4, 'the femoral CS route with a steerable catheter also works');
+    await placement.locator('[data-eam3d-placement-reset]').click();
+    assert.equal((await placeState()).passed, 0);
+
     // Programmed Stimulation: Burst overdrive in AVNRT terminates to sinus; S1-S2 re-induces AVNRT
     await ws.locator('[data-eam3d-stim-mode="burst"]').click();
     await ws.locator('[data-eam3d-stim-bcl]').fill('240');
@@ -301,7 +357,7 @@ const painted = (page, sel) =>
     await phone.close();
 
     console.log(
-      'PASS test-eam3d-browser: 3D EAM workstation, 4-chamber atlas, 26-channel polygraph, stimulation, RF ablation, circuit survey, bridges, TR/EN, mobile 390px',
+      'PASS test-eam3d-browser: 3D EAM workstation, 4-chamber atlas, 26-channel polygraph, 2x threshold output, four-wire placement, stimulation, RF ablation, circuit survey, bridges, TR/EN, mobile 390px',
     );
   } finally {
     await browser.close();
