@@ -28,7 +28,11 @@ export const PACE_RANGE = Object.freeze({ s1: Object.freeze({ min: 300, max: 700
 /** Answers to "which route conducted the test beat?". */
 export const PACE_ANSWERS = Object.freeze(['avn', 'avn-slow', 'ap', 'fusion', 'none']);
 
-/** A stimulus closer than this to the previous captured one finds refractory atrium (drive independent here). */
+/**
+ * A stimulus closer than this to the previous captured one finds refractory atrium. A single value is a
+ * simplification of this lab: the atrial ERP shortens at a faster drive (Handbook 2.5A; the live lab models it,
+ * ep-live-substrates.js RESTITUTION).
+ */
 export const ATRIAL_ERP = 200;
 /** Critical AH for a single slow-fast echo in this model (source P6: echoes follow a critical AH). */
 export const ECHO_AH = 210;

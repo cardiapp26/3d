@@ -1,7 +1,7 @@
 /*
  * Teaching coach of the live EP laboratory: reads what just happened (a
  * decremental extrastimulus run, a drug given or stopped, a run after slow
- * pathway ablation) and returns notes
+ * pathway ablation, a gap in conduction) and returns notes
  * that name the finding and the next step, as an attending would at the
  * console. Pure functions; the wording lives in ep-live-text.js (coach) and
  * the panel keeps the last notes. Teaching heuristics on the designed model,
@@ -103,12 +103,16 @@ export function notesAfterRun(rows, sum, { drugs = {}, s1 = null, sinusCl = null
     return notes;
   }
   if (!rows.some((r) => r.capture)) return notes;
+  // Handbook 2.5C, 2.6A: aberration, then a narrow QRS at a shorter S1S2, is named a gap after the run's main note
+  // (with an atrial gap of the same run). An atrial gap alone (conduction back after AV nodal block, from capture
+  // latency just above the AERP) is common in this model and is named only in the rows and the summary.
+  const gap = sum.gaps?.some((g) => g.kind === 'his-purkinje') ? { key: 'gap', gaps: sum.gaps, label: sum.label } : null;
   const post = postAblation(sum, lesions, drugs);
-  if (post) { notes.push(post); return notes; }
-  if (sum.echo != null) notes.push({ key: 'echoOnly', coupling: sum.echo, label: sum.label, drug: nextDrug(drugs) });
+  if (post) notes.push(post);
+  else if (sum.echo != null) notes.push({ key: 'echoOnly', coupling: sum.echo, label: sum.label, drug: nextDrug(drugs) });
   else if (sum.jump != null) notes.push({ key: 'jumpOnly', coupling: sum.jump, label: sum.label, drug: nextDrug(drugs) });
   else if (sum.reason === 'erp' || sum.reason === 'limit') notes.push({ key: 'noDual' });
-  return notes;
+  return gap ? [...notes, gap] : notes;
 }
 
 /** Note for a drug given (on) or stopped, with the sinus cycle it leaves. */

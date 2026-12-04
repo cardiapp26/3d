@@ -73,6 +73,45 @@ function latencySum(lang, x) {
   return [`${c}RRP ${x.label} ${x.rrp} (${w.starts})`, x.frp != null ? `${c}FRP ${x.frp} (${w.shortest} ${localName(x, k)})` : ''].filter(Boolean).join(' · ');
 }
 
+// Aberration and the gap phenomenon of an atrial run (ep-live-stim.js analyzeDrive h1h2/aberr, markJumps
+// aberrLost/conductsAgain, summarizeProgrammed gaps): Handbook 2.5C (p. 42) and 2.6A (pp. 43-45, Tracing 2.6a).
+const BBB = { lbbb: 'LBBB', rbbb: 'RBBB' };
+const gapSpan = (g) => (g.block === g.lastBlock ? `${g.block}` : `${g.block}–${g.lastBlock}`);
+const GAP_TEXT = {
+  tr: {
+    bundle: { lbbb: 'sol dal', rbbb: 'sağ dal' },
+    aberr: (r) => `, ${BBB[r.aberr]} aberasyonu (H1H2 ${r.h1h2})`,
+    back: (r) => `, QRS yeniden dar (H1H2 ${r.h1h2}: gap)`,
+    again: (r) => `, iletim yeniden (A1A2 ${r.a1a2}${r.latency > 0 ? `, latans ${r.latency} ms` : ''}: gap)`,
+    hps: (g) => `His-Purkinje gap: S2 ${gapSpan(g)} ms'de ${BBB[g.bundle]} (S2 ${g.lastBlock}: H1H2 ${g.lastH1H2}), S2 ${g.back} ms'de dar QRS (H1H2 ${g.backH1H2}). S2 kısaldıkça AV düğümün dik dekremental kısmında AH S1S2'nin kısalmasından hızlı uzadı; H1H2 uzayıp ${GAP_TEXT.tr.bundle[g.bundle]}ın ERP'sinin dışına çıktı`,
+    hpsErp: (g) => (g.aboveH1H2 != null ? ` (${GAP_TEXT.tr.bundle[g.bundle]} ERP'si ilk blokta okunur: H1H2 ${g.blockH1H2} ile ${g.aboveH1H2} arası)` : ''),
+    atrial: (g) => `Atriyal gap: S2 ${g.block} ms'de AV nodal blok, S2 ${g.back} ms'de iletim yeniden (A1A2 ${g.a1a2}${g.latency > 0 ? `; latans ${g.latency} ms` : ''}): atriyal latans ve yavaş atriyal iletim düğüme ulaşan kuplajı AV nodal ERP'nin üstüne taşıdı`,
+    rule: (g) => `Gap varsa iletim ilk blokta (blokun görüldüğü en uzun S1S2) kesilmiş sayılır ve ölçümler o noktaya göre yazılır${g.some((x) => x.kind === 'atrial') ? `: AV nodal ERP S2 ${g.find((x) => x.kind === 'atrial').block}` : ''} (el kitabı 2.5C, 2.6A, Trase 2.6a)`
+  },
+  en: {
+    bundle: { lbbb: 'left bundle', rbbb: 'right bundle' },
+    aberr: (r) => `, ${BBB[r.aberr]} aberration (H1H2 ${r.h1h2})`,
+    back: (r) => `, narrow QRS again (H1H2 ${r.h1h2}: gap)`,
+    again: (r) => `, conduction again (A1A2 ${r.a1a2}${r.latency > 0 ? `, latency ${r.latency} ms` : ''}: gap)`,
+    hps: (g) => `His-Purkinje gap: ${BBB[g.bundle]} at S2 ${gapSpan(g)} ms (S2 ${g.lastBlock}: H1H2 ${g.lastH1H2}), a narrow QRS at S2 ${g.back} (H1H2 ${g.backH1H2}). As S2 shortened, the AH rose faster than S1S2 fell on the steep decremental part of the AV nodal curve, so H1H2 lengthened beyond the ${GAP_TEXT.en.bundle[g.bundle]} ERP`,
+    hpsErp: (g) => (g.aboveH1H2 != null ? ` (the ${GAP_TEXT.en.bundle[g.bundle]} ERP is read at the first block: between H1H2 ${g.blockH1H2} and ${g.aboveH1H2})` : ''),
+    atrial: (g) => `Atrial gap: AV nodal block at S2 ${g.block}, conduction again at S2 ${g.back} (A1A2 ${g.a1a2}${g.latency > 0 ? `; latency ${g.latency} ms` : ''}): atrial latency and slow intra-atrial conduction brought the coupling at the node above the AV nodal ERP`,
+    rule: (g) => `With a gap, conduction is taken to have ceased at the first block (the longest S1S2 that blocks) and measurements refer to that point${g.some((x) => x.kind === 'atrial') ? `: AV nodal ERP S2 ${g.find((x) => x.kind === 'atrial').block}` : ''} (Handbook 2.5C, 2.6A, Tracing 2.6a)`
+  }
+};
+/** Row part: aberration, a narrow QRS back after it, or conduction back after AV nodal block (empty otherwise). */
+function gapRow(lang, r) {
+  const w = GAP_TEXT[lang];
+  return r.ventricular || !r.capture ? '' : r.aberr && r.ah != null ? `${w.aberr(r)}${r.conductsAgain ? w.again(r) : ''}` : r.aberrLost ? w.back(r) : r.conductsAgain ? w.again(r) : '';
+}
+/** The gaps of a run in sentences, then the first-block rule. */
+function gapSentences(lang, gaps) {
+  const w = GAP_TEXT[lang];
+  return [...gaps.map((g) => (g.kind === 'atrial' ? w.atrial(g) : `${w.hps(g)}${w.hpsErp(g)}`)), w.rule(gaps)].join('. ');
+}
+/** Summary sentence after the outcome (empty without a gap). */
+const gapNote = (lang, x) => (x.gaps?.length ? ` ${gapSentences(lang, x.gaps)}.` : '');
+
 // CS sequence of a retrograde echo A (ep-live-maneuvers.js csSequence).
 const ECHO_SEQUENCE = {
   tr: { concentric: 'CS proksimalden distale, konsantrik', eccentric: 'eksantrik' },
@@ -264,7 +303,7 @@ function onsetText(lang, o, label) {
   return ` ${w.value(o, label)}: ${o.obvious ? w.obvious : w.trivial}`;
 }
 
-// Retrograde routes named after an adenosine bolus during RV pacing (ep-live-model.js readBolus).
+// Retrograde routes named after an adenosine bolus during RV pacing (ep-live-bolus.js readBolus).
 const RETRO_ROUTE = {
   tr: { 'avn-fast': 'AV düğüm (hızlı yol) üzerinden, konsantrik, His en erken', 'avn-slow': 'yavaş yol üzerinden, CS ağzı en erken, konsantrik', 'ap-left': 'sol lateral aksesuar yol üzerinden, eksantrik, CS distal en erken', 'ap-ps': 'posteroseptal aksesuar yol üzerinden, CS ağzı en erken' },
   en: { 'avn-fast': 'over the AV node (fast pathway), concentric, His earliest', 'avn-slow': 'over the slow pathway, CS ostium earliest, concentric', 'ap-left': 'over the left lateral accessory pathway, eccentric, distal CS earliest', 'ap-ps': 'over the posteroseptal accessory pathway, CS ostium earliest' }
@@ -315,6 +354,7 @@ export const LIVE_TEXT = {
       echoOnly: (n) => `${n.label} ${n.coupling} ms'de echo var ama taşikardi sürmedi: retrograd hızlı yol ikinci dönüşte refrakter. ${n.drug ? `${{ iso: 'İzoproterenol', atropine: 'Atropin' }[n.drug]} ile dekrementi tekrarlayın (S1 sinüs siklusunun altında, ör. 500).` : 'İki ilaç da verildi: S3 ekleyin ya da S1 400 deneyin.'}`,
       jumpOnly: (n) => `${n.label} ${n.coupling} ms'de AH sıçraması: ikili AV nodal fizyoloji. Echo yok: retrograd hızlı yol zayıf. ${n.drug ? `${{ iso: 'İzoproterenol', atropine: 'Atropin' }[n.drug]} ile tekrarlayın (S1 sinüs siklusunun altında).` : 'S3 ekleyin ya da S1 400 deneyin.'}`,
       noDual: () => 'Sıçrama ve echo yok: bu protokolde ikili AV nodal fizyoloji görülmedi. Farklı S1 (ör. 400) ya da S3 deneyin; klinik şüphe sürüyorsa izoproterenol.',
+      gap: (n) => `Gap: ${n.label} kısalırken kaybolan iletim daha kısa kuplajda geri geldi. ${gapSentences('tr', n.gaps)}. Bu paradoks değil: seri iki yapıdan ERP'si kısa olan proksimal yapının gecikmesi distal yapıya daha uzun kuplaj ulaştırır; görünür paradoks iletimin en sık nedeni gap'tir.`,
       // Handbook 8.3C: slow pathway ablation endpoints.
       postAblationSmooth: (n) => `Yavaş yol ablasyonundan sonra AH sıçraması yok${n.block != null ? `; AV nodal blok ${n.label} ${n.block} ms'de` : ''}. Olağan sonuç budur: AV nodal eğrideki kesinti kaybolur ve hızlı yolun ERP'si bir miktar kısalır, yani blok ablasyondan önce sıçramanın görüldüğü kuplajdan daha kısa A1A2'de olur (el kitabı 8.3C). Öncesinde ikili fizyoloji, echo ve AVNRT gösterilip şimdi hiçbiri yoksa ideal sonuçtur.`,
       postAblationResidual: (n) => `Yavaş yol ablasyonundan sonra ${n.label} ${n.coupling} ms'de artık AH sıçraması var, ama echo ve AVNRT yok: ikili AV nodal fizyoloji sürüyor. Bu sık görülür; AVNRT ve echolar indüklenemez hâle gelirken ikili fizyoloji kalabilir (el kitabı 8.3C). ${n.onIso ? 'İzoproterenol altında da indüklenmiyor: işlemi bitirip hastayı bir süre izlemek uygun olabilir. Nüks eden az sayıdaki hastada işlemi tekrarlamak, herkesi daha agresif ve çoğu için gereksiz bir ablasyonun riskine sokmaktan iyidir.' : 'İzoproterenol altında tekrarlayın: ilaçla da indüklenmiyorsa kabul edilebilir bir sonuçtur, daha agresif ablasyon gerekmez.'}`,
@@ -349,13 +389,13 @@ export const LIVE_TEXT = {
     contOn: (site, cl) => `Sürekli pacing: ${site}, ${cl} ms (${Math.round(60000 / cl)}/dk). S1 değişince bir sonraki uyarıdan geçerli; durdurana kadar sürer.`,
     progRow: (r) => `${r.label} ${r.coupling}: ${!r.capture ? (r.sustained ? 'yakalama yok (taşikardi sürüyor)' : 'yakalama yok (refrakter)')
       : r.ventricular ? ventRow('tr', r)
-        : r.ah == null ? (r.delta ? 'A-H ölçülemez (H preeksite QRS içinde)' : 'AV nodal blok') : `A-H ${r.ah}${r.jump ? ' (sıçrama)' : ''}`}${latencyRow('tr', r)}${r.delta ? ', delta (yoldan iletim)' : r.deltaLost ? ', delta kayboldu (yolda antegrad blok)' : ''}${r.echo ? (r.ventricular ? `, ${VENT_ROW.tr.echo}` : ', echo') : ''}${r.rvr ? `, tekrarlayıcı ventrikül yanıtı ×${r.rvr} (VT indüksiyonu değil)` : ''}${r.pvt ? `, sürmeyen polimorfik koşu ×${r.pvt} (VT indüksiyonu değil)` : ''}${r.sustained ? ', taşikardi başladı' : ''}`,
+        : r.ah == null ? (r.delta ? 'A-H ölçülemez (H preeksite QRS içinde)' : 'AV nodal blok') : `A-H ${r.ah}${r.jump ? ' (sıçrama)' : ''}`}${latencyRow('tr', r)}${gapRow('tr', r)}${r.delta ? ', delta (yoldan iletim)' : r.deltaLost ? ', delta kayboldu (yolda antegrad blok)' : ''}${r.echo ? (r.ventricular ? `, ${VENT_ROW.tr.echo}` : ', echo') : ''}${r.rvr ? `, tekrarlayıcı ventrikül yanıtı ×${r.rvr} (VT indüksiyonu değil)` : ''}${r.pvt ? `, sürmeyen polimorfik koşu ×${r.pvt} (VT indüksiyonu değil)` : ''}${r.sustained ? ', taşikardi başladı' : ''}`,
     progSum: (x) => withNote([
       // A refractory period not reached is named only when the run went down to the lower limit.
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'ulaşılmadı'}` : '',
       x.ventricular ? ventSum('tr', x) : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP ulaşılmadı') : '',
       !x.ventricular && x.jump ? `sıçrama ${x.label} ${x.jump}` : '', !x.ventricular && x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `taşikardi ${x.label} ${x.induced}` : ''
-    ].filter(Boolean).join(' · ') + `. ${{ induced: 'Taşikardi başladığı için durdu.', erp: 'Refrakter periyoda ulaşıldı.', limit: 'Alt sınıra ulaşıldı.', stopped: 'Durduruldu.' }[x.reason] || ''}${latencyNote('tr', x)}`, refractoryNote('tr', x)),
+    ].filter(Boolean).join(' · ') + `. ${{ induced: 'Taşikardi başladığı için durdu.', erp: 'Refrakter periyoda ulaşıldı.', limit: 'Alt sınıra ulaşıldı.', stopped: 'Durduruldu.' }[x.reason] || ''}${latencyNote('tr', x)}${gapNote('tr', x)}`, refractoryNote('tr', x)),
     ablation: 'Ablasyon', target: 'Kateter ucu', rfOn: 'RF başlat', rfOff: 'RF durdur',
     rfRunning: (name) => `RF uygulanıyor: ${name}. Lezyon yaklaşık 4 s sürekli RF ile tamamlanır.`,
     targets: {
@@ -461,6 +501,7 @@ export const LIVE_TEXT = {
       echoOnly: (n) => `An echo at ${n.label} ${n.coupling} ms but no sustained tachycardia: the retrograde fast pathway is refractory on the second turn. ${n.drug ? `Repeat the decrement on ${{ iso: 'isoproterenol', atropine: 'atropine' }[n.drug]} (S1 below the sinus cycle, e.g. 500).` : 'Both drugs given: add S3 or try S1 400.'}`,
       jumpOnly: (n) => `AH jump at ${n.label} ${n.coupling} ms: dual AV nodal physiology. No echo: a weak retrograde fast pathway. ${n.drug ? `Repeat on ${{ iso: 'isoproterenol', atropine: 'atropine' }[n.drug]} (S1 below the sinus cycle).` : 'Add S3 or try S1 400.'}`,
       noDual: () => 'No jump and no echo: this protocol shows no dual AV nodal physiology. Try another S1 (e.g. 400) or S3; if clinical suspicion remains, isoproterenol.',
+      gap: (n) => `Gap: conduction lost as ${n.label} shortened came back at a shorter coupling. ${gapSentences('en', n.gaps)}. Not paradoxical: of two structures in series, delay in the proximal one, which has the shorter ERP, delivers a longer coupling to the distal one; gap is by far the commonest cause of apparently paradoxical conduction.`,
       // Handbook 8.3C: slow pathway ablation endpoints.
       postAblationSmooth: (n) => `No AH jump after slow pathway ablation${n.block != null ? `; AV nodal block at ${n.label} ${n.block} ms` : ''}. This is the usual outcome: the discontinuity in the AV nodal curve is abolished and the fast pathway ERP shortens somewhat, so block occurs at a shorter A1A2 than the coupling at which the jump occurred before ablation (Handbook 8.3C). With dual physiology, echoes and AVNRT shown before and none of them now, the result is ideal.`,
       postAblationResidual: (n) => `After slow pathway ablation a residual AH jump at ${n.label} ${n.coupling} ms, but no echo and no AVNRT: dual AV nodal physiology persists. This is common: AVNRT and echoes are often rendered non-inducible while dual physiology persists (Handbook 8.3C). ${n.onIso ? 'Non-inducible on isoproterenol as well: it may be appropriate to stop and observe the patient. A repeat procedure in the few with a clinical recurrence is preferable to exposing everyone to a more aggressive ablation that most do not need.' : 'Repeat on isoproterenol: if it stays non-inducible on the drug, the result is acceptable and no more aggressive ablation is needed.'}`,
@@ -495,12 +536,12 @@ export const LIVE_TEXT = {
     contOn: (site, cl) => `Continuous pacing: ${site}, ${cl} ms (${Math.round(60000 / cl)}/min). A new S1 applies from the next stimulus; it runs until stopped.`,
     progRow: (r) => `${r.label} ${r.coupling}: ${!r.capture ? (r.sustained ? 'no capture (tachycardia running)' : 'no capture (refractory)')
       : r.ventricular ? ventRow('en', r)
-        : r.ah == null ? (r.delta ? 'A-H not measurable (H inside the pre-excited QRS)' : 'AV nodal block') : `A-H ${r.ah}${r.jump ? ' (jump)' : ''}`}${latencyRow('en', r)}${r.delta ? ', delta (over the pathway)' : r.deltaLost ? ', delta lost (antegrade block in the pathway)' : ''}${r.echo ? (r.ventricular ? `, ${VENT_ROW.en.echo}` : ', echo') : ''}${r.rvr ? `, repetitive ventricular response ×${r.rvr} (not VT induction)` : ''}${r.pvt ? `, non-sustained polymorphic run ×${r.pvt} (not VT induction)` : ''}${r.sustained ? ', tachycardia started' : ''}`,
+        : r.ah == null ? (r.delta ? 'A-H not measurable (H inside the pre-excited QRS)' : 'AV nodal block') : `A-H ${r.ah}${r.jump ? ' (jump)' : ''}`}${latencyRow('en', r)}${gapRow('en', r)}${r.delta ? ', delta (over the pathway)' : r.deltaLost ? ', delta lost (antegrade block in the pathway)' : ''}${r.echo ? (r.ventricular ? `, ${VENT_ROW.en.echo}` : ', echo') : ''}${r.rvr ? `, repetitive ventricular response ×${r.rvr} (not VT induction)` : ''}${r.pvt ? `, non-sustained polymorphic run ×${r.pvt} (not VT induction)` : ''}${r.sustained ? ', tachycardia started' : ''}`,
     progSum: (x) => withNote([
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'not reached'}` : '',
       x.ventricular ? ventSum('en', x) : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP not reached') : '',
       !x.ventricular && x.jump ? `jump ${x.label} ${x.jump}` : '', !x.ventricular && x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `tachycardia ${x.label} ${x.induced}` : ''
-    ].filter(Boolean).join(' · ') + `. ${{ induced: 'Stopped: a tachycardia started.', erp: 'Refractory period reached.', limit: 'Lower limit reached.', stopped: 'Stopped.' }[x.reason] || ''}${latencyNote('en', x)}`, refractoryNote('en', x)),
+    ].filter(Boolean).join(' · ') + `. ${{ induced: 'Stopped: a tachycardia started.', erp: 'Refractory period reached.', limit: 'Lower limit reached.', stopped: 'Stopped.' }[x.reason] || ''}${latencyNote('en', x)}${gapNote('en', x)}`, refractoryNote('en', x)),
     ablation: 'Ablation', target: 'Catheter tip', rfOn: 'Start RF', rfOff: 'Stop RF',
     rfRunning: (name) => `RF on: ${name}. A lesion needs about 4 s of continuous RF.`,
     targets: {
@@ -684,6 +725,22 @@ export const LIVE_CASE_TEXT = {
   jet: {
     tr: { name: 'Kavşak ektopik taşikardisi (JET)', hints: ['Bazalde dar QRS taşikardi, H-H sabit 400 ms (~150/dk): her V\'den önce H, HV normal (~45 ms), H\'den önce atriyumdan gelen A yok. AV düğümdeki otomatik odak His-Purkinje sistemini yukarıdan uyarır (el kitabı 6.4E).', 'Atriyuma aralıklı iletir: her üçüncü vuruda konsantrik retrograd A (His en erken), arada sinüs P\'leri; V > A ve A-A düzensiz, H-H ise A\'dan bağımsız. Atriyum taşikardiden ayrışabiliyorsa tanı kural olarak ne AVNRT ne AVRT\'dir (6.4C).', 'HRA veya RV pacing atriyumu ya da ventrikülü yakalar ama odağı ne sıfırlar ne durdurur: pacing bitince H\'ler aynı ritimde sürer. Reentran taşikardiden farkı budur.', 'Katekolaminlerle artar: izoproterenol odağı hızlandırır (siklus ~340 ms); sinüs atriyumu alır, retrograd iletim daha seyrek olur.', 'Bu modelde adenozin bolusu taşikardiyi durdurmaz: AV nodal blok sırasında yalnız retrograd A\'lar kaybolur, H-H değişmez (öğretim basitleştirmesi).', 'Klasik olarak doğumsal kalp cerrahisinden hemen sonra görülür; erişkinde nadirdir. Yavaş yol ablasyonu sırasındaki junctional ritim neredeyse aynı görünür (el kitabı 8.3; tipik AVNRT olgusu, Tedavi: RF sırasında junctional ritim). Siklus ve VA iletim oranı öğretim değeridir.'] },
     en: { name: 'Junctional ectopic tachycardia (JET)', hints: ['A narrow QRS tachycardia at baseline, H-H fixed at 400 ms (~150/min): an H before every V with a normal HV (~45 ms), and no atrial A driving the H. An automatic focus in the AV node excites the His-Purkinje system from above (Handbook 6.4E).', 'It conducts to the atria intermittently: a concentric retrograde A (His earliest) on every third beat, sinus P waves in between; V > A and the A-A is irregular while the H-H stays independent of the A. As a rule, atria dissociated from the tachycardia mean neither AVNRT nor AVRT (6.4C).', 'HRA or RV pacing captures the atrium or the ventricle but neither resets nor stops the focus: when pacing stops the H deflections carry on in the same rhythm. That separates it from a reentrant tachycardia.', 'Potentiated by catecholamines: isoproterenol speeds the focus (cycle ~340 ms); the sinus node takes the atria and retrograde conduction becomes rarer.', 'In this model an adenosine bolus does not stop it: during AV nodal block only the retrograde A waves disappear and the H-H is unchanged (a teaching simplification).', 'Classically seen early after surgery for congenital heart disease; rare in adults. The junctional rhythm during slow pathway ablation looks virtually identical (Handbook 8.3; typical AVNRT case, Treatment: Junctional rhythm during RF). The cycle length and the VA conduction ratio are teaching values.'] }
+  },
+  'gap-lbb': {
+    tr: { name: 'Gap fenomeni: sol dal aberasyonu', hints: [
+      'HRA S1 500, S2 400, dekrement 20 ms, Otomatik dekrement: S2 280\'de LBBB aberasyonu (H1H2 325), S2 260\'ta QRS yeniden dar (H1H2 351), S2 240\'ta AV nodal blok. El kitabındaki trase çiftinin aynısı (el kitabı 2.6A, Trase 2.6a).',
+      'Mekanizma: AV düğüm ve His-Purkinje sistemi seri bağlıdır ve proksimal olanın (AV düğüm) ERP\'si daha kısadır. AV nodal eğrinin dik kısmında S2 20 ms kısalırken AH 46 ms uzar, H1H2 26 ms uzayıp sol dalın ERP\'sinin dışına çıkar; uyarı sol dala toparlanmış hâlde ulaşır.',
+      'Dekrement 10 ms ile: S2 330–270 LBBB (H1H2 337 → 321 → 334), S2 260–250 dar, S2 240–230 AV nodal blok. S2 220\'de latans (~57 ms) atriyal yakalamayı geciktirir; uyarı düğüme ERP\'si geçmiş olarak ulaşır ve yeniden iletilir (atriyal gap, el kitabı 2.6A Şekil 2.6a-iii/iv). S2 210 atriyumu yakalamaz.',
+      'Kural (el kitabı 2.5C): gap varsa iletim ilk blokta, yani blokun görüldüğü en uzun S1S2\'de kesilmiş sayılır ve ölçümler o noktaya göre yazılır: AV nodal ERP S2 240, sol dal ERP\'si ilk aberan vurunun H1H2\'si (337) ile bir önceki dar vurununki (345) arasında.',
+      'Dal ERP\'leri bir önceki siklusa göre değişir (el kitabı 2.6B: önceki siklus değişince refrakterlik kayar): S1 600\'de sol dal ERP\'si biraz uzar, aberasyon daha uzun S2\'de başlar. Sol dal ERP\'si 340, sağ dal 300 ms (500 ms siklusta) ve AV nodal değerler öğretim değeridir; el kitabı yalnız trase çiftini verir.'
+    ] },
+    en: { name: 'Gap phenomenon: left bundle aberration', hints: [
+      'HRA S1 500, S2 400, decrement 20 ms, Auto decrement: LBBB aberration at S2 280 (H1H2 325), a narrow QRS again at S2 260 (H1H2 351), AV nodal block at S2 240. The same pair as the handbook tracing (Handbook 2.6A, Tracing 2.6a).',
+      'Mechanism: the AV node and the His-Purkinje system are in series and the proximal one (the AV node) has the shorter ERP. On the steep part of the AV nodal curve, as S2 shortens by 20 ms the AH rises by 46 ms, so H1H2 lengthens by 26 ms and moves outside the left bundle ERP; the impulse reaches a recovered left bundle.',
+      'With a 10 ms decrement: LBBB at S2 330–270 (H1H2 337 → 321 → 334), narrow at S2 260–250, AV nodal block at S2 240–230. At S2 220 latency (~57 ms) delays the atrial capture; the impulse reaches the node after its ERP and conducts again (atrial gap, Handbook 2.6A Figure 2.6a-iii/iv). S2 210 fails to capture the atrium.',
+      'Rule (Handbook 2.5C): with a gap, conduction is taken to have ceased at the first block, the longest S1S2 that blocks, and measurements refer to that point: AV nodal ERP S2 240; the left bundle ERP lies between the H1H2 of the first aberrant beat (337) and that of the narrow beat before it (345).',
+      'Bundle branch ERPs follow the preceding cycle (Handbook 2.6B: a change in preceding cycle length shifts refractoriness): at S1 600 the left bundle ERP is a little longer and aberration starts at a longer S2. The left bundle ERP of 340 ms, the right bundle 300 ms (at a 500 ms cycle) and the AV nodal values are teaching values; the handbook gives only the tracing pair.'
+    ] }
   },
   'sinus-node-disease': {
     tr: { name: 'Sinüs düğümü disfonksiyonu', hints: ['Sinüs hızı yavaş (siklus 1000 ms); AV iletim normal.', 'SNRT protokolü: HRA 600 ms × 30 sonrası ilk sinüs atımı geç gelir.', 'Düzeltilmiş SNRT (SNRT − sinüs siklusu) > 550 ms anormaldir; burada belirgin uzun.', 'Hiçbir protokol taşikardi başlatmaz.'] },

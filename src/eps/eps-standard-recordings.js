@@ -2,7 +2,7 @@
  * stand for measured onsets, even though the renderer draws schematic waves.
  * Recovery/entrainment clips abbreviate pacing trains, not clinical protocols. */
 import { sinusBeat, atrialPacedBeat, svtBeat, pacedBeat, surfaceBeat, mono, merge, ev, far,
-  CH_SVT, A_TYPICAL, A_NODAL_PACED } from './ep-beats.js';
+  CH_SVT, A_TYPICAL, A_NODAL_PACED, HV } from './ep-beats.js';
 import { cal, ref, measure } from './ep-caliper.js';
 
 const sinus = (t) => merge(sinusBeat(t, { ablA: null }), {
@@ -16,6 +16,7 @@ export const STANDARD_EPS_EXAMPLES = Object.freeze([
   ['eps-block-intranodal', 'AV Blok: İntranodal (uzamış AH)', 'AV Block: Intranodal (prolonged AH)'],
   ['eps-block-intrahis', 'AV Blok: İntrahisian (Split His / H-H\')', 'AV Block: Intra-Hisian (Split His / H-H\')'],
   ['eps-block-infrahis', 'AV Blok: İnfrahisian (patolojik HV / H var V yok)', 'AV Block: Infra-Hisian (prolonged HV / H without V)'],
+  ['eps-gap-lbb', 'Gap fenomeni: sol dal (S2 280 LBBB / S2 260 dar)', 'Gap phenomenon: left bundle (S2 280 LBBB / S2 260 narrow)'],
   ['eps-ppi', 'Entrainment: PPI / TCL', 'Entrainment: PPI / TCL'],
   ['eps-cppi', 'Septal AVRT: düzeltilmiş PPI', 'Septal AVRT: corrected PPI']
 ].map(Object.freeze));
@@ -205,6 +206,37 @@ recordings['eps-block-infrahis'] = {
   derivedMeasurements: []
 };
 
+// Handbook 2.6A, Tracing 2.6a: atrial extrastimuli at a 500 ms drive. (i) S2 280: AH 125, H1H2 325, inside the
+// left bundle ERP, so the QRS has left bundle branch block (broad, QS in V1); (ii) S2 260: AH 171 on the steep
+// part of the AV nodal curve, H1H2 351, outside it, so the QRS is narrow. S1 AH 80 ms; times otherwise designed.
+const gapBeat = (s, ah, lbbb = false) => {
+  const beat = atrialPacedBeat(s, ah);
+  if (!lbbb) return beat;
+  const v = s + 40 + ah + HV;
+  return { ...beat, 'ecg-ii': [mono('P', s + 10, 0.22, 10), ev('V', v, 0.8, 18)], 'ecg-v1': [ev('V', v, -0.85, 18)] };
+};
+const GAP_DRIVES = Object.freeze([{ s1: [100, 600], s2: 880, ah: 125, lbbb: true }, { s1: [1900, 2400], s2: 2660, ah: 171, lbbb: false }]);
+recordings['eps-gap-lbb'] = {
+  id: 'eps-gap-lbb', mechanism: 'sinus', windowMs: 3400, channels: CH_SVT,
+  events: merge(...GAP_DRIVES.flatMap((d) => [...d.s1.map((s) => gapBeat(s, 80)), gapBeat(d.s2, d.ah, d.lbbb)])),
+  markers: [
+    { t: 880, label: { tr: '(i) S1S2 280: LBBB aberasyonu, H1H2 325', en: '(i) S1S2 280: LBBB aberration, H1H2 325' } },
+    { t: 2660, label: { tr: '(ii) S1S2 260: dar QRS, H1H2 351 (gap)', en: '(ii) S1S2 260: narrow QRS, H1H2 351 (gap)' } }
+  ],
+  calipers: [
+    cal('S1S2 (i)', ref('hra', 'S', 1), ref('hra', 'S', 2), 'hra'),
+    cal('A2H2 (i)', ref('his-d', 'A', 2), ref('his-d', 'H', 2)),
+    cal('H1H2 (i)', ref('his-d', 'H', 1), ref('his-d', 'H', 2)),
+    cal('S1S2 (ii)', ref('hra', 'S', 4), ref('hra', 'S', 5), 'hra'),
+    cal('A2H2 (ii)', ref('his-d', 'A', 5), ref('his-d', 'H', 5)),
+    cal('H1H2 (ii)', ref('his-d', 'H', 4), ref('his-d', 'H', 5))
+  ],
+  derivedMeasurements: [
+    { label: 'ΔS1S2', subtract: ['S1S2 (ii)', 'S1S2 (i)'] },
+    { label: 'ΔH1H2', subtract: ['H1H2 (ii)', 'H1H2 (i)'] }
+  ]
+};
+
 /** Fresh copy so caliper/recorder callers cannot mutate other examples. */
 export function standardEpsRecording(id) {
   return recordings[id] ? structuredClone({ markers: [], ...recordings[id] }) : null;
@@ -245,6 +277,11 @@ export const STANDARD_EPS_TEXT = Object.freeze({
     tr: 'İnfrahisian AV blok (Ho 2019 Şekil 1-17 ve 1-18; Narula 1971): Geniş QRS zemininde 2:1 blok. İletilen atımda AH normaldir (80 ms), ancak HV aralığı patolojik olarak uzamıştır (85 ms; normal <55 ms, patolojik >70 ms). Bloke P dalgasında ise A ve H potansiyelleri normal kaydedilir fakat ileti His distalindeki Purkinje sisteminde kesilir (H var, V yok). Kalıcı kalp pili (PPM) için sınıf I endikasyondur.',
     en: 'Infra-Hisian AV block (Ho 2019 figs 1-17 and 1-18; Narula 1971): 2:1 block with underlying wide QRS. Conducted beats show normal AH (80 ms) but pathologically prolonged HV (85 ms; normal <55 ms, abnormal >70 ms). In blocked beats, A and H are recorded on His catheter, but conduction fails below the His bundle (H without V). Represents high-grade distal Purkinje disease and a Class I pacemaker indication.',
     source: 'https://pubmed.ncbi.nlm.nih.gov/5545452/'
+  },
+  'eps-gap-lbb': {
+    tr: 'Gap fenomeni, sol dal (el kitabı 2.6A, Trase 2.6a; Akhtar 1974): 500 ms sürüşte atriyal ekstrastimulus. (i) S1S2 280 ms: A2H2 125 ms, H1H2 325 ms sol dalın ERP\'sinden kısa, QRS sol dal bloğu biçiminde (geniş, V1\'de QS). (ii) S1S2 260 ms: uyarı AV nodal eğrinin dik dekremental kısmına düşer, A2H2 171 ms; S1S2 20 ms kısalırken H1H2 26 ms uzar (351 ms), sol dalın ERP\'sinin dışına çıkar ve QRS dardır. Gap için iki yapı seri olmalı ve proksimal olanın ERP\'si kısa olmalıdır; proksimaldeki gecikme distale daha uzun kuplaj ulaştırır. Atriyal latans ve yavaş atriyal iletim de AV düğümde aynı biçimde gap yapar. Gap varsa iletim ilk blokta (blokun görüldüğü en uzun S1S2) kesilmiş sayılır ve ölçümler o noktaya göre yazılır. H1H2 ve A1A2 His kateterinden ölçülür. Zamanlamalar sentetik.',
+    en: 'Gap phenomenon, left bundle (Handbook 2.6A, Tracing 2.6a; Akhtar 1974): atrial extrastimuli at a 500 ms drive. (i) S1S2 280 ms: A2H2 125 ms, H1H2 325 ms is shorter than the left bundle ERP and the QRS has left bundle branch block (broad, QS in V1). (ii) S1S2 260 ms: the impulse falls on the steep decremental part of the AV nodal curve, A2H2 171 ms; as S1S2 shortens by 20 ms, H1H2 lengthens by 26 ms (351 ms), moves outside the left bundle ERP and the QRS is narrow. A gap needs two structures in series, the proximal one with the shorter ERP; delay in the proximal one delivers a longer coupling to the distal one. Atrial latency and slow intra-atrial conduction can make a gap at the AV node in the same way. With a gap, conduction is taken to have ceased at the first block (the longest S1S2 that blocks) and measurements refer to that point. H1H2 and A1A2 are read on the His catheter. Timings are synthetic.',
+    source: 'https://pubmed.ncbi.nlm.nih.gov/4817702/'
   },
   'eps-ppi': {
     tr: 'PPI, son RV stimulusundan aynı RV kateterindeki ilk dönen ventriküler elektrograma ölçülür. TCL pacing öncesi taşikardi V-V süresidir. Bu sentetik AVNRT örneğinde PPI 510 ms, TCL 360 ms, PPI−TCL 150 ms. PPI sinüs düğümü testi değildir; SNRT’nin atriyal sinüs dönüş sonlanımıyla karıştırmayın. Entrainment ve yakalama doğrulanmadan mekanizma yorumu yapılmaz. Pacing dizisi gösterim için kısaltılmıştır.',

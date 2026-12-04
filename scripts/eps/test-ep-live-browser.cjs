@@ -267,6 +267,11 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(rampEnd.info, /VT sırasında rampa 340 → 280 ms × 8 .*VT sonlandı/);
     const reinduced = await paceVt('pace', { s1: 600, n: 8, s2: 280, s3: 260, s4: 0 });
     assert.ok(reinduced.status.vtActive && !reinduced.status.vtAccelerated, 'VT re-induced');
+    // The re-induced VT had run only about 1.2 s; let it settle into its own cycle before the burst so the burst
+    // meets an established VT (the step failed intermittently on the burst timing against a newborn VT).
+    await page.evaluate(() => { window.epsLab.live.advance(3000); });
+    const settled = await page.evaluate(() => window.epsLab.live.status());
+    assert.ok(settled.vtActive && !settled.vtAccelerated, 'VT established before the burst');
     const fastBurst = await paceVt('burst', { s1: 260, n: 8 });
     assert.ok(fastBurst.status.vtActive && fastBurst.status.vtAccelerated, 'aggressive burst accelerates the VT');
     assert.match(fastBurst.info, /VT sırasında burst 260 ms × 8 \(en kısa aralık TCL 380 ms'nin %68'i\): VT hızlandı \(siklus 280 ms\)/);
@@ -311,6 +316,25 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.ok((await page.locator('[data-ep-live-prog-rows] li').allTextContents()).some((r) => /latans: S2-A2 \d+ ms \(S1-A1 \d+\), A1A2 \d+ > S1S2 2\d0/.test(r)), 'a latency row');
     assert.match(graded, /ARRP S2 2\d0 \(latans başlar\).*Latans:.*2\.4B, 2\.5A/);
     assert.match(graded, /600 ms'den kısa sürüşte kısalır/); assert.doesNotMatch(graded, /yalnız ilaçla/);
+    // F41, Handbook 2.6A (Tracing 2.6a): atrial S2 at drive 500 in the gap case, LBBB, then narrow, then AV nodal
+    // block; the rows give H1H2 and the coach names the gap and the first-block rule.
+    await page.evaluate(() => window.epsLab.live.setCase('gap-lbb'));
+    await page.locator('[data-ep-live-stim=site]').selectOption('hra');
+    await stimSet({ s1: 500, s2: 400, s3: 0, step: 20 });
+    await page.locator('[data-ep-live-action=prog]').click();
+    await page.locator('[data-ep-live-run]').click();
+    await page.evaluate(() => { window.epsLab.live.advance(90000); });
+    const gapRows = await page.locator('[data-ep-live-prog-rows] li').allTextContents();
+    const rowAt = (c) => gapRows.find((r) => r.startsWith(`S2 ${c}:`)) ?? '';
+    assert.match(rowAt(280), /LBBB aberasyonu \(H1H2 325\)/);
+    assert.match(rowAt(260), /QRS yeniden dar \(H1H2 351: gap\)/);
+    assert.match(rowAt(240), /AV nodal blok/);
+    assert.match(await page.locator('[data-ep-live-prog-summary]').textContent(), /His-Purkinje gap: S2 320–280 ms'de LBBB.*S2 260 ms'de dar QRS \(H1H2 351\).*ilk blokta/);
+    const gapCoach = await page.locator('[data-ep-live-coach] li').allTextContents();
+    assert.ok(gapCoach.some((n) => /^Gap: S2 kısalırken kaybolan iletim.*His-Purkinje gap.*görünür paradoks iletimin en sık nedeni gap/.test(n)), `coach names the gap: ${gapCoach.join(' | ')}`);
+    const gapQrs = await page.evaluate(() => window.epsLab.live.programmed().rows.filter((r) => r.capture).map((r) => (r.ah == null ? 'block' : r.aberr ?? 'narrow')));
+    assert.ok(gapQrs.indexOf('lbbb') < gapQrs.indexOf('narrow', gapQrs.indexOf('lbbb')) && gapQrs.indexOf('narrow', gapQrs.indexOf('lbbb')) < gapQrs.indexOf('block'), `LBBB, narrow, block: ${gapQrs.join(' ')}`);
+    await stimSet({ s1: 600 });   // the next run keeps the earlier S1
     // Typical AVNRT from the HRA: the jump, the echo and the induction stop the run.
     await page.evaluate(() => window.epsLab.live.setCase('avnrt-typical'));
     await page.locator('[data-ep-live-stim=site]').selectOption('hra');

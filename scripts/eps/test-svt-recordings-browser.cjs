@@ -26,7 +26,7 @@ async function walkReading(scope) {
     assert.deepEqual(await page.locator('[data-svt-example-item]').evaluateAll((nodes) => nodes.map((n) => n.dataset.svtExampleItem)), examples);
     assert.equal(await page.locator('[data-svt-example]').isVisible(), false);
     assert.equal(await page.locator('[data-svt-example-item][aria-pressed=true]').count(), 1);
-    assert.equal(examples.length, 47);
+    assert.equal(examples.length, 48);
     assert.ok(examples.includes('ap-decremental-av'), 'rate-dependent atrioventricular pathway (Handbook Tracing 5.8) in the worked recordings');
     assert.ok(examples.includes('ap-concealed-compare'), 'concealed versus manifest pathway in the worked recordings');
     assert.ok(examples.includes('ap-lm-antidromic'), 'antidromic AVRT in the worked recordings');
@@ -112,6 +112,9 @@ async function walkReading(scope) {
     assert.match(await page.locator('[data-svt-measures]').textContent(), /PPI 510 ms.*PPI−TCL 150 ms/);
     await page.locator('[data-svt-example-item="eps-cppi"]').click();
     assert.match(await page.locator('[data-svt-measures]').textContent(), /cPPI−TCL 70 ms/);
+    // F41, Handbook Tracing 2.6a: the gap strip pair reads S1S2 280 / H1H2 325 and S1S2 260 / H1H2 351 from its events.
+    await page.locator('[data-svt-example-item="eps-gap-lbb"]').click();
+    assert.match(await page.locator('[data-svt-measures]').textContent(), /S1S2 \(i\) 280 ms.*H1H2 \(i\) 325 ms.*S1S2 \(ii\) 260 ms.*H1H2 \(ii\) 351 ms.*ΔH1H2 26 ms/);
     await page.locator('[data-svt-example-item="avrt-right-lateral"]').click();
     const channelLabel = await page.locator('[data-svt-strip]').getAttribute('aria-label');
     assert.match(channelLabel, /halo-56/);
@@ -235,6 +238,6 @@ async function walkReading(scope) {
     assert.match(await page.locator('[data-ep-pvi-energy]').textContent(), /geri dönüşümsüz elektroporasyon/);
     await page.locator('[data-ep-section=svt]').click();
     assert.deepEqual(errors, []);
-    console.log('PASS EPS recordings browser: 47 examples, reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, PPI/cPPI, localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text');
+    console.log('PASS EPS recordings browser: 48 examples, reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, PPI/cPPI, gap strip pair (Tracing 2.6a), localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text');
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -23,6 +23,7 @@ const SUSTAINED_CL = 500;            // at least four beats faster than this aft
 const DRIVE_GAP_MS = 1000;           // shortest pause between drives (the readout window)
 const ECHO_AJ_MS = 70;               // a retrograde A reaches the His channel at most this long after its activation
 const DELTA_MS = 200;                // a pre-excited QRS starts at most this long after an atrial stimulus
+const HV_MAX_MS = 150;               // the RV electrogram of a conducted beat at most this long after its His
 
 const clamp = (v, [lo, hi]) => Math.min(hi, Math.max(lo, v));
 const of = (events, ch, type) => (events[ch] || []).filter((e) => e.type === type);
@@ -160,7 +161,12 @@ export function analyzeDrive(events, drive) {
   const a1a2 = a1 && aj ? Math.round(aj.t - a1.t) : null;
   // Handbook 5.4: a delta wave on this extrastimulus's QRS means it went down an accessory pathway.
   const delta = capture && of(events, 'ecg-ii', 'delta').some((e) => e.t > last.t && e.t <= last.t + DELTA_MS);
-  return { ...base, ventricular: false, capture, a1a2, ah: h ? Math.round(h.t - aj.t) : null, path: h?.path ?? null, echo: Boolean(echo), echoOrigin: echo?.origin ?? null, delta };
+  // Handbook 2.5A, 2.6A: H1H2 is the coupling the AV node puts out to the His-Purkinje system; aberr, the bundle
+  // branch block of this extrastimulus's QRS (ep-live-model.js bundles), null when narrow.
+  const h1 = a1 ? of(events, 'his-d', 'H').find((e) => e.aj != null && e.aj >= prev.t && e.aj <= prev.t + JUNCTION_MS) : null;
+  const v = h ? of(events, 'rv', 'V').find((e) => e.origin === 'his' && e.t > h.t && e.t < h.t + HV_MAX_MS) : null;
+  return { ...base, ventricular: false, capture, a1a2, ah: h ? Math.round(h.t - aj.t) : null, path: h?.path ?? null, echo: Boolean(echo), echoOrigin: echo?.origin ?? null, delta,
+    h1h2: h && h1 ? Math.round(h.t - h1.t) : null, aberr: v?.bbb ?? null };
 }
 
 /**
@@ -178,7 +184,9 @@ export const sequenceOf = (origin) => (origin == null ? null : NODAL.has(origin)
 
 /**
  * Readouts with the jump (one step prolonging the conduction time by JUMP_MS or more) marked; a VA jump
- * also names its site, an atrial row the loss of the delta wave (deltaLost). RV rows carry their retrograde
+ * also names its site, an atrial row the loss of the delta wave (deltaLost), the return of a narrow QRS after
+ * aberration (aberrLost) and of conduction after AV nodal block (conductsAgain): the two faces of the gap
+ * phenomenon (Handbook 2.6A). RV rows carry their retrograde
  * sequence (seq) and seqShift when it changed from the row before (Handbook 5.2A-C, node to pathway or
  * back): a route change, not a VA jump.
  */
@@ -187,7 +195,11 @@ export function markJumps(rows) {
   return rows.map((r, i) => {
     const prev = rows[i - 1];
     // deltaLost: pre-excited on the drive before, not on this one (antegrade block in the pathway, Handbook 5.4B).
-    if (!r.ventricular) return { ...r, jump: Boolean(prev && key(r) != null && key(prev) != null && key(r) - key(prev) >= JUMP_MS), deltaLost: Boolean(prev?.delta && r.capture && !r.delta) };
+    if (!r.ventricular) {
+      const conducted = r.capture && r.ah != null && !r.delta;
+      return { ...r, jump: Boolean(prev && key(r) != null && key(prev) != null && key(r) - key(prev) >= JUMP_MS), deltaLost: Boolean(prev?.delta && r.capture && !r.delta),
+        aberrLost: Boolean(prev?.aberr && conducted && !r.aberr), conductsAgain: Boolean(prev && nodalBlock(prev) && conducted) };
+    }
     const seq = sequenceOf(r.retro), prevSeq = sequenceOf(prev?.retro);
     const seqShift = Boolean(seq && prevSeq && seq !== prevSeq);
     const jump = Boolean(!seqShift && prev && key(r) != null && key(prev) != null && key(r) - key(prev) >= JUMP_MS);
@@ -207,6 +219,29 @@ const nodalBlock = (r) => r.capture && r.ah == null && !r.delta;
 function localFrp(rows) {
   const out = rows.filter((r) => r.capture && r.localCoupling != null).map((r) => r.localCoupling);
   return rows.some((r) => !r.capture && !r.sustained) && out.length ? Math.min(...out) : null;
+}
+
+/**
+ * Gap phenomenon of an atrial run (Handbook 2.5C, 2.6A): conduction lost at one S1S2 and back at a shorter one.
+ * 'his-purkinje': aberration (bundle: 'lbbb' | 'rbbb') from `block`, the first (longest) aberrant S1S2, to
+ * `lastBlock`, then a narrow QRS at `back` (H1H2 of each; aboveH1H2: the narrow beat just before the first
+ * block, so the bundle's ERP lies between aboveH1H2 and blockH1H2). 'atrial': AV nodal block from `block`,
+ * conduction again at `back` (latency and A1A2 of that beat: atrial latency and intra-atrial delay lengthen
+ * the coupling that reaches the node). Measurements refer to the first block. Empty without a gap.
+ */
+function gapsOf(rows) {
+  const out = [];
+  const i = rows.findIndex((r) => r.aberr && r.capture && r.ah != null);
+  const back = i >= 0 ? rows.slice(i + 1).find((r) => r.aberrLost) : null;
+  if (back) {
+    const k = rows.indexOf(back), above = rows[i - 1];
+    out.push({ kind: 'his-purkinje', bundle: rows[i].aberr, block: rows[i].coupling, blockH1H2: rows[i].h1h2, aboveH1H2: above && !above.aberr ? above.h1h2 : null,
+      lastBlock: rows[k - 1].coupling, lastH1H2: rows[k - 1].h1h2, back: back.coupling, backH1H2: back.h1h2 });
+  }
+  const j = rows.findIndex(nodalBlock);
+  const again = j >= 0 ? rows.slice(j + 1).find((r) => r.conductsAgain) : null;
+  if (again) out.push({ kind: 'atrial', block: rows[j].coupling, back: again.coupling, latency: again.latency, a1a2: again.a1a2 });
+  return out;
 }
 
 /** True when the run should stop after this readout: refractory, or a tachycardia started. */
@@ -236,6 +271,9 @@ export function summarizeProgrammed(rows, { reason = null } = {}) {
     rrp: first((r) => r.capture && r.latency > 0),
     frp: localFrp(marked),
     induced: first((r) => r.sustained),
+    // The first aberrant extrastimulus (bundle, S1S2, H1H2) and the gaps of the run (gapsOf).
+    aberr: ventricular ? null : (({ aberr, coupling, h1h2 } = {}) => (aberr ? { bundle: aberr, coupling, h1h2 } : null))(marked.find((r) => r.aberr && r.capture)),
+    gaps: ventricular ? [] : gapsOf(marked),
     reason: reason ?? (!lastRow ? null : lastRow.sustained ? 'induced' : !lastRow.capture ? 'erp' : 'limit'),
     drives: marked.length
   };

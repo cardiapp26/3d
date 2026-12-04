@@ -108,6 +108,24 @@ export const LATENCY = Object.freeze({ l0: 80, tau: 15, window: 10 });
 /** Capture latency (LATENCY, ms) of a stimulus `margin` ms past the tissue's ERP: 0 outside the window. */
 export const captureLatency = (margin) => (margin >= 0 && margin < LATENCY.window ? Math.round(LATENCY.l0 * Math.exp(-margin / LATENCY.tau)) : 0);
 
+// Handbook 2.6A (pp. 43-44, Tracing 2.6a): the bundle branches of a case with `bundles` have their own ERP
+// (rbbErp, lbbErp: the values at a preceding cycle of `ref` ms). A bundle still refractory when the His fires
+// blocks: the QRS takes the other bundle's (aberrant) shape and the blocked bundle is reached across the septum
+// `transseptal` ms later; both refractory is block below the His. Each bundle's ERP follows its own preceding
+// cycle (the handbook, 2.6B: a change in preceding cycle length shifts refractoriness), linearly with the
+// RESTITUTION slope, longer after a long cycle and shorter after a short one, within minCycle-maxCycle.
+// Teaching values: the handbook gives the tracing (drive 500: H1H2 325 LBBB, 351 normal), not the ERPs.
+export const BUNDLES = Object.freeze({ ref: 500, minCycle: 300, maxCycle: 1000, transseptal: 80 });
+/** ERP of a bundle branch after a preceding cycle of `cycle` ms (BUNDLES). */
+export const bundleErp = (erp, cycle) => {
+  const { ref, minCycle, maxCycle } = BUNDLES, c = Math.min(maxCycle, Math.max(minCycle, cycle));
+  return Math.round(erp * (1 + (RESTITUTION.k * (c - ref)) / ref));
+};
+
+// Pacing sites of the live laboratory: the high right atrium, every coronary sinus bipole (proximal 9-10 to
+// distal 1-2), the ablation catheter at the cavotricuspid isthmus (recorded on ABL d) and the RV apex.
+export const LIVE_SITES = Object.freeze(['hra', 'cs-prox', 'cs-78', 'cs-56', 'cs-34', 'cs-dist', 'cti', 'rv']);
+
 // fp.retroDec / retroTau: the retrograde fast pathway decrements like the antegrade one (VA
 // lengthens as a ventricular extrastimulus approaches its retrograde ERP, about 40-70 ms
 // before VA block). junctionalCl: His escape cycle below a compact-node lesion (about
@@ -139,7 +157,8 @@ const fp = (over) => ({ ...BASE.fp, ...over });
  * sp.ante false: a retrograde-only slow pathway. sp.residual: a modified slow pathway is left after the
  * first lesion (ep-live-model.js SP_RF). rbbRetroErp / rbbDetour: an RV
  * beat coupled inside rbbRetroErp reaches the His rbbDetour ms later (retrograde
- * right bundle block, transseptal route up the left bundle).
+ * right bundle block, transseptal route up the left bundle). bundles.rbbErp / lbbErp: bundle branch ERPs
+ * at a 500 ms preceding cycle (BUNDLES): an early His meets aberration or block below the His.
  */
 // Pre-excited QRS of a septal pathway: positive in lead I, small negative in V1, unlike the negative
 // lead I and positive V1 of a left lateral one (ep-live-model.js QRS.ap). Teaching shape.
@@ -239,6 +258,13 @@ export const LIVE_CASES = Object.freeze({
   // H-H fixed. Catecholamines potentiate it (DRUGS.iso 'jet.cl': faster focus, the sinus node takes
   // the atria and the VA conduction becomes rarer). Teaching values: the handbook gives no rate.
   jet: { ...BASE, fp: fp({ retroErp: 850 }), jet: { cl: 400 } },
+  // His-Purkinje gap (Handbook 2.6A, Tracing 2.6a): the AV node (fast pathway ERP 250 ms) and the His-Purkinje
+  // system in series, the left bundle with the longest ERP (340 ms at a 500 ms cycle, right bundle 300). A steep
+  // AV nodal curve near its ERP (dec 130.5, tau 28) makes the AH rise faster than S1S2 shortens, so an atrial S2
+  // at drive 500 meets the left bundle refractory (LBBB, S2 280: H1H2 325), then a shorter S2 gets out of the
+  // node later and finds it recovered (narrow QRS, S2 260: H1H2 351), and a shorter one still blocks in the node.
+  // Teaching values chosen to give the handbook's pair; the handbook gives no ERP or AV nodal numbers.
+  'gap-lbb': { ...BASE, fp: fp({ ah: 80, dec: 130.5, tau: 28, erp: 250 }), bundles: { rbbErp: 300, lbbErp: 340 } },
   // Sinus node dysfunction: slower sinus rate and a long recovery after overdrive pacing.
   'sinus-node-disease': { ...BASE, sinusCl: 1000, snSuppression: 1600 }
 });
