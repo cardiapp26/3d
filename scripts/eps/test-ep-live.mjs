@@ -177,3 +177,23 @@ assert.ok(Object.keys(LIVE_CASES).length >= 4);
 
 for (const f of ['../../src/eps/ep-live-model.js', '../../src/eps/ep-live-panel.js']) assert.ok(!readFileSync(new URL(f, import.meta.url), 'utf8').includes('\u2014'), `${f}: no em dash`);
 console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, ORT, PJRT, WPW and pre-excited AF, focal AT (survives DC), CTI flutter 2:1, scar VT with AV dissociation, RF lesions (slow pathway, CTI, focus, wrong site, compact node block with junctional escape), decremental retrograde nodal VA vs flat pathway VA, cardioversion, determinism');
+
+// Handbook 7.2A: a closely coupled RV extrastimulus gives a repetitive ventricular response
+// (paced shape, RV electrogram at QRS onset), never counted as VT induction.
+{
+  const { RVR_WINDOW } = await import('../../src/eps/ep-live-model.js');
+  const vErp = 240;
+  const rvrAt = (s2, caseId = 'normal') => {
+    const h = run(caseId, planTrain({ site: 'rv', start: 3000, s1: 600, n: 8, extras: [s2] }), 9000);
+    return h.events(3000, 9000).rv.filter((e) => e.type === 'V' && e.origin === 'rvr');
+  };
+  assert.equal(rvrAt(400).length, 0, 'a late extrastimulus gives no repetitive response');
+  assert.equal(rvrAt(vErp + RVR_WINDOW - 10).length, 1, 'within the window: one beat');
+  assert.equal(rvrAt(vErp + 5).length, 2, 'closer than half the window: two beats');
+  const vt = rvrAt(vErp + 5, 'vt-scar');
+  assert.ok(vt.length <= 2, 'never a run of three or more');
+  const h = run('normal', planTrain({ site: 'rv', start: 3000, s1: 600, n: 8, extras: [vErp + 5] }), 9000);
+  const ev = h.events(3000, 9000), rvr = ev.rv.find((e) => e.origin === 'rvr');
+  const qrs = ev['ecg-ii'].filter((e) => e.type === 'V').find((e) => Math.abs(e.t - rvr.t) < 30);
+  assert.equal(Math.round(qrs.t - rvr.t), 0, 'RV electrogram at QRS onset');
+}

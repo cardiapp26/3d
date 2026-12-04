@@ -83,7 +83,8 @@ export function driveStart(events, now, site, s1) {
  */
 function sustainedAfter(events, t, end) {
   const inRun = (e) => e.t > t + 60 && e.t < end;
-  const vEvents = of(events, 'rv', 'V').filter(inRun), vs = vEvents.map((e) => e.t);
+  // A repetitive ventricular response (one or two beats) is never counted as an induced run.
+  const vEvents = of(events, 'rv', 'V').filter((e) => inRun(e) && e.origin !== 'rvr'), vs = vEvents.map((e) => e.t);
   if (vs.length < 4) return false;
   const cl = vs.slice(1).map((v, i) => v - vs[i]);
   if (!cl.slice(-3).every((c) => c < SUSTAINED_CL)) return false;
@@ -99,7 +100,8 @@ export function analyzeDrive(events, drive) {
   if (drive.site === 'rv') {
     const v = of(events, 'rv', 'V').find((e) => e.origin === 'rv' && e.t >= last.t && e.t <= last.t + CAPTURE_MS);
     const a = v ? of(events, 'his-d', 'A').find((e) => RETRO.has(e.origin) && e.t > v.t && e.t < v.t + 450) : null;
-    return { ...base, ventricular: true, capture: Boolean(v), va: a ? Math.round(a.t - v.t) : null, retro: a?.origin ?? null };
+    const rvr = v ? of(events, 'rv', 'V').filter((e) => e.origin === 'rvr' && e.t > v.t && e.t < v.t + 700).length : 0;
+    return { ...base, ventricular: true, capture: Boolean(v), va: a ? Math.round(a.t - v.t) : null, retro: a?.origin ?? null, rvr };
   }
   const ch = SITE_CHANNEL[drive.site];
   const capture = of(events, ch, 'A').some((e) => e.origin === drive.site && e.t >= last.t && e.t <= last.t + CAPTURE_MS);

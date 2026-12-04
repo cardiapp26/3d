@@ -44,7 +44,7 @@ export const LIVE_TEXT = {
     contOn: (site, cl) => `Sürekli pacing: ${site}, ${cl} ms (${Math.round(60000 / cl)}/dk). S1 değişince bir sonraki uyarıdan geçerli; durdurana kadar sürer.`,
     progRow: (r) => `${r.label} ${r.coupling}: ${!r.capture ? (r.sustained ? 'yakalama yok (taşikardi sürüyor)' : 'yakalama yok (refrakter)')
       : r.ventricular ? (r.va == null ? 'VA blok' : `VA ${r.va}${r.jump ? ' (retrograd sıçrama)' : ''}`)
-        : r.ah == null ? 'AV nodal blok' : `A-H ${r.ah}${r.jump ? ' (sıçrama)' : ''}`}${r.echo ? ', echo' : ''}${r.sustained ? ', taşikardi başladı' : ''}`,
+        : r.ah == null ? 'AV nodal blok' : `A-H ${r.ah}${r.jump ? ' (sıçrama)' : ''}`}${r.echo ? ', echo' : ''}${r.rvr ? `, tekrarlayıcı ventrikül yanıtı ×${r.rvr} (VT indüksiyonu değil)` : ''}${r.sustained ? ', taşikardi başladı' : ''}`,
     progSum: (x) => [
       // A refractory period not reached is named only when the run went down to the lower limit.
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'ulaşılmadı'}` : '',
@@ -160,7 +160,7 @@ export const LIVE_TEXT = {
     contOn: (site, cl) => `Continuous pacing: ${site}, ${cl} ms (${Math.round(60000 / cl)}/min). A new S1 applies from the next stimulus; it runs until stopped.`,
     progRow: (r) => `${r.label} ${r.coupling}: ${!r.capture ? (r.sustained ? 'no capture (tachycardia running)' : 'no capture (refractory)')
       : r.ventricular ? (r.va == null ? 'VA block' : `VA ${r.va}${r.jump ? ' (retrograde jump)' : ''}`)
-        : r.ah == null ? 'AV nodal block' : `A-H ${r.ah}${r.jump ? ' (jump)' : ''}`}${r.echo ? ', echo' : ''}${r.sustained ? ', tachycardia started' : ''}`,
+        : r.ah == null ? 'AV nodal block' : `A-H ${r.ah}${r.jump ? ' (jump)' : ''}`}${r.echo ? ', echo' : ''}${r.rvr ? `, repetitive ventricular response ×${r.rvr} (not VT induction)` : ''}${r.sustained ? ', tachycardia started' : ''}`,
     progSum: (x) => [
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'not reached'}` : '',
       x.ventricular ? (x.vaBlock != null ? `VA block ${x.vaBlock}` : '') : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP not reached') : '',

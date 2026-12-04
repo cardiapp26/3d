@@ -126,3 +126,61 @@ export const VES_TEXT = {
     }
   }
 };
+
+// Handbook ch. 7.4B: idiopathic RVOT VT against reentrant VT in arrhythmogenic RV cardiomyopathy.
+export const RVOT_VT_TEXT = {
+  tr: {
+    title: 'RVOT VT: mekanizma ve ayırıcı tanı',
+    intro: 'İdiyopatik VT’nin en sık biçimi RVOT kaynaklıdır: sık, tek odaklı VES’ler; LBBB morfolojisi ve inferior aks. Egzersiz ya da stresle salvolara veya sürekli VT’ye dönüşebilir. Başlıca ayırıcı tanı, aritmojenik RV kardiyomiyopatisinde (ARVC) skar ilişkili reentran VT’dir.',
+    columns: ['Özellik', 'İdiyopatik RVOT VT', 'ARVC VT'],
+    rows: [
+      ['Mekanizma', 'Tetiklenmiş aktivite (cAMP aracılı geç ardıl depolarizasyon)', 'Skar ilişkili reentri'],
+      ['Adenozin', 'Kural olarak sonlandırır', 'Genellikle sonlandırmaz'],
+      ['Beta bloker', 'Bir ölçüde baskılar', 'Tek başına yetersiz kalabilir'],
+      ['Programlı stimülasyon', 'Sıklıkla indüklenemez; izoproterenol veya epinefrin kolaylaştırır. Genel anestezi yerine nöroleptik sedasyon tercih edilir', 'Programlı ventrikül stimülasyonuyla indüklenebilir'],
+      ['Entrainment', 'Beklenmez (odaksal mekanizma)', 'Reentriye uygun entrainment ve resetleme'],
+      ['MR / yapı', 'Yapısal olarak normal kalp', 'RV dilatasyonu, bölgesel duvar hareket bozukluğu, geç gadolinyum tutulumu; en iyi MR ile saptanır'],
+      ['Morfoloji', 'Tek morfoloji: LBBB + inferior aks', 'Çoğu kez birden fazla LBBB morfolojisi; superior aks olabilir'],
+      ['Haritalama', 'Aktivasyon haritalaması pace mapping’den daha doğrudur; VT süreksizse pace mapping yararlıdır', 'Substrat (voltaj) haritalaması; epikardiyal yaklaşım gerekebilir'],
+      ['Prognoz', 'Yapısal normal kalpte iyi huylu; semptomatikse ablasyon, başarı yüksek (sınırlayıcı: indüklenememe)', 'Ani ölüm riski; ICD değerlendirmesi gerekir']
+    ],
+    flagsTitle: 'ARVC uyarı işaretleri',
+    flags: [
+      'İstirahat EKG’sinde V1-V3’te T negatifliği (sağ dal bloğu yokken) veya epsilon dalgası',
+      'Birden fazla VT morfolojisi ya da superior akslı LBBB morfolojisi',
+      'Programlı stimülasyonla indüklenen, entrain edilebilen VT',
+      'MR’de RV dilatasyonu, bölgesel hareket bozukluğu veya geç gadolinyum tutulumu',
+      'Elektroanatomik haritada RV düşük voltaj alanları',
+      'Ailede genç yaşta ani ölüm veya kardiyomiyopati öyküsü'
+    ],
+    lvot: 'Daha nadir bir sol ventrikül çıkış yolu (LVOT) biçimi de tanımlanmıştır.',
+    source: 'Kaynak: el kitabı Bölüm 7.4B (s. 165-166). Tablo öğretim özetidir; tanı ölçütü yerine geçmez.'
+  },
+  en: {
+    title: 'RVOT VT: mechanism and differential',
+    intro: 'The commonest idiopathic VT arises from the RVOT: frequent unifocal PVCs with LBBB morphology and an inferior axis. Exercise or stress can turn them into salvos or sustained VT. The major differential is scar-related reentrant VT in arrhythmogenic RV cardiomyopathy (ARVC).',
+    columns: ['Feature', 'Idiopathic RVOT VT', 'ARVC VT'],
+    rows: [
+      ['Mechanism', 'Triggered activity (cAMP-mediated delayed afterdepolarizations)', 'Scar-related reentry'],
+      ['Adenosine', 'Terminates as a rule', 'Usually does not terminate'],
+      ['Beta-blocker', 'Suppresses to a degree', 'Often insufficient alone'],
+      ['Programmed stimulation', 'Often not inducible; isoproterenol or epinephrine facilitates induction. Neuroleptic sedation is preferred over general anesthesia', 'Inducible by programmed ventricular stimulation'],
+      ['Entrainment', 'Not expected (focal mechanism)', 'Entrainment and resetting consistent with reentry'],
+      ['MRI / structure', 'Structurally normal heart', 'RV dilatation, regional wall-motion abnormality, late gadolinium enhancement; best detected by MRI'],
+      ['Morphology', 'Single morphology: LBBB with inferior axis', 'Often more than one LBBB morphology; superior axis possible'],
+      ['Mapping', 'Activation mapping is more accurate than pace mapping; pace mapping helps when VT is non-sustained', 'Substrate (voltage) mapping; an epicardial approach may be needed'],
+      ['Prognosis', 'Benign in a structurally normal heart; ablate if symptomatic, high success (limited by non-inducibility)', 'Risk of sudden death; ICD assessment needed']
+    ],
+    flagsTitle: 'ARVC red flags',
+    flags: [
+      'Resting ECG with T inversion in V1-V3 (without RBBB) or an epsilon wave',
+      'More than one VT morphology, or LBBB morphology with a superior axis',
+      'VT inducible by programmed stimulation and entrainable',
+      'MRI with RV dilatation, regional wall-motion abnormality or late gadolinium enhancement',
+      'Low-voltage RV areas on the electroanatomic map',
+      'Family history of premature sudden death or cardiomyopathy'
+    ],
+    lvot: 'A much less common left ventricular outflow tract (LVOT) form has also been described.',
+    source: 'Source: handbook Section 7.4B (pp. 165-166). The table is a teaching summary, not diagnostic criteria.'
+  }
+};

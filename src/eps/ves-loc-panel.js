@@ -1,5 +1,5 @@
 import { VES_REGIONS, VES_INPUTS, VES_OPTIONS, VES_SOURCES, VES_POSITIONS, vesRegion, vesEcg, vesFrontalAxis, vesFeatures, localizeVes, v2TransitionRatio, vesRecording } from './ves-loc-model.js';
-import { VES_TEXT } from './ves-loc-text.js';
+import { VES_TEXT, RVOT_VT_TEXT } from './ves-loc-text.js';
 import { vesSvg, renderVesOption, renderVesEcg, renderVesRecording } from './ves-loc-visual.js';
 import { renderVesMap, renderV1Gradient, renderFrontalVector, VIEW_SITES } from './ves-loc-map.js';
 import { SEGMENTS_FOR_SITE } from './rvot-segments.js';
@@ -139,6 +139,24 @@ export function createVesLocPanel(doc, { getLang = () => 'tr', onPractice = null
   detail.append(recordTitle, noRecord, posTitle, posRow, monitorWindow, monitorScrollHint, readout, fields, recordNote, catheterNote, recordSynthetic);
   recordLayout.append(detail); recordings.append(recordLayout);
 
+  // Handbook 7.4B: idiopathic RVOT VT against ARVC reentry; opens itself for the RVOT examples.
+  const rvotVt = el('details', 'ves-sources', { 'data-ves-rvot-vt': '' }), rvotVtSummary = el('summary'), rvotVtIntro = note();
+  const rvotVtTable = el('table', 'ves-rvot-vt'), rvotVtFlagsTitle = el('h4'), rvotVtFlags = el('ul', '', { 'data-ves-arvc-flags': '' });
+  const rvotVtLvot = note(), rvotVtSource = note();
+  rvotVt.append(rvotVtSummary, rvotVtIntro, rvotVtTable, rvotVtFlagsTitle, rvotVtFlags, rvotVtLvot, rvotVtSource);
+  recordings.append(rvotVt);
+  function renderRvotVt(lang) {
+    const T = RVOT_VT_TEXT[lang];
+    rvotVtSummary.textContent = T.title; rvotVtIntro.textContent = T.intro;
+    const row = (cells, tag) => { const tr = el('tr'); for (const c of cells) { const td = el(tag); td.textContent = c; tr.append(td); } return tr; };
+    const thead = el('thead'), tbody = el('tbody');
+    thead.append(row(T.columns, 'th')); tbody.append(...T.rows.map(r => row(r, 'td')));
+    rvotVtTable.replaceChildren(thead, tbody);
+    rvotVtFlagsTitle.textContent = T.flagsTitle;
+    rvotVtFlags.replaceChildren(...T.flags.map(f => { const li = el('li'); li.textContent = f; return li; }));
+    rvotVtLvot.textContent = T.lvot; rvotVtSource.textContent = T.source;
+  }
+
   const sourceDetails = el('details', 'ves-sources'), sourceSummary = el('summary'), sourceNote = note();
   const sourceList = el('ul');
   for (const source of VES_SOURCES) {
@@ -168,6 +186,7 @@ export function createVesLocPanel(doc, { getLang = () => 'tr', onPractice = null
     p.segNote.textContent = T.note;
   }
 
+  let lastRvotSelected = null;
   function render() {
     const t = VES_TEXT[L()], result = localizeVes(state.inputs, { scar: state.scar });
     const selected = vesRegion(state.selected), candidateIds = state.scar ? [] : result.candidates;
@@ -242,6 +261,8 @@ export function createVesLocPanel(doc, { getLang = () => 'tr', onPractice = null
     }
     recordNote.textContent = t.recordNote; catheterNote.textContent = t.catheterNote; recordSynthetic.textContent = t.synthetic;
     sourceSummary.textContent = t.sources; sourceNote.textContent = t.sourceNote;
+    renderRvotVt(L());
+    if (selected && state.selected !== lastRvotSelected) { rvotVt.open = selected.id.startsWith('rvot'); lastRvotSelected = state.selected; }
   }
 
   return { element: root, render, select,

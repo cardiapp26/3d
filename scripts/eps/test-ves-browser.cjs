@@ -26,6 +26,10 @@ const APP = (process.env.APP_URL || 'http://127.0.0.1:5189').replace(/\/$/, '');
       assert.equal(await page.locator('[data-ves-channel]').count(), 8);
       assert.equal(await page.locator('[data-ves-readout]').getAttribute('data-unipolar'), 'QS');
       assert.equal(await page.locator('[data-ves-purkinje]').count(), ['fascicle', 'moderator'].includes(id) ? 1 : 0);
+      // Handbook 7.4B card: opens itself for the RVOT examples, closed elsewhere.
+      assert.equal(await page.locator('[data-ves-rvot-vt]').evaluate((d) => d.open), id.startsWith('rvot'));
+      assert.equal(await page.locator('[data-ves-rvot-vt] tbody tr').count(), 9);
+      assert.equal(await page.locator('[data-ves-arvc-flags] li').count(), 6);
       await page.locator('[data-ves-position=remote]').click();
       assert.equal(await page.locator('[data-ves-readout]').getAttribute('data-local'), '18');
       assert.equal(await page.locator('[data-ves-readout]').getAttribute('data-unipolar'), 'rS');

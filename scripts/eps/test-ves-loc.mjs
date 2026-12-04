@@ -163,3 +163,19 @@ by('data-ves-reset').listeners.click(); assert.deepEqual(panel.getState().inputs
 assert.equal(panel.getState().scar, true, 'reset cannot silently remove clinical context');
 panel.setActive(false); assert.equal(panel.element.hidden, true);
 console.log('PASS ves-loc: frontal quadrants, Enriquez 2019 stepwise tree (every branch, every example a complete leaf), frontal vector signs match every limb lead, V1 principle overlay, opened RVOT and V1 gradient, opened aortic root with ILTs, 3D/SVG basal atlas, 12 region ECGs with discordant T, limb-lead identities, overlap, V2 ratio boundaries/invalid inputs, anatomically linked recordings, local/Purkinje timing, QS/rS, manual/scar separation, TR/EN, route');
+
+// Handbook 7.4B: RVOT VT against ARVC card, bilingual, with red flags and a chapter citation.
+{
+  const { RVOT_VT_TEXT } = await import('../../src/eps/ves-loc-text.js');
+  for (const lang of ['tr', 'en']) {
+    const T = RVOT_VT_TEXT[lang];
+    assert.equal(T.columns.length, 3);
+    assert.ok(T.rows.length >= 8 && T.rows.every(r => r.length === 3), `${lang}: three-column rows`);
+    assert.ok(T.flags.length >= 5, `${lang}: ARVC red flags`);
+    assert.match(T.source, /7\.4B/);
+    assert.match(T.rows.map(r => r.join(' ')).join(' '), /(izoproterenol|isoproterenol)/i);
+    assert.match(T.rows.map(r => r.join(' ')).join(' '), /(Adenozin|Adenosine)/);
+  }
+  assert.equal(RVOT_VT_TEXT.tr.rows.length, RVOT_VT_TEXT.en.rows.length);
+  assert.equal(RVOT_VT_TEXT.tr.flags.length, RVOT_VT_TEXT.en.flags.length);
+}

@@ -25,6 +25,12 @@ const DRUG_FIELDS = [...new Set(Object.values(DRUGS).flatMap((d) => Object.keys(
 export const LIVE_CHANNELS = Object.freeze(['ecg-i', 'ecg-ii', 'ecg-v1', 'hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'abl-d', 'rv']);
 // Pacing sites: the high right atrium, every coronary sinus bipole (proximal 9-10 to distal 1-2),
 // the ablation catheter at the cavotricuspid isthmus (recorded on ABL d) and the RV apex.
+// Handbook 7.2A: a closely coupled RV extrastimulus (within RVR_WINDOW of the ventricular ERP)
+// is followed by a repetitive ventricular response: one beat, two when closer than half the
+// window, with the paced QRS shape (bundle branch or local reentry). It is not VT induction.
+export const RVR_WINDOW = 30;
+export const RVR_DELAY = Object.freeze([260, 280]);
+const PREEMPTS_RVR = new Set(['avn-ante', 'his', 'ventricle', 'ap-atrial']);
 export const LIVE_SITES = Object.freeze(['hra', 'cs-prox', 'cs-78', 'cs-56', 'cs-34', 'cs-dist', 'cti', 'rv']);
 export const SITE_CHANNEL = Object.freeze({ hra: 'hra', 'cs-prox': 'cs-910', 'cs-78': 'cs-78', 'cs-56': 'cs-56', 'cs-34': 'cs-34', 'cs-dist': 'cs-12', cti: 'abl-d', rv: 'rv' });
 const ATRIAL_CHANNELS = ['hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'abl-d'];
@@ -230,7 +236,8 @@ export function createLiveHeart(caseId = 'normal') {
   // QRS, negative for a left lateral pathway and the left ventricular (scar) VT exit.
   const QRS = {
     his: { lag: 0, sigma: 8, v1: -0.5, i: 0.55 }, rv: { lag: 20, sigma: 16, v1: -0.5, i: 0.7 }, escape: { lag: 20, sigma: 18, v1: -0.5, i: 0.5 },
-    ap: { lag: 30, sigma: 16, v1: 0.6, i: -0.45 }, vt: { lag: 15, sigma: 18, v1: 0.8, i: -0.5 }
+    ap: { lag: 30, sigma: 16, v1: 0.6, i: -0.45 }, vt: { lag: 15, sigma: 18, v1: 0.8, i: -0.5 },
+    rvr: { lag: 0, sigma: 16, v1: -0.5, i: 0.7 }   // paced shape; the RV electrogram sits at QRS onset
   };
   function ventricle(t, { origin, h = null, aJunction = null }, force = false) {
     if (!force && !ready('v', t, p.vErp)) return false;
@@ -240,7 +247,7 @@ export function createLiveHeart(caseId = 'normal') {
     record('ecg-ii', ev('V', t + q.lag, origin === 'vt' ? -0.8 : 0.9, q.sigma));
     record('ecg-i', ev('V', t + q.lag, q.i, q.sigma));
     record('ecg-v1', ev('V', t + q.lag, q.v1, q.sigma));
-    record('rv', ev('V', origin === 'rv' ? t : t + (origin === 'vt' ? 40 : 5), 0.9, 5, { origin }));
+    record('rv', ev('V', origin === 'rv' || origin === 'rvr' ? t : t + (origin === 'vt' ? 40 : 5), 0.9, 5, { origin }));
     const nearHis = origin === 'his';
     record('his-d', far('V', t + (nearHis ? 0 : 25), nearHis ? 0.9 : 0.6, nearHis ? 6 : 10));
     record('his-p', far('V', t + (nearHis ? 0 : 25), 0.5, nearHis ? 6 : 10));
@@ -249,6 +256,8 @@ export function createLiveHeart(caseId = 'normal') {
     // Backup rhythm if nothing else comes: the His fires p.hv before its QRS, so V-V = junctionalCl.
     schedule(t + (p.blockLevel === 'node' ? p.junctionalCl - p.hv : p.escapeCl), 'escape', { token: t });
     // Retrograde into the His and AV node (paced, pre-excited and VT beats; escape beats do not conduct back).
+    // A repetitive response is modelled as local: it neither conducts back nor re-enters a pathway.
+    if (origin === 'rvr') return true;
     if (origin !== 'his' && origin !== 'escape') schedule(t + (origin === 'rv' ? 70 : origin === 'vt' ? 40 : 30), 'his-retro', { origin });
     if (p.ap && origin !== 'ap' && ready('ap', t, p.ap.erp)) {
       const retro = p.ap.retroDec ? decremental(p.ap.retro, p.ap.retroDec, p.ap.retroTau, p.ap.erp, t - last.ap) : p.ap.retro;
@@ -342,7 +351,18 @@ export function createLiveHeart(caseId = 'normal') {
 
   function stim(t, site) {
     record(SITE_CHANNEL[site], ev('S', t, 0.5, 2));
-    if (site === 'rv') onStim('v', t, ventricle(t + 10, { origin: 'rv' }), site);
+    if (site === 'rv') {
+      // Only an extrastimulus after a paced beat counts; a first S1 landing just after a sinus QRS does not.
+      const prevV = last.v, afterPaced = beats[beats.length - 1]?.origin === 'rv';
+      const captured = ventricle(t + 10, { origin: 'rv' });
+      const margin = t + 10 - prevV - p.vErp;
+      if (captured && afterPaced && !active.vt && margin < RVR_WINDOW) {
+        const beats = margin < RVR_WINDOW / 2 ? 2 : 1;
+        let at = t + 10;
+        for (let i = 0; i < beats; i++) { at += RVR_DELAY[i]; schedule(at, 'ventricle', { origin: 'rvr' }); }
+      }
+      onStim('v', t, captured, site);
+    }
     else {
       const captured = paceAtrium(t, site);
       onStim('a', t, captured, site);
@@ -377,7 +397,11 @@ export function createLiveHeart(caseId = 'normal') {
     'avn-ante': (t) => avnAnte(t),
     'ap-atrial': (t) => apAtrial(t),
     his: (t, d) => his(t, d),
-    ventricle: (t, d) => ventricle(t, d),
+    ventricle: (t, d) => {
+      // A conducted or reentrant beat already on its way down takes precedence over a repetitive response.
+      if (d.origin === 'rvr' && queue.some((q) => PREEMPTS_RVR.has(q.kind) && (q.kind !== 'ventricle' || q.data.origin !== 'rvr'))) return;
+      ventricle(t, d);
+    },
     'his-retro': (t, d) => {
       if (!ready('his', t, p.hpsErp)) return;
       last.his = t;
