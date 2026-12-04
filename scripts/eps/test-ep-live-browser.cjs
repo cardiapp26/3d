@@ -245,6 +245,8 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.evaluate(() => { window.epsLab.live.advance(40000); });
     assert.match(await page.locator('[data-ep-live-prog-summary]').textContent(), /sıçrama S2 370 · echo S2 370 · taşikardi S2 370\. Taşikardi başladığı için durdu\./);
     assert.match(await page.locator('[data-ep-live-intervals]').textContent(), /^Hız 1[5-9]\d\/dk/, 'live heart rate of the tachycardia');
+    // Handbook 6.1: the coach reports the AH of the initiating beat against the first S2.
+    assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /Başlatan vurunun AH'si \d+ ms \(S2 400 ms'de \d+ ms; \+\d+\): belirgin AH uzaması.*6\.1\)/);
     // Handbook 4.3A: RV extrastimuli in dual retrograde AV nodal pathways; the rows split VA into VH and HA
     // at the retrograde His, the jump sits in the HA with CS 9-10 earliest and a V' echo, the coach names it.
     await page.evaluate(() => window.epsLab.live.setCase('avnrt-retro-dual'));
@@ -258,6 +260,18 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.ok(vRows.some((t) => /^S2 330: VA \d+ = VH 70 \+ HA \d+ \(retrograd sıçrama, HA'da: ikili retrograd AV nodal yol\), en erken A CS 9-10, V' eko$/.test(t)), `dual pathway jump row: ${vRows.join(' | ')}`);
     assert.match(await page.locator('[data-ep-live-prog-summary]').textContent(), /sıçrama S2 330 \(HA'da: ikili retrograd AV nodal yol\) · V' eko S2 330/);
     assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /retrograd VA sıçraması HA'da.*CS 9-10.*atipik eko.*4\.3A/);
+    // Handbook 5.2A-C: concentric -> eccentric (S2 380) -> late concentric (S2 300) -> VA block, each row names its sequence.
+    await page.evaluate(() => window.epsLab.live.setCase('ort-left-shift'));
+    await page.locator('[data-ep-live-stim=site]').selectOption('rv');
+    await page.locator('[data-ep-live-stim=s2]').fill('400');
+    await page.locator('[data-ep-live-action=prog]').click();
+    await page.locator('[data-ep-live-run]').click();
+    await page.evaluate(() => { window.epsLab.live.advance(150000); });
+    const sRows = await page.locator('[data-ep-live-prog-rows] li').allTextContents();
+    assert.ok(sRows.some((t) => /^S2 380: VA \d+, eksantrik \(en erken A CS 1-2: aksesuar yol\)$/.test(t)), `eccentric row: ${sRows.join(' | ')}`);
+    assert.ok(sRows.some((t) => /^S2 300: VA \d+ = VH 70 \+ HA \d+, yeniden konsantrik \(His en erken: AV düğüm\)$/.test(t)), `late concentric row: ${sRows.join(' | ')}`);
+    assert.match(await page.locator('[data-ep-live-prog-summary]').textContent(), /dizilim: konsantrik → eksantrik \(S2 380\) → konsantrik \(S2 300\)/);
+    assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /^Retrograd dizilim S2 kısaldıkça değişti: başta konsantrik.*S2 380 ms'de eksantrik.*S2 300 ms'de yeniden konsantrik ama geç.*VA blok S2 \d+ ms.*5\.2A-C/);
     await page.locator('[data-ep-live-stim=site]').selectOption('hra');
     // Continuous pacing: runs at S1 until stopped, a new S1 applies at once.
     await page.evaluate(() => window.epsLab.live.setCase('normal'));
@@ -471,7 +485,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.panel.afmap.getState().playing), false, 'DF map: nothing to play');
 
     assert.deepEqual(errors, []);
-    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, isthmus line and block check, clockwise flutter, EN, locked on a hidden case, sinus origin)');
+    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, isthmus line and block check, clockwise flutter, EN, locked on a hidden case, sinus origin)');
   } finally {
     await browser.close();
   }

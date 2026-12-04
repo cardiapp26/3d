@@ -10,9 +10,40 @@
 export const COACH_MAX = 5;
 const NODAL = new Set(['avn-fast', 'avn-slow']);
 const SYNC_MARGIN_MS = 40;   // a drive cycle this close to the sinus cycle competes with it
+// Teaching values (the handbook gives no numbers): a concentric return this much longer than the first
+// concentric VA reads as late (Handbook 5.2C); an initiating AH this much longer than the AH at the
+// longest coupling of the run reads as obvious prolongation (Handbook 6.1; AT adds only a few ms).
+const LATE_VA_MS = 40;
+const OBVIOUS_AH_MS = 20;
 
 /** Which drug to try next for a weak retrograde limb, or null when both are on. */
 const nextDrug = (drugs = {}) => (!drugs.iso ? 'iso' : !drugs.atropine ? 'atropine' : null);
+
+/**
+ * AH of the extrastimulus that started a tachycardia in an atrial run (Handbook 6.1), against the first
+ * AH of the run (its longest coupling): ah, ref, refCoupling, rise and obvious. Null for a ventricular
+ * run and for an induction on the first drive (the train itself may have started it, as in focal AT).
+ */
+function onsetAh(rows) {
+  const i = rows.findIndex((r) => r.sustained);
+  const row = rows[i];
+  const ref = i > 0 ? rows.slice(0, i).find((r) => r.capture && r.ah != null) : null;
+  if (!ref || row.ventricular || row.ah == null) return null;
+  const rise = row.ah - ref.ah;
+  return { ah: row.ah, ref: ref.ah, refCoupling: ref.coupling, rise, obvious: rise >= OBVIOUS_AH_MS };
+}
+
+/**
+ * Retrograde sequence segments of an RV run (summarizeProgrammed sequence) with the concentric returns
+ * marked late against the first concentric VA (Handbook 5.2A-C); null without a change of sequence.
+ */
+function sequenceNote(sum) {
+  const segs = sum.sequence || [];
+  if (segs.length < 2) return null;
+  const baseVa = segs.find((s) => s.seq === 'concentric')?.va ?? null;
+  const segments = segs.map((s, i) => ({ ...s, late: i > 0 && s.seq === 'concentric' && baseVa != null && s.va != null && s.va - baseVa >= LATE_VA_MS }));
+  return { key: 'vaSequence', segments, baseVa, label: sum.label, vaBlock: sum.vaBlock };
+}
 
 /**
  * Notes after a programmed run.
@@ -30,13 +61,15 @@ export function notesAfterRun(rows, sum, { drugs = {}, s1 = null, sinusCl = null
     notes.push({ key: 'syncS1', s1, sinusCl });
   }
   if (sum.induced != null) {
-    notes.push({ key: onDrug ? 'inducedOnDrug' : 'induced', coupling: sum.induced, label: sum.label });
+    notes.push({ key: onDrug ? 'inducedOnDrug' : 'induced', coupling: sum.induced, label: sum.label, onset: onsetAh(rows) });
     return notes;
   }
   if (sum.ventricular) {
     const first = rows.find((r) => r.capture);
     const retro = rows.find((r) => r.retro)?.retro ?? null;
+    const seq = sequenceNote(sum);
     if (first && first.va == null) notes.push({ key: 'noVa', drug: nextDrug(drugs) });
+    else if (seq) notes.push(seq);
     // Handbook 4.3: a retrograde VA jump read at the retrograde His; infra-His delay is the commoner cause.
     else if (sum.jump != null && sum.jumpSite === 'his-purkinje') notes.push({ key: 'vaJumpHps', coupling: sum.jump, label: sum.label });
     else if (sum.jump != null && sum.jumpSite === 'nodal') notes.push({ key: 'vaJumpDual', coupling: sum.jump, label: sum.label, earliest: sum.jumpEarliest, echo: sum.echo });

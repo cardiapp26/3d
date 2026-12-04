@@ -65,19 +65,84 @@ const VENT_ROW = {
     block: (r) => (r.vh != null ? `VA block (VH ${r.vh}; an H but no A: block in the AV node)` : 'VA block (no retrograde H: block in the His-Purkinje system)')
   }
 };
-/** Ventricular row body: VA with its VH and HA, the jump and its site, CS 9-10 first. */
+// Channel of the earliest retrograde A (ep-live-stim.js ventricularReadout).
+const EARLIEST_CH = Object.freeze({ 'his-d': 'His', 'cs-910': 'CS 9-10', 'cs-78': 'CS 7-8', 'cs-56': 'CS 5-6', 'cs-34': 'CS 3-4', 'cs-12': 'CS 1-2', hra: 'HRA' });
+// Retrograde sequence per RV extrastimulus (Handbook 5.2A-C): eccentric over a pathway, concentric again
+// when the S2 falls inside the pathway's refractory period and the node conducts.
+const SEQ_ROW = {
+  tr: { eccentric: (ch) => `eksantrik (en erken A ${EARLIEST_CH[ch] ?? ch}: aksesuar yol)`, back: 'yeniden konsantrik (His en erken: AV düğüm)', name: { concentric: 'konsantrik', eccentric: 'eksantrik' }, path: 'dizilim' },
+  en: { eccentric: (ch) => `eccentric (earliest A ${EARLIEST_CH[ch] ?? ch}: accessory pathway)`, back: 'concentric again (His earliest: AV node)', name: { concentric: 'concentric', eccentric: 'eccentric' }, path: 'sequence' }
+};
+/** Sequence part of an RV row: eccentric rows name their earliest channel; a return to the node is named. */
+function seqRow(lang, r) {
+  const w = VENT_ROW[lang], q = SEQ_ROW[lang];
+  if (r.seq === 'eccentric') return `, ${q.eccentric(r.earliest)}`;
+  return `${r.seqShift ? `, ${q.back}` : ''}${r.earliest === 'cs-910' ? `, ${w.csFirst}` : ''}`;
+}
+/** Ventricular row body: VA with its VH and HA, the jump and its site, the retrograde sequence. */
 function ventRow(lang, r) {
   const w = VENT_ROW[lang];
   if (r.va == null) return w.block(r);
   const split = r.vh != null && r.ha != null ? ` = VH ${r.vh} + HA ${r.ha}` : '';
   const jump = r.jump ? ` (${w.jump}${r.jumpSite ? `, ${w.site[r.jumpSite]}` : ''})` : '';
-  return `VA ${r.va}${split}${jump}${r.earliest === 'cs-910' ? `, ${w.csFirst}` : ''}`;
+  return `VA ${r.va}${split}${jump}${seqRow(lang, r)}`;
 }
-/** Ventricular summary part: the VA jump with its site and a V' echo. */
+/** Sequence path of an RV run with a change: concentric → eccentric (S2 380) → concentric (S2 300). */
+function seqPath(lang, x) {
+  const q = SEQ_ROW[lang], segs = x.sequence || [];
+  if (segs.length < 2) return '';
+  return `${q.path}: ${segs.map((s, i) => `${q.name[s.seq]}${i ? ` (${x.label} ${s.from})` : ''}`).join(' → ')}`;
+}
+/** Ventricular summary part: the VA jump with its site, a V' echo and a change of retrograde sequence. */
 function ventSum(lang, x) {
   const w = VENT_ROW[lang], word = lang === 'tr' ? 'sıçrama' : 'jump';
   return [x.vaBlock != null ? `${lang === 'tr' ? 'VA blok' : 'VA block'} ${x.vaBlock}` : '',
-    x.jump ? `${word} ${x.label} ${x.jump}${x.jumpSite ? ` (${w.site[x.jumpSite]})` : ''}` : '', x.echo ? `${w.echo} ${x.label} ${x.echo}` : ''].filter(Boolean).join(' · ');
+    x.jump ? `${word} ${x.label} ${x.jump}${x.jumpSite ? ` (${w.site[x.jumpSite]})` : ''}` : '', x.echo ? `${w.echo} ${x.label} ${x.echo}` : '', seqPath(lang, x)].filter(Boolean).join(' · ');
+}
+
+// Coach: the change of retrograde sequence over an RV run (Handbook 5.2A-C) and the AH of the beat that
+// started a tachycardia (Handbook 6.1).
+const SEQ_COACH = {
+  tr: {
+    first: (s) => `başta ${s.seq === 'concentric' ? 'konsantrik, His en erken' : `eksantrik, en erken A ${EARLIEST_CH[s.earliest] ?? s.earliest}`} (VA ${s.va} ms)`,
+    eccentric: (n, s) => `${n.label} ${s.from} ms'de eksantrik, en erken A ${EARLIEST_CH[s.earliest] ?? s.earliest}: AV düğüm dekremanla yavaşladı, aksesuar yol atriyuma önce ulaştı`,
+    concentric: (n, s) => `${n.label} ${s.from} ms'de yeniden konsantrik${s.late ? ` ama geç (VA ${s.va} ms, başta ${n.baseVa})` : ''}: S2 yolun retrograd refrakter periyoduna düştü, refrakterliği daha kısa olan AV düğüm ${s.late ? 'dekremanla ' : ''}iletti`,
+    lead: 'Retrograd dizilim S2 kısaldıkça değişti',
+    block: (n) => `VA blok ${n.label} ${n.vaBlock} ms`,
+    tail: 'Konsantrik retrograd aktivasyon yolu dışlamaz: hızlı nodal iletim onu gizleyebilir; adenozin ya da yola yakın pacing eksantrik aktivasyonu belirginleştirir (el kitabı 5.2A-C).'
+  },
+  en: {
+    first: (s) => `first ${s.seq === 'concentric' ? 'concentric, His earliest' : `eccentric, earliest A ${EARLIEST_CH[s.earliest] ?? s.earliest}`} (VA ${s.va} ms)`,
+    eccentric: (n, s) => `at ${n.label} ${s.from} ms eccentric, earliest A ${EARLIEST_CH[s.earliest] ?? s.earliest}: decremental delay in the AV node let the accessory pathway reach the atria first`,
+    concentric: (n, s) => `at ${n.label} ${s.from} ms concentric again${s.late ? ` but late (VA ${s.va} ms, ${n.baseVa} at first)` : ''}: the S2 fell inside the pathway's retrograde refractory period and the AV node, with its shorter refractory period, conducted${s.late ? ' with decrement' : ''}`,
+    lead: 'The retrograde sequence changed as the S2 shortened',
+    block: (n) => `VA block at ${n.label} ${n.vaBlock} ms`,
+    tail: 'Concentric retrograde activation does not exclude a pathway: brisk nodal conduction can hide it; adenosine or pacing close to the pathway makes eccentric activation clearer (Handbook 5.2A-C).'
+  }
+};
+/** Coach note on a change of retrograde sequence (ep-live-coach.js sequenceNote). */
+function seqCoach(lang, n) {
+  const c = SEQ_COACH[lang], [first, ...rest] = n.segments;
+  const steps = [c.first(first), ...rest.map((s) => c[s.seq](n, s)), n.vaBlock != null ? c.block(n) : ''].filter(Boolean);
+  return `${c.lead}: ${steps.join('; ')}. ${c.tail}`;
+}
+const ONSET_AH = {
+  tr: {
+    value: (o, label) => `Başlatan vurunun AH'si ${o.ah} ms (${label} ${o.refCoupling} ms'de ${o.ref} ms; ${o.rise >= 0 ? '+' : ''}${o.rise})`,
+    obvious: 'belirgin AH uzaması: AVNRT kritik bir AH uzamasıyla (hızlı yol bloğu, yavaş yoldan iletim) başlar, AVRT de neredeyse her zaman belirgin AH uzamasıyla; AT\'de AH artışı yalnız hızlanan atriyum hızına bağlı, önemsizdir (el kitabı 6.1).',
+    trivial: 'belirgin AH uzaması yok: AVNRT ve AVRT\'de neredeyse her zaman görülür, bu başlangıç onları çok olası kılmaz. AT lehine: ilk P\' ve atriyal dizilim sinüsten farklı mı bakın (el kitabı 6.1C).'
+  },
+  en: {
+    value: (o, label) => `AH of the initiating beat ${o.ah} ms (${o.ref} ms at ${label} ${o.refCoupling}; ${o.rise >= 0 ? '+' : ''}${o.rise})`,
+    obvious: 'obvious AH prolongation: AVNRT starts with a critical AH prolongation (fast pathway block, conduction over the slow pathway) and AVRT almost always with obvious AH prolongation; in AT any AH increase follows the faster atrial rate and is trivial (Handbook 6.1).',
+    trivial: 'no obvious AH prolongation: AVNRT and AVRT almost always show it, so this onset makes them very unlikely. Favours AT: check whether the first P\' and the atrial sequence differ from sinus (Handbook 6.1C).'
+  }
+};
+/** Onset AH sentence after an induction (ep-live-coach.js onsetAh); empty without a reading. */
+function onsetText(lang, o, label) {
+  if (!o) return '';
+  const w = ONSET_AH[lang];
+  return ` ${w.value(o, label)}: ${o.obvious ? w.obvious : w.trivial}`;
 }
 
 // Retrograde routes named after an adenosine bolus during RV pacing (ep-live-model.js readBolus).
@@ -104,8 +169,9 @@ export const LIVE_TEXT = {
       : `Kaliper: ${Math.abs(c.b - c.a)} ms${c.b !== c.a ? ` · ${Math.round(60000 / Math.abs(c.b - c.a))} /dk` : ''} (yeni ölçüm için tekrar tıklayın)`),
     coach: {
       syncS1: (n) => `İlk dizi yakalamadı: S1 ${n.s1} ms sinüs siklusuna (${n.sinusCl} ms) çok yakın. S1'i sinüs siklusunun en az 40 ms altına indirin.`,
-      induced: (n) => `${n.label} ${n.coupling} ms ile taşikardi başladı. VA aralığı ve CS dizilimine bakın; His-refrakter PVC ve V overdrive ile mekanizmayı ayırın.`,
-      inducedOnDrug: (n) => `İlaç altında ${n.label} ${n.coupling} ms ile taşikardi başladı: bazalde indüklenmeyen substrat ilaçla ortaya çıktı. Ablasyon sonrası da ilaç altında indüksiyon denenmeli.`,
+      induced: (n) => `${n.label} ${n.coupling} ms ile taşikardi başladı. VA aralığı ve CS dizilimine bakın; His-refrakter PVC ve V overdrive ile mekanizmayı ayırın.${onsetText('tr', n.onset, n.label)}`,
+      inducedOnDrug: (n) => `İlaç altında ${n.label} ${n.coupling} ms ile taşikardi başladı: bazalde indüklenmeyen substrat ilaçla ortaya çıktı. Ablasyon sonrası da ilaç altında indüksiyon denenmeli.${onsetText('tr', n.onset, n.label)}`,
+      vaSequence: (n) => seqCoach('tr', n),
       echoOnly: (n) => `${n.label} ${n.coupling} ms'de echo var ama taşikardi sürmedi: retrograd hızlı yol ikinci dönüşte refrakter. ${n.drug ? `${{ iso: 'İzoproterenol', atropine: 'Atropin' }[n.drug]} ile dekrementi tekrarlayın (S1 sinüs siklusunun altında, ör. 500).` : 'İki ilaç da verildi: S3 ekleyin ya da S1 400 deneyin.'}`,
       jumpOnly: (n) => `${n.label} ${n.coupling} ms'de AH sıçraması: ikili AV nodal fizyoloji. Echo yok: retrograd hızlı yol zayıf. ${n.drug ? `${{ iso: 'İzoproterenol', atropine: 'Atropin' }[n.drug]} ile tekrarlayın (S1 sinüs siklusunun altında).` : 'S3 ekleyin ya da S1 400 deneyin.'}`,
       noDual: () => 'Sıçrama ve echo yok: bu protokolde ikili AV nodal fizyoloji görülmedi. Farklı S1 (ör. 400) ya da S3 deneyin; klinik şüphe sürüyorsa izoproterenol.',
@@ -234,8 +300,9 @@ export const LIVE_TEXT = {
       : `Calipers: ${Math.abs(c.b - c.a)} ms${c.b !== c.a ? ` · ${Math.round(60000 / Math.abs(c.b - c.a))} bpm` : ''} (click again to measure anew)`),
     coach: {
       syncS1: (n) => `The first drive did not capture: S1 ${n.s1} ms is too close to the sinus cycle (${n.sinusCl} ms). Pace at least 40 ms below the sinus cycle.`,
-      induced: (n) => `${n.label} ${n.coupling} ms induced a tachycardia. Read the VA interval and the CS sequence; separate the mechanisms with a His-refractory PVC and V overdrive.`,
-      inducedOnDrug: (n) => `On the drug, ${n.label} ${n.coupling} ms induced a tachycardia: a substrate not inducible at baseline came out. After ablation, test inducibility on the drug too.`,
+      induced: (n) => `${n.label} ${n.coupling} ms induced a tachycardia. Read the VA interval and the CS sequence; separate the mechanisms with a His-refractory PVC and V overdrive.${onsetText('en', n.onset, n.label)}`,
+      inducedOnDrug: (n) => `On the drug, ${n.label} ${n.coupling} ms induced a tachycardia: a substrate not inducible at baseline came out. After ablation, test inducibility on the drug too.${onsetText('en', n.onset, n.label)}`,
+      vaSequence: (n) => seqCoach('en', n),
       echoOnly: (n) => `An echo at ${n.label} ${n.coupling} ms but no sustained tachycardia: the retrograde fast pathway is refractory on the second turn. ${n.drug ? `Repeat the decrement on ${{ iso: 'isoproterenol', atropine: 'atropine' }[n.drug]} (S1 below the sinus cycle, e.g. 500).` : 'Both drugs given: add S3 or try S1 400.'}`,
       jumpOnly: (n) => `AH jump at ${n.label} ${n.coupling} ms: dual AV nodal physiology. No echo: a weak retrograde fast pathway. ${n.drug ? `Repeat on ${{ iso: 'isoproterenol', atropine: 'atropine' }[n.drug]} (S1 below the sinus cycle).` : 'Add S3 or try S1 400.'}`,
       noDual: () => 'No jump and no echo: this protocol shows no dual AV nodal physiology. Try another S1 (e.g. 400) or S3; if clinical suspicion remains, isoproterenol.',
@@ -385,6 +452,10 @@ export const LIVE_CASE_TEXT = {
   'ort-left-nodal': {
     tr: { name: 'Concealed sol lateral yol, hızlı retrograd AV düğüm', hints: ['Sinüste preeksitasyon yok. RV S1 600\'de retrograd A konsantrik, His en erken (VA ~145 ms): atriyuma önce AV düğüm ulaşır, yol gizli kalır.', 'RV apeksten sol lateral anulusa dalga geç varır; hızlı nodal iletim yolun eksantrik aktivasyonunu örter (el kitabı 5.2C).', 'RV S2 ~380 ms\'de nodal gecikme yola zaman tanır: o vuruda A eksantrikleşir, CS distal en erken (el kitabı Trase 5.2a).', 'RV pacing sürerken adenozin bolusu: AV düğüm bloke olur, yol etkilenmez; dizilim saf eksantrik olur (CS distal en erken), blok geçince konsantriğe döner.', 'Atriyal S2 ~260 ms ORT başlatır: His kanalında VA ~150 ms, eksantrik.', 'Ablasyon: sol lateral mitral anulus, ORT ya da adenozin altında en erken retrograd A.'] },
     en: { name: 'Concealed left lateral pathway, brisk retrograde AV node', hints: ['No pre-excitation in sinus rhythm. With RV S1 600 the retrograde A is concentric, His earliest (VA ~145 ms): the AV node reaches the atria first and the pathway stays hidden.', 'From the RV apex the wave reaches the left lateral annulus late; brisk nodal conduction masks the eccentric pathway activation (Handbook 5.2C).', 'At RV S2 ~380 ms nodal delay gives the pathway time: on that beat the A turns eccentric, distal CS earliest (Handbook Tracing 5.2a).', 'Adenosine bolus during RV pacing: the AV node blocks, the pathway does not; the sequence becomes purely eccentric (distal CS earliest) and turns concentric again as the block wears off.', 'An atrial S2 ~260 ms induces ORT: VA ~150 ms on the His channel, eccentric.', 'Ablation: left lateral mitral annulus, at the earliest retrograde A in ORT or on adenosine.'] }
+  },
+  'ort-left-shift': {
+    tr: { name: 'Concealed sol lateral yol, retrograd dizilim değişimi', hints: ['Sinüste preeksitasyon yok (concealed yol). RV S1 600\'de retrograd A konsantrik, His en erken (VA ~160 ms): uyarının septumu geçip sol tarafa ulaşması yaklaşık 50 ms sürer, AV düğüm atriyuma önce ulaşır (el kitabı 5.2A).', 'RV S1 600 + S2 400, 10\'ar ms kısaltın (otomatik dekrement). S2 380\'de nodal dekrement yola zaman tanır: A eksantrikleşir, CS 1-2 en erken (el kitabı 5.2B, Trase 5.2a).', 'S2 300\'de uyarı yolun retrograd refrakter periyoduna (~310 ms, VERP\'nin üstünde) düşer: refrakterliği daha kısa olan AV düğüm iletir, dizilim yeniden konsantrik ama VA belirgin uzun (~230 ms; el kitabı 5.2C, Trase 5.2c). S2 260\'ta VA blok (H var, A yok).', 'Dekrement satırları her S2 için retrograd dizilimi yazar; eğitmen konsantrik → eksantrik → geç konsantrik değişimini özetler. Satırlardaki VA His kateterindeki A\'ya ölçülür; eksantrik vurularda en erken A (CS 1-2) ondan önce gelir.', 'Atriyal S2 ~300 ms ORT başlatır: TCL ~350 ms, eksantrik, belirgin AH uzamasıyla.', 'Ablasyon: sol lateral mitral anulus, ORT\'de en erken retrograd A.'] },
+    en: { name: 'Concealed left lateral pathway, shifting retrograde sequence', hints: ['No pre-excitation in sinus rhythm (concealed pathway). With RV S1 600 the retrograde A is concentric, His earliest (VA ~160 ms): the impulse needs about 50 ms to cross the septum to the left side, so the AV node reaches the atria first (Handbook 5.2A).', 'RV S1 600 + S2 400, shortened by 10 ms (auto decrement). At S2 380 nodal decrement gives the pathway time: the A turns eccentric, CS 1-2 earliest (Handbook 5.2B, Tracing 5.2a).', 'At S2 300 the impulse falls inside the pathway\'s retrograde refractory period (~310 ms, above the VERP): the AV node, with its shorter refractory period, conducts, and the sequence is concentric again but with a clearly longer VA (~230 ms; Handbook 5.2C, Tracing 5.2c). VA block at S2 260 (an H but no A).', 'The decrement rows name the retrograde sequence of every S2; the coach sums up the concentric → eccentric → late concentric change. Row VAs are measured to the A on the His catheter; on eccentric beats the earliest A (CS 1-2) comes before it.', 'An atrial S2 ~300 ms induces ORT: TCL ~350 ms, eccentric, with obvious AH prolongation.', 'Ablation: left lateral mitral annulus, at the earliest retrograde A in ORT.'] }
   },
   pjrt: {
     tr: { name: 'PJRT (dekremental posteroseptal yol)', hints: ['Yavaş ve dekremental ileten posteroseptal aksesuar yol: VA uzun (~210 ms), uzun RP.', 'En erken A CS ağzında; atriyal veya ventriküler S2 ile kolayca başlar.', 'Klinikte sıklıkla sürekli (incessant) seyreder; taşikardiye bağlı kardiyomiyopati yapabilir.', 'Ablasyon: posteroseptal bölge (CS ağzı çevresi).'] },

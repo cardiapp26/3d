@@ -150,15 +150,31 @@ const jumpSite = (r, prev) => {
   return r.vh - prev.vh >= r.ha - prev.ha ? 'his-purkinje' : 'nodal';
 };
 
-/** Readouts with the jump (one step prolonging the conduction time by JUMP_MS or more) marked; a VA jump also names its site. */
+/** Handbook 5.2: retrograde atrial activation over the AV node is concentric, over any other route eccentric. */
+export const sequenceOf = (origin) => (origin == null ? null : NODAL.has(origin) ? 'concentric' : 'eccentric');
+
+/**
+ * Readouts with the jump (one step prolonging the conduction time by JUMP_MS or more) marked; a VA jump
+ * also names its site. RV rows carry their retrograde sequence (seq) and seqShift when it changed from the
+ * row before (Handbook 5.2A-C, node to pathway or back): a route change, not a VA jump.
+ */
 export function markJumps(rows) {
   const key = (r) => (r.ventricular ? r.va : r.ah);
   return rows.map((r, i) => {
     const prev = rows[i - 1];
-    const jump = Boolean(prev && key(r) != null && key(prev) != null && key(r) - key(prev) >= JUMP_MS);
-    return r.ventricular ? { ...r, jump, jumpSite: jump ? jumpSite(r, prev) : null } : { ...r, jump };
+    if (!r.ventricular) return { ...r, jump: Boolean(prev && key(r) != null && key(prev) != null && key(r) - key(prev) >= JUMP_MS) };
+    const seq = sequenceOf(r.retro), prevSeq = sequenceOf(prev?.retro);
+    const seqShift = Boolean(seq && prevSeq && seq !== prevSeq);
+    const jump = Boolean(!seqShift && prev && key(r) != null && key(prev) != null && key(r) - key(prev) >= JUMP_MS);
+    return { ...r, jump, jumpSite: jump ? jumpSite(r, prev) : null, seq, seqShift };
   });
 }
+
+/** Retrograde sequence segments of an RV run: where each starts (coupling), its first VA and earliest channel. */
+const sequenceSegments = (marked) => {
+  const first = marked.find((r) => r.seq);
+  return marked.filter((r) => r === first || r.seqShift).map((r) => ({ seq: r.seq, from: r.coupling, va: r.va, earliest: r.earliest }));
+};
 
 /** True when the run should stop after this readout: refractory, or a tachycardia started. */
 export const driveEnds = (row) => !row.capture || row.sustained;
@@ -179,6 +195,7 @@ export function summarizeProgrammed(rows, { reason = null } = {}) {
     jump: first((r) => r.jump),
     jumpSite: ventricular ? marked.find((r) => r.jump)?.jumpSite ?? null : null,
     jumpEarliest: ventricular ? marked.find((r) => r.jump)?.earliest ?? null : null,
+    sequence: ventricular ? sequenceSegments(marked) : [],
     echo: first((r) => r.echo),
     induced: first((r) => r.sustained),
     reason: reason ?? (!lastRow ? null : lastRow.sustained ? 'induced' : !lastRow.capture ? 'erp' : 'limit'),

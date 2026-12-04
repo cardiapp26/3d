@@ -267,3 +267,83 @@ console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, slo
   const qrs = ev['ecg-ii'].filter((e) => e.type === 'V').find((e) => Math.abs(e.t - rvr.t) < 30);
   assert.equal(Math.round(qrs.t - rvr.t), 0, 'RV electrogram at QRS onset');
 }
+
+// Handbook 5.2A-C (Tracings 5.2a, 5.2c), F16: a concealed left lateral pathway with septal transit from the
+// RV apex. An auto-decremented RV S2 from 400 goes concentric (node first), eccentric at S2 380 (nodal
+// decrement lets the pathway win), late concentric at S2 300 (inside the pathway's retrograde ERP, the node
+// conducts with decrement), then VA block in the node. Rows name the sequence; the coach sums it up.
+// Handbook 6.1: after an atrial induction the coach reports the AH of the initiating beat.
+{
+  const { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, markJumps, summarizeProgrammed } = await import('../../src/eps/ep-live-stim.js');
+  const { notesAfterRun } = await import('../../src/eps/ep-live-coach.js');
+  const { LIVE_TEXT, LIVE_CASE_TEXT } = await import('../../src/eps/ep-live-text.js');
+  const prog = (caseId, site, s2 = 400, s1 = 600) => {
+    const heart = createLiveHeart(caseId);
+    heart.advanceTo(2500);
+    const rows = [];
+    for (const p of planProgrammed({ site, s1, n: 8, extras: [s2], step: 10, limit: 200 })) {
+      const now = heart.now();
+      const d = placeDrive(p, driveStart(heart.events(now - 3000, now), now, p.site, p.s1));
+      heart.stimulate(d.stims); heart.advanceTo(d.end);
+      const r = analyzeDrive(heart.events(d.stims[0].t - 100, d.end), d);
+      rows.push(r);
+      if (driveEnds(r)) break;
+    }
+    return { rows: markJumps(rows), sum: summarizeProgrammed(rows) };
+  };
+  const p = LIVE_CASES['ort-left-shift'].ap;
+  assert.equal(p.rvDelay, 50, 'septal transit about 50 ms (Handbook 5.2A)');
+  assert.ok(p.erp > LIVE_CASES['ort-left-shift'].vErp && p.erp > LIVE_CASES['ort-left-shift'].fp.retroErp, 'pathway retrograde ERP above the VERP and the nodal one');
+
+  const shift = prog('ort-left-shift', 'rv');
+  const at = (c) => shift.rows.find((r) => r.coupling === c);
+  assert.equal(at(400).retro, 'avn-fast'); assert.equal(at(400).seq, 'concentric'); assert.equal(at(400).earliest, 'his-d');
+  assert.equal(at(380).retro, 'ap-left'); assert.equal(at(380).seq, 'eccentric'); assert.equal(at(380).earliest, 'cs-12', 'S2 380: eccentric, distal CS first (Tracing 5.2a)');
+  assert.ok(at(380).seqShift && !at(380).jump, 'a route change is not read as a VA jump');
+  assert.equal(at(300).retro, 'avn-fast', 'S2 300: concentric again (Tracing 5.2c)'); assert.ok(at(300).seqShift);
+  assert.ok(at(300).va - at(400).va >= 50, `late concentric: VA ${at(400).va} -> ${at(300).va}`);
+  assert.ok(at(300).vh === at(400).vh && at(300).ha > at(400).ha, 'the delay is in the node (HA), the VH unchanged');
+  assert.deepEqual(shift.sum.sequence.map((s) => [s.seq, s.from]), [['concentric', 400], ['eccentric', 380], ['concentric', 300]], 'concentric -> eccentric -> late concentric');
+  assert.ok(shift.sum.vaBlock != null && shift.sum.vaBlock < 300, `then VA block (${shift.sum.vaBlock})`);
+  assert.ok(shift.rows.find((r) => r.coupling === shift.sum.vaBlock).vh != null, 'VA block in the node: an H but no A');
+  assert.equal(shift.sum.jump, null, 'no VA jump reported');
+  // Concentric beats are ordered His before distal CS; eccentric ones the other way.
+  const order = shift.rows.filter((r) => r.retro).every((r) => (r.seq === 'eccentric') === (r.earliest === 'cs-12'));
+  assert.ok(order, 'earliest channel matches the sequence on every row');
+
+  const notes = notesAfterRun(shift.rows, shift.sum);
+  assert.deepEqual(notes.map((n) => n.key), ['vaSequence']);
+  assert.deepEqual(notes[0].segments.map((s) => s.late), [false, false, true], 'the concentric return is late');
+  for (const lang of ['tr', 'en']) {
+    const t = LIVE_TEXT[lang];
+    const coach = t.coach.vaSequence(notes[0]);
+    assert.match(coach, /5\.2A-C/);
+    assert.match(coach, lang === 'tr' ? /S2 380 ms'de eksantrik, en erken A CS 1-2.*S2 300 ms'de yeniden konsantrik ama geç \(VA \d+ ms, başta \d+\).*VA blok S2 \d+ ms/ : /at S2 380 ms eccentric, earliest A CS 1-2.*at S2 300 ms concentric again but late \(VA \d+ ms, \d+ at first\).*VA block at S2 \d+ ms/);
+    assert.match(t.progRow(at(380)), lang === 'tr' ? /eksantrik \(en erken A CS 1-2: aksesuar yol\)$/ : /eccentric \(earliest A CS 1-2: accessory pathway\)$/);
+    assert.match(t.progRow(at(300)), lang === 'tr' ? /yeniden konsantrik \(His en erken: AV düğüm\)$/ : /concentric again \(His earliest: AV node\)$/);
+    assert.doesNotMatch(t.progRow(at(400)), /konsantrik|concentric/, 'an unchanged nodal row stays as it was');
+    assert.match(t.progSum(shift.sum), lang === 'tr' ? /dizilim: konsantrik → eksantrik \(S2 380\) → konsantrik \(S2 300\)/ : /sequence: concentric → eccentric \(S2 380\) → concentric \(S2 300\)/);
+    assert.ok(LIVE_CASE_TEXT['ort-left-shift'][lang].hints.some((h) => /5\.2c/i.test(h)));
+  }
+  // Without a nodal route (ort-left) the sequence never changes and the note stays vaEccentric.
+  const ecc = prog('ort-left', 'rv');
+  assert.equal(ecc.sum.sequence.length, 1);
+  assert.equal(notesAfterRun(ecc.rows.filter((r) => !r.sustained), summarizeProgrammed(ecc.rows.filter((r) => !r.sustained)))[0].key, 'vaEccentric');
+  // ORT stays inducible from the atrium in the new case; the coach reports the initiating AH.
+  const ort = prog('ort-left-shift', 'hra');
+  assert.ok(ort.sum.induced != null, 'atrial S2 induces ORT');
+  const onset = notesAfterRun(ort.rows, ort.sum)[0].onset;
+  assert.ok(onset.ah > onset.ref && onset.obvious && onset.refCoupling === 400, `ORT onset AH ${JSON.stringify(onset)}`);
+  const avnrtOnset = notesAfterRun(...Object.values(prog('avnrt-typical', 'hra')))[0].onset;
+  assert.ok(avnrtOnset.obvious && avnrtOnset.rise >= 50, `AVNRT onset: critical AH prolongation ${JSON.stringify(avnrtOnset)}`);
+  for (const lang of ['tr', 'en']) {
+    const c = LIVE_TEXT[lang].coach;
+    assert.match(c.induced({ label: 'S2', coupling: 370, onset: avnrtOnset }), lang === 'tr' ? /Başlatan vurunun AH'si \d+ ms \(S2 400 ms'de \d+ ms; \+\d+\): belirgin AH uzaması.*6\.1/ : /AH of the initiating beat \d+ ms \(\d+ ms at S2 400; \+\d+\): obvious AH prolongation.*6\.1/);
+    // An onset without obvious AH prolongation (Handbook 6.1C) argues against AVNRT and AVRT.
+    assert.match(c.induced({ label: 'S2', coupling: 300, onset: { ah: 120, ref: 114, refCoupling: 400, rise: 6, obvious: false } }), lang === 'tr' ? /\+6\): belirgin AH uzaması yok.*AT lehine.*6\.1C/ : /\+6\): no obvious AH prolongation.*Favours AT.*6\.1C/);
+    assert.doesNotMatch(c.inducedOnDrug({ label: 'S2', coupling: 300, onset: null }), /AH/, 'no AH sentence without a reading');
+  }
+  // Induction on the first drive (the train itself, as focal AT from S1 300) has no initiating AH to report.
+  assert.equal(notesAfterRun(...Object.values(prog('at-focal', 'hra', 400, 300)))[0].onset, null);
+  console.log('PASS ep-live F16: concentric -> eccentric (S2 380) -> late concentric (S2 300) -> nodal VA block on ort-left-shift, rows name each sequence, coach sums it up; initiating AH after an atrial induction');
+}

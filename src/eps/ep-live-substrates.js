@@ -107,6 +107,15 @@ export const LIVE_CASES = Object.freeze({
   // the node gets to the atria first and the paced VA is concentric. Slowing the node (an RV S2
   // meeting nodal decrement, or an adenosine bolus) unmasks the eccentric pathway sequence.
   'ort-left-nodal': { ...BASE, fp: fp({ erp: 250, dec: 120, tau: 130 }), ap: { insertion: 'ap', origin: 'ap-left', ante: false, retro: 90, rvDelay: 70, erp: 180, anteDelay: 25 } },
+  // Concealed left lateral pathway, the full sequence of Handbook 5.2A-C (Tracings 5.2a, 5.2c): from the
+  // RV apex the wave needs about 50 ms to cross the septum (rvDelay, the handbook's figure) before the
+  // pathway (retro, a teaching value), so at long couplings the node reaches the atria first (concentric,
+  // VA ~160 ms). A steeper retrograde nodal decrement (retroDec) lets the pathway win at RV S2 380
+  // (eccentric, distal CS first). The pathway's retrograde ERP (310 ms) sits above the VERP, so S2 300
+  // blocks in it and the node, with its shorter retrograde ERP (270 ms), conducts late (concentric, VA
+  // ~230 ms); S2 260 meets nodal VA block. The plan proposed an ERP of 280-300 ms; 310 follows Tracing
+  // 5.2c, where S2 300 falls inside the pathway's refractory period. Teaching values otherwise.
+  'ort-left-shift': { ...BASE, fp: fp({ erp: 250, dec: 120, tau: 130, retroDec: 140, retroErp: 270 }), ap: { insertion: 'ap', origin: 'ap-left', ante: false, retro: 116, rvDelay: 50, erp: 310, anteDelay: 25 } },
   pjrt: { ...BASE, fp: fp({ erp: 250, dec: 120, tau: 130, retroErp: 700 }), ap: { insertion: 'aps', origin: 'ap-ps', ante: false, retro: 190, retroDec: 60, retroTau: 90, erp: 200, anteDelay: 25 } },
   'wpw-left': { ...BASE, ap: { insertion: 'ap', origin: 'ap-left', ante: true, retro: 70, erp: 240, anteDelay: 25 }, af: { triggerCl: 250, triggerCount: 6, min: 130, max: 210 } },
   'at-focal': { ...BASE, fp: fp({ retroErp: 220 }), at: { cl: 380, origin: 'la-focus', triggerCl: 330, triggerCount: 4 } },
