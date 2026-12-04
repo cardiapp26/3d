@@ -74,6 +74,29 @@ assert.equal(aSeqEarliest(atyp, 8400, 9000), 'cs-910', 'atypical AVNRT: CS ostiu
 // In sinus rhythm the antegrade wave collides in the slow pathway: no echo.
 assert.equal(liveIntervals(run('avnrt-atypical', [], 6000).events(4000, 6000)).va, null);
 
+// Slow-slow AVNRT (Handbook 4.5D, WP19): an atrial S2 inside the fast-pathway ERP goes down the
+// slow pathway and back up a second slow limb; on the His channel both AH and HA are long, unlike
+// typical (HA very short) and atypical fast-slow (AH short). Classified by AH/HA, not VA alone.
+const haOf = (iv) => iv.hv + iv.va;   // His-channel H to the retrograde A of the same beat
+assert.equal(lastCl(run('avnrt-slow-slow', train('hra', 390), 9000), 9000), 800, 'slow-slow: S2 390 over the fast pathway, nothing induced');
+const ss = run('avnrt-slow-slow', train('hra', 370), 9000);
+const ssIv = liveIntervals(ss.events(7000, 9000));
+assert.ok(Math.abs(lastCl(ss, 9000) - 350) <= 5, `slow-slow CL ${lastCl(ss, 9000)}`);
+assert.ok(Math.abs(ssIv.ah - 220) <= 10 && Math.abs(haOf(ssIv) - 130) <= 10, `slow-slow AH ${ssIv.ah} HA ${haOf(ssIv)}`);
+assert.ok(ss.beats().filter((b) => b.v > 7000 && b.origin === 'his').every((b) => b.h - b.aJunction > 200), 'slow-slow: every beat down the slow pathway');
+assert.equal(aSeqEarliest(ss, 8400, 9000), 'cs-910', 'slow-slow: CS ostium earliest');
+const typIv = liveIntervals(run('avnrt-typical', train('hra', 370), 9000).events(7000, 9000));
+assert.ok(typIv.ah > haOf(typIv) && haOf(typIv) < 100, `typical: long AH ${typIv.ah}, short HA ${haOf(typIv)}`);
+assert.ok(atypIv.ah < haOf(atypIv), `atypical fast-slow: short AH ${atypIv.ah}, long HA ${haOf(atypIv)}`);
+assert.ok(ssIv.va > typIv.va && ssIv.va < atypIv.va && haOf(ssIv) > haOf(typIv) + 40 && ssIv.ah > atypIv.ah + 80, 'slow-slow: intermediate VA, long AH and HA');
+assert.equal(liveIntervals(run('avnrt-slow-slow', [], 6000).events(4000, 6000)).va, null, 'slow-slow: no echo in sinus rhythm');
+// Slow-pathway ablation removes both slow limbs: not inducible afterwards.
+const ssRf = run('avnrt-slow-slow', train('hra', 370), 8000);
+ssRf.rfStart('slow-pathway', 8000); ssRf.advanceTo(14000);
+assert.equal(ssRf.status().sp, false, 'slow pathway ablated');
+ssRf.stimulate(planTrain({ site: 'hra', start: 14500, s1: 600, n: 8, extras: [370] })); ssRf.advanceTo(22000);
+assert.ok(!rrs(ssRf, 19500, 22000).some((x) => Math.abs(x - 350) <= 20), 'slow-slow: not inducible after slow-pathway ablation');
+
 // PJRT: long VA over a decremental posteroseptal pathway.
 const pj = run('pjrt', train('hra', 280), 9000);
 assert.ok(liveIntervals(pj.events(7000, 9000)).va > 180, 'PJRT: long VA');
@@ -176,7 +199,7 @@ assert.deepEqual(run('avnrt-typical', train('hra', 340), 6000).events(0, 6000), 
 assert.ok(Object.keys(LIVE_CASES).length >= 4);
 
 for (const f of ['../../src/eps/ep-live-model.js', '../../src/eps/ep-live-panel.js']) assert.ok(!readFileSync(new URL(f, import.meta.url), 'utf8').includes('\u2014'), `${f}: no em dash`);
-console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, ORT, PJRT, WPW and pre-excited AF, focal AT (survives DC), CTI flutter 2:1, scar VT with AV dissociation, RF lesions (slow pathway, CTI, focus, wrong site, compact node block with junctional escape), decremental retrograde nodal VA vs flat pathway VA, cardioversion, determinism');
+console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, slow-slow AVNRT by AH/HA, ORT, PJRT, WPW and pre-excited AF, focal AT (survives DC), CTI flutter 2:1, scar VT with AV dissociation, RF lesions (slow pathway, CTI, focus, wrong site, compact node block with junctional escape), decremental retrograde nodal VA vs flat pathway VA, cardioversion, determinism');
 
 // Handbook 7.2A: a closely coupled RV extrastimulus gives a repetitive ventricular response
 // (paced shape, RV electrogram at QRS onset), never counted as VT induction.

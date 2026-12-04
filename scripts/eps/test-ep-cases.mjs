@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  EP_CHANNELS, EP_SECTIONS, EP_CASES, EP_RECORDING_IDS, CS_OSTIUM_COMPARISON,
+  EP_CHANNELS, EP_SECTIONS, EP_CASES, EP_RECORDING_IDS, CS_OSTIUM_COMPARISON, AVNRT_VARIANTS,
   MANEUVER_RESULTS, epRecording, epClips, measure, resolveRef
 } from '../../src/eps/ep-cases.js';
 import { activationSequence, earliestChannels } from '../../src/eps/ep-activation-map.js';
@@ -78,7 +78,7 @@ for (const id of EP_RECORDING_IDS) {
     assert.ok(bodies.every((b) => !/^\s|Sentetik kayıt|Synthetic strip/.test(b)), `${id} ${lang}: no per-clip disclaimer`);
   }
 }
-assert.equal(EP_RECORDING_IDS.length, 58, '58 recordings including the two AVNRT diagnostic extrastimulus clips');
+assert.equal(EP_RECORDING_IDS.length, 60, '60 recordings including the AVNRT extrastimulus clips and the posterior-exit and slow-slow variants');
 
 // Cases: separate axes and citations; text and clips in every section they claim.
 for (const c of EP_CASES) {
@@ -101,7 +101,8 @@ const BANNED = {
   'ap-ips-svt': /paraseptal/i, 'pjrt-svt': /PJRT/i, 'ap-lm-sinus': /WPW/i,
   'ap-lm-avrt': /AVRT|WPW/i, 'af-preexcited': /preeksit|preexcit|WPW/i,
   'ap-lm-antidromic': /antidromi|AVRT|WPW/i, 'at-svt': /fokal|focal/i,
-  'flutter-svt': /flutter|\bCTI\b|istmus|isthmus/i, 'ph-svt': /para-His|paraseptal|\bAP\b|pathway/i
+  'flutter-svt': /flutter|\bCTI\b|istmus|isthmus/i, 'ph-svt': /para-His|paraseptal|\bAP\b|pathway/i,
+  'avnrt-atyp-post': /AVNRT|posterior|slow|fast|yavaş|hızlı/i, 'avnrt-atyp-slowslow': /AVNRT|slow|fast|yavaş|hızlı/i
 };
 for (const [id, banned] of Object.entries(BANNED)) {
   for (const lang of ['tr', 'en']) {
@@ -123,10 +124,62 @@ assert.ok(measure(atyp, atyp.calipers[1]) > 150, 'atypical AVNRT: long VA');
 const ips = epRecording('ap-ips-svt');
 assert.ok(first(ips, 'abl-d', 'A').t < first(ips, 'cs-910', 'A').t, 'inferior paraseptal: earliest A at the CS ostium ABL');
 
-// CS ostium comparison (report section 5): four diagnosis clips from four cases.
-assert.equal(CS_OSTIUM_COMPARISON.length, 4);
+// CS ostium comparison (report section 5): five diagnosis clips from four cases (slow-fast AVNRT with posterior exit joins, Handbook 4.5B).
+assert.equal(CS_OSTIUM_COMPARISON.length, 5);
 assert.equal(new Set(CS_OSTIUM_COMPARISON.map((id) => epRecording(id).caseId)).size, 4, 'four different cases');
+assert.ok(CS_OSTIUM_COMPARISON.includes('avnrt-atyp-post'));
+for (const lang of ['tr', 'en']) assert.match(EP_TEXT[lang].csCompare, /posterior/, `${lang}: comparison names the posterior exit`);
 assert.ok(CS_OSTIUM_COMPARISON.every((id) => epRecording(id).section === 'diagnosis'));
+
+// AVNRT variant panel (Handbook 4.5A-D, WP19): AH and HA calipers sit on the His channel
+// events of one beat (HA: its H to its retrograde A; AH: that A to the next H, so AH + HA = TCL),
+// and the four forms are told apart by AH against HA, not by VA alone.
+assert.deepEqual(epClips('avnrt-atypical', 'diagnosis'), ['avnrt-atyp-svt', 'avnrt-atyp-post', 'avnrt-atyp-slowslow']);
+const variant = {};
+for (const id of AVNRT_VARIANTS) {
+  const r = epRecording(id);
+  const cals = Object.fromEntries(r.calipers.map((c) => [c.label, c]));
+  for (const [label, from, to] of [['AH', 'A', 'H'], ['HA', 'H', 'A']]) {
+    const c = cals[label];
+    assert.ok(c && c.row === 'his-d' && c.a.ch === 'his-d' && c.b.ch === 'his-d' && c.a.type === from && c.b.type === to, `${id} ${label}: His channel ${from} to ${to}`);
+    const a = resolveRef(r, c.a), b = resolveRef(r, c.b);
+    assert.ok(a && b && r.events['his-d'].includes(a) && r.events['his-d'].includes(b), `${id} ${label}: snaps to recorded His channel events`);
+  }
+  // Same beat: the HA's A is the AH's A, and no His event falls inside either interval.
+  assert.deepEqual(cals.HA.b, cals.AH.a, `${id}: HA and AH share the retrograde A`);
+  const [h0, a, h1] = [resolveRef(r, cals.HA.a), resolveRef(r, cals.AH.a), resolveRef(r, cals.AH.b)];
+  assert.ok(!r.events['his-d'].some((e) => e.type === 'H' && e.t > h0.t && e.t < h1.t), `${id}: consecutive His deflections`);
+  assert.ok(h0.t < a.t && a.t < h1.t);
+  const m = Object.fromEntries(r.calipers.map((c) => [c.label, measure(r, c)]));
+  assert.equal(m.AH + m.HA, m.TCL, `${id}: AH + HA = TCL`);
+  variant[id] = m;
+}
+const typV = variant['avnrt-typ-svt'], postV = variant['avnrt-atyp-post'], fsV = variant['avnrt-atyp-svt'], ssV = variant['avnrt-atyp-slowslow'];
+assert.ok(typV.AH > typV.HA && postV.AH > postV.HA && typV.HA < 100 && postV.HA < 100, 'slow-fast forms: long AH, very short HA');
+assert.ok(fsV.AH < fsV.HA, 'fast-slow: short AH, long HA');
+assert.ok(ssV.AH >= 200 && ssV.HA >= 120 && ssV.HA > typV.HA + 40 && ssV.AH > fsV.AH + 80, 'slow-slow: both long');
+// VA alone does not classify: the two slow-fast forms share it, and the slow-slow VA sits between.
+assert.equal(typV.VA, postV.VA, 'anterior and posterior exit: same very short VA');
+assert.ok(ssV.VA > postV.VA && ssV.VA < fsV.VA, 'slow-slow: intermediate VA');
+// Exit sites: anterior septum (His) versus posterior septum (proximal CS, about 10 ms ahead of the His A).
+const post = epRecording('avnrt-atyp-post');
+assert.deepEqual(earliestChannels(activationSequence(post, 1)), ['cs-910'], 'posterior exit: proximal CS earliest');
+assert.equal(first(post, 'his-d', 'A', 1).t - first(post, 'cs-910', 'A', 1).t, 10, 'CS 9-10 leads the His A by 10 ms');
+assert.ok(earliestChannels(activationSequence(typ, 1)).every((ch) => ch.startsWith('his')), 'anterior exit: His earliest');
+assert.ok(first(post, 'cs-910', 'A').t < first(post, 'cs-12', 'A').t, 'posterior exit: still concentric');
+// The variant card: the same four columns on each strip, its AH/HA rows quote the measured values.
+for (const lang of ['tr', 'en']) {
+  const card = EP_COMPARE['avnrt-typ-svt'][lang];
+  assert.equal(card.head.length, 5);
+  AVNRT_VARIANTS.forEach((id, i) => {
+    assert.equal(EP_COMPARE[id], EP_COMPARE['avnrt-typ-svt'], `${id}: shares the variant card`);
+    assert.ok(card.rows[0][i + 1].startsWith(`${variant[id].AH} ms`) && card.rows[1][i + 1].startsWith(`${variant[id].HA} ms`), `${lang} ${id}: card AH/HA match the calipers`);
+  });
+  assert.match(card.rows.at(-1)[1], /%90|90 %/, `${lang}: typical is about 90 %`);
+  assert.match(card.rows.at(-1)[2], /common AVNRT/, `${lang}: "common AVNRT" naming note`);
+  for (const id of AVNRT_VARIANTS) assert.match(EP_CLIP_TEXT[id][lang].evidence, /AH.*HA|HA.*AH/, `${lang} ${id}: evidence reads AH and HA`);
+  assert.match(EP_CLIP_TEXT['avnrt-atyp-svt'][lang].evidence, lang === 'tr' ? /AH kısa.*HA uzun/ : /AH is short.*HA long/, `${lang}: fast-slow short AH long HA`);
+}
 
 // Maneuvers: validity states, cards, and the physiology of each response.
 for (const id of EP_RECORDING_IDS) {
@@ -376,4 +429,4 @@ for (const lang of ['tr', 'en']) {
 for (const file of ['../../src/eps/ep-cases.js', '../../src/eps/ep-case-text.js', '../../src/eps/ep-egm.js']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log('PASS ep-cases: 58 recordings with event-measured calipers, AVNRT diagnostic AH jump/echo, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');
+console.log('PASS ep-cases: 60 recordings with event-measured calipers, AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');

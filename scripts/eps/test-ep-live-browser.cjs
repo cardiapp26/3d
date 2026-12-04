@@ -307,7 +307,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('[data-ep-live-page-at]').textContent(), 'şimdi');
 
     // Drugs and coach: echo-only AVNRT is not inducible at baseline, isoproterenol (S1 below the sinus cycle) induces it.
-    for (const id of ['avnrt-jump', 'avnrt-echo', 'va-block']) assert.ok(await page.locator(`[data-ep-live-case] option[value=${id}]`).count(), `case ${id}`);
+    for (const id of ['avnrt-jump', 'avnrt-echo', 'avnrt-slow-slow', 'va-block']) assert.ok(await page.locator(`[data-ep-live-case] option[value=${id}]`).count(), `case ${id}`);
     await page.evaluate(() => window.epsLab.live.setCase('avnrt-echo'));
     assert.match(await page.locator('.ep-live-drugs .ep-pace-note').textContent(), /dekrement protokolü/);
     for (const [k, v] of [['s1', '600'], ['n', '8'], ['s2', '400'], ['s3', '0'], ['step', '10']]) await page.locator(`[data-ep-live-stim=${k}]`).fill(v);

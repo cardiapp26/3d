@@ -107,7 +107,8 @@ export function createLiveHeart(caseId = 'normal') {
   // The slow pathway keeps both ends: spTop (atrial end), spBottom (lower common
   // pathway end) and spAnte (last antegrade entry, whose wave occupies the
   // pathway for about its conduction time and collides with a retrograde one).
-  const last = { atrium: -1e9, fp: -1e9, spTop: -1e9, spBottom: -1e9, spAnte: -1e9, his: -1e9, v: -1e9, ap: -1e9 };
+  // sp2: the second, retrograde-only slow limb of slow-slow AVNRT.
+  const last = { atrium: -1e9, fp: -1e9, spTop: -1e9, spBottom: -1e9, spAnte: -1e9, sp2: -1e9, his: -1e9, v: -1e9, ap: -1e9 };
   const active = { at: false, flutter: false, af: false, vt: false };
   const runs = { a: { lastT: -1e9, count: 0 }, v: { lastT: -1e9, count: 0 } };
   const beats = [];
@@ -186,8 +187,9 @@ export function createLiveHeart(caseId = 'normal') {
   function his(t, data) {
     if (p.avBlock && data.path) return;
     if (!ready('his', t, p.hpsErp)) return;   // His already activated (collision) or refractory
-    // Echo: slow down, fast up (typical) or fast down, slow up (atypical).
+    // Echo: slow down, fast up (typical), fast down, slow up (atypical) or slow down, up a second slow limb (slow-slow).
     if (data.path === 'slow' && ready('fp', t, p.fp.retroErp)) fpRetro(t);
+    else if (data.path === 'slow' && limbRetroReady(t)) limbRetro(t, true);
     else if (data.path === 'fast' && spRetroReady(t)) spRetro(t);
     // aj: time of the junctional A this His came from (reads PR > PP in continuous pacing);
     // path: the nodal pathway it came down ('fast' | 'slow'), drawn by the ladder diagram.
@@ -205,6 +207,16 @@ export function createLiveHeart(caseId = 'normal') {
     schedule(x + p.sp.retro, 'atrium', { origin: 'avn-slow' });
   }
 
+  // Retrograde over the second slow limb (slow-slow AVNRT), exiting at the CS ostium. After an
+  // antegrade slow-pathway wave the lower common pathway also conceals into the fast pathway
+  // (its retrograde conduction fails), which keeps it refractory for the returning A.
+  const limbRetroReady = (x) => Boolean(p.sp?.retroLimb) && ready('sp2', x, p.sp.retroLimb.erp);
+  function limbRetro(x, concealFast = false) {
+    last.sp2 = x;
+    if (concealFast) last.fp = x;
+    schedule(x + p.sp.retroLimb.retro, 'atrium', { origin: 'avn-slow' });
+  }
+
   // Retrograde fast-pathway conduction, decremental like the antegrade limb: the
   // closer its recovery comes to the retrograde ERP, the longer the VA.
   function fpRetro(x) {
@@ -220,6 +232,7 @@ export function createLiveHeart(caseId = 'normal') {
       if (p.sp && ready('spBottom', hr, p.sp.erp)) last.spBottom = hr;   // concealed from below
       fpRetro(hr);
     } else if (spRetroReady(hr)) spRetro(hr);
+    else if (limbRetroReady(hr)) limbRetro(hr);
   }
 
   // Junctional escape below a compact-node lesion: the His fires, a narrow QRS

@@ -59,6 +59,18 @@ export { ref, cal, resolveRef, measure };
 const DEFS = [];
 const define = (def) => { DEFS.push(def); return def.id; };
 
+/**
+ * AH and HA of tachycardia beat k on the His channel (Handbook 4.5): HA from
+ * the beat's H to its retrograde A, AH from that A to the next beat's H.
+ * Together with VA they classify the AVNRT variants, which VA alone does not.
+ */
+const ahHa = (k = 1) => [
+  cal('AH', ref('his-d', 'A', k), ref('his-d', 'H', k + 1)),
+  cal('HA', ref('his-d', 'H', k), ref('his-d', 'A', k))
+];
+/** Declares the retrograde route of every A for the ladder (a short VA alone would read as the fast pathway). */
+const retroVia = (events, origin) => Object.fromEntries(Object.entries(events).map(([ch, list]) => [ch, list.map((e) => (e.type === 'A' ? { ...e, ladderOrigin: origin } : e))]));
+
 // ---------------------------------------------------------------------------
 // Typical AVNRT (slow-fast). Diagnosis, maneuvers and the migrated slow
 // pathway treatment clips of the previous lesson (with the corrected VA
@@ -70,9 +82,11 @@ define({
   events: svtRun(TYP_VS, A_TYPICAL),
   calipers: [
     cal('TCL', ref('his-d', 'V', 1), ref('his-d', 'V', 2)),
-    cal('VA', ref('his-d', 'V', 2), ref('his-d', 'A', 2))
+    cal('VA', ref('his-d', 'V', 2), ref('his-d', 'A', 2)),
+    ...ahHa()
   ],
-  teachingNumbers: { TCL: 360, VA: 30 }
+  // Slow-fast with anterior exit (Handbook 4.5A): long AH, very short HA.
+  teachingNumbers: { TCL: 360, VA: 30, AH: 285, HA: 75 }
 });
 {
   const clip = hisPvcClip(360, A_TYPICAL, 0);
@@ -212,6 +226,9 @@ define({
 
 // ---------------------------------------------------------------------------
 // Atypical AVNRT: long RP with earliest retrograde A near the CS ostium.
+// The handbook (4.5) calls the anterior-exit slow-fast form (about 90 %)
+// typical and every other form atypical, so the slow-fast posterior-exit and
+// slow-slow strips sit in this case beside the fast-slow index strip.
 // ---------------------------------------------------------------------------
 const ATYP_VS = [150, 530, 910, 1290];
 define({
@@ -219,10 +236,42 @@ define({
   events: svtRun(ATYP_VS, A_ATYPICAL),
   calipers: [
     cal('TCL', ref('his-d', 'V', 1), ref('his-d', 'V', 2)),
-    cal('VA', ref('cs-910', 'V', 1), ref('cs-910', 'A', 1), 'cs-910')
+    cal('VA', ref('cs-910', 'V', 1), ref('cs-910', 'A', 1), 'cs-910'),
+    ...ahHa()
   ],
-  teachingNumbers: { TCL: 380, VA: 185 }
+  // Fast-slow (Handbook 4.5C): short AH, long HA.
+  teachingNumbers: { TCL: 380, VA: 185, AH: 120, HA: 260 }
 });
+{
+  // Slow-fast with posterior exit (Handbook 4.5B): very short VA, but the earliest A is on the
+  // proximal CS (10 ms before the His A). Teaching offsets after the His-d V.
+  const A_POSTERIOR = { 'cs-910': 30, 'his-p': 38, 'his-d': 40, 'cs-56': 45, 'cs-12': 65, hra: 70 };
+  define({
+    id: 'avnrt-atyp-post', caseId: 'avnrt-atypical', section: 'diagnosis', windowMs: 1450, channels: CH_SVT,
+    events: svtRun([150, 520, 890, 1260], A_POSTERIOR),
+    calipers: [
+      cal('TCL', ref('his-d', 'V', 1), ref('his-d', 'V', 2)),
+      cal('VA', ref('his-d', 'V', 1), ref('cs-910', 'A', 1), 'cs-910'),
+      ...ahHa()
+    ],
+    teachingNumbers: { TCL: 370, VA: 30, AH: 285, HA: 85 }
+  });
+  // Slow-slow (Handbook 4.5D): both AH and HA long. The handbook gives no exit site and no
+  // numbers; AH 220 / HA 130 and the CS ostium exit are teaching values (the retrograde limb is
+  // a slow pathway, so the A comes back like the fast-slow strip's, earlier). The short VA would
+  // read as fast-pathway return, so the route is declared for the ladder.
+  const A_SLOW_SLOW = { 'cs-910': 70, 'his-p': 83, 'his-d': 85, 'cs-56': 90, 'cs-12': 110, hra: 105 };
+  define({
+    id: 'avnrt-atyp-slowslow', caseId: 'avnrt-atypical', section: 'diagnosis', windowMs: 1400, channels: CH_SVT,
+    events: retroVia(svtRun([150, 500, 850, 1200], A_SLOW_SLOW), 'avn-slow'),
+    calipers: [
+      cal('TCL', ref('his-d', 'V', 1), ref('his-d', 'V', 2)),
+      cal('VA', ref('his-d', 'V', 1), ref('cs-910', 'A', 1), 'cs-910'),
+      ...ahHa()
+    ],
+    teachingNumbers: { TCL: 350, VA: 70, AH: 220, HA: 130 }
+  });
+}
 define({
   id: 'avnrt-atyp-vablock', caseId: 'avnrt-atypical', section: 'treatment', windowMs: 1800, channels: CH_LEGACY, rf: true,
   events: merge(junctionalBeat(80), junctionalBeat(550, { vaBlock: true }), junctionalBeat(1020, { vaBlock: true }), sinusBeat(1340)),
@@ -686,6 +735,7 @@ export const EP_SECTIONS = Object.freeze(['diagnosis', 'maneuver', 'treatment'])
  */
 export const EP_CASES = Object.freeze([
   { id: 'avnrt-typical', mechanism: 'avnrt-typical', pathwayZone: 'koch-slow-pathway', conduction: ['antegrade-nodal', 'retrograde-fast'], citations: ['R1', 'R2', 'R9', 'R10'] },
+  // Conduction axis of the fast-slow index form; the case also holds the posterior-exit and slow-slow strips.
   { id: 'avnrt-atypical', mechanism: 'avnrt-atypical', pathwayZone: 'koch-inferior-extensions', conduction: ['antegrade-fast', 'retrograde-slow'], citations: ['R1', 'R2', 'R12'] },
   { id: 'ap-left-lateral', mechanism: 'avrt-orthodromic', pathwayZone: 'left-free-wall', conduction: ['retrograde-only'], citations: ['R3', 'R10', 'R11'] },
   { id: 'ap-inf-paraseptal', mechanism: 'avrt-orthodromic', pathwayZone: 'inferior-paraseptal', conduction: ['retrograde-only'], citations: ['R5', 'R6', 'R10', 'R13'] },
@@ -698,7 +748,10 @@ export const EP_CASES = Object.freeze([
 ].map(deepFreeze));
 
 /** The mandatory CS ostium comparison set (report section 5). */
-export const CS_OSTIUM_COMPARISON = Object.freeze(['avnrt-typ-svt', 'avnrt-atyp-svt', 'ap-ips-svt', 'pjrt-svt']);
+export const CS_OSTIUM_COMPARISON = Object.freeze(['avnrt-typ-svt', 'avnrt-atyp-post', 'avnrt-atyp-svt', 'ap-ips-svt', 'pjrt-svt']);
+
+/** The four AVNRT variants in handbook order (4.5A-D), each with AH and HA calipers on the His channel. */
+export const AVNRT_VARIANTS = Object.freeze(['avnrt-typ-svt', 'avnrt-atyp-post', 'avnrt-atyp-svt', 'avnrt-atyp-slowslow']);
 
 /** Frozen recording (clip) by id, or null. */
 export function epRecording(id) {

@@ -22,7 +22,7 @@ export const EP_TEXT = Object.freeze({
     extrastimulusTitle: 'Atriyal ekstrastimulus kaydı (yorum gizli)',
     extrastimulusPrompt: 'İki S2 uygulamasında S1–S2 ve A2–H2 sürelerini karşılaştırın. Son iletilen atımdan sonra uyarısız bir A dönüyor mu? Kanıtı göster ile yorumu açın.',
     neutralPrompt: 'Önce kendiniz değerlendirin: en erken atriyal aktivasyon hangi kanalda? VA kısa mı, uzun mu? Dizilim konsantrik mi, eksantrik mi? Tek kayıt kesin tanı vermez; "Kanıtı göster" mekanizma yorumunu açar.',
-    csCompare: 'CS ağzı karşılaştırması: tipik AVNRT, atipik AVNRT, inferior paraseptal AP ve PJRT kayıtlarında proksimal CS erken A benzer görünebilir. Erken proksimal A tek başına yetmez; ayrım manevrayla yapılır.',
+    csCompare: 'CS ağzı karşılaştırması: tipik AVNRT, posterior çıkışlı slow-fast AVNRT, fast-slow AVNRT, inferior paraseptal AP ve PJRT kayıtlarında proksimal CS erken A benzer görünebilir. Erken proksimal A tek başına yetmez: VA ile birlikte His kanalında AH ve HA okunur, mekanizma ayrımı manevrayla yapılır.',
     results: { valid: 'Geçerli manevra', invalidCapture: 'Yorumlanamaz: yakalama yok', insufficientEvidence: 'Yetersiz kanıt' },
     maneuverFields: { goal: 'Amaç', precondition: 'Ön koşul', expected: 'Beklenen yanıt', inference: 'Çıkarım', pitfall: 'Tuzak' },
     endpointLabel: 'Elektriksel sonlanım',
@@ -36,7 +36,7 @@ export const EP_TEXT = Object.freeze({
     extrastimulusTitle: 'Atrial extrastimulus recording (interpretation hidden)',
     extrastimulusPrompt: 'Compare S1–S2 and A2–H2 in the two S2 trials. Does an unstimulated A return after the last conducted beat? Show evidence opens the interpretation.',
     neutralPrompt: 'Assess it yourself first: which channel has the earliest atrial activation? Is VA short or long? Is the sequence concentric or eccentric? One recording never gives a definite diagnosis; "Show evidence" opens the mechanism reading.',
-    csCompare: 'CS ostium comparison: typical AVNRT, atypical AVNRT, an inferior paraseptal pathway and PJRT can all show a similar early proximal CS A. Early proximal A alone is not enough; the maneuvers separate them.',
+    csCompare: 'CS ostium comparison: typical AVNRT, slow-fast AVNRT with posterior exit, fast-slow AVNRT, an inferior paraseptal pathway and PJRT can all show a similar early proximal CS A. Early proximal A alone is not enough: read the AH and HA on the His channel with the VA, and let the maneuvers separate the mechanisms.',
     results: { valid: 'Valid maneuver', invalidCapture: 'Uninterpretable: no capture', insufficientEvidence: 'Insufficient evidence' },
     maneuverFields: { goal: 'Goal', precondition: 'Precondition', expected: 'Expected response', inference: 'Inference', pitfall: 'Pitfall' },
     endpointLabel: 'Electrical endpoint',
@@ -207,8 +207,8 @@ export const EP_CASE_TEXT = Object.freeze({
     }
   },
   'avnrt-atypical': {
-    tr: { name: 'Atipik AVNRT', endpoint: 'Retrograd yavaş yol iletiminin kaybı ve antegrad AV iletimin kayıtla gösterilmesi; yeniden indüklenememe (R1, R2).' },
-    en: { name: 'Atypical AVNRT', endpoint: 'Loss of retrograde slow pathway conduction with antegrade AV conduction shown on a recording; noninducibility (R1, R2).' }
+    tr: { name: 'Atipik AVNRT', endpoint: 'Retrograd yavaş yol iletiminin kaybı ve antegrad AV iletimin kayıtla gösterilmesi; yeniden indüklenememe (R1, R2). Tedavi klipleri fast-slow formu izler; posterior çıkışlı slow-fast formda retrograd kol hızlı yoldur, ölçüt tipik AVNRT\'deki gibi indüklenememedir.' },
+    en: { name: 'Atypical AVNRT', endpoint: 'Loss of retrograde slow pathway conduction with antegrade AV conduction shown on a recording; noninducibility (R1, R2). The treatment clips follow the fast-slow form; in slow-fast AVNRT with posterior exit the retrograde limb is the fast pathway and the endpoint is noninducibility, as in typical AVNRT.' }
   },
   'ap-left-lateral': {
     tr: { name: 'Sol lateral concealed AP', endpoint: 'AP üzerinden retrograd iletimin kaybı; kalan konsantrik nodal VA iletimi başarısız ablasyon değildir (R4).' },
@@ -272,13 +272,13 @@ export const EP_CLIP_TEXT = Object.freeze({
   'avnrt-typ-svt': {
     tr: {
       title: 'Dar QRS taşikardi, kısa septal VA',
-      neutral: `TCL 360 ms. A ve V ilişkisini, en erken A kanalını ve VA süresini kendiniz ölçün.`,
-      evidence: 'Retrograd A konsantriktir (en erken His/proksimal CS) ve septal VA çok kısadır (30 ms). Bu örüntü tipik slow-fast AVNRT\'yi destekler; septal AP dışlamak için His-refrakter PVC gerekir. Tek kayıt kesin tanı vermez.'
+      neutral: `TCL 360 ms. A ve V ilişkisini, en erken A kanalını ve VA süresini kendiniz ölçün; His kanalında AH ve HA'yı da okuyun.`,
+      evidence: 'Retrograd A konsantriktir (en erken His/proksimal CS) ve septal VA çok kısadır (30 ms). His kanalında AH uzun (285 ms), HA çok kısa (75 ms): yavaş yoldan iniş, hızlı yoldan dönüş. Bu örüntü tipik slow-fast AVNRT\'yi destekler: en erken A anterior septumda (His kateteri), hastaların yaklaşık %90\'ındaki klasik form (el kitabı 4.5A). Septal AP dışlamak için His-refrakter PVC gerekir. Tek kayıt kesin tanı vermez.'
     },
     en: {
       title: 'Narrow QRS tachycardia, short septal VA',
-      neutral: `TCL 360 ms. Measure the A-V relation, the earliest A channel and the VA time yourself.`,
-      evidence: 'Retrograde A is concentric (earliest on His / proximal CS) with a very short septal VA (30 ms). The pattern supports typical slow-fast AVNRT; a His-refractory PVC is needed against a septal pathway. One recording never proves the diagnosis.'
+      neutral: `TCL 360 ms. Measure the A-V relation, the earliest A channel and the VA time yourself; read the AH and HA on the His channel too.`,
+      evidence: 'Retrograde A is concentric (earliest on His / proximal CS) with a very short septal VA (30 ms). On the His channel the AH is long (285 ms) and the HA very short (75 ms): down the slow pathway, back up the fast one. The pattern supports typical slow-fast AVNRT with the earliest A in the anterior septum (His catheter), the classical form seen in about 90 % of patients (Handbook 4.5A). A His-refractory PVC is needed against a septal pathway. One recording never proves the diagnosis.'
     }
   },
   'avnrt-typ-hispvc': {
@@ -312,13 +312,37 @@ export const EP_CLIP_TEXT = Object.freeze({
   'avnrt-atyp-svt': {
     tr: {
       title: 'Uzun RP taşikardi, proksimal CS erken A',
-      neutral: `TCL 380 ms, RP uzun. En erken A kanalını ve VA süresini ölçün; bu görünümün kaç mekanizması olabilir?`,
-      evidence: 'En erken retrograd A CS 9-10 komşuluğundadır ve VA uzundur (185 ms). Atipik AVNRT ile uyumludur; ama inferior paraseptal AP ve PJRT benzer dizilim verebilir. Ayrım zaman dizisiyle değil manevrayla yapılır (CS ağzı karşılaştırması).'
+      neutral: `TCL 380 ms, RP uzun. En erken A kanalını, VA süresini ve His kanalında AH ile HA'yı ölçün; bu görünümün kaç mekanizması olabilir?`,
+      evidence: 'En erken retrograd A CS 9-10 komşuluğundadır ve VA uzundur (185 ms). His kanalında AH kısa (120 ms), HA uzun (260 ms): antegrad hızlı, retrograd yavaş yol. Atipik fast-slow AVNRT ile uyumludur (el kitabı 4.5C); ama inferior paraseptal AP ve PJRT benzer dizilim verebilir. Ayrım zaman dizisiyle değil manevrayla yapılır (CS ağzı karşılaştırması).'
     },
     en: {
       title: 'Long RP tachycardia, early proximal CS A',
-      neutral: `TCL 380 ms, long RP. Measure the earliest A channel and the VA time; how many mechanisms could look like this?`,
-      evidence: 'Earliest retrograde A sits near CS 9-10 with a long VA (185 ms). Compatible with atypical AVNRT; an inferior paraseptal pathway and PJRT can give a similar sequence. Maneuvers, not the time series, separate them (CS ostium comparison).'
+      neutral: `TCL 380 ms, long RP. Measure the earliest A channel, the VA time and the AH and HA on the His channel; how many mechanisms could look like this?`,
+      evidence: 'Earliest retrograde A sits near CS 9-10 with a long VA (185 ms). On the His channel the AH is short (120 ms) and the HA long (260 ms): antegrade over the fast pathway, retrograde over the slow one. Compatible with atypical fast-slow AVNRT (Handbook 4.5C); an inferior paraseptal pathway and PJRT can give a similar sequence. Maneuvers, not the time series, separate them (CS ostium comparison).'
+    }
+  },
+  'avnrt-atyp-post': {
+    tr: {
+      title: 'Dar QRS taşikardi, çok kısa VA, proksimal CS erken A',
+      neutral: `TCL 370 ms. En erken A kanalını ve VA süresini ölçün; His kanalında AH ile HA'yı karşılaştırın. En erken A'nın yeri tek başına RP'yi söyler mi?`,
+      evidence: 'En erken retrograd A proksimal CS\'dedir (CS 9-10, His A\'sından 10 ms önce), ama VA çok kısadır (30 ms). His kanalında AH uzun (285 ms), HA kısa (85 ms): yavaş yoldan iniş, hızlı yoldan dönüş. Bu, atriyumun posterior septumdan aktive olduğu slow-fast AVNRT\'dir (el kitabı 4.5B). En erken A yeri fast-slow AVNRT ve PJRT ile aynı olabilir; kısa VA ve AH > HA onu bu uzun RP mekanizmalarından ayırır. El kitabı yalnız anterior çıkışlı klasik formu (yaklaşık %90) tipik, diğer tüm formları atipik sayar; iki slow-fast forma birlikte "common AVNRT" denmesini karıştırıcı bulur. Septal AP için yine manevra gerekir; tek kayıt kesin tanı vermez.'
+    },
+    en: {
+      title: 'Narrow QRS tachycardia, very short VA, early proximal CS A',
+      neutral: `TCL 370 ms. Measure the earliest A channel and the VA time; compare the AH and HA on the His channel. Does the earliest A site alone tell the RP?`,
+      evidence: 'The earliest retrograde A is on the proximal CS (CS 9-10, 10 ms before the His A), yet the VA is very short (30 ms). On the His channel the AH is long (285 ms) and the HA short (85 ms): down the slow pathway, back up the fast one. This is slow-fast AVNRT activating the atria through the posterior septum (Handbook 4.5B). Fast-slow AVNRT and PJRT can share the earliest A site; the short VA and AH > HA separate it from these long RP mechanisms. The handbook calls only the classical anterior-exit form (about 90 %) typical and every other form atypical, and finds the label "common AVNRT" for both slow-fast forms confusing. A septal pathway still needs a maneuver; one recording never proves the diagnosis.'
+    }
+  },
+  'avnrt-atyp-slowslow': {
+    tr: {
+      title: 'Dar QRS taşikardi, orta VA, proksimal CS erken A',
+      neutral: `TCL 350 ms. His kanalında AH ve HA'yı ölçün: hangisi uzun, hangisi kısa? Yalnız VA ile sınıflamak yeter mi?`,
+      evidence: 'His kanalında AH (220 ms) ve HA (130 ms) ikisi de uzundur: devrenin iki kolu da yavaş iletir. Bu, atipik slow-slow AVNRT\'dir (el kitabı 4.5D). Slow-fast formlarda AH uzun ve HA çok kısa, fast-slow formda AH kısa ve HA uzundur; VA (burada 70 ms) bu formları tek başına ayırmaz, sınıflama AH ve HA ile yapılır. İki yavaş kolun birbirinden ve hızlı yoldan anatomik olarak ayrı olup olmadığı belirsizdir. El kitabı bu formun çıkış yerini vermez; buradaki CS 9-10 erken A bir öğretim örneğidir. El kitabının örnek kaydında His potansiyeli net değildir, yeri çıkarımla belirlenmiştir: AH ve HA okumak için His\'in görülmesi gerekir. AT ve septal AP ayırımı manevrayla yapılır.'
+    },
+    en: {
+      title: 'Narrow QRS tachycardia, intermediate VA, early proximal CS A',
+      neutral: `TCL 350 ms. Measure the AH and HA on the His channel: which is long, which short? Is the VA alone enough to classify it?`,
+      evidence: 'On the His channel both the AH (220 ms) and the HA (130 ms) are long: both limbs of the circuit conduct slowly. This is atypical slow-slow AVNRT (Handbook 4.5D). Slow-fast forms have a long AH and a very short HA, the fast-slow form a short AH and a long HA; the VA (here 70 ms) does not separate these forms by itself, the AH and HA do. Whether the two slow limbs are anatomically distinct from each other and from the fast pathway is not clear. The handbook gives no exit site for this form; the early CS 9-10 A here is a teaching example. In the handbook tracing the His recording is not clear and its position is inferred: reading the AH and HA needs a visible His. AT and a septal pathway are separated with maneuvers.'
     }
   },
   'avnrt-atyp-vablock': {
@@ -707,7 +731,34 @@ export const EP_SIM_TEXT = Object.freeze({
  * focal AT against AVNRT/AVRT, antidromic AVRT against VT. Rows are teaching
  * contrasts, not a scoring rule.
  */
+/**
+ * AVNRT variant panel (Handbook 4.5A-D): the four forms classified by the AH and HA
+ * measured on the His channel of each strip, not by the VA alone. Numbers are the strips'
+ * teaching values; the handbook gives none.
+ */
+const AVNRT_VARIANT_CARD = Object.freeze({
+  tr: { title: 'AVNRT varyantları: His kanalında AH ve HA ile sınıflama (el kitabı 4.5)', head: ['', 'Slow-fast, anterior çıkış', 'Slow-fast, posterior çıkış', 'Fast-slow', 'Slow-slow'], rows: [
+    ['AH (bu kayıt)', '285 ms, uzun', '285 ms, uzun', '120 ms, kısa', '220 ms, uzun'],
+    ['HA (bu kayıt)', '75 ms, çok kısa', '85 ms, çok kısa', '260 ms, uzun', '130 ms, uzun'],
+    ['Okuma', 'AH > HA', 'AH > HA', 'AH < HA', 'İkisi de uzun'],
+    ['VA', 'Çok kısa (30 ms)', 'Çok kısa (30 ms)', 'Uzun, uzun RP (CS 9-10\'da 185 ms)', 'Arada (70 ms)'],
+    ['En erken A', 'Anterior septum (His kateteri)', 'Posterior septum (proksimal CS)', 'Bu kayıtta CS ağzı', 'Bu kayıtta CS ağzı (el kitabı belirtmez)'],
+    ['Adlandırma', 'Tipik, hastaların yaklaşık %90\'ı', 'Atipik; iki slow-fast forma "common AVNRT" denmesi karıştırıcıdır', 'Atipik; uzun RP nedenlerinden biri', 'Atipik; iki yavaş kolun anatomik temeli belirsiz']
+  ] },
+  en: { title: 'AVNRT variants: classified by the AH and HA on the His channel (Handbook 4.5)', head: ['', 'Slow-fast, anterior exit', 'Slow-fast, posterior exit', 'Fast-slow', 'Slow-slow'], rows: [
+    ['AH (this strip)', '285 ms, long', '285 ms, long', '120 ms, short', '220 ms, long'],
+    ['HA (this strip)', '75 ms, very short', '85 ms, very short', '260 ms, long', '130 ms, long'],
+    ['Reading', 'AH > HA', 'AH > HA', 'AH < HA', 'Both long'],
+    ['VA', 'Very short (30 ms)', 'Very short (30 ms)', 'Long, long RP (185 ms at CS 9-10)', 'Intermediate (70 ms)'],
+    ['Earliest A', 'Anterior septum (His catheter)', 'Posterior septum (proximal CS)', 'CS ostium in this strip', 'CS ostium in this strip (not given in the handbook)'],
+    ['Naming', 'Typical, about 90 % of patients', 'Atypical; calling both slow-fast forms "common AVNRT" is confusing', 'Atypical; one cause of long RP tachycardia', 'Atypical; the anatomy of the two slow limbs is unclear']
+  ] }
+});
+/** Clip ids of the variant panel (ep-cases.js AVNRT_VARIANTS), in handbook order. */
+const AVNRT_VARIANT_IDS = ['avnrt-typ-svt', 'avnrt-atyp-post', 'avnrt-atyp-svt', 'avnrt-atyp-slowslow'];
+
 export const EP_COMPARE = Object.freeze({
+  ...Object.fromEntries(AVNRT_VARIANT_IDS.map((id) => [id, AVNRT_VARIANT_CARD])),
   'at-svt': {
     tr: { title: 'Fokal AT, AVNRT ve ortodromik AVRT', head: ['', 'Fokal AT', 'AVNRT', 'Ortodromik AVRT'], rows: [
       ['En erken A', 'Odak (burada HRA, krista)', 'Septal (His / CS ağzı)', 'Yolun atriyal ucu'],

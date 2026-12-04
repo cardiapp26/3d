@@ -72,7 +72,8 @@ const BASE = {
 const fp = (over) => ({ ...BASE.fp, ...over });
 
 /**
- * Cases. sp.retro: slow-pathway retrograde time (atypical AVNRT); ap.insertion:
+ * Cases. sp.retro: slow-pathway retrograde time (atypical AVNRT); sp.retroLimb:
+ * a second, retrograde-only slow limb (slow-slow AVNRT); ap.insertion:
  * 'ap' (left lateral) or 'aps' (posteroseptal); ap.retroDec/retroTau: a
  * decremental retrograde pathway (PJRT); at / flutter / af: triggered by
  * rapid atrial capture (count captures at a cycle of at most triggerCl);
@@ -91,6 +92,11 @@ export const LIVE_CASES = Object.freeze({
   // The retrograde fast pathway recovers for one echo but not for the next: echo only, inducible on a drug.
   'avnrt-echo': { ...BASE, fp: fp({ erp: 380, retroErp: 420 }), sp: { ah: 260, dec: 90, tau: 50, erp: 250 } },
   'avnrt-atypical': { ...BASE, fp: fp({ retroErp: 700 }), sp: { ah: 260, dec: 90, tau: 50, erp: 250, retro: 300, retroErp: 250 } },
+  // Slow-slow AVNRT (Handbook 4.5D): down the slow pathway, back up a second slow limb
+  // (sp.retroLimb, retrograde only, CS ostium exit) while the retrograde fast pathway is weak.
+  // Teaching values: His-channel AH about 220 and HA about 130 ms in the tachycardia; an atrial
+  // S2 inside the fast-pathway ERP (~370 ms) induces it. The handbook gives no numbers.
+  'avnrt-slow-slow': { ...BASE, fp: fp({ erp: 380, retroErp: 700 }), sp: { ah: 223, dec: 90, tau: 50, erp: 250, retroLimb: { retro: 115, erp: 250 } } },
   'ort-left': { ...BASE, fp: fp({ erp: 250, dec: 120, tau: 130 }), ap: { insertion: 'ap', origin: 'ap-left', ante: false, retro: 70, erp: 180, anteDelay: 25 } },
   pjrt: { ...BASE, fp: fp({ erp: 250, dec: 120, tau: 130, retroErp: 700 }), ap: { insertion: 'aps', origin: 'ap-ps', ante: false, retro: 190, retroDec: 60, retroTau: 90, erp: 200, anteDelay: 25 } },
   'wpw-left': { ...BASE, ap: { insertion: 'ap', origin: 'ap-left', ante: true, retro: 70, erp: 240, anteDelay: 25 }, af: { triggerCl: 250, triggerCount: 6, min: 130, max: 210 } },

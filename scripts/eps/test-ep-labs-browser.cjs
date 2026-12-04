@@ -182,6 +182,22 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('[data-ep-task] summary').textContent(), /narrow QRS/i, 'task panel follows the language');
     await page.evaluate(() => window.epsLab.setLang('tr'));
 
+    // AVNRT variants (Handbook 4.5): every strip measures AH and HA on the His channel; once
+    // the evidence is open the four-column variant card classifies by AH against HA.
+    await page.locator('[data-ep-section=diagnosis]').click();
+    await page.locator('[data-ep-case]').selectOption('avnrt-atypical');
+    for (const [id, ah, ha] of [['avnrt-atyp-svt', 120, 260], ['avnrt-atyp-post', 285, 85], ['avnrt-atyp-slowslow', 220, 130]]) {
+      await page.locator(`[data-egm-scenario=${id}]`).click();
+      const m = await page.locator('.ep-measures').textContent();
+      assert.ok(m.includes(`AH ${ah} ms`) && m.includes(`HA ${ha} ms`), `${id}: AH/HA measured from the His events (${m})`);
+      assert.equal(await page.locator('.ep-compare-card').isHidden(), true, `${id}: variant card hidden before the evidence`);
+    }
+    await page.locator('[data-ep-evidence]').click();
+    const variantCard = await page.locator('.ep-compare-card').textContent();
+    assert.ok(/Slow-slow/.test(variantCard) && /posterior çıkış/.test(variantCard) && /common AVNRT/.test(variantCard), 'variant card rendered with the four forms');
+    assert.match(await page.locator('.egm-text').textContent(), /4\.5D/, 'slow-slow evidence cites the handbook');
+    await page.locator('[data-ep-evidence]').click();
+
     // Advanced cases (phase D): the BBR diagnosis carries H before V on the
     // strip, and the fascicular VT entrainment clip lives in the Maneuvers tab.
     await page.locator('[data-ep-section=diagnosis]').click();
