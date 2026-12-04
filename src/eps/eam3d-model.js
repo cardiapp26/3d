@@ -37,6 +37,41 @@ export { runCircuitSurvey } from './eam3d-survey-model.js';
 const CS_ELECTRODES = EAM3D_CATHETERS.cs.electrodes;
 
 const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit3 = (a) => { const n = Math.hypot(...a) || 1; return a.map((v) => v / n); };
+
+// Lateral RA atriotomy scar (Handbook 3.5D, 8.68). `down` runs along the incision toward the IVC,
+// `across` lies in the wall plane (wall normal about -x), so angles around the scar's midpoint
+// describe a wavefront circling the incision.
+const ATRIOTOMY = (() => {
+  const top = ANCHORS.raAtriotomyTop, bottom = ANCHORS.raAtriotomyBottom;
+  const down = unit3(sub3(bottom, top));
+  const across = unit3([0, -down[2], down[1]]);
+  return Object.freeze({ top, bottom, down, across, length: dist3(top, bottom), mid: top.map((v, k) => (v + bottom[k]) / 2) });
+})();
+// Atlas units: dense incision core and the band beside it where double potentials are recorded.
+const ATRIOTOMY_CORE = 0.06;
+const ATRIOTOMY_DP_BAND = 0.14;
+
+/** Distance of a point from the incision, and whether its foot falls between the two ends. */
+function atriotomyFoot(point) {
+  const s = dot3(sub3(point, ATRIOTOMY.top), ATRIOTOMY.down);
+  const t = Math.max(0, Math.min(ATRIOTOMY.length, s));
+  const foot = ATRIOTOMY.top.map((v, k) => v + ATRIOTOMY.down[k] * t);
+  return { dist: dist3(point, foot), foot, interior: s > 0 && s < ATRIOTOMY.length };
+}
+
+/**
+ * LAT of incisional flutter: the wave circles the incision, leaving the scar-IVC corridor (angle 0,
+ * straight below the scar) at time 0. Points facing each other across the incision fire far apart
+ * near its middle and close together near its ends, where the wave turns.
+ */
+function incisionalLat(point, tcl) {
+  const d = sub3(point, ATRIOTOMY.mid);
+  const ang = Math.atan2(dot3(d, ATRIOTOMY.across), dot3(d, ATRIOTOMY.down));
+  return Math.round((((ang / (2 * Math.PI)) % 1 + 1) % 1) * tcl);
+}
 
 // Irregularly irregular RR intervals (ms) of the ventricular response in atrial fibrillation.
 const AF_RR_MS = Object.freeze([520, 680, 440, 760, 600, 480, 720, 560, 640, 500]);
@@ -105,6 +140,21 @@ export function scenarioSpec(scenarioId, levers = DEFAULT_LEVERS, ablatedLines =
       reentrant: true,
       macroRing: { center: [-0.15, 0.45, -0.55], normal: 'cw' },
       chamberFocus: 'la'
+    },
+    // Incisional flutter around a lateral RA atriotomy scar (Handbook 3.5D, 8.68): not isthmus
+    // (CTI) dependent. 280 ms is a teaching value; the handbook gives no cycle length for it.
+    'ra-incisional-flutter': {
+      id: 'ra-incisional-flutter',
+      tcl: Math.round(280 * aScale),
+      atrialOrigin: ANCHORS.raScarIvcGap,
+      laOrigin: ANCHORS.csOstium,
+      ventricularOrigin: 'his-purkinje',
+      hisOffset: 115,
+      vOffset: 155,
+      avRatio: 2,
+      reentrant: true,
+      macroRing: { center: ATRIOTOMY.mid, normal: 'ccw' },
+      chamberFocus: 'ra'
     },
     'avrt-left': {
       id: 'avrt-left',
@@ -270,6 +320,20 @@ export function evaluateVertex3d(point, chamber, scenarioId, levers = DEFAULT_LE
         tissue = 'border';
         tag = 'lava';
       }
+    } else if (scenarioId === 'ra-incisional-flutter' && chamber === 'ra') {
+      // Atriotomy: dense incision core, and beside it a line of block with double potentials while
+      // the wave circles it (each side fires at its own time). The scar-IVC corridor conducts.
+      const at = atriotomyFoot(point);
+      if (at.dist < ATRIOTOMY_CORE) {
+        bipolar = 0.08;
+        unipolar = 1.1;
+        tissue = 'scar';
+      } else if (at.interior && at.dist < ATRIOTOMY_DP_BAND) {
+        bipolar = 0.62;
+        unipolar = 2.4;
+        tissue = 'border';
+        if (spec.id === 'ra-incisional-flutter') tag = 'dp';
+      }
     } else if ((scenarioId === 'atrial-scar-flutter' || scenarioId === 'af' || lv.afRemodelling > 0.25) && atrial) {
       const dRoof = dist3(point, ANCHORS.laRoofMid);
       const dPost = dist3(point, ANCHORS.laPosterior);
@@ -292,6 +356,7 @@ export function evaluateVertex3d(point, chamber, scenarioId, levers = DEFAULT_LE
 
   // 2. Local activation time (LAT in ms within [0, tcl))
   let lat = 0;
+  let dpLat = null;
   if (atrial) {
     if (spec.id === 'flutter-typical' && chamber === 'ra') {
       const ang = Math.atan2(point[1] - (-0.05), point[0] - (-0.95));
@@ -301,6 +366,13 @@ export function evaluateVertex3d(point, chamber, scenarioId, levers = DEFAULT_LE
       const ang = Math.atan2(point[1] - 0.45, point[0] - (-0.15));
       const norm = ((ang + Math.PI) / (2 * Math.PI)) % 1;
       lat = Math.round(norm * spec.tcl);
+    } else if (spec.id === 'ra-incisional-flutter' && chamber === 'ra') {
+      lat = incisionalLat(point, spec.tcl);
+      // Second deflection of a double potential: the far side of the incision, mirrored across it.
+      if (tag === 'dp') {
+        const { foot } = atriotomyFoot(point);
+        dpLat = incisionalLat(foot.map((v, k) => 2 * v - point[k]), spec.tcl);
+      }
     } else if (spec.id === 'af') {
       // Multi-rotor spatial phase pattern on biatrial surface
       const theta1 = Math.atan2(point[1] - ANCHORS.laPosterior[1], point[0] - ANCHORS.laPosterior[0]);
@@ -342,7 +414,7 @@ export function evaluateVertex3d(point, chamber, scenarioId, levers = DEFAULT_LE
     }
   }
 
-  return { lat, bipolar: Number(bipolar.toFixed(2)), unipolar: Number(unipolar.toFixed(2)), tissue, tag, tcl: atrial ? spec.tcl : spec.vTcl };
+  return { lat, dpLat, bipolar: Number(bipolar.toFixed(2)), unipolar: Number(unipolar.toFixed(2)), tissue, tag, tcl: atrial ? spec.tcl : spec.vTcl };
 }
 
 /**
@@ -454,14 +526,16 @@ export function createChannelSampler(scenarioId, levers = DEFAULT_LEVERS, ablate
     const pos = onGrid ? [grid.pos[0] + ch.offset[0], grid.pos[1] + ch.offset[1], grid.pos[2] + ch.offset[2]] : ch.pos;
     const chamber = onGrid ? grid.chamber : ch.kind === 'ventricular' ? 'rv' : ch.catheter === 'cs' ? 'la' : 'ra';
     const info = evaluateVertex3d(pos, chamber, scenarioId, lv, ablatedLines);
-    const fractionated = info.tissue === 'channel' || info.tissue === 'border' || (spec.id === 'af' && !isVentricular(chamber));
+    const double = info.dpLat !== null;
+    const fractionated = !double && (info.tissue === 'channel' || info.tissue === 'border' || (spec.id === 'af' && !isVentricular(chamber)));
     return {
       ch,
       ventricular: isVentricular(chamber),
       lat: info.lat,
+      dpLat: info.dpLat,
       pacedLat: stim ? pacedLat(pos, chamber, stim) : 0,
       fractionated,
-      amp: info.tissue === 'scar' ? 0.08 : fractionated ? 0.55 : 1.0
+      amp: info.tissue === 'scar' ? 0.08 : fractionated ? 0.55 : double ? 0.6 : 1.0
     };
   });
 
@@ -493,7 +567,7 @@ export function createChannelSampler(scenarioId, levers = DEFAULT_LEVERS, ablate
       if (paced) pWave = Math.exp(-0.5 * (da / 16) ** 2) * (ventPaced ? -0.14 : 0.16);
       // Typical flutter in II: slow downslope, sharp upstroke (sawtooth). V1: discrete positive waves.
       else if (spec.id === 'flutter-typical') pWave = v1 ? 0.1 * Math.sin(2 * Math.PI * aFrac) : 0.2 * (1 - 2 * aFrac);
-      else if (spec.id === 'atrial-scar-flutter') pWave = 0.1 * Math.sin(2 * Math.PI * aFrac);
+      else if (spec.id === 'atrial-scar-flutter' || spec.id === 'ra-incisional-flutter') pWave = 0.1 * Math.sin(2 * Math.PI * aFrac);
       else if (spec.id === 'af') pWave = 0.06 * Math.sin(timeMs * 0.043) + 0.05 * Math.cos(timeMs * 0.071);
       else pWave = Math.exp(-0.5 * (da / 16) ** 2) * (spec.id === 'avnrt' || spec.id === 'vt-ischemic' ? -0.14 : 0.16);
       const artifact = spikeAge >= 0 && spikeAge < 4 ? 0.5 : 0;
@@ -504,6 +578,8 @@ export function createChannelSampler(scenarioId, levers = DEFAULT_LEVERS, ablate
       const { ch } = site;
       const d = nearestActivationDelta(paced ? site.pacedLat : site.lat, site.ventricular ? vClock : aClock);
       let sig = bipoleWave(d, site.amp, site.fractionated ? 22 : 13, site.fractionated);
+      // Double potential on a line of block: two discrete deflections, one from each side.
+      if (!paced && site.dpLat !== null) sig += bipoleWave(nearestActivationDelta(site.dpLat, aClock), site.amp, 13);
       // His channel carries A, H and V deflections
       if (ch.kind === 'his') {
         sig += bipoleWave(nearestActivationDelta(hLat, vClock), 0.55, 7) + bipoleWave(nearestActivationDelta(vLat, vClock), 0.95, 14);
@@ -542,9 +618,11 @@ export function sampleChannelsAt(timeMs, scenarioId, levers = DEFAULT_LEVERS, ab
  * Evaluate the effect of a programmed stimulation maneuver (PACE, BURST overdrive, or S1-S2)
  * delivered from `channelId` on the active 3D substrate.
  */
-export function runStimManeuver({ scenarioId, mode = 'burst', channelId = 'rv-d', bclMs = 352, s2Ms = 280, levers = DEFAULT_LEVERS, ablatedLines = new Set() }) {
+export function runStimManeuver({ scenarioId, mode = 'burst', channelId = 'rv-d', bclMs = 352, s2Ms = 280, levers = DEFAULT_LEVERS, ablatedLines = new Set(), gridSite = DEFAULT_GRID_SITE }) {
   const spec = scenarioSpec(scenarioId, levers, ablatedLines);
-  const pacer = PACING_CHANNELS.find((p) => p.id === channelId) || PACING_CHANNELS[0];
+  const listed = PACING_CHANNELS.find((p) => p.id === channelId) || PACING_CHANNELS[0];
+  // Like buildStimTrain: the HD Grid paces wherever it sits, so entrainment can be tried at any site.
+  const pacer = listed.id.startsWith('grid') && gridSite ? { ...listed, pos: gridSite.pos, chamber: gridSite.chamber } : listed;
   const dCircuit = dist3(pacer.pos, spec.atrialOrigin);
   const ppiExtra = Math.round(dCircuit * 78 + (scenarioId === 'avnrt' && pacer.chamber === 'rv' ? 128 : 18));
   const ppi = spec.tcl + ppiExtra;

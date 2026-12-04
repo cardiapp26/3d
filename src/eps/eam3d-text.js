@@ -36,10 +36,16 @@ export const EAM3D_TEXT = Object.freeze({
       sinus: 'Sinüs ritmi (Normal iletim)',
       'flutter-typical': 'Tipik Atriyal Flutter (CTI saat yönü tersi)',
       'atrial-scar-flutter': 'Atriyal Skar Flutter (Sol/Biatriyal)',
+      'ra-incisional-flutter': 'İnsizyonel Flutter (RA lateral atriyotomi skarı)',
       'avrt-left': 'Ortodromik AVRT (Sol lateral aksesuar yol)',
       'vt-ischemic': 'İskemik Skar VT (LV inferolateral istmus)',
       'pvc-rvot': 'RVOT Septal VES / PVC (Fokal çıkış)',
       af: 'Atriyal Fibrilasyon (Yüksek yoğunluklu biatriyal rotor/dalga)'
+    },
+    // Teaching notes under the scenario summary (Handbook 3.5C, 3.5D, 8.68).
+    scenarioNotes: {
+      'atrial-scar-flutter': 'Siklus notu: el kitabına göre gerçek atipik flutter tipik flutterdan daha kısa sikluslu ve daha az kararlıdır; çoğunda siklus 200 ms\'nin altındadır, AF\'ye geçiş ve AF\'den dönüş sıktır. Buradaki devre PVI sonrası LA skarı çevresinde döner; skarda ileti yavaşladığı için modeldeki siklusu (265 ms) tipik flutterdan uzundur. Bu bir öğretim değeridir.',
+      'ra-incisional-flutter': 'Atriyotomi, yama veya baffle skarı çevresinde dönen flutter; özellikle doğuştan kalp hastalığı ameliyatından sonra sıktır ve genellikle istmusa (CTI) bağımlı değildir. Skar elektrogram özelliklerinden tanınır: insizyon boyunca çift potansiyel (iki yandaki duvar ayrı zamanlarda uyarılır; HD Grid\'i skar çizgisinin yanına taşıyın). Tedavi: skardan IVC gibi sabit bir engele uzanan blok hattı (skar-IVC hattı). Yalnız CTI hattı bu devreyi sonlandırmaz. Aynı hastada CTI\'ya bağımlı ikinci bir halka (çift halka) bulunabilir; onu CTI\'dan entrainment ile ayrıca sınayın. HD Grid skar-IVC koridorundayken siklustan 20-30 ms kısa burst: PPI-TCL 30 ms veya altı.'
     },
     mapModes: {
       live: 'Canlı Dalga (Vm yayılımı)',
@@ -114,6 +120,7 @@ export const EAM3D_TEXT = Object.freeze({
         'mitral-isthmus': 'Lateral mitral istmus hattı (Perimitral / Sol AP)',
         'posterior-box': 'LA posteriyor duvar kutu izolasyonu (AF)',
         'vt-isthmus-dechannel': 'LV inferolateral skar istmus dechanneling (İskemik VT)',
+        'scar-ivc-line': 'Atriyotomi skarı - IVC hattı (İnsizyonel Flutter)',
         'rvot-focus': 'RVOT anteroseptal fokal ablasyon (RVOT PVC)'
       }
     },
@@ -124,6 +131,7 @@ export const EAM3D_TEXT = Object.freeze({
       presets: {
         'biatrial-scar': 'Biatriyal Post-PVI Skar Haritası (LA + RA)',
         'vt-scar': 'İskemik LV İnferolateral VT Skar Haritası',
+        'ra-atriotomy': 'Cerrahi Sonrası RA Lateral Atriyotomi Skar Haritası',
         'custom-import': 'İçe Aktarılan Vaka Voltaj Görüntüsü'
       },
       runs: 'Tarama koşu sayısı',
@@ -143,7 +151,8 @@ export const EAM3D_TEXT = Object.freeze({
           'circuit-3-posterior-fig8': { short: 'LA arka duvar, sekiz', how: 'LA arka duvarında, pulmoner venler arasında iki halkalı sekiz şekli.' },
           'circuit-4-anterior-scar': { short: 'LA ön skar', how: 'LA ön duvarındaki düşük voltajlı koridorun çevresinde döner.' },
           'circuit-5-cti': { short: 'CTI / triküspit', how: 'Sağ atriyumda triküspit anülüs çevresinde döner, CTI\'dan geçer (tipik flutter).' },
-          'circuit-6-vt-isthmus': { short: 'LV skar istmusu', how: 'LV inferolateral skarın içindeki yavaş iletim kanalından geçip skar kenarından döner (VT).' }
+          'circuit-6-vt-isthmus': { short: 'LV skar istmusu', how: 'LV inferolateral skarın içindeki yavaş iletim kanalından geçip skar kenarından döner (VT).' },
+          'circuit-7-ra-incisional': { short: 'RA atriyotomi skarı', how: 'RA lateral duvarındaki atriyotomi skarının çevresinde döner; skarın alt ucu ile IVC arasındaki koridordan geçer. CTI\'ya bağımlı değildir.' }
         },
         landmarks: {
           mv: 'Mitral anülüs',
@@ -168,7 +177,8 @@ export const EAM3D_TEXT = Object.freeze({
         'circuit-3-posterior-fig8': '3 · LA Posteriyor duvar sekiz-figürü',
         'circuit-4-anterior-scar': '4 · LA Anteriyor düşük voltaj koridoru',
         'circuit-5-cti': '5 · Sağ atriyal CTI / Triküspit halkası',
-        'circuit-6-vt-isthmus': '6 · LV İnferolateral diyastolik skar istmusu'
+        'circuit-6-vt-isthmus': '6 · LV İnferolateral diyastolik skar istmusu',
+        'circuit-7-ra-incisional': '7 · RA lateral atriyotomi skarı çevresi (skar-IVC koridoru)'
       },
       sustainedSummary: (count, runs, pct) => `${runs} koşuda ${count} sürdürülebilir reentri (%${pct})`
     },
@@ -252,10 +262,16 @@ export const EAM3D_TEXT = Object.freeze({
       sinus: 'Sinus rhythm (Normal conduction)',
       'flutter-typical': 'Typical Atrial Flutter (CCW CTI)',
       'atrial-scar-flutter': 'Atrial Scar Flutter (Left/Biatrial)',
+      'ra-incisional-flutter': 'Incisional Flutter (RA lateral atriotomy scar)',
       'avrt-left': 'Orthodromic AVRT (Left lateral pathway)',
       'vt-ischemic': 'Ischemic Scar VT (LV inferolateral isthmus)',
       'pvc-rvot': 'RVOT Septal PVC (Focal outflow origin)',
       af: 'Atrial Fibrillation (High-density biatrial rotors/wavelets)'
+    },
+    // Teaching notes under the scenario summary (Handbook 3.5C, 3.5D, 8.68).
+    scenarioNotes: {
+      'atrial-scar-flutter': 'Cycle length note: per the handbook, truly atypical flutter tends to have a shorter cycle than typical flutter and to be less stable; most have a cycle length under 200 ms, and transitions to and from AF are frequent. The circuit here turns around a post-PVI LA scar; slow conduction in the scar makes its modelled cycle (265 ms) longer than typical flutter. This is a teaching value.',
+      'ra-incisional-flutter': 'Flutter turning around the scar of an atriotomy, an atrial patch or a baffle; common after surgery for congenital heart disease and generally not isthmus (CTI) dependent. The scar is recognised from its electrograms: double potentials along the incision, where the two sides fire at different times (move the HD Grid beside the scar line). Treatment: a line of block from the scar to another fixed obstacle such as the IVC (scar-IVC line). A CTI line alone does not end this circuit. A second, CTI-dependent loop can coexist (dual loop); test it separately by entrainment from the CTI. With the HD Grid in the scar-IVC corridor, burst 20-30 ms faster than the cycle: PPI-TCL is 30 ms or less.'
     },
     mapModes: {
       live: 'Live Wavefront (Vm spread)',
@@ -330,6 +346,7 @@ export const EAM3D_TEXT = Object.freeze({
         'mitral-isthmus': 'Lateral mitral isthmus line (Perimitral / Left AP)',
         'posterior-box': 'LA posterior wall box isolation (AF)',
         'vt-isthmus-dechannel': 'LV inferolateral scar isthmus dechanneling (Ischemic VT)',
+        'scar-ivc-line': 'Atriotomy scar to IVC line (Incisional Flutter)',
         'rvot-focus': 'RVOT anteroseptal focal ablation (RVOT PVC)'
       }
     },
@@ -340,6 +357,7 @@ export const EAM3D_TEXT = Object.freeze({
       presets: {
         'biatrial-scar': 'Biatrial Post-PVI Scar Map (LA + RA)',
         'vt-scar': 'Ischemic LV Inferolateral VT Scar Map',
+        'ra-atriotomy': 'Post-surgical RA Lateral Atriotomy Scar Map',
         'custom-import': 'Imported Case Voltage Map Screenshot'
       },
       runs: 'Survey runs',
@@ -359,7 +377,8 @@ export const EAM3D_TEXT = Object.freeze({
           'circuit-3-posterior-fig8': { short: 'LA posterior, figure of eight', how: 'Two loops on the LA posterior wall, between the pulmonary veins.' },
           'circuit-4-anterior-scar': { short: 'LA anterior scar', how: 'Turns around a low-voltage corridor on the LA anterior wall.' },
           'circuit-5-cti': { short: 'CTI / tricuspid', how: 'Turns around the tricuspid annulus in the right atrium, through the CTI (typical flutter).' },
-          'circuit-6-vt-isthmus': { short: 'LV scar isthmus', how: 'Runs through the slow channel inside the LV inferolateral scar and returns around its border (VT).' }
+          'circuit-6-vt-isthmus': { short: 'LV scar isthmus', how: 'Runs through the slow channel inside the LV inferolateral scar and returns around its border (VT).' },
+          'circuit-7-ra-incisional': { short: 'RA atriotomy scar', how: 'Turns around the atriotomy scar on the RA lateral wall, through the corridor between the lower end of the scar and the IVC. Not CTI dependent.' }
         },
         landmarks: {
           mv: 'Mitral annulus',
@@ -384,7 +403,8 @@ export const EAM3D_TEXT = Object.freeze({
         'circuit-3-posterior-fig8': '3 · LA Posterior wall figure-of-eight',
         'circuit-4-anterior-scar': '4 · LA Anterior low-voltage corridor',
         'circuit-5-cti': '5 · Right atrial CTI / Tricuspid annulus',
-        'circuit-6-vt-isthmus': '6 · LV Inferolateral diastolic scar isthmus'
+        'circuit-6-vt-isthmus': '6 · LV Inferolateral diastolic scar isthmus',
+        'circuit-7-ra-incisional': '7 · Around the RA lateral atriotomy scar (scar-IVC corridor)'
       },
       sustainedSummary: (count, runs, pct) => `${count} sustained circuits across ${runs} runs (${pct}%)`
     },

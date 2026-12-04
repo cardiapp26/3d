@@ -6,7 +6,7 @@
 import { EAM3D_SURVEY_RUNS } from './eam3d-model.js';
 import { el, button, checkbox } from './eam3d-dom.js';
 
-export const SURVEY_PRESETS = Object.freeze(['biatrial-scar', 'vt-scar', 'custom-import']);
+export const SURVEY_PRESETS = Object.freeze(['biatrial-scar', 'vt-scar', 'ra-atriotomy', 'custom-import']);
 
 /**
  * @param {Document} doc

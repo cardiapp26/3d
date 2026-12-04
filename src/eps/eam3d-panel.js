@@ -48,11 +48,14 @@ const MAPPING_CHAMBER_BY_SCENARIO = Object.freeze({
   sinus: 'ra',
   'flutter-typical': 'ra',
   'atrial-scar-flutter': 'la',
+  'ra-incisional-flutter': 'ra',
   'avrt-left': 'la',
   'vt-ischemic': 'lv',
   'pvc-rvot': 'rv',
   af: 'la',
 });
+// Survey map that belongs to a scar rhythm.
+const SURVEY_PRESET_BY_SCENARIO = Object.freeze({ 'vt-ischemic': 'vt-scar', 'atrial-scar-flutter': 'biatrial-scar', 'ra-incisional-flutter': 'ra-atriotomy' });
 const GRID_CHANNEL_IDS = Object.freeze(['grid-a12', 'grid-a23', 'grid-a34']);
 
 function hasWebGL(doc) {
@@ -195,7 +198,9 @@ export function createEam3dPanel(doc, { getLang = () => 'tr' } = {}) {
     'data-eam3d-summary': 'true',
   });
 
-  caseCard.append(caseHead, scenarioField, mapModeTitle, mapModeGrid, scenarioSummary);
+  // Teaching note of the selected rhythm (eam3d-text.js scenarioNotes), hidden when it has none.
+  const scenarioNote = el(doc, 'p', 'eam3d-summary-box', null, { 'data-eam3d-scenario-note': 'true' });
+  caseCard.append(caseHead, scenarioField, mapModeTitle, mapModeGrid, scenarioSummary, scenarioNote);
   deckEl.appendChild(caseCard);
 
   // Mapping card: catheter, chamber and the point-by-point acquisition (eam3d-mapping-card.js).
@@ -459,6 +464,7 @@ export function createEam3dPanel(doc, { getLang = () => 'tr' } = {}) {
       scenarioId: state.scenarioId,
       levers: state.levers,
       ablatedLines: new Set(state.appliedLesions),
+      gridSite: state.gridSite,
     });
     state.lastStimResult = res;
     // The train plays on the rhythm it was delivered into; its outcome follows the last stimulus.
@@ -483,8 +489,8 @@ export function createEam3dPanel(doc, { getLang = () => 'tr' } = {}) {
     discardMap();
     state.mappingChamber = MAPPING_CHAMBER_BY_SCENARIO[state.scenarioId] || state.mappingChamber;
     startSegment();
-    if (state.scenarioId === 'vt-ischemic' || state.scenarioId === 'atrial-scar-flutter') {
-      state.surveyPreset = state.scenarioId === 'vt-ischemic' ? 'vt-scar' : 'biatrial-scar';
+    if (SURVEY_PRESET_BY_SCENARIO[state.scenarioId]) {
+      state.surveyPreset = SURVEY_PRESET_BY_SCENARIO[state.scenarioId];
       recomputeSurvey();
     }
     syncAll();
@@ -628,6 +634,8 @@ export function createEam3dPanel(doc, { getLang = () => 'tr' } = {}) {
     const appliedSet = new Set(state.appliedLesions);
     const effSpec = scenarioSpec(state.scenarioId, state.levers, appliedSet);
     scenarioSummary.textContent = `${t.scenarios[effSpec.id] || effSpec.id} · ${rhythmLine(effSpec, t)}`;
+    scenarioNote.textContent = t.scenarioNotes[state.scenarioId] || '';
+    scenarioNote.hidden = !scenarioNote.textContent;
 
     leverCards.sync(state.levers, t);
 

@@ -36,6 +36,8 @@ export const RF_LINE_TISSUE = Object.freeze({
   'mitral-isthmus': { wallMm: 4.5, target: [450, 550], hazard: 'circumflex' },
   'posterior-box': { wallMm: 2.5, target: [300, 400], hazard: 'esophagus' },
   'vt-isthmus-dechannel': { wallMm: 6, target: [500, 600], hazard: 'none' },
+  // Lateral RA free wall below an atriotomy scar (teaching values, like the other lines).
+  'scar-ivc-line': { wallMm: 3.5, target: [400, 500], hazard: 'none' },
   'rvot-focus': { wallMm: 4, target: [400, 500], hazard: 'none' }
 });
 

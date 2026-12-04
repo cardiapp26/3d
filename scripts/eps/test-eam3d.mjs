@@ -25,6 +25,7 @@ import {
   PACING_CHANNELS
 } from '../../src/eps/eam3d-model.js';
 import { EAM3D_TEXT } from '../../src/eps/eam3d-text.js';
+import { idealLesions, blockedLines, defaultLineFor, RF_LINE_TISSUE } from '../../src/eps/eam3d-rf-model.js';
 import { createRhythmTimeline } from '../../src/eps/eam3d-timeline.js';
 import { polygraphWindowMs } from '../../src/eps/eam3d-polygraph.js';
 import {
@@ -314,5 +315,91 @@ assert.equal(summary.pointsUsed, 48);
 assert.equal(summary.latPoints, 24);
 assert.equal(summary.coveragePct, 25);
 assert.equal(summary.lowVoltagePct, 50, 'half of the used points are scar');
+
+// 20. Incisional flutter around a lateral RA atriotomy scar (Handbook 3.5D, 8.68; plan F53)
+const INC = 'ra-incisional-flutter';
+assert.ok(EAM3D_SCENARIOS.includes(INC));
+const incSpec = scenarioSpec(INC, DEFAULT_LEVERS);
+assert.equal(incSpec.avRatio, 2, 'incisional flutter conducts 2:1');
+assert.ok(incSpec.reentrant && incSpec.chamberFocus === 'ra');
+// Acceptance: the scar-IVC line terminates; the CTI line alone, or any other line, does not.
+assert.equal(scenarioSpec(INC, DEFAULT_LEVERS, new Set(['scar-ivc-line'])).id, 'sinus', 'scar-IVC line terminates incisional flutter');
+assert.equal(scenarioSpec(INC, DEFAULT_LEVERS, new Set(['cti-line'])).id, INC, 'CTI line alone does not terminate it (not isthmus dependent)');
+for (const id of Object.keys(EAM3D_ABLATION_LINES).filter((l) => l !== 'scar-ivc-line')) {
+  assert.equal(scenarioSpec(INC, DEFAULT_LEVERS, new Set([id])).id, INC, `${id} does not end incisional flutter`);
+}
+assert.equal(scenarioSpec(INC, DEFAULT_LEVERS, new Set(['cti-line', 'scar-ivc-line'])).id, 'sinus');
+assert.deepEqual(EAM3D_ABLATION_LINES['scar-ivc-line'].terminates, [INC], 'the scar-IVC line ends only incisional flutter');
+assert.equal(scenarioSpec('flutter-typical', DEFAULT_LEVERS, new Set(['scar-ivc-line'])).id, 'flutter-typical', 'scar-IVC line does not end typical (CTI) flutter');
+assert.deepEqual(EAM3D_ABLATION_LINES['scar-ivc-line'].points[0], ANCHORS.raAtriotomyBottom, 'the line starts at the lower end of the scar');
+assert.deepEqual(EAM3D_ABLATION_LINES['scar-ivc-line'].points.at(-1), ANCHORS.ivcOrifice, 'and ends at the IVC');
+// Point-by-point RF: a complete scar-IVC line ends it, one gap leaves it running; a complete CTI line does not.
+assert.ok(RF_LINE_TISSUE['scar-ivc-line'], 'scar-IVC line tissue defined');
+assert.equal(defaultLineFor(INC), 'scar-ivc-line');
+const scarIvcLesions = idealLesions('scar-ivc-line');
+assert.equal(scenarioSpec(INC, DEFAULT_LEVERS, blockedLines(scarIvcLesions)).id, 'sinus', 'complete scar-IVC lesion line terminates');
+const withGap = scarIvcLesions.filter((_, i) => i !== 3);
+assert.equal(scenarioSpec(INC, DEFAULT_LEVERS, blockedLines(withGap)).id, INC, 'a gap in the scar-IVC line: flutter continues');
+assert.equal(scenarioSpec(INC, DEFAULT_LEVERS, blockedLines(idealLesions('cti-line'))).id, INC, 'complete CTI block: flutter continues');
+assert.equal(sampleChannelsAt(0, INC, DEFAULT_LEVERS, new Set(['cti-line'])).tcl, incSpec.tcl, 'CTI ablated: the monitor still shows the flutter');
+assert.equal(sampleChannelsAt(0, INC, DEFAULT_LEVERS, new Set(['scar-ivc-line'])).tcl, 833, 'scar-IVC line: sinus rhythm on the monitor');
+
+// Substrate: dense incision core, double potentials beside it, conducting scar-IVC corridor
+const incMid = ANCHORS.raAtriotomyTop.map((v, k) => (v + ANCHORS.raAtriotomyBottom[k]) / 2);
+assert.equal(evaluateVertex3d(incMid, 'ra', INC).tissue, 'scar', 'atriotomy core is dense scar');
+const beside = [incMid[0], incMid[1], incMid[2] + 0.1];
+const facing = [incMid[0], incMid[1], incMid[2] - 0.1];
+const dp = evaluateVertex3d(beside, 'ra', INC);
+assert.equal(dp.tag, 'dp', 'double potentials beside the incision');
+const sideGap = (a) => Math.min(Math.abs(a.lat - a.dpLat), incSpec.tcl - Math.abs(a.lat - a.dpLat));
+assert.ok(sideGap(dp) > 100, `mid-incision double potentials are widely split: ${sideGap(dp)} ms`);
+assert.ok(Math.abs(dp.dpLat - evaluateVertex3d(facing, 'ra', INC).lat) < 15, 'second component is the far side of the incision');
+const nearEnd = evaluateVertex3d([-1.56, 0.42, 0.22], 'ra', INC);
+assert.equal(nearEnd.tag, 'dp');
+assert.ok(sideGap(nearEnd) < sideGap(dp), 'the split narrows near the end of the incision, where the wave turns');
+const corridor = evaluateVertex3d(ANCHORS.raScarIvcGap, 'ra', INC);
+assert.equal(corridor.tissue, 'normal', 'the scar-IVC corridor conducts');
+assert.ok(corridor.lat < 15 || corridor.lat > incSpec.tcl - 15, 'the wave leaves the corridor at the start of the cycle');
+assert.equal(evaluateVertex3d(beside, 'ra', INC, DEFAULT_LEVERS, new Set(['scar-ivc-line'])).tag, null, 'no double potentials once the flutter has ended');
+assert.equal(evaluateVertex3d(beside, 'ra', 'flutter-typical').tissue, 'normal', 'no atriotomy in the other rhythms');
+assert.equal(evaluateVertex3d(ANCHORS.raScarIvcGap, 'ra', INC, DEFAULT_LEVERS, new Set(['scar-ivc-line'])).tissue, 'scar', 'the line closes the corridor');
+
+// HD Grid on the line records two discrete deflections with an isoelectric interval between them
+const dpSampler = createChannelSampler(INC, DEFAULT_LEVERS, new Set(), { gridSite: { pos: beside, chamber: 'ra' } });
+const peakNear = (lat) => Math.max(...Array.from({ length: 31 }, (_, k) => Math.abs(dpSampler(incSpec.tcl * 4 + lat - 15 + k).values['grid-a12'])));
+assert.ok(peakNear(dp.lat) > 0.3 && peakNear(dp.dpLat) > 0.3, 'both components of the double potential');
+assert.ok(Math.abs(dpSampler(incSpec.tcl * 4 + (dp.lat + dp.dpLat) / 2).values['grid-a12']) < 0.05, 'isoelectric between them');
+
+// Entrainment: in the circuit from the scar-IVC corridor, out of it from the CTI / CS os
+const gridAtGap = { pos: ANCHORS.raScarIvcGap, chamber: 'ra' };
+const fromGap = runStimManeuver({ scenarioId: INC, mode: 'burst', channelId: 'grid-a12', bclMs: incSpec.tcl - 25, gridSite: gridAtGap });
+assert.equal(fromGap.outcome, 'entrained');
+assert.ok(fromGap.inCircuit && fromGap.ppiMinusTcl <= 30, `scar-IVC corridor is in the circuit: PPI-TCL ${fromGap.ppiMinusTcl}`);
+const fromCsOs = runStimManeuver({ scenarioId: INC, mode: 'burst', channelId: 'cs-9-10', bclMs: incSpec.tcl - 25 });
+assert.ok(!fromCsOs.inCircuit && fromCsOs.ppiMinusTcl > 30, `CTI / CS os is outside the circuit: PPI-TCL ${fromCsOs.ppiMinusTcl}`);
+assert.equal(
+  runStimManeuver({ scenarioId: 'avnrt', channelId: 'grid-a12' }).ppi,
+  runStimManeuver({ scenarioId: 'avnrt', channelId: 'grid-a12', gridSite: { pos: ANCHORS.lvInferolateralScar, chamber: 'lv' } }).ppi,
+  'grid pacing defaults to the grid at the LV scar'
+);
+
+// Survey on the atriotomy map: the scar-IVC line ranks first, the CTI line alone leaves the circuit
+const incSurvey = runCircuitSurvey({ mapPreset: 'ra-atriotomy', runs: 100 });
+assert.equal(incSurvey.circuits.length, 7, 'the atriotomy map adds circuit 7');
+assert.equal(incSurvey.proposedLines[0].id, 'scar-ivc-line', 'scar-IVC line interrupts the largest share');
+assert.deepEqual(incSurvey.proposedLines[0].circuitsBlocked, [7]);
+const afterCti = runCircuitSurvey({ mapPreset: 'ra-atriotomy', runs: 100, ablatedLines: new Set(['cti-line']) });
+assert.equal(afterCti.circuits.find((c) => c.number === 7).interrupted, false, 'CTI line does not touch the incisional circuit');
+const afterScarIvc = runCircuitSurvey({ mapPreset: 'ra-atriotomy', runs: 100, ablatedLines: new Set(['scar-ivc-line']) });
+assert.equal(afterScarIvc.circuits.find((c) => c.number === 7).interrupted, true);
+assert.ok(afterScarIvc.circuits.find((c) => c.number === 5).sustainedCount > 0, 'dual loop: a CTI loop can remain after the scar-IVC line');
+assert.ok(!runCircuitSurvey({ mapPreset: 'biatrial-scar', runs: 100 }).proposedLines.some((l) => l.id === 'scar-ivc-line'), 'no scar-IVC line on maps without an atriotomy');
+for (const lang of ['tr', 'en']) {
+  const t = EAM3D_TEXT[lang];
+  assert.ok(t.surveyBox.presets['ra-atriotomy'] && t.surveyBox.circuitNames['circuit-7-ra-incisional'] && t.surveyBox.map3d.circuits['circuit-7-ra-incisional']);
+  assert.match(t.scenarioNotes[INC], /IVC/);
+  assert.match(t.scenarioNotes[INC], /CTI/);
+  assert.match(t.scenarioNotes['atrial-scar-flutter'], /200 ms/, `${lang}: atypical flutter CL note (Handbook 3.5C)`);
+}
 
 console.log('PASS test-eam3d: four-chamber 3D EAM model, catheters, polygraph, stimulation, RF ablation & probabilistic circuit survey');

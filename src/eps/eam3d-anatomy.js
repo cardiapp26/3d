@@ -11,6 +11,7 @@ export const EAM3D_SCENARIOS = Object.freeze([
   'sinus',
   'flutter-typical',
   'atrial-scar-flutter',
+  'ra-incisional-flutter',
   'avrt-left',
   'vt-ischemic',
   'pvc-rvot',
@@ -58,7 +59,14 @@ export const ANCHORS = Object.freeze({
   lvInferolateralScar: [0.76, -0.36, -0.34],
   laRoofMid: [-0.18, 1.08, -0.56],
   mitralIsthmus: [0.34, 0.14, -0.58],
-  laPosterior: [-0.12, 0.35, -0.82]
+  laPosterior: [-0.12, 0.35, -0.82],
+  // Lateral RA atriotomy scar (Handbook 3.5D, 8.68): a vertical incision on the RA free wall, its
+  // ends on the endocardial surface of the atlas RA; the IVC orifice sits at the RA floor.
+  raAtriotomyTop: [-1.56, 0.50, 0.12],
+  raAtriotomyBottom: [-1.58, -0.30, 0.02],
+  ivcOrifice: [-1.18, -1.10, -0.28],
+  // Narrow corridor between the lower end of the scar and the IVC: the circuit's isthmus.
+  raScarIvcGap: [-1.52, -0.66, -0.08]
 });
 
 // 3D Catheter trajectories and electrode positions.
@@ -232,6 +240,15 @@ export const EAM3D_ABLATION_LINES = Object.freeze({
     lengthMm: 19,
     terminates: ['vt-ischemic'],
     points: [[0.64, -0.28, -0.32], [0.72, -0.34, -0.35], [0.81, -0.40, -0.36], [0.89, -0.46, -0.34]]
+  },
+  // From the lower end of the atriotomy scar to the IVC: closes the corridor between two fixed
+  // obstacles (Handbook 8.68). The CTI line does not cross this circuit. 30 mm is a teaching value.
+  'scar-ivc-line': {
+    id: 'scar-ivc-line',
+    chamber: 'ra',
+    lengthMm: 30,
+    terminates: ['ra-incisional-flutter'],
+    points: [[-1.58, -0.30, 0.02], [-1.53, -0.62, -0.08], [-1.42, -0.90, -0.18], [-1.18, -1.10, -0.28]]
   },
   'rvot-focus': {
     id: 'rvot-focus',

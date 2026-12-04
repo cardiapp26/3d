@@ -13,6 +13,8 @@ import { DEFAULT_LEVERS, EAM3D_ABLATION_LINES } from './eam3d-anatomy.js';
 export function runCircuitSurvey({ mapPreset = 'biatrial-scar', runs = 100, levers = DEFAULT_LEVERS, ablatedLines = new Set() } = {}) {
   const lv = { ...DEFAULT_LEVERS, ...levers };
   const cvScale = 0.90 / Math.max(0.3, lv.atrialCv);
+  // Share of runs in which a circuit sustains on this map: `base` unless the preset has its own.
+  const weight = (byPreset) => byPreset[mapPreset] ?? byPreset.base;
 
   // Candidate 3D reentrant circuits on the mapped anatomy (matching the 6 circuits in circuit-finding.jpg)
   const candidates = [
@@ -23,7 +25,7 @@ export function runCircuitSurvey({ mapPreset = 'biatrial-scar', runs = 100, leve
       number: 1,
       color: '#ec4899',
       chamber: 'la',
-      baseWeight: mapPreset === 'vt-scar' ? 0.04 : 0.34,
+      baseWeight: weight({ base: 0.34, 'vt-scar': 0.04, 'ra-atriotomy': 0.02 }),
       tclMs: Math.round(255 * cvScale),
       isthmusMm: 14,
       blockedBy: ['mitral-isthmus'],
@@ -38,7 +40,7 @@ export function runCircuitSurvey({ mapPreset = 'biatrial-scar', runs = 100, leve
       number: 2,
       color: '#ef4444',
       chamber: 'la',
-      baseWeight: mapPreset === 'vt-scar' ? 0.02 : 0.26,
+      baseWeight: weight({ base: 0.26, 'vt-scar': 0.02, 'ra-atriotomy': 0.01 }),
       tclMs: Math.round(270 * cvScale),
       isthmusMm: 11,
       blockedBy: ['la-anterior-roof'],
@@ -53,7 +55,7 @@ export function runCircuitSurvey({ mapPreset = 'biatrial-scar', runs = 100, leve
       number: 3,
       color: '#10b981',
       chamber: 'la',
-      baseWeight: mapPreset === 'vt-scar' ? 0.02 : 0.16,
+      baseWeight: weight({ base: 0.16, 'vt-scar': 0.02, 'ra-atriotomy': 0.01 }),
       tclMs: Math.round(242 * cvScale),
       isthmusMm: 9,
       blockedBy: ['la-anterior-roof', 'posterior-box'],
@@ -68,7 +70,7 @@ export function runCircuitSurvey({ mapPreset = 'biatrial-scar', runs = 100, leve
       number: 4,
       color: '#eab308',
       chamber: 'la',
-      baseWeight: mapPreset === 'vt-scar' ? 0.01 : 0.11,
+      baseWeight: weight({ base: 0.11, 'vt-scar': 0.01, 'ra-atriotomy': 0.01 }),
       tclMs: Math.round(288 * cvScale),
       isthmusMm: 12,
       blockedBy: ['la-anterior-roof', 'mitral-isthmus'],
@@ -83,7 +85,7 @@ export function runCircuitSurvey({ mapPreset = 'biatrial-scar', runs = 100, leve
       number: 5,
       color: '#38bdf8',
       chamber: 'ra',
-      baseWeight: mapPreset === 'vt-scar' ? 0.03 : 0.09,
+      baseWeight: weight({ base: 0.09, 'vt-scar': 0.03, 'ra-atriotomy': 0.22 }),
       tclMs: Math.round(238 * cvScale),
       isthmusMm: 18,
       blockedBy: ['cti-line'],
@@ -98,7 +100,7 @@ export function runCircuitSurvey({ mapPreset = 'biatrial-scar', runs = 100, leve
       number: 6,
       color: '#a855f7',
       chamber: 'lv',
-      baseWeight: mapPreset === 'vt-scar' ? 0.88 : 0.04,
+      baseWeight: weight({ base: 0.04, 'vt-scar': 0.88, 'ra-atriotomy': 0 }),
       tclMs: Math.round(318 * (0.61 / Math.max(0.25, lv.ventricularCv))),
       isthmusMm: 8,
       blockedBy: ['vt-isthmus-dechannel'],
@@ -106,8 +108,27 @@ export function runCircuitSurvey({ mapPreset = 'biatrial-scar', runs = 100, leve
         [0.62, -0.24, -0.30], [0.76, -0.36, -0.35], [0.90, -0.48, -0.32],
         [0.78, -0.68, -0.12], [0.54, -0.48, -0.14], [0.62, -0.24, -0.30]
       ]
+    },
+    // Only on a map with a lateral RA atriotomy (Handbook 3.5D, 8.68): the loop circles the incision
+    // and passes the corridor between its lower end and the IVC. Not CTI dependent; a CTI loop can
+    // coexist (dual loop), so circuit 5 keeps a share of its own on this map.
+    {
+      id: 'circuit-7-ra-incisional',
+      view: 'rao30',
+      number: 7,
+      color: '#f97316',
+      chamber: 'ra',
+      presets: ['ra-atriotomy'],
+      baseWeight: weight({ base: 0, 'ra-atriotomy': 0.58 }),
+      tclMs: Math.round(280 * cvScale),
+      isthmusMm: 22,
+      blockedBy: ['scar-ivc-line'],
+      ribbon3d: [
+        [-1.55, 0.66, 0.08], [-1.56, 0.42, 0.30], [-1.58, 0.08, 0.30], [-1.57, -0.32, 0.22],
+        [-1.53, -0.56, 0.0], [-1.57, -0.36, -0.18], [-1.62, 0.08, -0.22], [-1.60, 0.42, -0.14], [-1.55, 0.66, 0.08]
+      ]
     }
-  ];
+  ].filter((c) => !c.presets || c.presets.includes(mapPreset));
 
   const activeCircuits = candidates.map((c) => {
     const interrupted = c.blockedBy.some((lineId) => ablatedLines.has(lineId));
@@ -123,9 +144,11 @@ export function runCircuitSurvey({ mapPreset = 'biatrial-scar', runs = 100, leve
 
   const totalSustained = activeCircuits.reduce((s, c) => s + c.sustainedCount, 0);
 
-  // Proposed intervention lines compared by length (mm) and share of sustained circuits interrupted
+  // Proposed intervention lines (each line that cuts a candidate circuit on this map) compared by
+  // length (mm) and share of sustained circuits interrupted
+  const cutting = new Set(candidates.flatMap((c) => c.blockedBy));
   const proposedLines = Object.values(EAM3D_ABLATION_LINES)
-    .filter((line) => ['la-anterior-roof', 'mitral-isthmus', 'cti-line', 'posterior-box', 'vt-isthmus-dechannel'].includes(line.id))
+    .filter((line) => cutting.has(line.id))
     .map((line) => {
       const blocked = activeCircuits.filter((c) => !c.interrupted && c.blockedBy.includes(line.id));
       const blockedRuns = blocked.reduce((s, c) => s + c.sustainedCount, 0);

@@ -190,6 +190,31 @@ const painted = (page, sel) =>
     assert.equal(await page.evaluate(() => window.epsLab.panel.eam3d.getState().scenarioId), 'flutter-typical');
     await ws.locator('[data-eam3d-clear-lesions]').click();
 
+    // Incisional flutter around a lateral RA atriotomy (Handbook 3.5D, 8.68): the CTI line alone
+    // leaves it running, the scar-IVC line ends it; its note and atriotomy survey map come with it.
+    const scenarioNow = () => page.evaluate(() => window.epsLab.panel.eam3d.getState().scenarioId);
+    await ws.locator('[data-eam3d-scenario]').selectOption('ra-incisional-flutter');
+    const incNote = ws.locator('[data-eam3d-scenario-note]');
+    assert.equal(await incNote.isVisible(), true, 'incisional flutter shows its teaching note');
+    assert.match(await incNote.textContent(), /IVC/);
+    assert.equal(await page.evaluate(() => window.epsLab.panel.eam3d.getState().surveyPreset), 'ra-atriotomy', 'atriotomy survey map selected');
+    await ws.locator('[data-eam3d-rf-target]').selectOption('cti-line');
+    await ws.locator('[data-eam3d-rf-demo]').click();
+    assert.deepEqual(await applied(), ['cti-line']);
+    assert.match(await ws.locator('[data-eam3d-ablation-verdict]').textContent(), /sonlandırmıyor/, 'complete CTI line does not end incisional flutter');
+    assert.equal(await scenarioNow(), 'ra-incisional-flutter');
+    assert.match(await ws.locator('[data-eam3d-summary]').textContent(), /İnsizyonel/, 'monitor still shows incisional flutter');
+    await ws.locator('[data-eam3d-rf-target]').selectOption('scar-ivc-line');
+    await ws.locator('[data-eam3d-rf-demo]').click();
+    assert.deepEqual((await applied()).sort(), ['cti-line', 'scar-ivc-line']);
+    assert.ok((await ws.locator('[data-eam3d-ablation-verdict]').textContent()).includes('sinüs ritmi'), 'scar-IVC line ends incisional flutter');
+    assert.match(await ws.locator('[data-eam3d-summary]').textContent(), /Sinüs/, 'sinus rhythm after the scar-IVC line');
+    await ws.locator('[data-eam3d-clear-lesions]').click();
+    await ws.locator('[data-eam3d-scenario]').selectOption('atrial-scar-flutter');
+    assert.match(await incNote.textContent(), /200 ms/, 'atypical flutter cycle-length note (Handbook 3.5C)');
+    await ws.locator('[data-eam3d-scenario]').selectOption('flutter-typical');
+    assert.equal(await incNote.isVisible(), false, 'no note for typical flutter');
+
     // Point-by-point mapping: catheter choice sets the system palette, the map builds beat by beat
     await ws.locator('[data-eam3d-rail="map"]').click();
     assert.match(await ws.locator('[data-eam3d-mapping-system]').textContent(), /CARTO/, 'PentaRay maps in CARTO colours');
