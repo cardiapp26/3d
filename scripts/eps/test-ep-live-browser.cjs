@@ -230,6 +230,28 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.ok(scarVt.status.vtActive, 'scar VT running');
     assert.match(scarVt.summary, /Sürekli monomorfik VT: aşama 2\/6, 600-\d+-\d+ .*VT siklusu 380 ms\. Protokol indükleyen aşamada durdu/);
     assert.match(scarVt.rows.at(-1), /^Aşama 2\/6 \(S3\) 600-\d+-\d+: yakaladı.*sürekli monomorfik VT/);
+    // Induced VT 12-lead box (Handbook 7.3, 7.3B, 8.4A): snapshot, V1 terminal name, clinical vs nonclinical.
+    assert.equal(await page.locator('[data-ep-live-vt12-view]').isVisible(), false, 'no 12-lead before the snapshot');
+    await page.evaluate(() => window.epsLab.live.setClinicalVt('rbbb-inferior'));
+    await page.locator('[data-ep-live-vt12-snap]').scrollIntoViewIfNeeded();
+    await page.locator('[data-ep-live-vt12-snap]').click();
+    assert.equal(await page.locator('[data-ep-live-vt12-view]').isVisible(), true, '12-lead shown during VT');
+    const vtSnap = await page.evaluate(() => window.epsLab.live.vt12().snap);
+    assert.ok(vtSnap.bundle === 'rbbb' && vtSnap.qrs > 140 && !vtSnap.axis.inferior && Math.abs(vtSnap.cl - 380) <= 5, `snapshot ${JSON.stringify(vtSnap)}`);
+    assert.match(await page.locator('[data-ep-live-vt12-readout]').textContent(), /V1 terminali pozitif: RBBB morfolojisi.*superior.*siklus 3[78]\d ms/);
+    const ecgPx = await page.locator('[data-ep-live-vt12-ecg=induced]').evaluate((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 1; i < d.length; i += 4) if (d[i] > 200) n++; return { w: c.clientWidth, h: c.clientHeight, n }; });
+    assert.ok(ecgPx.w > 200 && ecgPx.h >= 150 && ecgPx.n > 200, `12-lead drawn ${JSON.stringify(ecgPx)}`);
+    await page.locator('[data-ep-live-vt12-answer=clinical]').click();
+    assert.match(await page.locator('[data-ep-live-vt12-result]').textContent(), /^Yanlış\. V1 terminali iki kayıtta da pozitif.*klinik dışıdır\. \d\/12 derivasyon benzer .*benzemeyen: .*II, III/);
+    await page.locator('[data-ep-live-vt12-answer=nonclinical]').click();
+    assert.match(await page.locator('[data-ep-live-vt12-result]').textContent(), /^Doğru\./);
+    assert.equal(await page.locator('[data-ep-live-vt12-answer=nonclinical]').getAttribute('class'), 'ep-pace-retry is-correct');
+    await page.evaluate(() => window.epsLab.live.setClinicalVt('same'));
+    await page.locator('[data-ep-live-vt12-compare]').click();
+    assert.match(await page.locator('[data-ep-live-vt12-result]').textContent(), /^12\/12 derivasyon benzer/);
+    await page.locator('[data-ep-live-vt12-answer=clinical]').click();
+    assert.match(await page.locator('[data-ep-live-vt12-result]').textContent(), /^Doğru\. 12 derivasyonun hepsi benzer: indüklenen VT klinik VT/);
+    assert.match(await page.locator('[data-ep-live-vt12-card] summary').textContent(), /V1 terminal adı/);
     const normVt = await vtProtocol('normal', 235000);
     assert.equal(normVt.running, false, 'normal: the protocol ended');
     assert.ok(!normVt.status.vtActive, 'normal: no VT');
@@ -237,6 +259,11 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(normVt.summary, /Sürmeyen polimorfik koşu \(\d vuru\) 600-\d+-\d+-\d+: VT indüksiyonu sayılmaz\. .*özgül olmayan/);
     assert.ok(normVt.rows.some((t) => /^Aşama 6\/6 \(S4\) 400-/.test(t)), 'sixth stage reached');
     assert.ok(normVt.rows.some((t) => /polimorfik koşu ×\d \(VT değil\)/.test(t)), 'polymorphic run row');
+    // No sustained monomorphic VT: no 12-lead snapshot (a new case also clears the last one).
+    assert.equal(await page.locator('[data-ep-live-vt12-view]').isVisible(), false, 'snapshot cleared with the case');
+    await page.locator('[data-ep-live-vt12-snap]').click();
+    assert.equal(await page.locator('[data-ep-live-vt12-view]').isVisible(), false, 'no snapshot without VT');
+    assert.match(await page.locator('[data-ep-live-vt12-msg]').textContent(), /Sürekli monomorfik VT yok.*polimorfik koşu özgül değildir/);
 
     // Programmed stimulation: auto decrement of S2 from a mid CS bipole finds the AV nodal and atrial ERPs.
     await page.evaluate(() => window.epsLab.live.setCase('normal'));
@@ -528,7 +555,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.panel.afmap.getState().playing), false, 'DF map: nothing to play');
 
     assert.deepEqual(errors, []);
-    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, isthmus line and block check, clockwise flutter, EN, locked on a hidden case, sinus origin)');
+    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, isthmus line and block check, clockwise flutter, EN, locked on a hidden case, sinus origin)');
   } finally {
     await browser.close();
   }

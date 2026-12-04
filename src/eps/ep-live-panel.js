@@ -28,18 +28,17 @@ import { readFlag, writeFlag } from './view-prefs.js';
 import { buildLadder, drawLadder, LADDER_STYLE } from './ep-ladder.js';
 import { stripLinks, shiftLinks } from './ep-strip-links.js';
 import { createFlutterView } from './ep-flutter-view.js';
+import { createVt12Box } from './ep-live-vt12.js';
 
 const PX_PER_MM = 3.78;            // CSS pixels per millimetre (96 dpi)
 const STOP_CHECK_MS = 3000, INDUCED_RR_MS = 520;   // a rate above about 115/min 3 s after pacing stopped
-const SPEEDS = [25, 50, 100];      // sweep, mm/s
-const RATES = [0.25, 0.5, 1, 2, 4]; // playback speed
+const SPEEDS = [25, 50, 100], RATES = [0.25, 0.5, 1, 2, 4];   // sweep (mm/s) and playback speed
 const REVIEW_MS = 30000;           // frozen history that can be scrolled back
 const KEEP_MS = 45000;             // event memory kept by the model
 const CONT_AHEAD_MS = 2000;        // continuous pacing: stimuli scheduled this far ahead
 const GAINS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];   // display gain steps per channel
 const CHANNEL_LABEL = Object.fromEntries(EP_CHANNELS.map((ch) => [ch.id, ch.label]));
-const DRUG_IDS = Object.keys(DRUGS);
-const noDrugs = () => Object.fromEntries(DRUG_IDS.map((d) => [d, false]));
+const DRUG_IDS = Object.keys(DRUGS), noDrugs = () => Object.fromEntries(DRUG_IDS.map((d) => [d, false]));
 const BOLUS_READ_MS = 1500;   // the bolus is read this long after its effect is over
 const BOLUS_NOTE = { terminated: 'bolusEnded', continues: 'bolusGoesOn', retro: 'bolusRetro', preexcitation: 'bolusPre', 'av-block': 'bolusAvBlock' };
 // Animation frame helpers that also load outside a browser (unit tests).
@@ -176,14 +175,15 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const protoActions = el('div', 'ep-pace-actions');
   protoActions.append(protoSel, protoBtn);
   protoBox.append(protoTitle, protoActions, protoRows, protoSummary);
-  // Workstation layout: the monitor fills the screen; case, stimulator,
-  // maneuvers, protocols and RF sit in the console beside it.
+  // Induced VT: 12-lead snapshot, V1 terminal name and comparison with the clinical VT (ep-live-vt12.js, Handbook 7.3).
+  const vt12 = createVt12Box(doc, { lang: L, text: () => T().vt12, read: () => ({ vtActive: heart.status().vtActive, rr: liveIntervals(heart.events(simNow - 2500, simNow)).rr }) });
+  // Workstation layout: the monitor fills the screen; case, stimulator, maneuvers, protocols and RF sit in the console beside it.
   const monitor = el('div', 'ep-live-monitor');
   // LAO view of the right atrium: the flutter circuit with lead II in the same colours.
   const circuitView = createFlutterView(doc, { text: () => ({ ...T().circuit, sites: T().sites }) });
   monitor.append(bar, tools, canvas, ladderCanvas, readout, info);
   const deck = el('aside', 'ep-live-console');
-  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, stimBox, drugBox, manBox, protoBox, ablBox);
+  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, stimBox, drugBox, manBox, protoBox, vt12.element, ablBox);
   root.append(monitor, deck);
 
   const spanMs = () => {
@@ -196,7 +196,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     state.caseId = LIVE_CASES[id] ? id : 'normal';
     heart = createLiveHeart(state.caseId);
     simNow = 0; lastTrim = 0; state.back = 0; state.caliper = noCaliper(); state.caliperCh = null; state.status = '';
-    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', protocol: null, protocolRows: [], protocolSummary: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null });
+    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', protocol: null, protocolRows: [], protocolSummary: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null }); vt12.reset();
     advance(2500);   // open on a few sinus beats
     if (!state.running) state.frozenAt = simNow;
     render();
@@ -693,7 +693,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     open3dBtn.textContent = lang === 'en' ? '3D map' : '3B harita';
     caseSelect.replaceChildren(...(state.hidden ? [option('hidden', t.hidden)] : []), ...Object.keys(LIVE_CASES).map((id) => option(id, caseText(id).name)));
     caseSelect.value = state.hidden ? 'hidden' : state.caseId;
-    renderQuiz();
+    renderQuiz(); vt12.render();
     renderAblation();
     renderManeuver();
     renderProtocol();
@@ -784,6 +784,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
       draw();
     },
     maneuverText: () => state.maneuverText,
+    vt12: () => vt12.state(), setClinicalVt: (id) => vt12.setClinical(id),
     protocol: () => ({ running: Boolean(state.protocol), rows: state.protocolRows.slice(), summary: state.protocolSummary }),
     circuit: () => circuitView.state(),
     replayCircuit: () => circuitView.replayNow(),

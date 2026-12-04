@@ -431,3 +431,56 @@ console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, slo
   assert.equal(avnrt.delta, null, 'no delta reading without pre-excitation');
   console.log('PASS ep-live F19: manifest posteroseptal pathway (AP ERP > nodal ERP): S2 pre-excited to 300, delta lost with sustained ORT at 290 (Tracing 5.4), none below the nodal ERP; rows and coach name the loss of delta');
 }
+
+// F28 (WP32b, Handbook 7.3, 7.3B, 7.4A, 8.4A): the induced scar VT gets a 12-lead snapshot that agrees with the
+// live strip (I and II negative, V1 positive), is named by the terminal QRS in V1 and is classified against the
+// patient's clinical VT: clinical only when all 12 leads resemble it.
+{
+  const { INDUCED_VT, CLINICAL_VTS, CLINICAL_IDS, LEAD_MATCH_R, characterize, vtEcg, compareVt, gradeVtAnswer, pickClinical, v1Terminal } = await import('../../src/eps/ep-live-vt12.js');
+  const { LEADS, polarity } = await import('../../src/eps/ecg12.js');
+  const { LIVE_TEXT, LIVE_CASE_TEXT } = await import('../../src/eps/ep-live-text.js');
+  const { VT_MORPH_TEXT } = await import('../../src/eps/ves-loc-text.js');
+  const ind = characterize(INDUCED_VT);
+  assert.equal(LEADS.length, 12);
+  for (const l of LEADS) assert.equal(ind.ecg.sampled.leads[l].length, ind.ecg.sampled.t.length, `lead ${l} sampled`);
+  assert.deepEqual(['I', 'II', 'V1'].map((l) => polarity(ind.ecg.sampled.leads[l])), ['-', '-', '+'], 'the 12-lead matches the live strip of the scar VT');
+  assert.ok(ind.qrs > 140 && ind.qrs < 200, `scar VT QRS ${ind.qrs} ms (> 140, Handbook 7.4A)`);
+  assert.equal(ind.bundle, 'rbbb', 'V1 terminal positive: RBBB morphology');
+  assert.ok(!ind.axis.inferior && ind.axis.deg < -90, `superior axis ${ind.axis.deg}`);
+  // A negative V1 terminal portion is LBBB morphology.
+  assert.equal(v1Terminal(vtEcg(CLINICAL_VTS['lbbb-superior'].lobes)), 'lbbb');
+  assert.equal(LEAD_MATCH_R, 0.9);
+  // Clinical against nonclinical: the same VT resembles in all 12 leads; the other RBBB exit shares the V1 name but not
+  // the inferior leads; the LBBB record differs in V1 itself.
+  const cmp = Object.fromEntries(CLINICAL_IDS.map((id) => [id, compareVt(ind.ecg, vtEcg(CLINICAL_VTS[id].lobes))]));
+  assert.ok(cmp.same.same && cmp.same.matched === 12 && cmp.same.score >= 95, `same: ${cmp.same.matched}/12, ${cmp.same.score} %`);
+  assert.equal(characterize(CLINICAL_VTS['rbbb-inferior'].lobes).bundle, 'rbbb');
+  assert.ok(characterize(CLINICAL_VTS['rbbb-inferior'].lobes).axis.inferior);
+  assert.ok(!cmp['rbbb-inferior'].same && ['II', 'III', 'aVF'].every((l) => cmp['rbbb-inferior'].mismatched.includes(l)), `rbbb-inferior mismatched ${cmp['rbbb-inferior'].mismatched}`);
+  assert.ok(!cmp['lbbb-superior'].same && cmp['lbbb-superior'].mismatched.includes('V1'));
+  for (const id of CLINICAL_IDS) {
+    assert.equal(cmp[id].same, CLINICAL_VTS[id].clinical, `${id}: 12/12 exactly when clinical`);
+    const truth = CLINICAL_VTS[id].clinical ? 'clinical' : 'nonclinical', other = truth === 'clinical' ? 'nonclinical' : 'clinical';
+    assert.deepEqual(gradeVtAnswer(truth, id), { choice: truth, truth, correct: true });
+    assert.equal(gradeVtAnswer(other, id).correct, false);
+  }
+  assert.equal(pickClinical(() => 0.2), 'same');
+  assert.equal(pickClinical(() => 0.7), 'lbbb-superior');
+  assert.ok(CLINICAL_IDS.includes(pickClinical()));
+  for (const lang of ['tr', 'en']) {
+    const t = LIVE_TEXT[lang].vt12, card = VT_MORPH_TEXT[lang];
+    for (const k of ['title', 'snap', 'compare', 'idle', 'needVt', 'question', 'clinical', 'nonclinical', 'correct', 'wrong']) assert.ok(typeof t[k] === 'string' && t[k], `${lang} vt12.${k}`);
+    for (const id of CLINICAL_IDS) assert.ok(t.verdict[id], `${lang} verdict ${id}`);
+    assert.match(t.readout({ ...ind, cl: 380 }), lang === 'tr' ? /QRS \d+ ms \(> 140 ms.*V1 terminali pozitif: RBBB morfolojisi.*superior.*siklus 380 ms/ : /QRS \d+ ms \(> 140 ms.*V1 terminal positive: RBBB morphology.*superior.*cycle 380 ms/);
+    assert.match(t.compared(cmp['rbbb-inferior']), lang === 'tr' ? /^\d\/12 derivasyon benzer .*benzemeyen: .*II, III/ : /^\d\/12 leads resemble .*unlike: .*II, III/);
+    assert.match(t.compared(cmp.same), /^12\/12/);
+    assert.match(t.needVt, /7\.2B/);
+    assert.match(t.verdict['rbbb-inferior'], lang === 'tr' ? /RBBB.*klinik dışı/ : /RBBB.*nonclinical/);
+    assert.equal(card.points.length, 6);
+    assert.match(card.points.join(' '), lang === 'tr' ? /V1.*son bölüm.*pozitifse.*RBBB.*negatifse.*LBBB/ : /terminal portion of the QRS in V1: positive.*RBBB.*negative.*LBBB/);
+    assert.match(card.points.join(' '), /> 140 ms/);
+    assert.match(card.source, /7\.3B.*159.*7\.4A.*164.*8\.4A/);
+    assert.ok(LIVE_CASE_TEXT['vt-scar'][lang].hints.some((h) => /12/.test(h) && /7\.3B/.test(h)));
+  }
+  console.log('PASS ep-live F28: induced scar VT 12-lead (I, II negative, V1 positive; QRS > 140 ms, RBBB by the V1 terminal, superior axis), compared lead by lead with the clinical VT: 12/12 only for the same VT, the other RBBB exit fails the inferior leads, the LBBB record fails V1; graded clinical vs nonclinical; bilingual box and V1 naming card (Handbook 7.3B, 7.4A, 8.4A)');
+}

@@ -184,3 +184,32 @@ export const RVOT_VT_TEXT = {
     source: 'Source: handbook Section 7.4B (pp. 165-166). The table is a teaching summary, not diagnostic criteria.'
   }
 };
+
+// Handbook 7.3, 7.3B (p. 159), 7.4A (p. 164) and 8.4A: the induced VT card of the live lab (ep-live-vt12.js).
+// Asking for a resemblance in all 12 leads when comparing with the clinical VT borrows the pace-mapping rule of 8.4A.
+export const VT_MORPH_TEXT = {
+  tr: {
+    title: 'İndüklenen VT: 12 kanal, V1 terminal adı ve klinik VT',
+    points: [
+      'Sürekli monomorfik geniş QRS’li taşikardi indüklenince hemen tam 12 kanal EKG kaydedilir; hemodinamik bozulmada bile kardiyoversiyona hazırlanırken genellikle buna zaman vardır. İntrakardiyak elektrogramlar da kaydedilir.',
+      'Kayıt spontan (klinik) VT kayıtlarıyla karşılaştırılır: indüklenen taşikardi aynı mı? Pace mapping’de olduğu gibi benzerlik 12 derivasyonun hepsinde aranır; kayıt pace mapping için de kullanılabilir.',
+      'Adlandırma V1’deki QRS’in son bölümüne göre yapılır: terminal kısım pozitifse “sağ dal bloğu (RBBB) morfolojisi”, negatifse “sol dal bloğu (LBBB) morfolojisi”. VT’de QRS kural olarak tipik dal bloğundan farklıdır; ad yalnız bir kısaltmadır.',
+      'RBBB morfolojisi sol ventrikül ya da septum kaynağını, LBBB morfolojisi genellikle sağ ventrikül kaynağını düşündürür. İnferior aks bazal (özellikle çıkış yolları), superior aks ya da 90°’nin ötesindeki aks apekse yakın bir kaynağı düşündürür.',
+      'Skar (infarktüs) ilişkili VT her morfoloji ve aksta olabilir; QRS tipik olarak çok geniştir (> 140 ms). Sol ventrikül kaynağı (RBBB) biraz daha sık, çıkış yollarını düşündüren “normal” aks daha seyrektir.',
+      'Siklus, hemodinamik etki, morfoloji ve aks kaydedilir: yavaş ve iyi tolere edilen VT pace ile sonlandırma ve ablasyona daha uygundur.'
+    ],
+    source: 'Kaynak: el kitabı Bölüm 7.3, 7.3B (s. 159), 7.4A (s. 164) ve 8.4A. Öğretim şeması; çizimler hasta EKG’si değildir.'
+  },
+  en: {
+    title: 'Induced VT: 12 leads, V1 terminal name and the clinical VT',
+    points: [
+      'Once a sustained monomorphic wide-complex tachycardia is induced, a full 12-lead ECG is recorded immediately; even with hemodynamic deterioration there is usually time for it while preparing for cardioversion. The intracardiac electrograms are recorded too.',
+      'The recording is compared with recordings of the spontaneous (clinical) VT: is the induced tachycardia the same? As in pace mapping, the resemblance is sought in all 12 leads; the recording may also serve for pace mapping.',
+      'The name follows the terminal portion of the QRS in V1: positive means “right bundle branch block (RBBB) morphology”, negative “left bundle branch block (LBBB) morphology”. As a rule the QRS in VT differs from a typical bundle branch block; the name is only shorthand.',
+      'RBBB morphology suggests a left ventricular or septal origin, LBBB morphology usually a right ventricular one. An inferior axis suggests the base (especially the outflow tracts), a superior axis or one beyond 90° an origin near the apex.',
+      'Scar (infarct) related VT can have any morphology or axis; the QRS is typically very wide (> 140 ms). A left ventricular origin (RBBB) is somewhat more common, and a “normal” axis, implying the outflow tracts, less common.',
+      'Cycle length, hemodynamic effect, morphology and axis are recorded: a slow, well tolerated VT is more amenable to pace termination and ablation.'
+    ],
+    source: 'Source: handbook Sections 7.3, 7.3B (p. 159), 7.4A (p. 164) and 8.4A. Teaching schematic; the drawings are not patient ECGs.'
+  }
+};

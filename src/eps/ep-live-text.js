@@ -72,7 +72,7 @@ const VT_PROTO = {
   tr: {
     kind: 'Programlı ventrikül uyarımı (VT indüksiyonu, 6 aşama, RV apeks)',
     row: (r) => `Aşama ${r.stage + 1}/6 (S${r.extras + 1}) ${seqOf(r)}: ${!r.capture ? 'yakalama yok (refrakter)' : 'yakaladı'}${r.rvr ? `, tekrarlayıcı ventrikül yanıtı ×${r.rvr}` : ''}${r.pvt ? `, sürmeyen polimorfik koşu ×${r.pvt} (VT değil)` : ''}${r.vt ? `, sürekli monomorfik VT (siklus ${r.vtCl} ms)` : ''}`,
-    induced: (x) => `Sürekli monomorfik VT: aşama ${x.stage}/6, ${seqOf(x)} (S1 ${x.drive} ms, ${x.extras} ekstrastimulus), VT siklusu ${x.cl} ms. Protokol indükleyen aşamada durdu. Sürekli monomorfik VT nasıl indüklenirse indüklensin özgül bir bulgudur.`,
+    induced: (x) => `Sürekli monomorfik VT: aşama ${x.stage}/6, ${seqOf(x)} (S1 ${x.drive} ms, ${x.extras} ekstrastimulus), VT siklusu ${x.cl} ms. Protokol indükleyen aşamada durdu. Sürekli monomorfik VT nasıl indüklenirse indüklensin özgül bir bulgudur. 12 kanal kaydını hemen alın ve klinik VT ile karşılaştırın (el kitabı 7.3).`,
     none: 'Sürekli monomorfik VT indüklenemedi: 3 ekstrastimulus ve 2 sürüş siklusunda (600 ve 400 ms) tüm aşamalar tamamlandı.',
     partial: (x) => `Protokol ${x.stages}/6. aşamada bitti; sürekli VT indüklenmedi.`,
     poly: (x) => `Sürmeyen polimorfik koşu (${x.beats} vuru) ${seqOf(x)}: VT indüksiyonu sayılmaz.`,
@@ -83,7 +83,7 @@ const VT_PROTO = {
   en: {
     kind: 'Programmed ventricular stimulation (VT induction, 6 stages, RV apex)',
     row: (r) => `Stage ${r.stage + 1}/6 (S${r.extras + 1}) ${seqOf(r)}: ${!r.capture ? 'no capture (refractory)' : 'captured'}${r.rvr ? `, repetitive ventricular response ×${r.rvr}` : ''}${r.pvt ? `, non-sustained polymorphic run ×${r.pvt} (not VT)` : ''}${r.vt ? `, sustained monomorphic VT (cycle ${r.vtCl} ms)` : ''}`,
-    induced: (x) => `Sustained monomorphic VT: stage ${x.stage}/6, ${seqOf(x)} (S1 ${x.drive} ms, ${x.extras} extrastimuli), VT cycle ${x.cl} ms. The protocol stopped at the inducing stage. A sustained monomorphic VT is a specific finding however it is induced.`,
+    induced: (x) => `Sustained monomorphic VT: stage ${x.stage}/6, ${seqOf(x)} (S1 ${x.drive} ms, ${x.extras} extrastimuli), VT cycle ${x.cl} ms. The protocol stopped at the inducing stage. A sustained monomorphic VT is a specific finding however it is induced. Record the 12-lead ECG at once and compare it with the clinical VT (Handbook 7.3).`,
     none: 'No sustained monomorphic VT induced: every stage completed with 3 extrastimuli at 2 drive cycle lengths (600 and 400 ms).',
     partial: (x) => `The protocol ended at stage ${x.stages}/6; no sustained VT induced.`,
     poly: (x) => `Non-sustained polymorphic run (${x.beats} beats) at ${seqOf(x)}: not counted as VT induction.`,
@@ -92,6 +92,42 @@ const VT_PROTO = {
     note: 'Handbook 7.1 and 7.2B: each added extrastimulus raises the yield and lowers the specificity. For risk assessment testing is limited to 3 extrastimuli, 2 drive cycle lengths and 2 sites (RV apex, and RVOT or LV); a second site also raises sensitivity but lowers specificity. Only the RV apex is paced in this simulation. To induce a known arrhythmia for study or ablation, more aggressive methods are used as needed.'
   }
 };
+// Induced VT 12-lead box (ep-live-vt12.js): Handbook 7.3, 7.3B (p. 159), 7.4A (p. 164) and 8.4A. The lead
+// threshold r >= 0.90 is a teaching value; the handbook asks for a resemblance in all 12 leads.
+const axisName = (a) => `${a.deg}° (${a.inferior ? 'inferior' : 'superior'})`;   // the same words in both languages
+const VT12 = {
+  tr: {
+    title: 'İndüklenen VT: 12 kanal ve klinik VT', snap: '12 kanal kaydet', compare: 'Klinik VT ile karşılaştır',
+    idle: 'Sürekli monomorfik VT indüklenince 12 kanal kaydını hemen alın ve hastanın spontan (klinik) VT kaydıyla karşılaştırın.',
+    needVt: 'Sürekli monomorfik VT yok: 12 kanal kaydı sürekli monomorfik VT sırasında alınır. Sürmeyen polimorfik koşu özgül değildir ve klinik VT ile karşılaştırılmaz (el kitabı 7.2B, 7.3).',
+    inducedTitle: (cl) => `İndüklenen VT${cl ? `, siklus ${cl} ms` : ''}`, clinicalTitle: (cl) => `Klinik (spontan) VT kaydı, siklus ${cl} ms`,
+    readout: (x) => `İndüklenen VT: QRS ${x.qrs} ms${x.qrs > 140 ? ' (> 140 ms, skar VT’de tipik)' : ''} · V1 terminali ${x.bundle === 'rbbb' ? 'pozitif: RBBB morfolojisi (sol ventrikül ya da septum)' : 'negatif: LBBB morfolojisi (genellikle sağ ventrikül)'} · frontal aks ${axisName(x.axis)}${x.cl ? ` · siklus ${x.cl} ms` : ''}`,
+    question: 'İndüklenen VT hastanın klinik VT’si mi? Morfolojiyi 12 derivasyonun hepsinde karşılaştırın.',
+    clinical: 'Klinik VT', nonclinical: 'Klinik dışı VT', correct: 'Doğru.', wrong: 'Yanlış.',
+    compared: (c) => `${c.matched}/12 derivasyon benzer (r ≥ 0,90, öğretim eşiği)${c.mismatched.length ? `; benzemeyen: ${c.mismatched.join(', ')}` : ''}. Ortalama eşleşme %${c.score}.`,
+    verdict: {
+      same: '12 derivasyonun hepsi benzer: indüklenen VT klinik VT’dir. Bu morfoloji haritalama ve pace mapping için şablondur.',
+      'rbbb-inferior': 'V1 terminali iki kayıtta da pozitif (RBBB adı aynı) ama klinik VT’nin aksı inferior, indüklenenin superior: inferior derivasyonlar ters. Aynı ad aynı VT demek değildir; indüklenen VT klinik dışıdır.',
+      'lbbb-superior': 'Klinik kayıtta V1 terminali negatif (LBBB morfolojisi, genellikle sağ ventrikül): başka bir çıkış. İndüklenen VT klinik dışıdır.'
+    }
+  },
+  en: {
+    title: 'Induced VT: 12 leads and the clinical VT', snap: 'Record 12 leads', compare: 'Compare with the clinical VT',
+    idle: 'Once a sustained monomorphic VT is induced, record the 12-lead ECG at once and compare it with the patient\'s spontaneous (clinical) VT.',
+    needVt: 'No sustained monomorphic VT: the 12-lead recording is taken during a sustained monomorphic VT. A non-sustained polymorphic run is nonspecific and is not compared with the clinical VT (Handbook 7.2B, 7.3).',
+    inducedTitle: (cl) => `Induced VT${cl ? `, cycle ${cl} ms` : ''}`, clinicalTitle: (cl) => `Clinical (spontaneous) VT on record, cycle ${cl} ms`,
+    readout: (x) => `Induced VT: QRS ${x.qrs} ms${x.qrs > 140 ? ' (> 140 ms, typical of scar VT)' : ''} · V1 terminal ${x.bundle === 'rbbb' ? 'positive: RBBB morphology (left ventricle or septum)' : 'negative: LBBB morphology (usually right ventricle)'} · frontal axis ${axisName(x.axis)}${x.cl ? ` · cycle ${x.cl} ms` : ''}`,
+    question: 'Is the induced VT the patient\'s clinical VT? Compare the morphology in all 12 leads.',
+    clinical: 'Clinical VT', nonclinical: 'Nonclinical VT', correct: 'Correct.', wrong: 'Wrong.',
+    compared: (c) => `${c.matched}/12 leads resemble (r ≥ 0.90, teaching threshold)${c.mismatched.length ? `; unlike: ${c.mismatched.join(', ')}` : ''}. Mean match ${c.score} %.`,
+    verdict: {
+      same: 'All 12 leads resemble: the induced VT is the clinical VT. This morphology is the template for mapping and pace mapping.',
+      'rbbb-inferior': 'V1 ends positive in both (the same RBBB name), but the clinical VT has an inferior axis and the induced one a superior axis: the inferior leads are inverted. The same name is not the same VT; the induced VT is nonclinical.',
+      'lbbb-superior': 'The clinical recording ends negative in V1 (LBBB morphology, usually right ventricular): another exit. The induced VT is nonclinical.'
+    }
+  }
+};
+
 const sumVt = (lang, x) => {
   const L = VT_PROTO[lang];
   return [x.induced ? L.induced(x.induced) : x.notInducible ? L.none : L.partial(x),
@@ -301,7 +337,7 @@ export const LIVE_TEXT = {
     ].filter(Boolean).join(' '),
     sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'ölçülmedi'} ms${x.jump ? ` · AH sıçraması S2 ${x.jump}` : ''}${x.echo ? ` · echo S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.tr[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · taşikardi S2 ${x.induced} (protokol durdu)` : ''}`, refractoryNote('tr', x)),
     sumSnrt: (x) => `${NORMS.tr.snrt(x)} ${NORMS.tr.caveat}`,
-    protocolRunning: 'Protokol sürüyor; oynatma hızını artırabilirsiniz.',
+    protocolRunning: 'Protokol sürüyor; oynatma hızını artırabilirsiniz.', vt12: VT12.tr,
     delivered: (txt) => `Verildi: ${txt}`, shocked: 'Senkronize DC şok verildi.', stopped: 'Uyarı durduruldu.', stoppedRhythm: (bpm) => `Uyarı durdu ama ritim sürüyor (~${bpm}/dk): pacing ile başlayan taşikardi kendi kendine devam eder. Sonlandırmak için hızlı pacing (burst, ATP) ya da kardiyoversiyon uygulayın.`,
     circuitBtn: 'Halka (LAO)', circuitHint: 'Sağ atriyumu LAO açısından, triküspit halkaya karşıdan gösterir: flutter devresi ve DII aynı renklerle.',
     circuit: {
@@ -432,7 +468,7 @@ export const LIVE_TEXT = {
     ].filter(Boolean).join(' '),
     sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'not reached'} ms${x.jump ? ` · AH jump at S2 ${x.jump}` : ''}${x.echo ? ` · echo at S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.en[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · tachycardia at S2 ${x.induced} (protocol stopped)` : ''}`, refractoryNote('en', x)),
     sumSnrt: (x) => `${NORMS.en.snrt(x)} ${NORMS.en.caveat}`,
-    protocolRunning: 'Protocol running; you can raise the playback speed.',
+    protocolRunning: 'Protocol running; you can raise the playback speed.', vt12: VT12.en,
     delivered: (txt) => `Delivered: ${txt}`, shocked: 'Synchronized DC shock delivered.', stopped: 'Pacing stopped.', stoppedRhythm: (bpm) => `Pacing stopped but the rhythm continues (~${bpm}/min): a tachycardia started by pacing runs on by itself. Terminate it with rapid pacing (burst, ATP) or cardioversion.`,
     circuitBtn: 'Ring (LAO)', circuitHint: 'Shows the right atrium in LAO, en face on the tricuspid annulus: the flutter circuit and lead II in the same colours.',
     circuit: {
@@ -544,7 +580,7 @@ export const LIVE_CASE_TEXT = {
     en: { name: 'Sinus node dysfunction', hints: ['Slow sinus rate (cycle 1000 ms); normal AV conduction.', 'SNRT protocol: after HRA 600 ms × 30 the first sinus beat comes late.', 'A corrected SNRT (SNRT − sinus cycle) > 550 ms is abnormal; here clearly prolonged.', 'No protocol induces a tachycardia.'] }
   },
   'vt-scar': {
-    tr: { name: 'Skar ilişkili monomorfik VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) ile başlar: geniş QRS, siklus ~380 ms. VT indüksiyon protokolü 2. aşamada (600 ms sürüş, S2S3) sürekli monomorfik VT ile durur: özgül bulgu.', 'AV dissosiyasyon: sinüs A\'ları VT\'den bağımsız; arada dar capture atımları.', 'His V\'den sonra (retrograd) ya da hiç görülmez.', 'Kardiyoversiyon sonlandırır; ablasyon hedefi skar istmusudur.', 'RV apeksten entrainment: PPI−TCL > 30 ms (devre dışı). TCL − 80 ms ile hızlı pacing (ATP) VT\'yi sonlandırabilir.'] },
-    en: { name: 'Scar-related monomorphic VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) induces it: wide QRS, cycle ~380 ms. The VT induction protocol stops at stage 2 (600 ms drive, S2S3) with a sustained monomorphic VT: a specific finding.', 'AV dissociation: sinus A waves independent of the VT; occasional narrow capture beats.', 'The His appears after the V (retrograde) or not at all.', 'Cardioversion ends it; the ablation target is the scar isthmus.', 'Entrainment from the RV apex: PPI−TCL > 30 ms (outside the circuit). Fast pacing at TCL − 80 ms (ATP) can end the VT.'] }
+    tr: { name: 'Skar ilişkili monomorfik VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) ile başlar: geniş QRS, siklus ~380 ms. VT indüksiyon protokolü 2. aşamada (600 ms sürüş, S2S3) sürekli monomorfik VT ile durur: özgül bulgu.', 'AV dissosiyasyon: sinüs A\'ları VT\'den bağımsız; arada dar capture atımları.', 'His V\'den sonra (retrograd) ya da hiç görülmez.', 'Kardiyoversiyon sonlandırır; ablasyon hedefi skar istmusudur.', 'RV apeksten entrainment: PPI−TCL > 30 ms (devre dışı). TCL − 80 ms ile hızlı pacing (ATP) VT\'yi sonlandırabilir.', 'VT sürerken 12 kanal kaydedin: V1 terminali pozitif (RBBB morfolojisi), superior aks, QRS > 140 ms. Klinik VT kaydıyla 12 derivasyonun hepsinde karşılaştırıp klinik ya da klinik dışı diye sınıflayın (el kitabı 7.3B).'] },
+    en: { name: 'Scar-related monomorphic VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) induces it: wide QRS, cycle ~380 ms. The VT induction protocol stops at stage 2 (600 ms drive, S2S3) with a sustained monomorphic VT: a specific finding.', 'AV dissociation: sinus A waves independent of the VT; occasional narrow capture beats.', 'The His appears after the V (retrograde) or not at all.', 'Cardioversion ends it; the ablation target is the scar isthmus.', 'Entrainment from the RV apex: PPI−TCL > 30 ms (outside the circuit). Fast pacing at TCL − 80 ms (ATP) can end the VT.', 'Record 12 leads while the VT runs: V1 ends positive (RBBB morphology), superior axis, QRS > 140 ms. Compare with the clinical VT on record in all 12 leads and classify it as clinical or nonclinical (Handbook 7.3B).'] }
   }
 };
