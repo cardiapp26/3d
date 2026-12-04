@@ -15,6 +15,7 @@ import { VT_VA_TEXT, VT_VA_CASE_TEXT } from './ep-live-text-vt.js';
 import { IDIO_VT_TEXT, IDIO_VT_CASE_TEXT } from './ep-live-text-idiopathic.js';
 import { STIM_OUT_TEXT } from './ep-live-text-stim.js';   // stimulator output, threshold, sensed S2, modes (Handbook 1.4A, 2.7C)
 import { SINUS_TEXT, SINUS_CASE_TEXT } from './ep-live-text-sinus.js';   // sinus region cases and readouts (Handbook 3.1A-C)
+import { AF_CASE_TEXT } from './ep-live-text-af.js';   // AF during an SVT study, AF on the catheters (Handbook 1.2A, 3.6)
 
 // Shortening of the atrial and ventricular ERP at S1 400 against 600 (RESTITUTION), in per cent.
 const SHORTER_AT_400 = Math.round((RESTITUTION.k * (RESTITUTION.ref - 400) / RESTITUTION.ref) * 100);
@@ -795,5 +796,5 @@ export const LIVE_CASE_TEXT = {
   },
   ...VT_VA_CASE_TEXT,
   ...IDIO_VT_CASE_TEXT,
-  ...SINUS_CASE_TEXT
+  ...SINUS_CASE_TEXT, ...AF_CASE_TEXT
 };

@@ -823,6 +823,19 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     const stBolus = await page.locator('[data-ep-live-coach] li').first().textContent();
     assert.match(stBolus, /^Adenozin AV düğümde geçici blok yaptı.*sinüs P dalgaları/);
     assert.doesNotMatch(stBolus, /(?<!\p{L})sonlandırdı(?!\p{L})/u);
+    // F55 (Handbook 1.2A iii, Tracing 3.6): AF during an SVT study. On the case's default seed the aggressive HRA train
+    // (S1 200 x 10, S2 180, S3 170) starts nothing twice, then a self-terminating AF episode.
+    await page.evaluate(() => { window.epsLab.live.setCase('af-incidental'); window.epsLab.live.advance(3000); });
+    assert.match(await page.locator('[data-ep-live-case] option[value=af-incidental]').textContent(), /SVT çalışmasında AF/);
+    await page.locator('[data-ep-live-stim=site]').selectOption('hra');
+    await stimSet({ s1: 200, n: 10, s2: 180, s3: 170, s4: 160 });
+    const afSeen = [];
+    for (let k = 0; k < 3; k++) {
+      await page.locator('[data-ep-live-action=pace]').click();
+      afSeen.push(await page.evaluate(() => { const s = []; for (let i = 0; i < 28; i++) { window.epsLab.live.advance(500); const st = window.epsLab.live.status(); s.push(st.afActive ? (st.afSustained ? 'S' : 'a') : '.'); } return s.join(''); }));
+    }
+    assert.deepEqual(afSeen.map((s) => (s.includes('S') ? 'sustained' : s.includes('a') ? (s.endsWith('.') ? 'self' : 'running') : 'none')), ['none', 'none', 'self'], `AF episodes ${afSeen.join(' | ')}`);
+    await stimSet({ s1: 600, n: 8, s2: 370, s3: 0, s4: 0 });
     await page.locator('[data-ep-section=svt]').click();
     assert.match(await page.locator('[data-svt-sinus] h4').textContent(), /Sinüs bölgesi taşikardileri \(el kitabı 3\.1/);
     assert.equal(await page.locator('[data-svt-sinus] li').count(), 4, 'SVT tab: sinus region card');

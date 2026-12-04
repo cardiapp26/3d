@@ -233,4 +233,47 @@ define({
 });
 
 /** Recording definitions of the continued handbook strips (appended to DX_DEFS by ep-cases-dx.js). */
+// ---------------------------------------------------------------------------
+// AF on the standard catheters (Handbook 3.6, Tracing 3.6, p. 68; phase F55): the HRA looks chaotic, the distal CS is
+// quite regular (cycle about 150 ms, the handbook's value) with a varying amplitude, the CS bipoles between them lose
+// organization from distal to proximal. The His channel shows very small atrial deflections and a small His before
+// every QRS (HV 45 ms); the surface shows no organized atrial activity and irregularly irregular QRS complexes. The live
+// case 'af-incidental' (ep-live-af.js) runs the same picture. Every interval except the distal CS cycle is a teaching value.
+// ---------------------------------------------------------------------------
+const CH_AF_CATH = ['ecg-ii', 'ecg-v1', 'hra', 'his-d', 'cs-910', 'cs-56', 'cs-34', 'cs-12', 'rv'];
+export const AF_CATHETERS = Object.freeze({ id: 'af-catheters', windowMs: 2400, v: Object.freeze([230, 640, 1150, 1480, 1960, 2330]) });
+// Local A trains: first A, the cycle sequence and the amplitude sequence of each bipole (repeated over the window).
+const AF_LOCAL = Object.freeze({
+  'cs-12': { start: 35, cl: [150, 148, 152, 147, 153, 150, 149, 151, 148, 152, 150, 149, 151, 150, 148], amp: [0.8, 0.45, 0.7, 0.35, 0.85, 0.5, 0.65, 0.4] },
+  'cs-34': { start: 50, cl: [146, 160, 141, 158, 150, 165, 138, 155, 162, 144, 151, 157, 140, 160, 149], amp: [0.6, 0.4, 0.55, 0.35, 0.65, 0.45] },
+  'cs-56': { start: 70, cl: [135, 172, 150, 128, 180, 145, 165, 132, 175, 155, 140, 168, 150, 160], amp: [0.5, 0.3, 0.45, 0.35, 0.55] },
+  'cs-910': { start: 20, cl: [120, 190, 145, 205, 130, 170, 115, 195, 160, 135, 185, 150, 140], amp: [0.45, 0.25, 0.4, 0.3, 0.5] },
+  hra: { start: 60, cl: [105, 215, 130, 190, 112, 225, 140, 170, 118, 205, 125, 180, 150, 110, 200], amp: [0.35, 0.15, 0.45, 0.2, 0.3, 0.12, 0.4] },
+  'his-d': { start: 45, cl: [140, 175, 120, 190, 155, 130, 185, 145, 165, 125, 180, 150, 160, 135, 170], amp: [0.12, 0.08, 0.15, 0.1] }
+});
+const afLocal = ([ch, { start, cl, amp }], until) => {
+  const list = [];
+  for (let t = start, i = 0; t < until; t += cl[i % cl.length], i++) list.push(ev('A', t, amp[i % amp.length], 3));
+  return { [ch]: list };
+};
+// Fibrillatory baseline of lead II: small irregular f waves, no organized P wave.
+const AF_F = [0.05, -0.04, 0.06, -0.03, 0.04, -0.05];
+const afSurfaceF = (until) => { const list = []; for (let t = 25, i = 0; t < until; t += 110 + ((i * 37) % 70), i++) list.push(mono('f', t, AF_F[i % AF_F.length], 12)); return { 'ecg-ii': list }; };
+const afConducted = (v) => merge(surfaceBeat(v), { 'his-d': [ev('H', v - HV, 0.3, 4), far('V', v, 0.6, 8)], rv: [ev('V', v + 5, 0.9)] }, csFarV(v, CS_V_NODAL));
+
+define({
+  id: AF_CATHETERS.id, caseId: 'af-pvi', section: 'diagnosis', windowMs: AF_CATHETERS.windowMs, channels: CH_AF_CATH,
+  events: onlyChannels(merge(...Object.entries(AF_LOCAL).map((e) => afLocal(e, AF_CATHETERS.windowMs - 20)), afSurfaceF(AF_CATHETERS.windowMs - 20), ...AF_CATHETERS.v.map(afConducted)), CH_AF_CATH),
+  // No markers: the diagnosis view asks which channel is regular and which chaotic.
+  calipers: [
+    cal('CS 1-2 A-A (1)', ref('cs-12', 'A', 3), ref('cs-12', 'A', 4)),
+    cal('CS 1-2 A-A (2)', ref('cs-12', 'A', 9), ref('cs-12', 'A', 10)),
+    cal('HRA A-A (1)', ref('hra', 'A', 3), ref('hra', 'A', 4)),
+    cal('HRA A-A (2)', ref('hra', 'A', 4), ref('hra', 'A', 5)),
+    cal('HV', ref('his-d', 'H', 2), ref('his-d', 'V', 2)),
+    cal('RR', ref('ecg-ii', 'V', 2), ref('ecg-ii', 'V', 3), 'ecg-ii')
+  ],
+  teachingNumbers: { 'CS 1-2 A-A (1)': 147, 'CS 1-2 A-A (2)': 152, 'HRA A-A (1)': 190, 'HRA A-A (2)': 112, HV: 45, RR: 330 }
+});
+
 export const DX2_DEFS = DEFS;

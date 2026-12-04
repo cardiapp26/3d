@@ -447,6 +447,9 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-pvi-action=reset]').click();
     assert.equal(await page.evaluate(() => window.epsLab.panel.getRecording().sinus), false, 'reset restores AF');
     await page.locator('[data-ep-section=diagnosis]').click();
+    // F55, Tracing 3.6: AF on the standard catheters in the AF case diagnosis (regular distal CS, chaotic HRA).
+    await page.locator('[data-egm-scenario=af-catheters]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /CS 1-2 A-A \(1\) 147 ms.*HRA A-A \(2\) 112 ms/);
 
     // PVI by hand: clicks on the map points and the keyboard ablate them.
     await page.locator('[data-ep-section=treatment]').click();

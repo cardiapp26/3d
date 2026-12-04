@@ -163,7 +163,8 @@ const fp = (over) => ({ ...BASE.fp, ...over });
  * decremental retrograde pathway (PJRT); ap.retroErp: a retrograde ERP apart
  * from the antegrade ap.erp; ap.qrs: the case's own pre-excited QRS shape; ap.rvDelay: extra retrograde time
  * from the RV apex to a distant pathway; at / flutter / af: triggered by
- * rapid atrial capture (count captures at a cycle of at most triggerCl; at.mech: see the AT cases);
+ * rapid atrial capture (count captures at a cycle of at most triggerCl; at.mech: see the AT cases; af.risk: a
+ * seeded chance of AF on aggressive atrial stimulation, the 'af-incidental' case);
  * vt: triggered by two ventricular captures coupled at most triggerCl.
  * ppiExtra: the return cycle beyond the TCL after entrainment from a site
  * (flutter per atrial site, VT from the RV apex); flutter.dir: the circuit ('cw' reverse typical,
@@ -320,7 +321,15 @@ export const LIVE_CASES = Object.freeze({
   // (minCl-triggerCl) induces it abruptly; one coupled at most termCl to the last A, or a burst, ends it abruptly and
   // sinus rhythm resumes with the same P and A sequence. The window, termCl and ppiExtra are teaching values (the
   // handbook gives the two cycles only; its sinus cycle was 600 ms, the case keeps 800).
-  'sinus-node-reentry': { ...BASE, at: { mech: 'reentry', cl: 450, origin: 'sn-reentry', triggerCl: 340, minCl: 280, triggerCount: 2, termCl: 340, ppiExtra: { hra: 10, 'cs-prox': 40, 'cs-dist': 70, cti: 60 } } }
+  'sinus-node-reentry': { ...BASE, at: { mech: 'reentry', cl: 450, origin: 'sn-reentry', triggerCl: 340, minCl: 280, triggerCount: 2, termCl: 340, ppiExtra: { hra: 10, 'cs-prox': 40, 'cs-dist': 70, cti: 60 } } },
+  // AF as a complication of an SVT study (Handbook 1.2A iii, p. 4: up to 10% of SVT studies, usually self-terminating, a
+  // sustained episode may need cardioversion) seen on the standard catheters (3.6, Tracing 3.6; ep-live-af.js). Normal
+  // conduction, nothing else inducible; a short atrial ERP (a short refractory period favours AF, 3.6A) lets aggressive
+  // atrial stimulation capture. af.risk: each captured atrial stimulus coupled under cl ms starts AF with probability p, a
+  // `sustained` share of the episodes runs until cardioversion and the rest end by themselves after selfEnd ms (seeded,
+  // ep-live-af.js afEpisode). Longer couplings, including every step of the minimum protocol, never start it. min/max: the
+  // septal AF stream that reaches the AV node. All numbers are teaching values; the handbook gives only the 10%.
+  'af-incidental': { ...BASE, aErp: 180, af: { min: 130, max: 210, risk: { cl: 200, p: 0.25, sustained: 0.3, selfEnd: [2000, 10000] } } }
 });
 
 /**

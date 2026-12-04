@@ -40,6 +40,7 @@ import { ev, far, mono } from './ep-beats.js';
 import { ORIGINS, LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, CTI_ENTRAINED, CTI_BLOCK, RESTITUTION, LATENCY, BUNDLES, RETRO_DRIVE, restitutionErp, captureLatency, bundleErp, retroDriveErp, nextCycle, NO_CYCLE } from './ep-live-substrates.js';
 import { idioVtInducible, idioVtDrugStop, triggeredVtTerminated } from './ep-live-vt-idiopathic.js';
 import { stimFate } from './ep-live-output.js';   // stimulator output and inhibited pacing (Handbook 1.4A)
+import { prng, defaultSeed, AF_SEED_SALT, afOffsets, afSiteStarts, afSiteBeat, afEpisode } from './ep-live-af.js';   // AF per catheter, incidental AF (Handbook 3.6, 1.2A)
 export { LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, RESTITUTION, LATENCY, BUNDLES, RETRO_DRIVE, restitutionErp, captureLatency, bundleErp, retroDriveErp };
 export { readBolus } from './ep-live-bolus.js';
 export { liveIntervals } from './ep-live-intervals.js';   // interval readout, its own module
@@ -131,22 +132,12 @@ export function planTrain({ site, start, s1, n, extras = [], ramp = 0 }) {
 /** Decremental conduction: the delay grows as the tissue's recovery time approaches its ERP. */
 const decremental = (base, dec, tau, erp, recovery) => base + dec * Math.exp(-(recovery - erp) / tau);
 
-// Small deterministic PRNG (mulberry32) for the fibrillatory activations.
-function prng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let x = Math.imul(a ^ (a >>> 15), 1 | a);
-    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
-    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /**
- * One running heart for a case (its own mutable copy of the case parameters).
+ * One running heart for a case (its own mutable copy of the case parameters). seed: the PRNG seed (an integer;
+ * default per case), so a run is reproducible and another seed gives another fibrillation and AF risk draw.
  * @returns {object} advanceTo, stimulate, stopPacing, cardiovert, rfStart, rfStop, setDrug, events, trim, beats, status, lesions
  */
-export function createLiveHeart(caseId = 'normal') {
+export function createLiveHeart(caseId = 'normal', { seed = null } = {}) {
   const id = LIVE_CASES[caseId] ? caseId : 'normal';
   const base = JSON.parse(JSON.stringify(LIVE_CASES[id]));
   const p = JSON.parse(JSON.stringify(base));
@@ -168,7 +159,8 @@ export function createLiveHeart(caseId = 'normal') {
       target[key] = Math.round(from[key] * factor);
     }
   }
-  const rand = prng(id.length * 7919 + 17);
+  const seed0 = Number.isInteger(seed) ? seed : defaultSeed(id), rand = prng(seed0), afRand = prng(seed0 ^ AF_SEED_SALT);
+  let afEndAt = null;   // a self-terminating AF episode ends then (af-end); null: sustained or none
   const queue = [];
   const log = Object.fromEntries(LIVE_CHANNELS.map((ch) => [ch, []]));
   // The slow pathway keeps both ends: spTop (atrial end), spBottom (lower common
@@ -512,9 +504,10 @@ export function createLiveHeart(caseId = 'normal') {
           active[key] = true;
           if (key === 'at') { atFast = false; atBurst = -Infinity; atWarm = 0; schedule(t + s.cl, 'at-fire'); }
           if (key === 'flutter') schedule(t + s.tcl, 'flutter-fire');
-          if (key === 'af') schedule(t + s.min, 'af-fire');
+          if (key === 'af') startAf(t);
         }
       }
+      if (p.af?.risk && !active.af) { const ep = afEpisode(p.af.risk, coupling, afRand); if (ep) { active.af = true; startAf(t, ep.ms); } }   // Handbook 1.2A iii
     } else if (p.vt && !active.vt) {
       // The rest of a train that just ended the VT does not re-induce it.
       if (t < (run.block ?? -1)) { run.block = t + 1500; run.count = 0; return; }
@@ -595,10 +588,12 @@ export function createLiveHeart(caseId = 'normal') {
     for (let k = 0; k < n; k++) { at += cMin + rand() * (cMax - cMin); schedule(at, 'pvt', { token: t, beat: k }); }
   }
 
-  function afOffsets() {
-    const o = { avj: 20 + rand() * 40, ap: 10 + rand() * 50, aps: 10 + rand() * 50, p: null };
-    for (const ch of ATRIAL_CHANNELS) o[ch] = rand() * 70;
-    return o;
+  // AF: the septal stream (af-fire, the AV node and the His channel) and a local generator per catheter (af-site).
+  function startAf(t, ms = null) {
+    afEndAt = ms == null ? null : t + ms;
+    schedule(t + p.af.min, 'af-fire');
+    for (const s of afSiteStarts(t, afRand)) schedule(s.t, 'af-site', { ch: s.ch });
+    if (afEndAt != null) schedule(afEndAt, 'af-end', { at: afEndAt });
   }
 
   // Slow pathway lesion (SP_RF): the first one shortens the fast pathway ERP; a case with sp.residual is
@@ -670,7 +665,9 @@ export function createLiveHeart(caseId = 'normal') {
       record('abl-d', ev('A', t + flutterOffsets()['abl-d'], 0.75, 5, { origin: 'flutter' }));
       schedule(t + p.flutter.tcl, 'flutter-fire');
     },
-    'af-fire': (t) => { if (!active.af || !p.af) return; activateAtrium(t, 'af', { force: true, offsets: afOffsets() }); schedule(t + p.af.min + rand() * (p.af.max - p.af.min), 'af-fire'); },
+    'af-fire': (t) => { if (!active.af || !p.af) return; activateAtrium(t, 'af', { force: true, offsets: afOffsets(rand, ATRIAL_CHANNELS) }); schedule(t + p.af.min + rand() * (p.af.max - p.af.min), 'af-fire'); },
+    'af-site': (t, d) => { if (!active.af) return; const b = afSiteBeat(d.ch, afRand); record(d.ch, ev('A', t, b.amp, 3, { origin: 'af' })); schedule(t + b.next, 'af-site', d); },
+    'af-end': (t, d) => { if (active.af && afEndAt === d.at) { active.af = false; afEndAt = null; } },   // self-terminated; the sinus node is due
     // The circuit keeps its cycle; a beat finding the ventricle refractory (a capture beat) does not exit.
     // After pacing (Handbook 7.3D): the circuit blocked (ended) and the rest of the train does not
     // re-induce it, or aggressive captures left it faster (accel).
@@ -697,7 +694,7 @@ export function createLiveHeart(caseId = 'normal') {
   if (p.jet) schedule(200 + p.jet.cl, 'jet-fire');
 
   return {
-    caseId: id,
+    caseId: id, seed: seed0,
     now: () => now,
     advanceTo(t) {
       while (queue.length && queue[0].t <= t) {
@@ -780,7 +777,7 @@ export function createLiveHeart(caseId = 'normal') {
     status: () => ({
       avBlock: p.avBlock,
       sp: Boolean(p.sp), spModified: Boolean(p.sp?.modified), ap: Boolean(p.ap), at: Boolean(p.at), flutter: Boolean(p.flutter), vt: Boolean(p.vt), jet: Boolean(p.jet),
-      atActive: active.at, atAccelerated: active.at && atFast, flutterActive: active.flutter, afActive: active.af, vtActive: active.vt, vtAccelerated: active.vt && vtFast, ctiBlock: Boolean(p.ctiBlock)
+      atActive: active.at, atAccelerated: active.at && atFast, flutterActive: active.flutter, afActive: active.af, afSustained: active.af && afEndAt == null, vtActive: active.vt, vtAccelerated: active.vt && vtFast, ctiBlock: Boolean(p.ctiBlock)
     })
   };
 }
