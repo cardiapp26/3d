@@ -246,6 +246,46 @@ const painted = (page, sel) =>
     assert.equal(await page.evaluate(() => window.epsLab.panel.eam3d.getState().scenarioId), 'flutter-typical');
     await ws.locator('[data-eam3d-clear-lesions]').click();
 
+    // RF biophysics (Handbook 8.1B-C, 8.8A): a 4 mm tip at a low-flow site chars and cuts off; on a ridged
+    // isthmus a 4 mm tip leaves the crests open and an 8 mm tip at 50 W closes the line.
+    const ctiLine = (powerW) => page.evaluate((w) => {
+      const rf = window.epsLab.panel.eam3d.rf;
+      for (const sMm of [2, 7, 12, 17, 22, 26]) rf.deliverNow({ lineId: 'cti-line', sMm, powerW: w, forceG: 15 });
+    }, powerW);
+    assert.match(await ws.locator('[data-eam3d-rf-physics]').textContent(), /300-750 kHz/, 'RF physics lesson');
+    assert.equal(await ws.locator('[data-eam3d-rf-ridges]').isVisible(), true, 'ridged isthmus option on the CTI');
+    await ws.locator('[data-eam3d-rf-tip="4mm"]').click();
+    assert.doesNotMatch(await ws.locator('[data-eam3d-rf-power="50"]').textContent(), /HPSD/, 'no HPSD label on a 4 mm tip');
+    await ws.locator('[data-eam3d-rf-lowflow]').check();
+    await page.evaluate(() => window.epsLab.panel.eam3d.rf.deliverNow({ lineId: 'cti-line', sMm: 5, powerW: 30, forceG: 15 }));
+    const charred = (await rfState()).lesions.at(-1);
+    assert.equal(charred.stopReason, 'impedance', `low flow at 30 W: cut-off (${charred.seconds} s, ${charred.depthMm} mm)`);
+    assert.match(await ws.locator('[data-eam3d-rf-safety]').textContent(), /Empedans yükseldi/);
+    await ws.locator('[data-eam3d-rf-mode="temperature"]').click();
+    assert.match(await ws.locator('[data-eam3d-rf-hud-tip]').textContent(), /\/ 60 °C/, 'servo target on the readout');
+    await page.evaluate(() => window.epsLab.panel.eam3d.rf.deliverNow({ lineId: 'cti-line', sMm: 5, powerW: 30, forceG: 15 }));
+    const servoed = (await rfState()).lesions.at(-1);
+    assert.ok(servoed.stopReason !== 'impedance' && servoed.deliveredW < 30, `temperature control at low flow: ${servoed.deliveredW} W, no cut-off`);
+    await ws.locator('[data-eam3d-rf-mode="power"]').click();
+    await ws.locator('[data-eam3d-rf-lowflow]').uncheck();
+    await ws.locator('[data-eam3d-clear-lesions]').click();
+    await ws.locator('[data-eam3d-rf-ridges]').check();
+    assert.match(await ws.locator('[data-eam3d-rf-ridge-note]').textContent(), /12, 22 mm/);
+    await ctiLine(30);
+    assert.deepEqual(await applied(), [], '4 mm tip leaves the ridged CTI open');
+    assert.match(await ws.locator('[data-eam3d-ablation-verdict]').textContent(), /Boşluk: 10-14 mm/);
+    await ws.locator('[data-eam3d-clear-lesions]').click();
+    await ws.locator('[data-eam3d-rf-tip="8mm"]').click();
+    await ctiLine(50);
+    assert.deepEqual(await applied(), ['cti-line'], '8 mm tip at 50 W closes the ridged CTI');
+    assert.ok((await ws.locator('[data-eam3d-ablation-verdict]').textContent()).includes('sinüs ritmi'), 'ridged CTI block ends flutter');
+    await ws.locator('[data-eam3d-rf-ridges]').uncheck();
+    await ws.locator('[data-eam3d-rf-tip="irrigated"]').click();
+    await ws.locator('[data-eam3d-clear-lesions]').click();
+    await ws.locator('[data-eam3d-rf-target]').selectOption('slow-pathway');
+    assert.equal(await ws.locator('[data-eam3d-rf-ridges]').isVisible(), false, 'no ridge option off the CTI');
+    await ws.locator('[data-eam3d-rf-target]').selectOption('cti-line');
+
     // Incisional flutter around a lateral RA atriotomy (Handbook 3.5D, 8.68): the CTI line alone
     // leaves it running, the scar-IVC line ends it; its note and atriotomy survey map come with it.
     const scenarioNow = () => page.evaluate(() => window.epsLab.panel.eam3d.getState().scenarioId);

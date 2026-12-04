@@ -14,6 +14,14 @@ export const EAM3D_RF_TEXT = Object.freeze({
     },
     power: 'Güç',
     hpsd: 'HPSD',
+    tip: 'Kateter ucu',
+    tips: { '4mm': '4 mm', '8mm': '8 mm', irrigated: 'İrige' },
+    mode: 'Jeneratör modu',
+    modes: { power: 'Güç kontrolü', temperature: 'Isı kontrolü 60 °C' },
+    lowFlow: 'Düşük kan akımı (venöz yapı, örn. CS içi)',
+    ridges: 'Pektinat sırtlı istmus',
+    ridgeNote: (crests, wall) => `Pektinat kas sırtları ${crests} mm'de, duvar ~${wall} mm. 4 mm uç burada tam kat lezyon yapamayabilir; 8 mm veya irige uç seçin.`,
+    lowFlowWarn: 'Düşük akımda güç kontrolü: kan ucu soğutmaz, arayüz hızla ısınır ve jeneratör RF\'i keser.',
     force: 'Temas kuvveti',
     forceAdvice: 'öneri 10-30 g',
     position: 'Kateter konumu (hat boyunca)',
@@ -41,7 +49,8 @@ export const EAM3D_RF_TEXT = Object.freeze({
       user: 'RF elle durduruldu.',
       esophagus: 'Özofagus 39 °C: RF durduruldu. Soğumasını bekleyin, gücü veya süreyi azaltın.',
       avblock: 'Hızlı junctional ritim ve VA blok: AV blok riski, RF durduruldu. Daha aşağıdan (CS ostiyumu düzeyi) deneyin.',
-      pop: 'Steam pop: empedans aniden yükseldi. Perforasyon ve tamponad açısından izleyin; kuvveti veya gücü azaltın.'
+      pop: 'Steam pop: empedans aniden yükseldi. Perforasyon ve tamponad açısından izleyin; kuvveti veya gücü azaltın.',
+      impedance: 'Empedans yükseldi, jeneratör enerjiyi kesti: elektrot-doku arayüzü 100 °C\'ye ulaştı (gaz ve kömürleşme). Lezyon yetersiz; ısı kontrolü veya daha iyi soğuyan bir uç kullanın.'
     },
     junctional: 'Junctional ritim: yavaş yol bölgesinde beklenen yanıt.',
     lowContact: 'Temas zayıf (<5 g): kateter kayıyor, lezyon hattı ıskalayabilir.',
@@ -54,11 +63,18 @@ export const EAM3D_RF_TEXT = Object.freeze({
       rfOn: 'RF ON',
       rfOff: 'RF OFF',
       index: 'İndeks',
-      depth: 'derinlik',
+      depth: 'derinlik (50 °C)',
       tip: 'Uç ısısı',
       esophagus: 'Özofagus'
     },
-    scope: 'Eğitim modeli: lezyon indeksi yayımlanmış kuvvet-güç-zaman indeksinin biçimini izler, değerler cihaz verisi değildir. Hat kuralı: lezyonlar arası ≤6 mm, uçlarda ≤3 mm.'
+    scope: 'Eğitim modeli: lezyon indeksi yayımlanmış kuvvet-güç-zaman indeksinin biçimini izler, değerler cihaz verisi değildir. Hat kuralı: lezyonlar arası ≤6 mm, uçlarda ≤3 mm. Uç ısıları, 4 mm / 8 mm derinlik tavanları, düşük akım soğuması ve sırt kalınlığı eğitim değeridir; modelde irige uç kesilmez.',
+    physicsTitle: 'RF biyofiziği (el kitabı 8.1B-C, 8.8A)',
+    physics: [
+      'RF akımı (300-750 kHz) miyokardı doğrudan depolarize etmez; 50 Hz akımdaki fibrilasyon riski yoktur. Kateter ablasyonu sürekli, düşük voltajlı (tipik 40 V) akım kullanır.',
+      'Rezistif ısınma yalnız elektrota yaklaşık 1 mm uzaklıkta olur (verilen güç uzaklığın dördüncü kuvvetiyle azalır); hasarın çoğunu buradan çevreye iletilen ısı yapar. Geri dönüşsüz hasar yaklaşık 48-50 °C\'de oluşur: gösterilen derinlik 50 °C izotermidir. Akım ile ısı kaybı arasındaki denge 5-20 s\'de kurulur.',
+      '4 mm uca 30 W yaklaşık 4-5 mm çap ve derinlikte lezyon yapar. Kanın ucu az soğuttuğu yerlerde (örn. venöz yapılar) yüzey çok ısınır, gaz ve kömürleşme olur; jeneratör empedans artışını algılar ve enerjiyi keser, yeterli lezyon oluşmaz. Isı kontrolünde servo, çıkışı istenen ısıya (tipik 60 °C) göre ayarlar. Uçtaki termistör arayüzü düşük ölçer; arayüz 100 °C\'nin altında kaldıkça gaz ve kömürleşme olmaz.',
+      'Daha uzun uç kanla daha çok soğur ve aynı arayüz ısısında daha fazla akım verdirir: 8 mm uç, 4 mm ucun dört katına kadar hacimde lezyon yapar. Bu, flutter ablasyonunda östaki altı istmustaki pektinat kas üzerinde tam kat lezyon için genellikle yeterlidir; 4 mm uç burada başarısız olabilir. Salin irigasyonu ucu daha da soğutur ve lezyonu büyütür.'
+    ]
   },
   en: {
     title: '3D RF ABLATION',
@@ -73,6 +89,14 @@ export const EAM3D_RF_TEXT = Object.freeze({
     },
     power: 'Power',
     hpsd: 'HPSD',
+    tip: 'Catheter tip',
+    tips: { '4mm': '4 mm', '8mm': '8 mm', irrigated: 'Irrigated' },
+    mode: 'Generator mode',
+    modes: { power: 'Power control', temperature: 'Temperature control 60 °C' },
+    lowFlow: 'Low blood flow (venous structure, e.g. inside the CS)',
+    ridges: 'Ridged isthmus (pectinate muscle)',
+    ridgeNote: (crests, wall) => `Pectinate muscle ridges at ${crests} mm, wall ~${wall} mm. A 4 mm tip may fail to make a full-thickness lesion here; choose an 8 mm or irrigated tip.`,
+    lowFlowWarn: 'Power control at low flow: blood does not cool the tip, the interface heats fast and the generator cuts RF off.',
     force: 'Contact force',
     forceAdvice: 'aim 10-30 g',
     position: 'Catheter position (along the line)',
@@ -100,7 +124,8 @@ export const EAM3D_RF_TEXT = Object.freeze({
       user: 'RF stopped by hand.',
       esophagus: 'Oesophagus 39 °C: RF stopped. Let it cool, lower the power or the duration.',
       avblock: 'Fast junctional rhythm with VA block: AV block risk, RF stopped. Try lower (level of the CS ostium).',
-      pop: 'Steam pop: sudden impedance rise. Watch for perforation and tamponade; lower force or power.'
+      pop: 'Steam pop: sudden impedance rise. Watch for perforation and tamponade; lower force or power.',
+      impedance: 'Impedance rise, the generator cut the energy off: the electrode-tissue interface reached 100 °C (gas and char). The lesion is poor; use temperature control or a better-cooled tip.'
     },
     junctional: 'Junctional rhythm: the expected response in the slow pathway region.',
     lowContact: 'Poor contact (<5 g): the catheter slides, the lesion may miss the line.',
@@ -113,10 +138,17 @@ export const EAM3D_RF_TEXT = Object.freeze({
       rfOn: 'RF ON',
       rfOff: 'RF OFF',
       index: 'Index',
-      depth: 'depth',
+      depth: 'depth (50 °C)',
       tip: 'Tip',
       esophagus: 'Oesophagus'
     },
-    scope: 'Teaching model: the lesion index follows the form of the published force-power-time index; values are not device data. Line rule: ≤6 mm between lesions, ≤3 mm at the ends.'
+    scope: 'Teaching model: the lesion index follows the form of the published force-power-time index; values are not device data. Line rule: ≤6 mm between lesions, ≤3 mm at the ends. Tip temperatures, 4 mm / 8 mm depth ceilings, low-flow cooling and ridge thickness are teaching values; in the model the irrigated tip does not cut off.',
+    physicsTitle: 'RF biophysics (Handbook 8.1B-C, 8.8A)',
+    physics: [
+      'RF current (300-750 kHz) does not depolarise the myocardium directly, so it lacks the fibrillation risk of 50 Hz current. Catheter ablation uses continuous, low-voltage (typically 40 V) current.',
+      'Resistive heating reaches only about 1 mm from the electrode (the power delivered falls with the fourth power of distance); heat conducted from there causes most of the injury. Irreversible injury occurs at about 48-50 °C: the depth shown is the 50 °C isotherm. Current delivery and heat loss reach a steady state in 5-20 s.',
+      '30 W on a 4 mm tip makes a lesion about 4-5 mm wide and deep. Where blood cools the tip poorly (e.g. venous structures) the surface overheats with gas and char; the generator detects the impedance rise and cuts the energy off, and no adequate lesion forms. Temperature control uses a servo that adjusts the output to a set temperature (typically 60 °C). The tip thermistor reads below the interface; as long as the interface stays below 100 °C, gas and char are avoided.',
+      'A longer tip is cooled more by blood and lets more current flow at the same interface temperature: an 8 mm tip makes a lesion up to four times the volume of a 4 mm tip. This is usually enough for full-thickness lesions across pectinate muscle in the subeustachian isthmus in flutter ablation, where a 4 mm tip may fail. Saline irrigation cools the tip further for a larger lesion.'
+    ]
   }
 });

@@ -2,12 +2,21 @@
 // line (eam3d-rf-model.js) with power, contact force, catheter position and
 // auto-stop, the line's gaps and block, the 20-minute wait, safety limits, a
 // lesion log and a readout over the 3D view (contact, RF, impedance, index).
+// Tip (4 mm, 8 mm, irrigated), generator mode (power or 60 C temperature control),
+// a low-flow site and a ridged isthmus teach RF biophysics (Handbook 8.1B-C, 8.8A).
 import { EAM3D_ABLATION_LINES, scenarioSpec } from './eam3d-model.js';
 import {
   RF_POWERS,
   RF_SPACINGS_MM,
   RF_FORCE_RANGE,
   RF_BASE_TEMP_C,
+  RF_TIPS,
+  RF_MODES,
+  RF_RIDGES,
+  RF_TARGET_TEMP_C,
+  RF_TIP_SPECS,
+  hasRidges,
+  targetAt,
   lineTissue,
   defaultLineFor,
   startDelivery,
@@ -55,7 +64,6 @@ function slider(doc, attrs) {
   return input;
 }
 const forceClass = (g) => (g < 5 || g > RF_FORCE_RANGE.max ? 'is-bad' : g < RF_FORCE_RANGE.low || g > RF_FORCE_RANGE.high ? 'is-warn' : 'is-good');
-const gradeOf = (lesion) => (lesion.pop ? 'pop' : lesionGrade(lesion));
 
 /**
  * @param {Document} doc
@@ -74,6 +82,10 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
     positionMm: Math.min(2, EAM3D_ABLATION_LINES[defaultLineFor(getScenario())].lengthMm / 2),
     spacingMm: 5,
     autoStop: true,
+    tip: 'irrigated',
+    mode: 'power',
+    lowFlow: false,
+    ridged: false,
     lesions: [],
     delivery: null,
     lastStop: null,
@@ -87,6 +99,29 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
   const text = () => EAM3D_RF_TEXT[langKey()];
   const lineNames = () => EAM3D_TEXT[langKey()].ablationBox.lines;
   const line = () => EAM3D_ABLATION_LINES[state.targetLine];
+  /** Anatomy the lesions are judged against: the ridged isthmus option. */
+  const anatomy = () => ({ ridged: state.ridged });
+  const gradeOf = (lesion) => (lesion.pop ? 'pop' : lesionGrade(lesion, anatomy()));
+  /** Settings every application carries besides position, power and force. */
+  const rfSettings = () => ({ tip: state.tip, mode: state.mode, lowFlow: state.lowFlow, ridged: state.ridged, autoStop: state.autoStop, esophagusC: state.esophagusC });
+  const checkbox = (attr, checked) => {
+    const input = el(doc, 'input', '', null, { type: 'checkbox', [attr]: 'true' });
+    input.type = 'checkbox';
+    input.checked = checked;
+    return input;
+  };
+  const pillRow = (values, attr) => {
+    const row = el(doc, 'div', 'eam3d-rf-field');
+    const label = el(doc, 'span', 'eam3d-rf-label');
+    const pills = el(doc, 'div', 'eam3d-rf-pills');
+    const btns = new Map(values.map((v) => {
+      const b = button(doc, 'eam3d-rf-pill', { [attr]: v });
+      pills.appendChild(b);
+      return [v, b];
+    }));
+    row.append(label, pills);
+    return { row, label, btns };
+  };
 
   // ---- Card -------------------------------------------------------------
   const card = el(doc, 'div', 'eam3d-card eam3d-rf-card', null, { 'data-eam3d-rf-console': 'true' });
@@ -108,6 +143,18 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
   targetLabel.append(targetText, targetSelect);
   const meta = el(doc, 'div', 'eam3d-list-meta', null, { 'data-eam3d-rf-meta': 'true' });
   const hazard = el(doc, 'p', 'eam3d-rf-hazard', null, { 'data-eam3d-rf-hazard': 'true' });
+  const ridgesLabel = el(doc, 'label', 'eam3d-check eam3d-rf-auto');
+  const ridgesInput = checkbox('data-eam3d-rf-ridges', state.ridged);
+  const ridgesText = el(doc, 'span');
+  ridgesLabel.append(ridgesInput, ridgesText);
+  const ridgeNote = el(doc, 'p', 'eam3d-rf-hazard', null, { 'data-eam3d-rf-ridge-note': 'true' });
+
+  const tipPills = pillRow(RF_TIPS, 'data-eam3d-rf-tip');
+  const modePills = pillRow(RF_MODES, 'data-eam3d-rf-mode');
+  const lowFlowLabel = el(doc, 'label', 'eam3d-check eam3d-rf-auto');
+  const lowFlowInput = checkbox('data-eam3d-rf-lowflow', state.lowFlow);
+  const lowFlowText = el(doc, 'span');
+  lowFlowLabel.append(lowFlowInput, lowFlowText);
 
   const powerRow = el(doc, 'div', 'eam3d-rf-field');
   const powerText = el(doc, 'span', 'eam3d-rf-label');
@@ -176,6 +223,10 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
   const logTable = el(doc, 'table', 'eam3d-rf-log', null, { 'data-eam3d-rf-log': 'true' });
   const demoBtn = button(doc, 'eam3d-btn eam3d-btn--accent eam3d-rf-demo', { 'data-eam3d-rf-demo': 'true' });
   const scope = el(doc, 'p', 'eam3d-rf-scope');
+  const physics = el(doc, 'details', 'eam3d-rf-scope eam3d-rf-physics', null, { 'data-eam3d-rf-physics': 'true' });
+  const physicsTitle = el(doc, 'summary');
+  const physicsBody = el(doc, 'div');
+  physics.append(physicsTitle, physicsBody);
 
   // Five groups that sit side by side when the console is docked under the 3D view:
   // target line, energy, catheter position, delivery and outcome, lesion log.
@@ -187,11 +238,11 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
   const logScroll = el(doc, 'div', 'eam3d-rf-log-wrap');
   logScroll.appendChild(logTable);
   card.append(
-    group(...(leading ? [leading] : []), head, targetLabel, meta, hazard),
-    group(powerRow, forceRow),
-    group(posRow, spacingRow, autoLabel),
+    group(...(leading ? [leading] : []), head, targetLabel, meta, hazard, ridgesLabel, ridgeNote),
+    group(tipPills.row, powerRow, forceRow),
+    group(modePills.row, lowFlowLabel, posRow, spacingRow, autoLabel),
     group(actions, statusBox, safetyBox),
-    group(legend, logTitle, logScroll, demoBtn, scope)
+    group(legend, logTitle, logScroll, demoBtn, scope, physics)
   );
 
   // ---- Readout over the 3D view -----------------------------------------------------
@@ -213,7 +264,7 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
   const tipPos = () => pointOnLine(state.targetLine, state.delivery ? state.delivery.sMm : state.positionMm, state.delivery ? state.delivery.offsetMm : 0);
 
   function emitChange() {
-    onChange({ blocked: blockedLines(state.lesions), lesions3d: visuals(), target: state.targetLine });
+    onChange({ blocked: blockedLines(state.lesions, anatomy()), lesions3d: visuals(), target: state.targetLine });
     onTip(tipPos());
     render();
   }
@@ -228,7 +279,7 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
   function startRf() {
     if (state.delivery) return;
     patch({
-      delivery: startDelivery({ lineId: state.targetLine, sMm: state.positionMm, powerW: state.powerW, forceG: state.forceG, seed: state.seed, autoStop: state.autoStop, esophagusC: state.esophagusC }),
+      delivery: startDelivery({ lineId: state.targetLine, sMm: state.positionMm, powerW: state.powerW, forceG: state.forceG, seed: state.seed, ...rfSettings() }),
       seed: state.seed + 1,
       lastStop: null,
       waitedLost: null
@@ -264,9 +315,9 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
 
   function waitTwentyMinutes() {
     if (state.delivery) return;
-    const before = blockedLines(state.lesions);
+    const before = blockedLines(state.lesions, anatomy());
     const lesions = ageLesions(state.lesions);
-    const after = blockedLines(lesions);
+    const after = blockedLines(lesions, anatomy());
     const lost = [...before].filter((id) => !after.has(id));
     patch({ lesions, waitedLost: lost, esophagusC: RF_BASE_TEMP_C, lastStop: null });
     emitChange();
@@ -278,7 +329,7 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
    */
   function applyIdeal(lineId) {
     if (!EAM3D_ABLATION_LINES[lineId] || state.delivery) return;
-    const ideal = idealLesions(lineId, state.nextId);
+    const ideal = idealLesions(lineId, state.nextId, anatomy());
     const picked = lineId !== state.targetLine ? { targetLine: lineId, userPicked: true, positionMm: Math.min(2, EAM3D_ABLATION_LINES[lineId].lengthMm / 2) } : {};
     patch({ ...picked, lesions: [...state.lesions.filter((l) => l.lineId !== lineId), ...ideal], nextId: state.nextId + ideal.length, waitedLost: null, lastStop: null });
     emitChange();
@@ -300,6 +351,11 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
   });
   spacingBtns.forEach((b, mm) => b.addEventListener('click', () => { patch({ spacingMm: mm }); render(); }));
   autoInput.addEventListener('change', () => { patch({ autoStop: autoInput.checked }); render(); });
+  tipPills.btns.forEach((b, tip) => b.addEventListener('click', () => { if (!state.delivery) { patch({ tip }); render(); } }));
+  modePills.btns.forEach((b, mode) => b.addEventListener('click', () => { if (!state.delivery) { patch({ mode }); render(); } }));
+  lowFlowInput.addEventListener('change', () => { if (!state.delivery) patch({ lowFlow: lowFlowInput.checked }); render(); });
+  /** The ridged isthmus is the patient's anatomy: lesions already placed are judged again against it. */
+  ridgesInput.addEventListener('change', () => { if (!state.delivery) { patch({ ridged: ridgesInput.checked, waitedLost: null }); emitChange(); } else render(); });
   rfBtn.addEventListener('click', toggleRf);
   waitBtn.addEventListener('click', waitTwentyMinutes);
   demoBtn.addEventListener('click', () => applyIdeal(state.targetLine));
@@ -336,14 +392,17 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
     const cf = r ? r.cf : state.forceG;
     hudRow.contact.textContent = `${t.contact} ${cf} g`;
     hudRow.contact.className = `eam3d-rf-hud-row eam3d-rf-hud-contact ${forceClass(cf)}`;
-    hudRow.rf.textContent = d ? `${t.rfOn} ${state.powerW} W · ${r.t.toFixed(1)} s` : `${t.rfOff} ${state.powerW} W`;
+    const throttled = r && r.deliveredW < state.powerW ? ` -> ${r.deliveredW} W` : '';
+    hudRow.rf.textContent = d ? `${t.rfOn} ${state.powerW} W${throttled} · ${r.t.toFixed(1)} s` : `${t.rfOff} ${state.powerW} W`;
     setClass(hudRow.rf, 'is-on', Boolean(d));
-    hudRow.z.textContent = r ? `Z ${r.z} Ω · ΔZ ${r.dZ >= 0 ? '-' : '+'}${Math.abs(r.dZ)}` : last ? `Z ${112 - last.dZ} Ω · ΔZ -${last.dZ}` : 'Z 112 Ω';
+    hudRow.z.textContent = r ? `Z ${r.z} Ω · ΔZ ${r.dZ >= 0 ? '-' : '+'}${Math.abs(r.dZ)}` : last ? `Z ${112 - last.dZ} Ω · ΔZ ${last.dZ >= 0 ? '-' : '+'}${Math.abs(last.dZ)}` : 'Z 112 Ω';
     const index = r ? r.index : last ? last.index : 0;
     const depth = r ? r.depthMm : last ? last.depthMm : 0;
-    hudRow.index.textContent = `${t.index} ${index} (${t.depth} ${depth.toFixed(1)} mm) · ${tissue.target[0]}-${tissue.target[1]}`;
-    setClass(hudRow.index, 'is-good', index >= tissue.target[0]);
-    hudRow.tip.textContent = `${t.tip} ${r ? r.tipC.toFixed(1) : '36.8'} °C`;
+    const target = targetAt(state.targetLine, d ? d.sMm : state.positionMm, state.ridged);
+    hudRow.index.textContent = `${t.index} ${index} (${t.depth} ${depth.toFixed(1)} mm) · ${target[0]}-${target[1]}`;
+    setClass(hudRow.index, 'is-good', index >= target[0]);
+    const servo = state.mode === 'temperature' && !RF_TIP_SPECS[state.tip].irrigated ? ` / ${RF_TARGET_TEMP_C} °C` : '';
+    hudRow.tip.textContent = `${t.tip} ${r ? r.tipC.toFixed(1) : '36.8'} °C${servo}`;
     const esoC = r ? r.esophagusC : state.esophagusC;
     hudRow.esophagus.hidden = tissue.hazard !== 'esophagus' && esoC < RF_BASE_TEMP_C + 0.1;
     hudRow.esophagus.textContent = `${t.esophagus} ${esoC.toFixed(1)} °C`;
@@ -358,7 +417,8 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
     const tissue = lineTissue(state.targetLine);
     const items = [];
     if (tissue.hazard === 'esophagus' || state.esophagusC > RF_BASE_TEMP_C + 0.1) items.push(['', `${t.esophagus}: ${state.esophagusC.toFixed(1)} °C`]);
-    if (state.lastStop && state.lastStop !== 'target') items.push([['pop', 'esophagus', 'avblock'].includes(state.lastStop) ? 'is-bad' : '', t.stopReasons[state.lastStop]]);
+    if (state.lastStop && state.lastStop !== 'target') items.push([['pop', 'esophagus', 'avblock', 'impedance'].includes(state.lastStop) ? 'is-bad' : '', t.stopReasons[state.lastStop]]);
+    if (state.lowFlow && state.mode === 'power' && !RF_TIP_SPECS[state.tip].irrigated) items.push(['is-warn', t.lowFlowWarn]);
     if (state.delivery?.junctional) items.push(['is-good', t.junctional]);
     if (state.forceG < 5) items.push(['is-warn', t.lowContact]);
     if (state.forceG > RF_FORCE_RANGE.high) items.push(['is-warn', t.highContact]);
@@ -369,7 +429,7 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
   function renderStatus() {
     const t = text();
     const names = lineNames();
-    const r = evaluateLine(state.targetLine, state.lesions);
+    const r = evaluateLine(state.targetLine, state.lesions, anatomy());
     const lines = [];
     if (!r.lesions && !r.missed) {
       lines.push(t.noLesions);
@@ -380,7 +440,7 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
         lines.push(t.blocked);
         const scenario = getScenario();
         if (scenario !== 'sinus') {
-          const ended = scenarioSpec(scenario, getLevers(), blockedLines(state.lesions)).id === 'sinus';
+          const ended = scenarioSpec(scenario, getLevers(), blockedLines(state.lesions, anatomy())).id === 'sinus';
           lines.push(ended ? t.terminated : t.notTerminated);
         }
       }
@@ -397,7 +457,7 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
     t.logHead.forEach((h) => headRow.appendChild(el(doc, 'th', '', h)));
     const body = rows.map((l) => {
       const tr = el(doc, 'tr', `is-${gradeOf(l)}`);
-      [l.id, l.sMm.toFixed(1), l.powerW, l.forceG, l.seconds.toFixed(1), l.index, `${l.depthMm.toFixed(1)} mm`].forEach((v) => tr.appendChild(el(doc, 'td', '', v)));
+      [l.id, l.sMm.toFixed(1), l.deliveredW ?? l.powerW, l.forceG, l.seconds.toFixed(1), l.index, `${l.depthMm.toFixed(1)} mm`].forEach((v) => tr.appendChild(el(doc, 'td', '', v)));
       return tr;
     });
     logTable.replaceChildren(headRow, ...body);
@@ -420,9 +480,24 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
     meta.textContent = t.lineMeta(ln.chamber.toUpperCase(), ln.lengthMm, tissue.wallMm, tissue.target[0], tissue.target[1]);
     hazard.textContent = t.hazards[tissue.hazard] || '';
     hazard.hidden = !hazard.textContent;
+    const ridge = RF_RIDGES[state.targetLine];
+    ridgesLabel.hidden = !hasRidges(state.targetLine);
+    ridgesText.textContent = t.ridges;
+    ridgesInput.checked = state.ridged;
+    ridgesInput.disabled = busy;
+    ridgeNote.hidden = !(ridge && state.ridged);
+    ridgeNote.textContent = ridge ? t.ridgeNote(ridge.crestsMm.join(', '), ridge.wallMm) : '';
+    tipPills.label.textContent = t.tip;
+    tipPills.btns.forEach((b, tip) => { b.textContent = t.tips[tip]; setClass(b, 'is-active', state.tip === tip); b.disabled = busy; });
+    modePills.label.textContent = t.mode;
+    modePills.btns.forEach((b, mode) => { b.textContent = t.modes[mode]; setClass(b, 'is-active', state.mode === mode); b.disabled = busy; });
+    lowFlowText.textContent = t.lowFlow;
+    lowFlowInput.checked = state.lowFlow;
+    lowFlowInput.disabled = busy;
     powerText.textContent = t.power;
+    const irrigated = RF_TIP_SPECS[state.tip].irrigated;
     powerBtns.forEach((b, w) => {
-      b.textContent = w >= 50 ? `${w} W ${t.hpsd}` : `${w} W`;
+      b.textContent = w >= 50 && irrigated ? `${w} W ${t.hpsd}` : `${w} W`;
       setClass(b, 'is-active', state.powerW === w);
       b.disabled = busy;
     });
@@ -449,6 +524,8 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
     demoBtn.textContent = t.demo;
     demoBtn.disabled = busy;
     scope.textContent = t.scope;
+    physicsTitle.textContent = t.physicsTitle;
+    physicsBody.replaceChildren(...t.physics.map((para) => el(doc, 'p', '', para)));
     renderStatus();
     renderSafety();
     renderLog();
@@ -468,11 +545,11 @@ export function createRfConsole(doc, { getLang, getScenario, getLevers, onChange
     isDelivering: () => Boolean(state.delivery),
     tipPosition: tipPos,
     targetLine: () => state.targetLine,
-    getState: () => ({ ...state, blocked: [...blockedLines(state.lesions)], line: evaluateLine(state.targetLine, state.lesions) }),
+    getState: () => ({ ...state, blocked: [...blockedLines(state.lesions, anatomy())], line: evaluateLine(state.targetLine, state.lesions, anatomy()) }),
     /** Test hook: one whole application at the current settings (or overrides), at once. */
     deliverNow(overrides = {}) {
       if (state.delivery) return null;
-      const opts = { lineId: state.targetLine, sMm: state.positionMm, powerW: state.powerW, forceG: state.forceG, seed: state.seed, autoStop: state.autoStop, esophagusC: state.esophagusC, ...overrides };
+      const opts = { lineId: state.targetLine, sMm: state.positionMm, powerW: state.powerW, forceG: state.forceG, seed: state.seed, ...rfSettings(), ...overrides };
       const { lesion, delivery } = deliverAtOnce(opts, state.nextId);
       patch({
         lesions: [...state.lesions, lesion],

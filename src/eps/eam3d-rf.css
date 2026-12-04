@@ -239,6 +239,21 @@
   color: #64748b;
 }
 
+/* RF biophysics lesson (Handbook 8.1B-C, 8.8A) and the ridged-isthmus option. */
+.eam3d-rf-physics summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.eam3d-rf-physics p {
+  margin: 4px 0 0;
+}
+
+.eam3d-rf-card .eam3d-check[hidden] {
+  display: none;
+}
+
 /* Readout over the 3D view, top left under the status badge: the circuit legend uses the top
    right and the opacity bar covers the bottom. */
 .eam3d-rf-hud {

@@ -5,7 +5,7 @@ import { EAM3D_ABLATION_LINES } from '../../src/eps/eam3d-model.js';
 import {
   doseRate, indexFromDose, secondsToIndex, lesionGeometry, driftMm, pointOnLine,
   deliverAtOnce, evaluateLine, blockedLines, ageLesions, idealLesions, lesionGrade, defaultLineFor,
-  RF_LINE_TISSUE, RF_ESOPHAGUS_LIMIT_C
+  RF_LINE_TISSUE, RF_ESOPHAGUS_LIMIT_C, RF_RIDGES, RF_TARGET_TEMP_C, RF_TIP_SPECS, generatorPower, depthCeiling, wallAt, targetAt
 } from '../../src/eps/eam3d-rf-model.js';
 
 const steadyIndex = (forceG, powerW, seconds) => indexFromDose(doseRate(forceG, powerW) * seconds);
@@ -79,4 +79,54 @@ const pop = deliverAtOnce({ lineId: 'cti-line', sMm: 5, powerW: 40, forceG: 35, 
 assert.equal(pop.delivery.stopReason, 'pop', 'high force and power: steam pop');
 assert.equal(pop.lesion.pop, true);
 
-console.log('PASS eam3d-rf: index calibration, gaps, oedema vs durable block, oesophagus / AV node / steam pop stops');
+// 8. Low blood flow cut-off (Handbook 8.1C): a 4 mm tip at 30 W makes a 4-5 mm lesion at a normal-flow site;
+//    at a low-flow (venous) site the same power overheats the interface, impedance rises, the generator
+//    cuts off within seconds and the lesion is small. Temperature control reaches 60 C at a lower power there.
+const ctiApp = (o) => deliverAtOnce({ lineId: 'cti-line', sMm: 5, powerW: 30, forceG: 15, seed: 3, tip: '4mm', ...o }, 1);
+const normal = ctiApp({});
+assert.equal(normal.delivery.stopReason, 'target', '4 mm, 30 W, normal flow reaches the target');
+assert.ok(normal.lesion.depthMm >= 4 && normal.lesion.depthMm <= 5, `30 W on a 4 mm tip: ${normal.lesion.depthMm} mm (book 4-5 mm)`);
+assert.ok(depthCeiling('4mm', 30) === 4.5 && depthCeiling('4mm', 60) === 4.5, 'more power does not deepen a 4 mm lesion past its steady state');
+const low = ctiApp({ lowFlow: true });
+assert.equal(low.delivery.stopReason, 'impedance', 'low flow, power control: impedance rise and cut-off');
+assert.equal(low.lesion.cutoff, true);
+assert.ok(low.delivery.t < 5, `cut-off after ${low.delivery.t.toFixed(1)} s`);
+assert.ok(low.lesion.dZ < 0, 'impedance rises at the cut-off');
+assert.ok(low.lesion.depthMm < 0.6 * normal.lesion.depthMm, `poor lesion at the cut-off: ${low.lesion.depthMm} vs ${normal.lesion.depthMm} mm`);
+const lowTemp = ctiApp({ lowFlow: true, mode: 'temperature' });
+assert.notEqual(lowTemp.delivery.stopReason, 'impedance', 'temperature control at low flow: no cut-off');
+assert.ok(Math.abs(lowTemp.delivery.tipC - RF_TARGET_TEMP_C) < 0.5, `servo holds ${lowTemp.delivery.tipC.toFixed(1)} C`);
+assert.ok(lowTemp.lesion.deliveredW < 20, `servo reaches 60 C with ${lowTemp.lesion.deliveredW} W at low flow`);
+assert.equal(ctiApp({ mode: 'temperature' }).lesion.deliveredW, 30, 'normal flow: 30 W on a 4 mm tip stays at about 60 C');
+assert.equal(generatorPower({ tip: '4mm', mode: 'power', lowFlow: true, powerW: 30 }, 20), 30, 'power control never throttles');
+assert.equal(ctiApp({ powerW: 50 }).delivery.stopReason, 'impedance', '4 mm at 50 W also chars at normal flow');
+assert.notEqual(ctiApp({ powerW: 50, tip: '8mm' }).delivery.stopReason, 'impedance', 'the 8 mm tip is cooled enough for 50 W');
+assert.notEqual(ctiApp({ lowFlow: true, tip: 'irrigated' }).delivery.stopReason, 'impedance', 'model: the irrigated tip does not cut off');
+
+// 9. Pectinate ridges (Handbook 8.8A): a ridged CTI keeps a gap at each crest with a 4 mm tip, acutely and after
+//    the wait; an 8 mm tip (up to 4x the volume, cube root of 4 in depth) closes the line for good.
+const ridge = RF_RIDGES['cti-line'];
+assert.ok(Math.abs(RF_TIP_SPECS['8mm'].ceilMm ** 3 / RF_TIP_SPECS['4mm'].ceilMm ** 3 - 4) < 0.1, '8 mm: four times the 4 mm volume');
+assert.equal(wallAt('cti-line', ridge.crestsMm[0], true), ridge.wallMm);
+assert.equal(wallAt('cti-line', ridge.crestsMm[0], false), RF_LINE_TISSUE['cti-line'].wallMm, 'smooth isthmus by default');
+assert.ok(targetAt('cti-line', ridge.crestsMm[0], true)[0] > RF_LINE_TISSUE['cti-line'].target[1], 'a crest needs a higher index');
+const ridged = { ridged: true };
+const lineWith = (tip, powerW, positions = steps) => positions.map((s, k) => deliverAtOnce({ lineId: 'cti-line', sMm: s, powerW, forceG: 15, seed: k + 1, tip, ...ridged }, k + 1).lesion);
+const fourMm = lineWith('4mm', 30);
+assert.equal(evaluateLine('cti-line', fourMm).complete, true, '4 mm closes a smooth CTI');
+const fourR = evaluateLine('cti-line', fourMm, ridged);
+assert.equal(fourR.complete, false, '4 mm leaves the ridged CTI open');
+for (const c of ridge.crestsMm) assert.ok(fourR.gaps.some((g) => g.fromMm <= c && g.toMm >= c), `gap at the ${c} mm crest: ${JSON.stringify(fourR.gaps)}`);
+assert.equal(evaluateLine('cti-line', lineWith('4mm', 40), ridged).complete, false, 'more power does not help the 4 mm tip');
+const fourDense = lineWith('4mm', 30, [2, 6, 10, 14, 18, 22, 26]);
+assert.equal(evaluateLine('cti-line', fourDense, ridged).complete, false, 'stepping past a crest does not close it');
+const eightMm = lineWith('8mm', 50);
+const eightR = evaluateLine('cti-line', eightMm, ridged);
+assert.equal(eightR.complete, true, `8 mm closes the ridged CTI: ${JSON.stringify(eightR.gaps)}`);
+assert.equal(evaluateLine('cti-line', ageLesions(eightMm), ridged).complete, true, '8 mm crest lesions are full thickness');
+assert.ok(blockedLines(eightMm, ridged).has('cti-line') && !blockedLines(fourMm, ridged).has('cti-line'));
+assert.equal(lesionGrade(eightMm[2], ridged), 'durable');
+assert.equal(lesionGrade(fourMm[2], ridged), 'weak', '4 mm crest lesion is not even acute');
+assert.equal(evaluateLine('cti-line', idealLesions('cti-line', 1, ridged), ridged).complete, true, 'demo lesions close the ridged CTI');
+
+console.log('PASS eam3d-rf: index calibration, gaps, oedema vs durable block, oesophagus / AV node / steam pop stops, low-flow impedance cut-off, 4 mm vs 8 mm on pectinate ridges');
