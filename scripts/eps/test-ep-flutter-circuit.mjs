@@ -9,6 +9,8 @@ import { createLiveHeart, planTrain, LIVE_SITES, SITE_CHANNEL, LIVE_CHANNELS, LI
 import { planOverdrive, overdriveStart, analyzeOverdrive, interpretSite, atrialCycle } from '../../src/eps/ep-live-maneuvers.js';
 import { ORIGINS } from '../../src/eps/ep-live-substrates.js';
 import { CIRCUIT_SEGMENTS, CIRCUIT_SITES, circuitAngle, segmentSpeeds, circuitAt, circuitClock, flutterAnchors, lastActivation, originSpot, leadIiTrace, normAngle, entrainmentAt, blockCheck, pacedSpread, LESION_ANGLE, schematicFWave, resetResponse, resetCurve, fusionFraction, CIRCUIT_ERP, RESET_OUTCOMES, ppiExtraAt, pacingOutcome, pclSteps, localBlockCriterion, entrainmentCriteria, isRingCircuit } from '../../src/eps/ep-flutter-circuit.js';
+import { blockDirections, CTI_LINE, ablEgmAt, HALO_BIPOLES, haloCsPacing, haloOrder, LRA_TO_PCS, ctiLineStart, ctiLineStep, ctiLineGaps, ctiLineVerdict } from '../../src/eps/ep-flutter-circuit.js';
+import { EP_COMPARE } from '../../src/eps/ep-case-text.js';
 import { epRecording, measure } from '../../src/eps/ep-cases.js';
 import { FLUTTER_FUSION_STRIP, FLUTTER_BLOCK_STRIP, FLUTTER_CRISTA_STRIP, ATYPICAL_FLUTTER_STRIP } from '../../src/eps/ep-cases-dx.js';
 import { EP_CLIP_TEXT, EP_MANEUVERS } from '../../src/eps/ep-case-text.js';
@@ -529,8 +531,110 @@ for (const lang of ['tr', 'en']) {
   }
 }
 
-for (const f of ['ep-flutter-circuit.js', 'ep-flutter-view.js', 'ep-live-text.js', 'ep-live-substrates.js', 'ep-cases-dx.js', 'ep-case-text-dx.js']) {
+// ---- F60 (Handbook 8.6A): segmental CTI line during CS pacing, Halo flip, LRA pacing prompt ----
+{
+  // ABL d from the annulus to the IVC: V dominant, then A (V fading), then no electrogram at the IVC.
+  const kinds = [...CTI_LINE.map((_, i) => ablEgmAt(i).kind), ablEgmAt(CTI_LINE.length).kind];
+  assert.equal(kinds[0], 'v', 'line starts where the V is seen and the A just disappears');
+  assert.ok(ablEgmAt(0).a < ablEgmAt(0).v && ablEgmAt(0).a > 0, 'a small A at the start');
+  assert.equal(kinds.at(-1), 'none', 'no electrogram at the IVC');
+  assert.deepEqual([...new Set(kinds)], ['v', 'a', 'none'], `V dominant, then A, then none (${kinds})`);
+  assert.equal(CTI_LINE.length, 8, 'eight sites: the handbook line was completed by the 8th application');
+  // Halo during proximal CS pacing (Tracing 8.6a-iv): before block Halo 9-10 last (collision on the lateral wall);
+  // after block all counterclockwise, Halo 1-2 last and 52 ms later, poles 1-9 reversed.
+  const haloOpen = haloCsPacing(false), haloBlk = haloCsPacing(true);
+  assert.equal(haloOrder(haloOpen).at(-1), 'halo-910', 'lateral RA last before block');
+  assert.equal(haloBlk['halo-12'] - haloOpen['halo-12'], 52, 'Halo 1-2 delayed by 52 ms');
+  assert.deepEqual(haloOrder(haloBlk), [...HALO_BIPOLES].reverse(), 'entirely counterclockwise: roof of the septum to the low lateral RA');
+  const lowPoles = ['halo-12', 'halo-56', 'halo-910'];
+  assert.deepEqual(haloOrder(haloOpen).filter((id) => lowPoles.includes(id)), lowPoles, 'poles 1-9 ascend before block');
+  assert.deepEqual(haloOrder(haloBlk).filter((id) => lowPoles.includes(id)), [...lowPoles].reverse(), 'poles 1-9 reversed after block');
+  assert.deepEqual([LRA_TO_PCS.open, LRA_TO_PCS.block], [108, 172], 'LRA-PCS 108 to 172 ms (Tracing 8.6a-ii)');
+  // Block only when every site has a lesion; the flip comes with the application that closes the last gap.
+  let st = ctiLineStart();
+  const go = (...acts) => { for (const a of acts) st = ctiLineStep(st, a); };
+  for (let i = 0; i < CTI_LINE.length - 1; i++) {
+    go('rf', 'withdraw');
+    const v = ctiLineVerdict(st);
+    assert.equal(v.block, false, `no block with ${v.gaps} gap(s)`);
+    assert.equal(v.verdict, 'conducts');
+    assert.deepEqual(v.halo, haloOpen, 'Halo sequence unchanged while a gap remains');
+    assert.equal(st.flipAt, null);
+  }
+  assert.equal(ctiLineGaps(st).length, 1);
+  go('lra');
+  assert.deepEqual(st.lra, { interval: 108, before: 108, block: false }, 'LRA pacing before the line is complete: the isthmus conducts');
+  go('rf');
+  assert.equal(st.flipAt, 8, 'the Halo flips with the 8th application');
+  assert.equal(st.last.flipped, true);
+  let v = ctiLineVerdict(st);
+  assert.equal(v.block, true);
+  assert.deepEqual(v.halo, haloBlk, 'Halo sequence flipped');
+  assert.equal(v.verdict, 'cwBlock', 'clockwise block from CS pacing only');
+  assert.equal(v.needLra, true, 'LRA pacing still required (an earlier LRA result does not count)');
+  go('withdraw', 'rf');
+  assert.equal(st.last.kind, 'noTissue', 'no RF at the IVC');
+  go('lra');
+  v = ctiLineVerdict(st);
+  assert.deepEqual(st.lra, { interval: 172, before: 108, block: true });
+  assert.equal(v.verdict, 'bidirectional', 'bidirectional only after LRA pacing');
+  assert.equal(v.needLra, false);
+  // A skipped site leaves a gap: the line reaches the IVC without a flip.
+  st = ctiLineStart();
+  go('rf', 'withdraw', 'withdraw');
+  for (let i = 2; i < CTI_LINE.length; i++) go('rf', 'withdraw');
+  assert.deepEqual(ctiLineGaps(st), [1], 'the skipped site is the gap');
+  assert.equal(ctiLineVerdict(st).verdict, 'conducts');
+  go('lra');
+  assert.equal(ctiLineVerdict(st).verdict, 'conducts', 'LRA pacing cannot replace the missing lesion');
+  for (let i = 0; i < CTI_LINE.length - 1; i++) go('advance');
+  assert.equal(st.pos, 1);
+  go('rf');
+  assert.equal(st.flipAt, st.apps, 'closing the gap flips the Halo');
+  go('rf');
+  assert.equal(st.last.kind, 'already');
+  assert.equal(ctiLineVerdict(st).verdict, 'cwBlock', 'the LRA result before the gap closed is stale');
+  assert.equal(ctiLineStep(st, 'nonsense'), st, 'unknown action: no change');
+  // Live block check directions: clockwise block alone prompts LRA pacing.
+  assert.equal(blockDirections({}).verdict, null);
+  assert.equal(blockDirections({ 'cs-prox': { block: true } }).verdict, 'needLra');
+  assert.equal(blockDirections({ cti: { block: true } }).verdict, 'needCs');
+  assert.equal(blockDirections({ 'cs-prox': { block: true }, cti: { block: true } }).verdict, 'bidirectional');
+  assert.equal(blockDirections({ 'cs-prox': { block: true }, cti: { block: false } }).verdict, 'conducts');
+  assert.equal(blockDirections({ 'cs-prox': fromCs, cti: fromLat }).verdict, 'bidirectional', 'live heart after the CTI line: both sides blocked');
+  assert.equal(blockDirections({ 'cs-prox': fromCs }).verdict, 'needLra');
+  assert.equal(blockDirections({ 'cs-prox': open }).verdict, 'conducts', 'live heart before the line: the isthmus conducts');
+  // Texts in both languages.
+  for (const lang of ['tr', 'en']) {
+    const L = LIVE_TEXT[lang].circuit.line, D = LIVE_TEXT[lang].circuit.dirs;
+    for (const k of ['btn', 'title', 'lraPrompt', 'bidirectional', 'af', 'haloTitle', 'note']) assert.ok(L[k].length > 2, `${lang} line.${k}`);
+    for (const k of ['advance', 'withdraw', 'rf', 'lra', 'restart']) assert.equal(typeof L.moves[k], 'string');
+    for (const k of ['v', 'a', 'none']) assert.equal(typeof L.kinds[k], 'string');
+    assert.match(L.flip(8), lang === 'tr' ? /8\. uygulamada.*Halo dizisi.*52 ms.*Saat yönünde/ : /application 8.*Halo sequence flipped.*52 ms.*Clockwise/);
+    assert.match(L.lraPrompt, lang === 'tr' ? /düşük lateral sağ atriyumdan/ : /low lateral right atrium/);
+    assert.match(L.lra({ interval: 172, before: 108, block: true }), lang === 'tr' ? /172 ms.*64 ms.*çift yönlü/ : /172 ms.*64 ms.*bidirectional/);
+    assert.match(L.lra({ interval: 108, before: 108, block: false }), /108 ms/);
+    assert.match(L.af, lang === 'tr' ? /AF/ : /AF/);
+    assert.match(L.gaps(2), /2/);
+    assert.match(L.egm({ pos: 0, n: 8, kindText: 'X', lesioned: true }), /1\/9.*X/);
+    assert.equal(typeof L.last.lesion({ app: 1, seg: 0 }), 'string');
+    assert.equal(typeof L.haloLegend(true), 'string');
+    for (const k of ['needLra', 'needCs', 'bidirectional']) assert.ok(D[k].length > 10, `${lang} dirs.${k}`);
+    assert.match(D.needLra, lang === 'tr' ? /düşük lateral RA/ : /low lateral RA/);
+    // Technique card on the CTI strips: start, IVC end, flip during CS pacing, LRA, AF caveat.
+    for (const id of ['cti-cs-pacing-before', 'cti-cs-pacing-after', 'cti-lowlat-pacing-after']) {
+      const card = EP_COMPARE[id]?.[lang];
+      assert.ok(card && card.rows.length === 7, `${lang} ${id}: technique card`);
+      const all = card.rows.flat().join(' ');
+      assert.match(all, /52 ms/);
+      assert.match(all, /108 → 172/);
+      assert.match(all, lang === 'tr' ? /AF'nin nüksünü önlemez/ : /does not prevent the often coexisting AF/);
+    }
+  }
+}
+
+for (const f of ['ep-flutter-circuit.js', 'ep-flutter-view.js', 'ep-live-text.js', 'ep-live-substrates.js', 'ep-cases-dx.js', 'ep-case-text-dx.js', 'ep-live-text-cti.js']) {
   assert.ok(!readFileSync(new URL(`../../src/eps/${f}`, import.meta.url), 'utf8').includes(String.fromCharCode(0x2014)), `no em dash in ${f}`);
 }
 
-console.log('PASS ep-flutter-circuit: counterclockwise LAO ring timed from the His A (His and HRA catheters in step), slowest isthmus, lead II limbs (septum and roof descending, nadir at the free wall, lateral positive, isthmus plateau), sinus and paced origins, entrainment from HRA, CS proximal, CTI (concealed fusion, no double activation), mid and distal CS (outside, via the CS ostium) with ring PPI equal to the maneuver and a seamless return, CTI ablation stops the drawn circuit; clockwise flutter (positive F, mirrored ring, entrainment by site); isthmus line and bidirectional block check (long way round from the CS ostium and from the lateral isthmus); schematic F wave of the teaching animation (negative sawtooth, positive reverse typical); F32 resetting (refractory, flat reset and late zones, window narrowing with distance, live return equal to the curve), fusion growing with each 10 ms shorter PCL and with distance (manifest outside the circuit, concealed at the isthmus), last entrained beat in the flutter sequence, Tracing 3.4 strip pinned to the ring fusion; F33 criterion 3 strip (HRA 220 entrains, 180 interrupts in the isthmus, one-beat block to CS 9-10, then CS 9-10 after the His) read by localBlockCriterion, criteria named from readouts and on the live heart (1 at manifest sites, none at the concealed isthmus, 1 and 2 with a second shorter train under isoproterenol), ring readout and coach texts; F34: true atypical (perimitral) flutter, TCL 220 with the His A after the HRA and CS distal to proximal, CS in the circuit, PPI-TCL above 30 ms at the CTI (outside, not isthmus dependent), a CTI line leaves it running, not drawn on the RA ring; Tracing 3.5 strip (250 ms, variable response, ill-defined F) and crista double potentials only during flutter (Tracing 3.3)');
+console.log('PASS ep-flutter-circuit: counterclockwise LAO ring timed from the His A (His and HRA catheters in step), slowest isthmus, lead II limbs (septum and roof descending, nadir at the free wall, lateral positive, isthmus plateau), sinus and paced origins, entrainment from HRA, CS proximal, CTI (concealed fusion, no double activation), mid and distal CS (outside, via the CS ostium) with ring PPI equal to the maneuver and a seamless return, CTI ablation stops the drawn circuit; clockwise flutter (positive F, mirrored ring, entrainment by site); isthmus line and bidirectional block check (long way round from the CS ostium and from the lateral isthmus); schematic F wave of the teaching animation (negative sawtooth, positive reverse typical); F32 resetting (refractory, flat reset and late zones, window narrowing with distance, live return equal to the curve), fusion growing with each 10 ms shorter PCL and with distance (manifest outside the circuit, concealed at the isthmus), last entrained beat in the flutter sequence, Tracing 3.4 strip pinned to the ring fusion; F33 criterion 3 strip (HRA 220 entrains, 180 interrupts in the isthmus, one-beat block to CS 9-10, then CS 9-10 after the His) read by localBlockCriterion, criteria named from readouts and on the live heart (1 at manifest sites, none at the concealed isthmus, 1 and 2 with a second shorter train under isoproterenol), ring readout and coach texts; F34: true atypical (perimitral) flutter, TCL 220 with the His A after the HRA and CS distal to proximal, CS in the circuit, PPI-TCL above 30 ms at the CTI (outside, not isthmus dependent), a CTI line leaves it running, not drawn on the RA ring; Tracing 3.5 strip (250 ms, variable response, ill-defined F) and crista double potentials only during flutter (Tracing 3.3); F60: segmental CTI line (V dominant, A, none at the IVC), block only once every site has a lesion, Halo flip during CS pacing with the 8th application (Halo 1-2 +52 ms, poles 1-9 reversed), LRA pacing prompt and LRA-PCS 108 to 172 ms for bidirectional block, live block directions, technique card with the AF caveat');

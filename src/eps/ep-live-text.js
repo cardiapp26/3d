@@ -15,6 +15,7 @@ import { STIM_OUT_TEXT } from './ep-live-text-stim.js';   // stimulator output, 
 import { SINUS_TEXT, SINUS_CASE_TEXT } from './ep-live-text-sinus.js';   // sinus region cases and readouts (Handbook 3.1A-C)
 import { AF_CASE_TEXT } from './ep-live-text-af.js';   // AF during an SVT study, AF on the catheters (Handbook 1.2A, 3.6)
 import { AVJ_CASE_TEXT, AVJ_TEXT } from './ep-live-text-avj.js';   // permanent AF, AV junction ablation and pacing (Handbook 8.2A-B)
+import { CTI_LINE_TEXT, CTI_DIRS_TEXT } from './ep-live-text-cti.js';   // segmental isthmus line, Halo flip, LRA pacing (Handbook 8.6A)
 // Refractory readings against the expected values (Handbook ch. 9 p. 236): their own module.
 import { NORMS, refractoryNote } from './ep-live-text-norms.js';
 export { refractoryNote };
@@ -490,7 +491,8 @@ export const LIVE_TEXT = {
       resetZones: { refractory: 'refrakter', reset: 'reset', late: 'geç' },
       resetSummary: (x) => (x.from == null ? `${x.siteName}: hiçbir kuplajda reset yok; dalga devreye her seferinde geç ulaşır (giriş noktası uzak).` : `${x.siteName}: ${x.from}–${x.to} ms kuplajda reset; dönüş siklusu her kuplajda ${x.returnCycle} ms (düz eğri: tam eksitabl aralık).`),
       resetNote: 'Reentri için iki koşul gerekir: uyarılamayan bir merkezi engel (anatomik, sürekli bombardımanın refrakter tuttuğu fonksiyonel bir bölge ya da tipik flutterda olduğu gibi ikisi birden: triküspit kapak, venae cavae ve krista boyunca fonksiyonel blok) ve dalgayı önündeki dalganın refrakter kuyruğuna yetişmeyecek kadar yavaşlatan bir yavaş iletim bölgesi. Doğru zamanlanmış erken bir uyarı devreye girer ve ikiye bölünür: antidromik kolu dolaşan cepheyle çarpışıp söner, ortodromik kolu devreyi erken dolaşır; devre ilerletilmiş, yani resetlenmiştir. Çok erken uyarı refrakter dokuya düşer; uzak bir yerden geç gelen uyarı devrenin dışında çarpışır. TCL\'den biraz hızlı sürekli bir dizi her vuruda devreyi resetler: entrainment (el kitabı 3.4). Devre refrakter süresi 160 ms öğretim değeridir.',
-      labels: { ta: 'TA', svc: 'SVC', ivc: 'IVC', kt: 'KT', es: 'ÖS', cs: 'CS', his: 'His', hra: 'HRA', abl: 'ABL', lesion: 'Hat', septal: 'Septal', lateral: 'Lateral', lao: 'LAO' }
+      labels: { ta: 'TA', svc: 'SVC', ivc: 'IVC', kt: 'KT', es: 'ÖS', cs: 'CS', his: 'His', hra: 'HRA', abl: 'ABL', lesion: 'Hat', septal: 'Septal', lateral: 'Lateral', lao: 'LAO' },
+      line: CTI_LINE_TEXT.tr, dirs: CTI_DIRS_TEXT.tr
     },
   },
   en: {
@@ -636,7 +638,8 @@ export const LIVE_TEXT = {
       resetZones: { refractory: 'refractory', reset: 'reset', late: 'late' },
       resetSummary: (x) => (x.from == null ? `${x.siteName}: no reset at any coupling; the impulse always reaches the circuit too late (distant entry).` : `${x.siteName}: reset at couplings ${x.from}–${x.to} ms; the return cycle is ${x.returnCycle} ms at every coupling (flat curve: a fully excitable gap).`),
       resetNote: 'Reentry needs two things: an inexcitable central obstacle (anatomical, a zone kept refractory by constant bombardment from the circuit, or both, as in typical flutter: the tricuspid valve, the venae cavae and functional block along the crista) and a zone of slow conduction that keeps the impulse from catching up with the refractory tail of the wave ahead. A correctly timed premature impulse enters the circuit and divides: its antidromic limb collides with the circulating front and is extinguished, its orthodromic limb runs the circuit early, so the circuit is advanced, or reset. Too early, the impulse meets refractory tissue; arriving late from a distant site, it collides outside the circuit. A continuous train slightly faster than the TCL resets the circuit on every beat: entrainment (Handbook 3.4). The 160 ms circuit refractory period is a teaching value.',
-      labels: { ta: 'TA', svc: 'SVC', ivc: 'IVC', kt: 'CT', es: 'ER', cs: 'CS', his: 'His', hra: 'HRA', abl: 'ABL', lesion: 'Line', septal: 'Septal', lateral: 'Lateral', lao: 'LAO' }
+      labels: { ta: 'TA', svc: 'SVC', ivc: 'IVC', kt: 'CT', es: 'ER', cs: 'CS', his: 'His', hra: 'HRA', abl: 'ABL', lesion: 'Line', septal: 'Septal', lateral: 'Lateral', lao: 'LAO' },
+      line: CTI_LINE_TEXT.en, dirs: CTI_DIRS_TEXT.en
     },
   }
 };

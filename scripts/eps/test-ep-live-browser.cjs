@@ -691,6 +691,47 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await freezeLive(true);
     await page.evaluate(() => window.epsLab.live.advance(2400));
     assert.match(await page.locator('[data-ep-live-circuit-entrain]').textContent(), /^Blok kontrolü, CS 9-10 \(proksimal\): ABL d \(lateral\) 1\d\d ms, HRA önce → istmus bloklu/);
+    // F60 (Handbook 8.6A): clockwise block alone prompts low lateral RA pacing; the lateral side then shows bidirectional block.
+    assert.match(await page.locator('[data-ep-live-circuit-entrain]').textContent(), /Saat yönünde blok gösterildi; çift yönlü blok için düşük lateral RA'dan/);
+    assert.equal(await page.evaluate(() => window.epsLab.live.circuit().dirs.verdict), 'needLra');
+    await page.locator('[data-ep-live-stim=site]').selectOption('cti');
+    await page.locator('[data-ep-live-action=burst]').click();
+    await freezeLive(true);
+    await page.evaluate(() => window.epsLab.live.advance(2400));
+    assert.match(await page.locator('[data-ep-live-circuit-entrain]').textContent(), /^Blok kontrolü, CTI \(ABL d\): CS ağzı 1\d\d ms.*İki yönde de blok: çift yönlü istmus bloğu/);
+    assert.equal(await page.evaluate(() => window.epsLab.live.circuit().dirs.verdict), 'bidirectional');
+    // F60: the segmental line during proximal CS pacing, the Halo flip with the last gap, then the LRA prompt.
+    assert.equal(await page.locator('[data-ep-live-circuit-line-box]').isVisible(), false, 'line box off by default');
+    await page.locator('[data-ep-live-circuit-line]').click();
+    assert.equal(await page.locator('[data-ep-live-circuit-line-box]').isVisible(), true, 'line box shown');
+    assert.match(await page.locator('[data-ep-live-cti-egm]').textContent(), /^ABL d, durak 1\/9.*V baskın/);
+    const cti = (k) => page.locator(`[data-ep-live-cti=${k}]`).click();
+    for (let i = 0; i < 7; i++) { await cti('rf'); await cti('withdraw'); }
+    let lineSt = await page.evaluate(() => window.epsLab.live.circuit().line);
+    assert.equal(lineSt.verdict, 'conducts', `one gap left ${JSON.stringify(lineSt)}`);
+    assert.equal(lineSt.haloOrder.at(-1), 'halo-910', 'Halo 9-10 last while the isthmus conducts');
+    assert.match(await page.locator('[data-ep-live-cti-egm]').textContent(), /A baskın/);
+    await cti('rf');
+    lineSt = await page.evaluate(() => window.epsLab.live.circuit().line);
+    assert.equal(lineSt.flipAt, 8, 'Halo flips with the 8th application');
+    assert.equal(lineSt.verdict, 'cwBlock');
+    assert.equal(lineSt.haloOrder.at(-1), 'halo-12', 'Halo 1-2 last after block');
+    assert.match(await page.locator('[data-ep-live-cti-status]').textContent(), /Son boşluk 8\. uygulamada kapandı.*düşük lateral sağ atriyumdan \(Halo 1-2\) pace edin/);
+    assert.equal(await page.locator('[data-ep-live-cti-line] line[data-done=true]').count(), 8, 'eight burnt sites on the ring');
+    assert.equal(await page.locator('[data-ep-live-cti-halo] circle').count(), 10, 'Halo now and before block');
+    await cti('withdraw');
+    assert.match(await page.locator('[data-ep-live-cti-egm]').textContent(), /elektrogram yok: IVC/);
+    await cti('lra');
+    lineSt = await page.evaluate(() => window.epsLab.live.circuit().line);
+    assert.equal(lineSt.verdict, 'bidirectional');
+    assert.match(await page.locator('[data-ep-live-cti-status]').textContent(), /LRA-PCS 172 ms.*çift yönlü istmus bloğu.*AF'nin nüksünü önlemez/);
+    await page.locator('[data-app-lang-option=en]').click();
+    assert.match(await page.locator('[data-ep-live-cti-status]').textContent(), /LRA-PCS 172 ms.*bidirectional isthmus block.*does not prevent/);
+    await page.locator('[data-app-lang-option=tr]').click();
+    await cti('restart');
+    assert.equal(await page.evaluate(() => window.epsLab.live.circuit().line.apps), 0, 'restart');
+    await page.locator('[data-ep-live-circuit-line]').click();
+    assert.equal(await page.locator('[data-ep-live-circuit-line-box]').isVisible(), false, 'line box hidden again');
     await page.evaluate(() => window.epsLab.live.setCase('flutter-cw'));
     await page.locator('[data-ep-live-stim=site]').selectOption('hra');
     await page.locator('[data-ep-live-stim=s1]').fill('250');

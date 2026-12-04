@@ -509,3 +509,100 @@ export function pacedSpread(site, ms, { block = false } = {}) {
   return out;
 }
 
+
+// ---- Live block check: which directions are shown (Handbook 8.6A) ----
+/**
+ * Directions of isthmus block shown by the latest checks from each side: proximal CS pacing tests
+ * clockwise block (CS ostium to the lateral isthmus), pacing lateral to the line (low lateral RA,
+ * here ABL d) tests counterclockwise block. verdict: 'bidirectional' with both, 'needLra' with
+ * clockwise block alone (the low lateral RA must still be paced), 'needCs' with counterclockwise
+ * block alone, 'conducts' once either side conducts, null without a check.
+ * @param {{ 'cs-prox'?: { block: boolean|null }|null, cti?: { block: boolean|null }|null }} checks
+ */
+export function blockDirections(checks = {}) {
+  const cw = checks['cs-prox']?.block ?? null, ccw = checks.cti?.block ?? null;
+  const verdict = cw === false || ccw === false ? 'conducts' : cw && ccw ? 'bidirectional' : cw ? 'needLra' : ccw ? 'needCs' : null;
+  return { cw, ccw, verdict };
+}
+
+// ---- Segmental isthmus line during proximal CS pacing (Handbook 8.6A, Tracings 8.6a-ii, iv, v) ----
+/**
+ * Stops of the ablation catheter from the ventricular side of the tricuspid annulus to the IVC,
+ * with the ABL d electrogram (relative amplitudes): the line starts where a V is seen and the A
+ * just disappears, the A grows as the catheter is withdrawn across the atrial isthmus, and the line
+ * ends at the IVC where no electrogram is seen. Eight lesion sites: the handbook's line was
+ * completed by the 8th application (Tracing 8.6a-v). Count and amplitudes are teaching values.
+ */
+export const CTI_LINE = Object.freeze([
+  { a: 0.1, v: 1 }, { a: 0.35, v: 0.8 }, { a: 0.8, v: 0.2 }, { a: 0.9, v: 0.05 },
+  { a: 1, v: 0 }, { a: 0.9, v: 0 }, { a: 0.8, v: 0 }, { a: 0.6, v: 0 }
+].map((e) => Object.freeze(e)));
+const IVC_STOP = CTI_LINE.length;   // last stop: the IVC, no electrogram, no tissue to ablate
+
+/** ABL d electrogram at a stop: { a, v, kind } (kind 'v': V dominant, 'a': A dominant or A only, 'none': IVC). */
+export function ablEgmAt(pos) {
+  const e = CTI_LINE[pos];
+  if (!e) return { a: 0, v: 0, kind: 'none' };
+  return { ...e, kind: e.v >= e.a ? 'v' : 'a' };
+}
+
+/** Halo bipoles, distal (low lateral RA, next to the isthmus) to proximal (roof of the septum). */
+export const HALO_BIPOLES = Object.freeze(['halo-12', 'halo-56', 'halo-910', 'halo-1314', 'halo-1718']);
+// Halo activation (ms from the proximal CS stimulus). Before block the wave crosses the isthmus and
+// climbs the lateral wall while another descends from the septal roof; they meet at Halo 9-10, the
+// last. After block the activation is all counterclockwise: Halo 1-2 last, 52 ms later than before,
+// and poles 1-9 in reverse order (Tracing 8.6a-iv). Only the 52 ms is from the handbook.
+const HALO_CS = Object.freeze({
+  open: Object.freeze({ 'halo-12': 80, 'halo-56': 95, 'halo-910': 108, 'halo-1314': 88, 'halo-1718': 70 }),
+  block: Object.freeze({ 'halo-12': 132, 'halo-56': 119, 'halo-910': 106, 'halo-1314': 88, 'halo-1718': 70 })
+});
+/** Halo activation times during proximal CS pacing, with the isthmus open or blocked. */
+export const haloCsPacing = (block) => HALO_CS[block ? 'block' : 'open'];
+/** Bipoles in order of activation. */
+export const haloOrder = (times) => [...HALO_BIPOLES].sort((x, y) => times[x] - times[y]);
+/** Low lateral RA pacing to the proximal CS (Tracing 8.6a-ii, CS 5-6 later by 64 ms); the Halo sequence is unchanged. */
+export const LRA_TO_PCS = Object.freeze({ open: 108, block: 172 });
+
+/** A new line: catheter at the annulus, no lesion, proximal CS pacing running. */
+export const ctiLineStart = () => Object.freeze({ pos: 0, lesions: Object.freeze([]), apps: 0, flipAt: null, lra: null, last: null });
+
+/** Sites still conducting (gaps in the line). */
+export const ctiLineGaps = (st) => CTI_LINE.map((_, i) => i).filter((i) => !st.lesions.includes(i));
+
+function rfAt(st) {
+  if (st.pos >= IVC_STOP) return { ...st, last: { kind: 'noTissue' } };
+  const apps = st.apps + 1;
+  if (st.lesions.includes(st.pos)) return { ...st, apps, last: { kind: 'already', seg: st.pos, app: apps } };
+  const lesions = Object.freeze([...st.lesions, st.pos].sort((a, b) => a - b));
+  const flipped = st.flipAt == null && lesions.length === CTI_LINE.length;
+  return { ...st, apps, lesions, flipAt: flipped ? apps : st.flipAt, last: { kind: 'lesion', seg: st.pos, app: apps, flipped } };
+}
+
+/**
+ * One step of the line: 'advance' (towards the annulus), 'withdraw' (towards the IVC), 'rf' (a
+ * lesion at the stop; each conducting site closes with one application), 'lra' (pace the low
+ * lateral RA: LRA to proximal CS time and whether the isthmus blocks counterclockwise). The block
+ * appears only when every site has a lesion; during CS pacing the Halo sequence flips with the
+ * application that closes the last gap.
+ */
+export function ctiLineStep(st, action) {
+  const block = ctiLineGaps(st).length === 0;
+  const next = {
+    advance: () => ({ ...st, pos: Math.max(0, st.pos - 1), last: null }),
+    withdraw: () => ({ ...st, pos: Math.min(IVC_STOP, st.pos + 1), last: null }),
+    rf: () => rfAt(st),
+    lra: () => { const lra = { interval: LRA_TO_PCS[block ? 'block' : 'open'], before: LRA_TO_PCS.open, block }; return { ...st, lra, last: { kind: 'lra', ...lra } }; }
+  }[action];
+  return next ? Object.freeze(next()) : st;
+}
+
+/**
+ * Where the line stands: 'conducts' (gaps remain; CS pacing still crosses the isthmus), 'cwBlock'
+ * (the Halo flipped during CS pacing: clockwise block; low lateral RA pacing is still needed) or
+ * 'bidirectional' (LRA pacing done after the line was complete, CS reached late).
+ */
+export function ctiLineVerdict(st) {
+  const gaps = ctiLineGaps(st).length;
+  const verdict = gaps ? 'conducts' : st.lra?.block ? 'bidirectional' : 'cwBlock';
+  return { gaps, block: gaps === 0, verdict, needLra: verdict === 'cwBlock', halo: haloCsPacing(gaps === 0) };
+}

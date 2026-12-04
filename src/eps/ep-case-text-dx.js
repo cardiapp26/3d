@@ -588,10 +588,33 @@ const WCT_AT_STEPS_CARD = Object.freeze({
   ] }
 });
 
+/** CTI ablation technique and the block check on the flutter-cti treatment strips (Handbook 8.6A; phase F60). */
+const CTI_LINE_CARD = Object.freeze({
+  tr: { title: 'CTI ablasyon tekniği ve çift yönlü blok (el kitabı 8.6A)', head: ['Adım', 'Ne görülür', 'Anlamı'], rows: [
+    ['Hattın başlangıcı', 'Halkanın ventrikül tarafı: ABL d\'de V görülür, A kaybolmak üzeredir', 'Lezyon dizisi buradan başlar'],
+    ['Geri çekme', 'Kateter IVC\'ye doğru çekilirken her noktada lezyon; A büyür, V kaybolur', 'Hat genellikle 2-3 cm; sürekli olduğu sürece yeri (LAO\'da saat 6 ya da ötesi, ya da CS ağzına doğru) kritik değildir'],
+    ['Hattın sonu', 'IVC\'de elektrogram görülmez', 'Hat burada biter. Pektinat sırtlar teması bozar, kalın dokuda transmural lezyon zordur; enerjisiz bir kuru geçiş kateter stabilitesini gösterir'],
+    ['CS pacing sırasında ablasyon', 'Son boşluk kapanınca Halo dizisi uygulama sırasında döner (Trase 8.6a-v: 8. uygulama)', 'Hat tamamlanmış olabilir: gereksiz ek lezyon verilmez, ama bu tek yöndür'],
+    ['Proksimal CS pacing, blok sonrası', 'Halo 1-2 52 ms gecikir, 1-9 kutupları ters sırada aktive olur (Trase 8.6a-iv)', 'Saat yönünde istmus bloğu'],
+    ['Düşük lateral RA pacing, blok sonrası', 'Halo dizisi değişmez, CS 5-6 64 ms gecikir: LRA-PCS 108 → 172 ms (Trase 8.6a-ii)', 'Saat yönü tersine istmus bloğu; iki kayıt birlikte çift yönlü blok'],
+    ['Sonuç', 'Yalnız indüklenemezlik değil, çift yönlü blok en iyi başarı göstergesidir; tipik flutter nüksü çok nadirdir', 'CTI bloğu sık eşlik eden AF\'nin nüksünü önlemez']
+  ] },
+  en: { title: 'CTI ablation technique and bidirectional block (Handbook 8.6A)', head: ['Step', 'What is seen', 'Meaning'], rows: [
+    ['Start of the line', 'Ventricular side of the annulus: a V on ABL d, the A just disappearing', 'The series of lesions starts here'],
+    ['Withdrawal', 'A lesion at each point as the catheter is withdrawn towards the IVC; the A grows, the V fades', 'The line is usually 2-3 cm; as long as it is continuous its location (6 o\'clock or beyond in LAO, or towards the CS ostium) is not critical'],
+    ['End of the line', 'No electrogram at the IVC', 'The line ends here. Pectinate ridges impede contact and thick tissue resists a transmural lesion; a dry run without energy shows catheter stability'],
+    ['Ablation during CS pacing', 'When the last gap closes the Halo sequence changes during the application (Tracing 8.6a-v: the 8th application)', 'The line may be complete: further lesions are spared, but this is one direction only'],
+    ['Proximal CS pacing after block', 'Halo 1-2 is 52 ms later and poles 1-9 activate in reverse order (Tracing 8.6a-iv)', 'Clockwise isthmus block'],
+    ['Low lateral RA pacing after block', 'The Halo sequence is unchanged, CS 5-6 is 64 ms later: LRA-PCS 108 → 172 ms (Tracing 8.6a-ii)', 'Counterclockwise isthmus block; the two recordings together show bidirectional block'],
+    ['Outcome', 'Bidirectional block, not just non-inducibility, is the best predictor of success; recurrence of typical flutter is very rare', 'CTI block does not prevent the often coexisting AF from recurring']
+  ] }
+});
+
 /** Comparison cards of the handbook strips, by recording id (ep-case-text.js merges them into EP_COMPARE). */
 export const DX_COMPARE = Object.freeze({
   ...Object.fromEntries(['at-csos', 'ap-ips-svt', 'pjrt-svt'].map((id) => [id, CS_OSTIUM_CARD])),
   ...Object.fromEntries(['bbr-vt', 'bbr-hh-vv', 'bbr-induction', 'bbr-perturb'].map((id) => [id, BBR_CRITERIA_CARD])),
   ...Object.fromEntries(['ap-lm-byst-avnrt', 'ap-p2p'].map((id) => [id, PREEXCITED_CARD])),
+  ...Object.fromEntries(['cti-cs-pacing-before', 'cti-cs-pacing-after', 'cti-lowlat-pacing-after'].map((id) => [id, CTI_LINE_CARD])),
   'wct-rspv-at': WCT_AT_STEPS_CARD
 });

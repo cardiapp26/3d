@@ -10,9 +10,13 @@
  * While the front circles the ring a dashed line along the crista terminalis marks the functional
  * block where the ascending and descending fronts collide (Handbook 3.3A); it is gone in sinus or
  * paced rhythm. A left atrial (perimitral) flutter is not drawn on this ring: the view says so.
+ * The CTI line box (Handbook 8.6A) builds the isthmus line site by site during proximal CS pacing:
+ * the ABL d electrogram at each stop, the Halo sequence that flips when the last gap closes, then
+ * the prompt to pace the low lateral RA; the live block check names the directions shown.
  * Colours live in style.css.
  */
 import { CIRCUIT_SEGMENTS, CIRCUIT_SITES, LESION_ANGLE, isRingCircuit, circuitClock, circuitAngle, lastActivation, leadIiTrace, entrainmentAt, blockCheck, pacedSpread, schematicFWave, resetCurve, ppiExtraAt } from './ep-flutter-circuit.js';
+import { blockDirections, CTI_LINE, ablEgmAt, HALO_BIPOLES, haloCsPacing, haloOrder, ctiLineStart, ctiLineStep, ctiLineVerdict } from './ep-flutter-circuit.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const MAP = Object.freeze({ w: 300, h: 236, cx: 150, cy: 118, squash: 0.86, rTa: 44, rIn: 52, rMid: 67, rOut: 82 });
@@ -33,6 +37,11 @@ const RESET = Object.freeze({ w: 300, h: 120, left: 34, right: 8, top: 16, botto
 const RESET_CLASS = Object.freeze({ reset: 'ep-circ-pen seg-roof', late: 'ep-circ-pen seg-cti' });
 // Functional block along the crista (inside its anatomical line): arc, radius and look (no style.css rule).
 const CRISTA_BLOCK = Object.freeze({ from: 314, to: 218, r: 89, stroke: '#f2f6ff', dash: '5 4' });
+// CTI line box: sites along the line (annulus inside, IVC outside), the open-site look, Halo ladder and EGM frames.
+const LINE = Object.freeze({ r0: MAP.rIn - 3, r1: MAP.rOut + 9, open: '#7d8ba0' });
+const HALO_PLOT = Object.freeze({ w: 300, h: 100, left: 62, right: 10, top: 16, row: 15, from: 60, to: 140 });
+const EGM_PLOT = Object.freeze({ w: 300, h: 40, mid: 24, amp: 15 });
+const HALO_NAME = Object.freeze({ 'halo-12': 'Halo 1-2', 'halo-56': 'Halo 5-6', 'halo-910': 'Halo 9-10', 'halo-1314': 'Halo 13-14', 'halo-1718': 'Halo 17-18' });
 const nextFrame = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : 0);
 const cancelFrame = (id) => { if (id && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id); };
 
@@ -72,7 +81,8 @@ export function createFlutterView(doc, { text }) {
   const replayBtn = html('button', 'ep-circ-replay', { type: 'button', 'data-ep-live-circuit-replay': '' });
   const demoBtn = html('button', 'ep-circ-replay ep-circ-demo', { type: 'button', 'data-ep-live-circuit-demo': '' });
   const resetBtn = html('button', 'ep-circ-replay', { type: 'button', 'data-ep-live-circuit-reset': '', 'aria-pressed': 'false' });
-  head.append(title, demoBtn, resetBtn, replayBtn);
+  const lineBtn = html('button', 'ep-circ-replay', { type: 'button', 'data-ep-live-circuit-line': '', 'aria-pressed': 'false' });
+  head.append(title, demoBtn, resetBtn, lineBtn, replayBtn);
   const side = html('div', 'ep-circ-side');
   const front = html('p', 'ep-circ-front', { 'data-ep-live-circuit-front': '' });
   const entrainLine = html('p', 'ep-circ-entrain', { 'data-ep-live-circuit-entrain': '', 'aria-live': 'polite' });
@@ -83,6 +93,15 @@ export function createFlutterView(doc, { text }) {
   const resetSummary = html('p', 'ep-circ-note', { 'data-ep-live-circuit-reset-summary': '' });
   const resetNote = html('p', 'ep-circ-note');
   resetBox.hidden = true;
+  const lineBox = html('div', 'ep-circ-resetbox', { 'data-ep-live-circuit-line-box': '' });
+  const lineTitle = html('p', 'ep-circ-note');
+  const lineEgm = html('p', 'ep-circ-note', { 'data-ep-live-cti-egm': '' });
+  const lineMoves = html('div', 'ep-circ-head');
+  const moveBtns = Object.fromEntries(['advance', 'withdraw', 'rf', 'lra', 'restart'].map((k) => [k, html('button', 'ep-circ-replay', { type: 'button', 'data-ep-live-cti': k })]));
+  lineMoves.append(...Object.values(moveBtns));
+  const lineStatus = html('p', 'ep-circ-entrain', { 'data-ep-live-cti-status': '', 'aria-live': 'polite' });
+  const lineNote = html('p', 'ep-circ-note');
+  lineBox.hidden = true;
   const body = html('div', 'ep-circ-body');
   element.append(head, body);
   element.hidden = true;       // the panel shows it; the drawing is built the first time it is visible
@@ -95,7 +114,10 @@ export function createFlutterView(doc, { text }) {
     const trace = svg('svg', { viewBox: `0 0 ${TRACE.w} ${TRACE.h}`, class: 'ep-circ-trace', role: 'img' });
     const resetPlot = svg('svg', { viewBox: `0 0 ${RESET.w} ${RESET.h}`, class: 'ep-circ-trace', role: 'img' });
     resetBox.append(resetTitle, resetPlot, resetSummary, resetNote);
-    side.append(trace, front, entrainLine, resetBox, legend, note);
+    const egmPlot = svg('svg', { viewBox: `0 0 ${EGM_PLOT.w} ${EGM_PLOT.h}`, class: 'ep-circ-trace', role: 'img' });
+    const haloPlot = svg('svg', { viewBox: `0 0 ${HALO_PLOT.w} ${HALO_PLOT.h}`, class: 'ep-circ-trace', role: 'img', 'data-ep-live-cti-halo': '' });
+    lineBox.append(lineTitle, lineEgm, egmPlot, lineMoves, haloPlot, lineStatus, lineNote);
+    side.append(trace, front, entrainLine, resetBox, lineBox, legend, note);
     body.append(map, side);
     const labels = {};
     const label = (key, [x, y], cls = 'ep-circ-label', anchor = 'middle') => { labels[key] = svg('text', { x: x.toFixed(1), y: y.toFixed(1), class: cls, 'text-anchor': anchor }, map); };
@@ -154,8 +176,9 @@ export function createFlutterView(doc, { text }) {
     // The isthmus line: grows from the annulus towards the IVC while RF is on.
     const lesion = svg('line', { class: 'ep-circ-lesion' }, map);
     const lesionMark = svg('text', { class: 'ep-circ-label ep-circ-lesion-label', 'text-anchor': 'middle' }, map);
+    const lineG = svg('g', { 'data-ep-live-cti-line': '' }, map);
     const live = svg('g', { class: 'ep-circ-live' }, map);
-    parts = { map, trace, resetPlot, labels, arrows, lesion, lesionMark, live, cristaBlock, cristaTitle, tips: [['his-d', hisTip], ['hra', hraTip], ['abl-d', ablTip], ...csDots] };
+    parts = { map, trace, resetPlot, egmPlot, haloPlot, lineG, labels, arrows, lesion, lesionMark, live, cristaBlock, cristaTitle, tips: [['his-d', hisTip], ['hra', hraTip], ['abl-d', ablTip], ...csDots] };
     applyText();
     return parts;
   }
@@ -173,6 +196,11 @@ export function createFlutterView(doc, { text }) {
   let resetOn = false;         // reset curve shown
   let resetSite = 'hra';       // its site: the latest atrial pacing site during flutter
   let resetShown = null;       // what the plot shows (test hook)
+  let lineOn = false;          // CTI line box shown
+  let lineSt = ctiLineStart(); // the line being built (ep-flutter-circuit.js ctiLineStep)
+  let checks = {};             // latest live block check from each side, while the isthmus state holds
+  let checksBlock = null;      // the isthmus state those checks belong to
+  let dirsNow = null;          // block directions shown by those checks
 
   /** A front's wake: where it was over the last `span` ms, fading backwards (dir -1: an antidromic front). */
   function drawWake(live, phase, tcl, span, cls, dir = 1, way = 'ccw') {
@@ -351,6 +379,89 @@ export function createFlutterView(doc, { text }) {
     resetShown = { key, site: resetSite, points: curve.length, outcomes: [...new Set(curve.map((r) => r.outcome))], returnCycles: [...new Set(reset.map((r) => r.returnCycle))] };
   }
 
+  // ---- CTI line box (Handbook 8.6A) ----
+  const stopR = (pos) => (pos >= CTI_LINE.length ? LINE.r1 + 7 : LINE.r0 + ((pos + 0.5) * (LINE.r1 - LINE.r0)) / CTI_LINE.length);
+  /** The line on the map, site by site (burnt ones solid), and the ablation catheter at its stop. */
+  function drawLineMap() {
+    const { lineG, lesion, lesionMark } = parts;
+    lineG.replaceChildren();
+    if (!lineOn) return;
+    lesion.style.display = 'none'; lesionMark.textContent = '';
+    const step = (LINE.r1 - LINE.r0) / CTI_LINE.length;
+    CTI_LINE.forEach((_, i) => {
+      const [x1, y1] = at(LESION_ANGLE, LINE.r0 + i * step + 1), [x2, y2] = at(LESION_ANGLE, LINE.r0 + (i + 1) * step - 1);
+      const done = lineSt.lesions.includes(i);
+      svg('line', { x1, y1, x2, y2, ...(done ? { class: 'ep-circ-lesion is-done' } : { stroke: LINE.open, 'stroke-width': 4, 'stroke-dasharray': '1 3' }), 'data-site': i, 'data-done': String(done) }, lineG);
+    });
+    const [cx, cy] = at(LESION_ANGLE, stopR(lineSt.pos));
+    svg('circle', { cx, cy, r: 4, class: 'ep-circ-tip is-hit', 'data-ep-live-cti-tip': '' }, lineG);
+  }
+  /** ABL d at the stop: an A spike and a V spike scaled to their amplitudes. */
+  function drawEgm(egm) {
+    const plot = parts.egmPlot, { mid, amp } = EGM_PLOT;
+    plot.replaceChildren();
+    const spike = (x0, h) => [[x0, mid], [x0 + 4, mid - h * amp], [x0 + 8, mid + h * amp * 0.6], [x0 + 12, mid]];
+    const pts = [[6, mid], ...spike(80, egm.a), ...spike(170, egm.v), [EGM_PLOT.w - 6, mid]];
+    svg('polyline', { points: fmt(pts), class: 'ep-circ-full' }, plot);
+    for (const [x, k] of [[86, 'A'], [176, 'V']]) svg('text', { x, y: EGM_PLOT.h - 2, class: 'ep-circ-side-label', 'text-anchor': 'middle' }, plot).textContent = k;
+    svg('text', { x: 6, y: 10, class: 'ep-circ-label', 'text-anchor': 'start' }, plot).textContent = 'ABL d';
+  }
+  /** Halo activation during proximal CS pacing: now, and the sequence before block once it flipped. */
+  function drawHalo(v, tx) {
+    const plot = parts.haloPlot, P = HALO_PLOT;
+    plot.replaceChildren();
+    plot.setAttribute('aria-label', tx.haloTitle);
+    const x = (ms) => P.left + ((ms - P.from) / (P.to - P.from)) * (P.w - P.left - P.right);
+    const y = (id) => P.top + (HALO_BIPOLES.length - 1 - HALO_BIPOLES.indexOf(id)) * P.row + 4;
+    svg('text', { x: 6, y: 10, class: 'ep-circ-label', 'text-anchor': 'start' }, plot).textContent = tx.haloTitle;
+    for (const id of HALO_BIPOLES) svg('text', { x: P.left - 6, y: y(id) + 3, class: 'ep-circ-side-label', 'text-anchor': 'end' }, plot).textContent = HALO_NAME[id];
+    const draw = (times, cls, opacity) => {
+      svg('polyline', { points: fmt(HALO_BIPOLES.map((id) => [x(times[id]), y(id)])), class: 'ep-circ-full', opacity }, plot);
+      for (const id of HALO_BIPOLES) svg('circle', { cx: x(times[id]).toFixed(1), cy: y(id), r: 3, class: cls, opacity, 'data-halo': id, 'data-ms': times[id] }, plot);
+    };
+    if (v.block) draw(haloCsPacing(false), 'ep-circ-pen seg-cti', 0.35);
+    draw(v.halo, 'ep-circ-pen seg-lateral', 1);
+    const base = P.top + HALO_BIPOLES.length * P.row;
+    svg('text', { x: P.w - P.right, y: base + 2, class: 'ep-circ-side-label', 'text-anchor': 'end' }, plot).textContent = tx.haloLegend(v.block);
+  }
+  /** Status lines of the line: last action, gaps or the flip, the LRA prompt or its result, the AF caveat. */
+  function lineStatusText(v, tx) {
+    const last = lineSt.last;
+    const lastText = !last || last.kind === 'lra' ? '' : typeof tx.last[last.kind] === 'function' ? tx.last[last.kind](last) : tx.last[last.kind];
+    const parts2 = [lastText, v.gaps ? tx.gaps(v.gaps) : tx.flip(lineSt.flipAt)];
+    if (lineSt.lra) parts2.push(tx.lra(lineSt.lra));
+    if (v.verdict === 'cwBlock') parts2.push(tx.lraPrompt);
+    if (v.verdict === 'bidirectional') parts2.push(tx.bidirectional, tx.af);
+    return parts2.filter(Boolean).join(' ');
+  }
+  /** The line box belongs to a flutter round the tricuspid annulus, before or after its isthmus line. */
+  const lineAvailable = () => Boolean(props?.ppiExtra || props?.ctiBlock) && isRingCircuit(props?.dir);
+  function drawLine() {
+    const available = lineAvailable();
+    lineBtn.hidden = !available;
+    lineBox.hidden = !(lineOn && available);
+    if (!parts) return;
+    if (lineBox.hidden) { parts.lineG.replaceChildren(); return; }
+    const tx = text().line, v = ctiLineVerdict(lineSt), egm = ablEgmAt(lineSt.pos);
+    lineTitle.textContent = tx.title;
+    for (const [k, b] of Object.entries(moveBtns)) b.textContent = tx.moves[k];
+    lineEgm.textContent = tx.egm({ pos: lineSt.pos, n: CTI_LINE.length, kindText: tx.kinds[egm.kind], lesioned: lineSt.lesions.includes(lineSt.pos) });
+    drawEgm(egm);
+    drawHalo(v, tx);
+    lineStatus.textContent = lineStatusText(v, tx);
+    lineNote.textContent = tx.note;
+    drawLineMap();
+  }
+  for (const [k, b] of Object.entries(moveBtns)) b.addEventListener('click', () => { lineSt = k === 'restart' ? ctiLineStart() : ctiLineStep(lineSt, k); build(); drawLine(); });
+
+  /** Live block check: keep the latest from each side while the isthmus state holds, and name the directions. */
+  function trackChecks() {
+    const state = Boolean(props.ctiBlock);
+    if (state !== checksBlock) { checks = {}; checksBlock = state; }
+    if (blockNow?.interval != null) checks = { ...checks, [blockNow.site]: blockNow };
+    dirsNow = blockDirections(checks);
+  }
+
   function paint() {
     if (demo) return;          // the teaching animation owns the drawing while it runs
     if (!props || element.hidden) return;
@@ -360,8 +471,10 @@ export function createFlutterView(doc, { text }) {
     entrainNow = entrainmentAt(props.events, t, { tcl: props.tcl || 240, ppiExtra: props.ppiExtra, dir: props.dir || 'ccw' });
     blockNow = blockCheck(props.events, t);
     if (entrainNow) resetSite = entrainNow.site;
+    trackChecks();
     drawMap(clock, props.events, t);
     drawReset();
+    drawLine();
     drawTrace(props.events, t, clock(t)?.tcl ?? props.tcl);
     const tx = text();
     const site = entrainNow ? tx.sites[entrainNow.site] ?? entrainNow.site : '';
@@ -372,7 +485,8 @@ export function createFlutterView(doc, { text }) {
         : shown.offRing ? tx.offRing : tx.noReentry(shown.spot ? tx.origins[shown.spot] ?? tx.origins.other : null);
     if (next !== frontText) { frontText = next; front.textContent = next; }
     const result = entrainNow?.verdict ? tx.entrainResult({ ...entrainNow, siteName: site }) : '';
-    const check = blockNow?.interval != null ? tx.blockCheck({ ...blockNow, siteName: tx.sites[blockNow.site] ?? blockNow.site }) : '';
+    const dirs = blockNow?.interval != null ? tx.dirs[dirsNow?.verdict] ?? '' : '';
+    const check = blockNow?.interval != null ? [tx.blockCheck({ ...blockNow, siteName: tx.sites[blockNow.site] ?? blockNow.site }), dirs].filter(Boolean).join(' ') : '';
     const line = [result, check].filter(Boolean).join(' ');
     if (line !== entrainText) { entrainText = line; entrainLine.textContent = line; entrainLine.hidden = !line; }
     replayBtn.hidden = props.running || !clock(props.t);
@@ -481,6 +595,7 @@ export function createFlutterView(doc, { text }) {
   }
   replayBtn.addEventListener('click', () => { if (replay) { stopReplay(); paint(); } else startReplay(); });
   resetBtn.addEventListener('click', () => { resetOn = !resetOn; resetBtn.setAttribute('aria-pressed', String(resetOn)); resetShown = null; paint(); });
+  lineBtn.addEventListener('click', () => { lineOn = !lineOn; lineBtn.setAttribute('aria-pressed', String(lineOn)); build(); drawLine(); paint(); });
 
   /** Legend of the limbs, worded for the circuit's direction. */
   let legendKey = '';
@@ -516,11 +631,15 @@ export function createFlutterView(doc, { text }) {
     demoBtn.setAttribute('aria-pressed', String(Boolean(demo)));
     resetBtn.textContent = text().resetBtn;
     resetBtn.hidden = !props?.ppiExtra;
+    lineBtn.textContent = text().line.btn;
+    lineBtn.hidden = !lineAvailable();
     if (!parts) return;
     resetShown = null;
     applyText();
     paint();
   }
+
+  const lineSummary = () => { const v = ctiLineVerdict(lineSt); return { pos: lineSt.pos, egm: ablEgmAt(lineSt.pos).kind, lesions: [...lineSt.lesions], apps: lineSt.apps, flipAt: lineSt.flipAt, verdict: v.verdict, needLra: v.needLra, haloOrder: haloOrder(v.halo), lra: lineSt.lra }; };
 
   return {
     element,
@@ -533,7 +652,7 @@ export function createFlutterView(doc, { text }) {
       paint();
     },
     /** Test hook: what is shown. */
-    state: () => ({ ...shown, replaying: Boolean(replay), demo: demo ? { t: demo.t, dir: demoDir(demo.t) } : null, visible: !element.hidden, reset: resetShown && { site: resetShown.site, points: resetShown.points, outcomes: resetShown.outcomes, returnCycles: resetShown.returnCycles } }),
+    state: () => ({ ...shown, line: lineOn ? lineSummary() : null, dirs: dirsNow, replaying: Boolean(replay), demo: demo ? { t: demo.t, dir: demoDir(demo.t) } : null, visible: !element.hidden, reset: resetShown && { site: resetShown.site, points: resetShown.points, outcomes: resetShown.outcomes, returnCycles: resetShown.returnCycles } }),
     /** Teaching animation: start, stop, or jump to a circuit time (test hook). */
     demo(cmd, t) { if (cmd === 'start' && !demo) startDemo(); else if (cmd === 'stop') stopDemo(); else if (cmd === 'seek' && demo) { demo.t = t; paintDemo(); } },
     /** Replay at once to its end (test hook). */
