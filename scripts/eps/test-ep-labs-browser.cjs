@@ -285,6 +285,16 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('.ep-card').textContent(), /retrograd His/, 'v-extra card rendered');
     await page.locator('[data-egm-scenario=two-for-one]').click();
     assert.match(await page.locator('.ep-measures').textContent(), /A2H2' 320 ms/, 'second (slow pathway) response measured');
+    // Slow pathway RF warning strips (phase F36, Handbook 8.3B) on the AVNRT treatment tab.
+    await page.locator('[data-ep-section=treatment]').click();
+    await page.locator('[data-ep-case]').selectOption('avnrt-typical');
+    assert.equal((await page.locator('[data-egm-scenario=junctional-av-block]').textContent()).trim(), 'İletilmeyen A', 'RF strip button label');
+    await page.locator('[data-egm-scenario=junctional-av-block]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /A-A \(sinus\) 800 ms/, 'non-conducted A strip measured');
+    assert.match(await page.locator('.egm-text').textContent(), /düğümün kendisinin hasarını/, 'node injury warning shown');
+    await page.locator('[data-egm-scenario=rf-pac-mimic]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /A-V \(ectopy\) 145 ms/, 'ectopy A before V measured');
+    assert.match(await page.locator('.ep-measures').textContent(), /V-A \(junctional\) 70 ms/, 'junctional V before A measured');
     // Onset and termination strips (phase F21, Handbook 6.1-6.2): the last-event caliper and the AT onset AH.
     await page.locator('[data-ep-section=diagnosis]').click();
     await page.locator('[data-ep-case]').selectOption('avnrt-typical');

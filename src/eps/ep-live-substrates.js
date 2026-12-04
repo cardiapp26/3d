@@ -95,7 +95,8 @@ const fp = (over) => ({ ...BASE.fp, ...over });
  * VT (pace-termination); vt.accelRatio/accelCaptures/accelCl: a run of captures
  * shorter than accelRatio of the VT cycle accelerates it to accelCl (Handbook 7.3D).
  * snSuppression: extra sinus recovery after a paced atrial run (SNRT).
- * sp.ante false: a retrograde-only slow pathway. rbbRetroErp / rbbDetour: an RV
+ * sp.ante false: a retrograde-only slow pathway. sp.residual: a modified slow pathway is left after the
+ * first lesion (ep-live-model.js SP_RF). rbbRetroErp / rbbDetour: an RV
  * beat coupled inside rbbRetroErp reaches the His rbbDetour ms later (retrograde
  * right bundle block, transseptal route up the left bundle).
  */
@@ -109,7 +110,8 @@ export const LIVE_CASES = Object.freeze({
   // single echoes under isoproterenol, sustained AVNRT with isoproterenol and atropine together.
   'avnrt-jump': { ...BASE, fp: fp({ erp: 380, retroErp: 700 }), sp: { ah: 260, dec: 90, tau: 50, erp: 250 } },
   // The retrograde fast pathway recovers for one echo but not for the next: echo only, inducible on a drug.
-  'avnrt-echo': { ...BASE, fp: fp({ erp: 380, retroErp: 420 }), sp: { ah: 260, dec: 90, tau: 50, erp: 250 } },
+  // sp.residual: the first slow pathway lesion leaves dual physiology without echoes (Handbook 8.3C, SP_RF).
+  'avnrt-echo': { ...BASE, fp: fp({ erp: 380, retroErp: 420 }), sp: { ah: 260, dec: 90, tau: 50, erp: 250, residual: true } },
   'avnrt-atypical': { ...BASE, fp: fp({ retroErp: 700 }), sp: { ah: 260, dec: 90, tau: 50, erp: 250, retro: 300, retroErp: 250 } },
   // Slow-slow AVNRT (Handbook 4.5D): down the slow pathway, back up a second slow limb
   // (sp.retroLimb, retrograde only, CS ostium exit) while the retrograde fast pathway is weak.

@@ -52,6 +52,14 @@ const pvtQrs = (k) => { const a = (k * Math.PI) / 3; return { lag: 10, sigma: 20
 const RV_VH = 70;   // RV apex to the retrograde His over the right bundle (teaching value)
 // Paced atrial captures in a row that overdrive-suppress the sinus node (SNRT) or an automatic AT focus.
 const OVERDRIVE_RUN = 8;
+// Slow pathway ablation endpoints (Handbook 8.3C). The usual outcome: no jump in the AV nodal curve and a
+// shorter fast pathway ERP, so AV block comes at a shorter A1A2 than the pre-ablation jump. A case with
+// sp.residual keeps a modified slow pathway after its first lesion: it still conducts antegradely (the
+// jump persists) but its wave no longer turns up the fast pathway, so neither echoes nor AVNRT, even on
+// isoproterenol; a second lesion removes it. The handbook gives no numbers: fpErpShortening and
+// residualErpRise are teaching values (the residual pathway recovers later than the native one).
+export const SP_RF = Object.freeze({ fpErpShortening: 40, residualErpRise: 50 });
+const residualSp = (sp) => ({ ah: sp.ah, dec: sp.dec, tau: sp.tau, erp: sp.erp + SP_RF.residualErpRise, modified: true });
 export const LIVE_SITES = Object.freeze(['hra', 'cs-prox', 'cs-78', 'cs-56', 'cs-34', 'cs-dist', 'cti', 'rv']);
 export const SITE_CHANNEL = Object.freeze({ hra: 'hra', 'cs-prox': 'cs-910', 'cs-78': 'cs-78', 'cs-56': 'cs-56', 'cs-34': 'cs-34', 'cs-dist': 'cs-12', cti: 'abl-d', rv: 'rv' });
 const ATRIAL_CHANNELS = ['hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'abl-d'];
@@ -245,7 +253,8 @@ export function createLiveHeart(caseId = 'normal') {
     if (p.avBlock && data.path) return;
     if (!ready('his', t, p.hpsErp)) return;   // His already activated (collision) or refractory
     // Echo: slow down, fast up (typical), fast down, slow up (atypical) or slow down, up a second slow limb (slow-slow).
-    if (data.path === 'slow' && ready('fp', t, nodeErp(p.fp.retroErp, t, true))) fpRetro(t);
+    // A modified (residual) slow pathway after RF does not turn up the fast pathway (SP_RF).
+    if (data.path === 'slow' && !p.sp?.modified && ready('fp', t, nodeErp(p.fp.retroErp, t, true))) fpRetro(t);
     else if (data.path === 'slow' && limbRetroReady(t)) limbRetro(t, true);
     else if (data.path === 'fast' && spRetroReady(t)) spRetro(t);
     // aj: time of the junctional A this His came from (reads PR > PP in continuous pacing);
@@ -517,9 +526,21 @@ export function createLiveHeart(caseId = 'normal') {
     return o;
   }
 
+  // Slow pathway lesion (SP_RF): the first one shortens the fast pathway ERP; a case with sp.residual is
+  // left with a modified slow pathway, a lesion on that removes it. base keeps drugs scaling the new values.
+  let fpShortened = false;
+  function slowPathwayLesion() {
+    base.sp = base.sp?.residual ? residualSp(base.sp) : null;   // residualSp drops the flag
+    if (!fpShortened) { base.fp = { ...base.fp, erp: base.fp.erp - SP_RF.fpErpShortening }; fpShortened = true; }
+    p.sp = base.sp ? { ...base.sp } : null;
+    p.fp = { ...p.fp };
+    applyDrugs();
+    return p.sp ? 'sp-modified' : 'sp';
+  }
+
   function lesion(target) {
     let effect = null;
-    if (target === 'slow-pathway' && p.sp) { p.sp = null; effect = 'sp'; }
+    if (target === 'slow-pathway' && p.sp) effect = slowPathwayLesion();
     else if (target === 'compact-node') { p.avBlock = true; p.blockLevel = 'node'; effect = 'av-block'; }
     else if (target === 'left-lateral' && p.ap?.insertion === 'ap') { p.ap = null; effect = 'ap'; }
     else if (target === 'posteroseptal' && p.ap?.insertion === 'aps') { p.ap = null; effect = 'ap'; }
@@ -674,7 +695,7 @@ export function createLiveHeart(caseId = 'normal') {
     /** Running rhythms and remaining substrate elements. */
     status: () => ({
       avBlock: p.avBlock,
-      sp: Boolean(p.sp), ap: Boolean(p.ap), at: Boolean(p.at), flutter: Boolean(p.flutter), vt: Boolean(p.vt), jet: Boolean(p.jet),
+      sp: Boolean(p.sp), spModified: Boolean(p.sp?.modified), ap: Boolean(p.ap), at: Boolean(p.at), flutter: Boolean(p.flutter), vt: Boolean(p.vt), jet: Boolean(p.jet),
       atActive: active.at, atAccelerated: active.at && atFast, flutterActive: active.flutter, afActive: active.af, vtActive: active.vt, vtAccelerated: active.vt && vtFast, ctiBlock: Boolean(p.ctiBlock)
     })
   };

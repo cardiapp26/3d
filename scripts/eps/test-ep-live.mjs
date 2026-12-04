@@ -687,3 +687,94 @@ console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, slo
   for (const lang of ['tr', 'en']) assert.match(EP_CLIP_TEXT['at-burst-accel'][lang].evidence, lang === 'tr' ? /560 ms.*210 ms.*380 ms.*Wenckebach.*tetiklenmiş aktivite.*Trase 3\.2/ : /560 ms.*210 ms.*380 ms.*Wenckebach.*triggered activity.*Tracing 3\.2/);
   console.log('PASS ep-live F31: focal AT by mechanism (Handbook 3.2A-B, Tracing 3.2): S2 starts and ends micro-reentry, which entrains with a fixed PPI (10 ms distal CS, 60 ms HRA); a burst starts triggered activity, whose return follows the paced cycle and which a second burst accelerates to 260 ms with AV block and the same sequence; the automatic focus fires only on isoproterenol, overdrive suppresses it with a warm-up and it survives cardioversion, which ends the other two; adenosine leaves all three running');
 }
+
+// F36 (Handbook 8.3B-C): slow pathway ablation endpoints. The usual outcome: no jump afterwards and AV nodal
+// block at a shorter S2 than the pre-ablation jump (the fast pathway ERP shortens). The echo-only case keeps a
+// modified slow pathway after its first lesion: a residual jump with no echo and no AVNRT, even on drugs; the
+// coach calls that acceptable once non-inducible on isoproterenol. Two RF warning strips: a non-conducted A
+// (node injury) and catheter-induced atrial ectopy (A before V) against junctional beats (V before A).
+{
+  const { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, markJumps, summarizeProgrammed } = await import('../../src/eps/ep-live-stim.js');
+  const { notesAfterRun } = await import('../../src/eps/ep-live-coach.js');
+  const { LIVE_TEXT, LIVE_CASE_TEXT } = await import('../../src/eps/ep-live-text.js');
+  const { SP_RF } = await import('../../src/eps/ep-live-model.js');
+  const decrement = (heart, s1 = 600, drugs = []) => {
+    for (const d of drugs) heart.setDrug(d, true);
+    heart.advanceTo(heart.now() + 2500);
+    const rows = [];
+    for (const p of planProgrammed({ site: 'hra', s1, n: 8, extras: [400], step: 10, limit: 200 })) {
+      const now = heart.now();
+      const d = placeDrive(p, driveStart(heart.events(now - 3000, now), now, p.site, p.s1));
+      heart.stimulate(d.stims); heart.advanceTo(d.end);
+      const r = analyzeDrive(heart.events(d.stims[0].t - 100, d.end), d);
+      rows.push(r);
+      if (driveEnds(r)) break;
+    }
+    const ctx = { drugs: heart.drugs(), lesions: heart.lesions() };
+    return { rows: markJumps(rows), sum: summarizeProgrammed(rows), notes: notesAfterRun(markJumps(rows), summarizeProgrammed(rows), ctx) };
+  };
+  const ablated = (caseId, times = 1) => {
+    const h = createLiveHeart(caseId); h.advanceTo(2000);
+    for (let k = 0; k < times; k++) { h.rfStart('slow-pathway', h.now()); h.advanceTo(h.now() + 4500); h.rfStop(); h.advanceTo(h.now() + 1500); }
+    return h;
+  };
+  // Typical AVNRT: jump (and induction) at S2 370 before; after the lesion no jump, block at a shorter S2.
+  const pre = decrement(createLiveHeart('avnrt-typical'));
+  assert.equal(pre.sum.jump, 370, 'pre-ablation jump at S2 370');
+  const typ = ablated('avnrt-typical');
+  assert.equal(typ.param('fp.erp'), LIVE_CASES['avnrt-typical'].fp.erp - SP_RF.fpErpShortening, 'fast pathway ERP shortened');
+  const post = decrement(typ);
+  assert.ok(post.sum.jump == null && post.sum.echo == null && post.sum.induced == null, `no jump, echo or AVNRT after ablation ${JSON.stringify(post.sum)}`);
+  assert.ok(post.sum.nodeErp != null && post.sum.nodeErp < pre.sum.jump, `Ablasyondan sonra blok daha kısa S2'de: block ${post.sum.nodeErp} < jump ${pre.sum.jump}`);
+  assert.deepEqual(post.notes.map((n) => n.key), ['postAblationSmooth']);
+  assert.equal(post.notes[0].block, post.sum.nodeErp);
+  assert.equal(typ.lesions()[0].effect, 'sp');
+  assert.equal(typ.param('fp.erp'), ablated('avnrt-typical', 2).param('fp.erp'), 'the ERP shortens once');
+  assert.equal(decrement(createLiveHeart('normal')).notes[0].key, 'noDual', 'no lesion, no post-ablation note');
+  // Echo-only AVNRT: a residual jump without echo after the first lesion, non-inducible on isoproterenol and atropine.
+  const preEcho = decrement(createLiveHeart('avnrt-echo'));
+  assert.ok(preEcho.sum.jump === 370 && preEcho.sum.echo === 370, 'echo case: jump and echo before');
+  const res = ablated('avnrt-echo');
+  assert.ok(res.status().sp && res.status().spModified && res.lesions()[0].effect === 'sp-modified', 'modified slow pathway');
+  const resRun = decrement(res);
+  assert.ok(resRun.sum.jump != null && resRun.sum.jump < preEcho.sum.jump && resRun.sum.echo == null && resRun.sum.induced == null, `residual jump, no echo ${JSON.stringify(resRun.sum)}`);
+  assert.ok(resRun.sum.nodeErp < preEcho.sum.jump, 'block still at a shorter S2 than the pre-ablation jump');
+  assert.deepEqual(resRun.notes.map((n) => [n.key, n.onIso]), [['postAblationResidual', false]]);
+  const resIso = decrement(ablated('avnrt-echo'), 500, ['iso']);
+  assert.ok(resIso.sum.jump != null && resIso.sum.echo == null && resIso.sum.induced == null, 'residual jump, non-inducible on isoproterenol');
+  assert.deepEqual(resIso.notes.map((n) => [n.key, n.onIso]), [['postAblationResidual', true]]);
+  const resBoth = decrement(ablated('avnrt-echo'), 400, ['iso', 'atropine']);
+  assert.ok(resBoth.sum.echo == null && resBoth.sum.induced == null, 'non-inducible on isoproterenol and atropine');
+  const twice = ablated('avnrt-echo', 2);
+  assert.deepEqual(twice.lesions().map((l) => l.effect), ['sp-modified', 'sp'], 'a second lesion removes the residual pathway');
+  assert.ok(!twice.status().sp && decrement(twice).sum.jump == null, 'no jump after the second lesion');
+  twice.setDrug('iso', true);
+  assert.equal(twice.param('sp.erp'), null, 'and it stays gone on the drug');
+  for (const lang of ['tr', 'en']) {
+    const c = LIVE_TEXT[lang].coach;
+    assert.match(c.postAblationSmooth({ label: 'S2', block: 330 }), lang === 'tr' ? /330 ms.*daha kısa A1A2.*8\.3C/ : /330 ms.*shorter A1A2.*8\.3C/);
+    assert.match(c.postAblationResidual({ label: 'S2', coupling: 330, onIso: false }), lang === 'tr' ? /330 ms.*İzoproterenol altında tekrarlayın.*kabul edilebilir/ : /330 ms.*Repeat on isoproterenol.*acceptable/);
+    assert.match(c.postAblationResidual({ label: 'S2', coupling: 260, onIso: true }), lang === 'tr' ? /indüklenmiyor.*izlemek/ : /Non-inducible on isoproterenol.*observe/);
+    assert.match(LIVE_TEXT[lang].effects['sp-modified'], /8\.3C/);
+    assert.match(LIVE_TEXT[lang].effects.sp, lang === 'tr' ? /daha kısa S2/ : /shorter S2/);
+    assert.match(LIVE_CASE_TEXT['avnrt-echo'][lang].hints.join(' '), /8\.3C/);
+  }
+  // Strips: the A without H or V, and the ectopic A before V against the junctional V before A.
+  const { epRecording, epClips } = await import('../../src/eps/ep-cases.js');
+  const { EP_CLIP_TEXT } = await import('../../src/eps/ep-case-text.js');
+  assert.ok(['junctional-av-block', 'rf-pac-mimic'].every((id) => epClips('avnrt-typical', 'treatment').includes(id)), 'strips on the AVNRT treatment tab');
+  const nab = epRecording('junctional-av-block').events;
+  const of = (e, ch, type) => e[ch].filter((x) => x.type === type).map((x) => x.t);
+  const blockedA = of(nab, 'his-d', 'A').filter((a) => !of(nab, 'his-d', 'H').some((h) => h > a && h - a < 300) && !of(nab, 'his-d', 'V').some((v) => v > a - 150 && v < a));
+  assert.equal(blockedA.length, 1, 'one atrial complex with no H or V');
+  const mim = epRecording('rf-pac-mimic').events;
+  const aT = of(mim, 'his-d', 'A'), vT = of(mim, 'his-d', 'V');
+  assert.ok(aT[0] < vT[0] && aT[1] < vT[1], 'ectopy: A before V');
+  assert.ok(of(mim, 'cs-910', 'A')[0] < Math.min(of(mim, 'his-d', 'A')[0], of(mim, 'hra', 'A')[0]), 'ectopy: proximal CS earliest');
+  assert.ok(vT[2] < aT[2] && aT.filter((a) => a > vT[3] && a < vT[3] + 200).length === 0, 'junctional: V before A, then VA block');
+  for (const lang of ['tr', 'en']) {
+    assert.match(EP_CLIP_TEXT['junctional-av-block'][lang].text, lang === 'tr' ? /iletilmeyen atriyal vurular ise düğümün.*kalıcı.*8\.3B/ : /non-conducted atrial complexes suggest injury to the node itself.*permanent.*8\.3B/);
+    assert.match(EP_CLIP_TEXT['rf-pac-mimic'][lang].text, lang === 'tr' ? /proksimal CS.*A, V'den önce.*VA blok.*8\.3B/ : /proximal CS.*A precedes the V.*VA block.*8\.3B/);
+  }
+  console.log('PASS ep-live F36: slow pathway ablation endpoints (Handbook 8.3C): after the lesion no jump and AV nodal block at a shorter S2 than the pre-ablation jump (fast pathway ERP shortened once); the echo-only case keeps a residual jump without echo or AVNRT on isoproterenol and atropine, a second lesion removes it; the coach reads both and calls the residual jump acceptable once non-inducible on isoproterenol; RF warning strips (8.3B, Tracings 8.3b-ii/iii): non-conducted A, catheter ectopy A before V versus junctional V before A');
+}

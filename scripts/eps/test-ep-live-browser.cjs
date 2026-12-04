@@ -427,6 +427,25 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('[data-ep-live-prog-summary]').textContent(), /taşikardi S2 300\. Taşikardi başladığı için durdu\./);
     assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /^İlaç altında S2 300 ms ile taşikardi başladı/);
     assert.equal(await page.locator('[data-ep-live-coach] li').count(), 3, 'run, drug and run notes');
+    // F36 (Handbook 8.3C): slow pathway RF in the echo-only case leaves a residual jump without echo; the coach
+    // asks for isoproterenol, then calls the result acceptable once it stays non-inducible on the drug.
+    await page.evaluate(() => window.epsLab.live.setCase('avnrt-echo'));
+    await page.locator('[data-ep-live-target]').selectOption('slow-pathway');
+    await page.locator('[data-ep-live-rf]').click();
+    await page.locator('[data-ep-live-run]').click();
+    await page.evaluate(() => { window.epsLab.live.advance(5000); });
+    assert.match(await page.locator('[data-ep-live-lesion]').textContent(), /yavaş yol modifiye edildi/);
+    await page.locator('[data-ep-live-stim=s1]').fill('600');
+    await page.locator('[data-ep-live-action=prog]').click();
+    await page.locator('[data-ep-live-run]').click();
+    await page.evaluate(() => { window.epsLab.live.advance(180000); });
+    assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /artık AH sıçraması var, ama echo ve AVNRT yok.*İzoproterenol altında tekrarlayın/);
+    await page.locator('[data-ep-live-drug=iso]').click();
+    await page.locator('[data-ep-live-stim=s1]').fill('500');
+    await page.locator('[data-ep-live-action=prog]').click();
+    await page.locator('[data-ep-live-run]').click();
+    await page.evaluate(() => { window.epsLab.live.advance(180000); });   // no induction: the run goes on to the limit
+    assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /İzoproterenol altında da indüklenmiyor.*izlemek/);
     await page.evaluate(() => window.epsLab.live.setCase('normal'));
     assert.equal(await page.locator('[data-ep-live-drug=iso]').getAttribute('aria-pressed'), 'false', 'a new case starts without drugs');
     assert.equal(await page.locator('[data-ep-live-coach] li').count(), 0);

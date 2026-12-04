@@ -1,6 +1,7 @@
 /*
  * Teaching coach of the live EP laboratory: reads what just happened (a
- * decremental extrastimulus run, a drug given or stopped) and returns notes
+ * decremental extrastimulus run, a drug given or stopped, a run after slow
+ * pathway ablation) and returns notes
  * that name the finding and the next step, as an attending would at the
  * console. Pure functions; the wording lives in ep-live-text.js (coach) and
  * the panel keeps the last notes. Teaching heuristics on the designed model,
@@ -9,6 +10,7 @@
 
 export const COACH_MAX = 5;
 const NODAL = new Set(['avn-fast', 'avn-slow']);
+const SP_EFFECTS = new Set(['sp', 'sp-modified']);   // ep-live-model.js lesion effects of slow pathway RF
 const SYNC_MARGIN_MS = 40;   // a drive cycle this close to the sinus cycle competes with it
 // Teaching values (the handbook gives no numbers): a concentric return this much longer than the first
 // concentric VA reads as late (Handbook 5.2C); an initiating AH this much longer than the AH at the
@@ -57,13 +59,24 @@ function sequenceNote(sum) {
 }
 
 /**
+ * Atrial run after a slow pathway lesion without echo or induction (Handbook 8.3C): 'postAblationSmooth'
+ * (no jump; AV nodal block at `block`, to compare with the pre-ablation jump) or 'postAblationResidual'
+ * (residual jump; acceptable once non-inducible on isoproterenol: onIso). Null otherwise.
+ */
+function postAblation(sum, lesions, drugs) {
+  if (!lesions.some((l) => l.target === 'slow-pathway' && SP_EFFECTS.has(l.effect)) || sum.echo != null) return null;
+  const common = { label: sum.label, block: sum.nodeErp, onIso: Boolean(drugs.iso) };
+  return sum.jump != null ? { key: 'postAblationResidual', coupling: sum.jump, ...common } : { key: 'postAblationSmooth', ...common };
+}
+
+/**
  * Notes after a programmed run.
  * @param {object[]} rows drive readouts (ep-live-stim.js analyzeDrive, marked by markJumps)
  * @param {object} sum summarizeProgrammed(rows)
- * @param {{ drugs?: object, s1?: number, sinusCl?: number }} ctx
+ * @param {{ drugs?: object, s1?: number, sinusCl?: number, lesions?: object[] }} ctx lesions: heart.lesions()
  * @returns {{ key: string }[]}
  */
-export function notesAfterRun(rows, sum, { drugs = {}, s1 = null, sinusCl = null } = {}) {
+export function notesAfterRun(rows, sum, { drugs = {}, s1 = null, sinusCl = null, lesions = [] } = {}) {
   if (!rows?.length || !sum) return [];
   const notes = [];
   const onDrug = Object.values(drugs).some(Boolean);
@@ -90,6 +103,8 @@ export function notesAfterRun(rows, sum, { drugs = {}, s1 = null, sinusCl = null
     return notes;
   }
   if (!rows.some((r) => r.capture)) return notes;
+  const post = postAblation(sum, lesions, drugs);
+  if (post) { notes.push(post); return notes; }
   if (sum.echo != null) notes.push({ key: 'echoOnly', coupling: sum.echo, label: sum.label, drug: nextDrug(drugs) });
   else if (sum.jump != null) notes.push({ key: 'jumpOnly', coupling: sum.jump, label: sum.label, drug: nextDrug(drugs) });
   else if (sum.reason === 'erp' || sum.reason === 'limit') notes.push({ key: 'noDual' });

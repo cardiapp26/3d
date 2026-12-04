@@ -9,7 +9,7 @@
  * unless a comment quotes the handbook tracing.
  */
 import {
-  AH, A_LEFT_LAT, A_TYPICAL, CH_CS_FULL, CH_SVT, FLUTTER_CCW, HV, atrialPacedBeat, ev, far, flutterRun, merge, mono, onlyChannels, pacedBeat, paraHisBeat, retroHis, retroVia, sinusBeat, surfaceBeat, svtBeat, svtRun, withRva
+  AH, A_LEFT_LAT, A_TYPICAL, CH_CS_FULL, CH_LEGACY, CH_SVT, FLUTTER_CCW, HV, atrialPacedBeat, ev, far, flutterRun, junctionalBeat, merge, mono, onlyChannels, pacedBeat, paraHisBeat, retroHis, retroVia, sinusBeat, surfaceBeat, svtBeat, svtRun, withRva
 } from './ep-beats.js';
 import { ref, cal } from './ep-caliper.js';
 import { ORIGINS } from './ep-live-substrates.js';
@@ -750,6 +750,49 @@ define({
 });
 /** Tracing 3.5 strip parameters, for the test that compares its sequence with typical flutter. */
 export const ATYPICAL_FLUTTER_STRIP = Object.freeze({ id: 'flutter-atypical-his', tcl: ATF_TCL, sequence: ATF_SEQ, conducted: ATF_CONDUCTED });
+
+// Warning signs during slow pathway RF (Handbook 8.3B, Tracings 8.3b-ii/iii; phase F36). Junctional rhythm with
+// 1:1 VA marks a good site; a non-conducted atrial complex (A without H or V) suggests injury to the node itself,
+// which may become permanent unless RF stops at once. Catheter irritation can give atrial ectopy (earliest
+// proximal CS, A before V) not to be read as junctional beats (V first, then the A). Teaching intervals.
+const RF_JUNCT = Object.freeze({ h: [100, 600], blockedA: 1100, rfOff: 1250, sinus: 1900 });
+/** Sinus A on every atrial channel with no H or V after it: blocked in the node. */
+const blockedSinusA = (t0) => merge({ 'ecg-ii': [mono('P', t0 + 10, P_AMP.sinus, 10)] },
+  Object.fromEntries(Object.entries({ ...A_SINUS, 'abl-d': 48 }).map(([ch, dt]) => [ch, [ev('A', t0 + dt, A_AMP[ch] ?? 0.8)]])));
+const rfOffMarker = (t) => ({ t, label: label('RF kapatıldı', 'RF off') });
+define({
+  id: 'junctional-av-block', caseId: 'avnrt-typical', section: 'treatment', windowMs: 2500, channels: CH_LEGACY, rf: true,
+  events: onlyChannels(merge(...RF_JUNCT.h.map((h) => junctionalBeat(h)), blockedSinusA(RF_JUNCT.blockedA), sinusBeat(RF_JUNCT.sinus)), CH_LEGACY),
+  markers: [{ t: RF_JUNCT.blockedA, label: label('A, H ve V yok', 'A, no H or V') }, rfOffMarker(RF_JUNCT.rfOff)],
+  calipers: [
+    cal('H-H (junctional)', ref('his-d', 'H', 0), ref('his-d', 'H', 1)),
+    cal('VA (junctional)', ref('his-d', 'V', 0), ref('his-d', 'A', 0)),
+    cal('A-A (sinus)', ref('hra', 'A', 2), ref('hra', 'A', 3), 'hra'),
+    cal('AH (RF off)', ref('his-d', 'A', 3), ref('his-d', 'H', 2))
+  ],
+  teachingNumbers: { 'H-H (junctional)': 500, 'VA (junctional)': 70, 'A-A (sinus)': RF_JUNCT.sinus - RF_JUNCT.blockedA, 'AH (RF off)': AH }
+});
+
+// Tracing 8.3b-iii: RF midway between the CS ostium and the His. Two atrial ectopic beats from catheter
+// irritation (proximal CS earliest, the ablation catheter close behind, A before V), then rapid junctional
+// beats (V before A), the second with VA block: stop RF (retrograde fast pathway injury).
+const PAC_SEQ = Object.freeze({ 'cs-910': 0, 'abl-d': 4, 'his-p': 18, 'his-d': 20, 'cs-12': 45, hra: 50 });
+const PAC_AH = AH + 20, RF_PAC = Object.freeze({ pac: [100, 520], h: [900, 1250], rfOff: 1420, sinus: 1700 });
+define({
+  id: 'rf-pac-mimic', caseId: 'avnrt-typical', section: 'treatment', windowMs: 2200, channels: CH_LEGACY, rf: true,
+  events: onlyChannels(merge(
+    ...RF_PAC.pac.map((t) => conductedBeat(t, PAC_SEQ, PAC_AH, { pAmp: P_INVERTED, ablV: 5 })),
+    junctionalBeat(RF_PAC.h[0]), junctionalBeat(RF_PAC.h[1], { vaBlock: true }), conductedBeat(RF_PAC.sinus, A_SINUS_FULL, AH, { ablV: 5 })
+  ), CH_LEGACY),
+  markers: [...RF_PAC.pac.map((t) => ({ t, label: label('atriyal ektopi', 'atrial ectopy') })), { t: RF_PAC.h[1] + HV, label: label('V, retrograd A yok', 'V, no retrograde A') }, rfOffMarker(RF_PAC.rfOff)],
+  calipers: [
+    cal('CS 9-10 → His A (ectopy)', ref('cs-910', 'A', 0), ref('his-d', 'A', 0), 'his-d'),
+    cal('A-V (ectopy)', ref('his-d', 'A', 0), ref('his-d', 'V', 0)),
+    cal('V-A (junctional)', ref('his-d', 'V', 2), ref('his-d', 'A', 2)),
+    cal('H-H (junctional)', ref('his-d', 'H', 2), ref('his-d', 'H', 3))
+  ],
+  teachingNumbers: { 'CS 9-10 → His A (ectopy)': PAC_SEQ['his-d'], 'A-V (ectopy)': PAC_AH + HV, 'V-A (junctional)': 70, 'H-H (junctional)': RF_PAC.h[1] - RF_PAC.h[0] }
+});
 
 /** Recording definitions of the handbook strips (merged into the catalog by ep-cases.js). */
 export const DX_DEFS = DEFS;

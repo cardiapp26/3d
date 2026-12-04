@@ -373,7 +373,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     if (!state.prog) return;
     state.progSummary = gradeRefractory(summarizeProgrammed(state.progRows, { reason }), { drive: state.prog.plans[0]?.s1 ?? null, drugs: state.drugs });
     if (reason !== 'stopped') {
-      const ctx = { drugs: state.drugs, s1: state.prog.plans[0]?.s1 ?? null, sinusCl: heart.param('sinusCl') };
+      const ctx = { drugs: state.drugs, s1: state.prog.plans[0]?.s1 ?? null, sinusCl: heart.param('sinusCl'), lesions: heart.lesions() };
       state.coach = addNotes(state.coach, notesAfterRun(markJumps(state.progRows), state.progSummary, ctx));
     }
     state.prog = null;
