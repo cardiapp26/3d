@@ -4,16 +4,18 @@
  * step on every drive until it reaches a lower limit, fails to capture
  * (refractory) or induces a tachycardia. Each drive is read from the
  * recorded events: capture, A-H (atrial site) or V-A (ventricular site),
- * an AH jump, an echo beat and a sustained tachycardia; a burst ladder and the
+ * an AH jump, an echo beat, a sustained tachycardia and the capture latency
+ * just above the ERP (Handbook 2.4B, 2.5A); a burst ladder and the
  * readout of a train delivered during VT (pace-termination, Handbook 7.3D). Pure functions on
  * designed model timings (ms); not a clinical stimulator.
  */
-import { SITE_CHANNEL } from './ep-live-model.js';
+import { SITE_CHANNEL, LATENCY } from './ep-live-model.js';
 
 export const STIM_DEFAULTS = Object.freeze({ s1: 600, n: 8, extras: [400, 0, 0], step: 10, limit: 200, rest: 2 });
 export const STIM_RANGE = Object.freeze({ s1: [200, 1500], n: [1, 20], extra: [0, 1000], step: [1, 50], limit: [150, 600], rest: [1, 10] });
 export const JUMP_MS = 50;           // AH (or VA) prolongation for one step that reads as a jump
-const CAPTURE_MS = 40;               // paced activation within this time after the stimulus
+const CAPTURE_MS = 40 + LATENCY.l0;  // paced activation within this time after the stimulus (latency included)
+const JUNCTION_MS = 120 + LATENCY.l0; // the extrastimulus A at the His catheter and its junctional entry, latency included
 const RETRO = new Set(['avn-fast', 'avn-slow', 'ap-left', 'ap-ps']);
 const NODAL = new Set(['avn-fast', 'avn-slow']);
 const SEQUENCE_CHANNELS = ['his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'hra'];   // his-d first: it wins a tie
@@ -124,21 +126,37 @@ function ventricularReadout(events, last) {
   };
 }
 
+/**
+ * Stimulus to local electrogram on the pacing channel for the last two stimuli (Handbook 2.4B, 2.5A):
+ * s2Local (S2V2 or S2A2), s1Local (S1V1 or S1A1, the stimulus before), latency (their difference) and
+ * localCoupling (V1V2 or A1A2 at the pacing site, longer than S1S2 when there is latency). Null values
+ * without both captures.
+ */
+function localCapture(events, drive) {
+  const own = of(events, SITE_CHANNEL[drive.site], drive.site === 'rv' ? 'V' : 'A').filter((e) => e.origin === drive.site);
+  const at = (s) => (s ? own.find((e) => e.t >= s.t && e.t <= s.t + CAPTURE_MS) ?? null : null);
+  const n = drive.stims.length, s2 = drive.stims[n - 1], s1 = drive.stims[n - 2];
+  const e2 = at(s2), e1 = at(s1);
+  if (!e2 || !e1) return { s2Local: e2 ? Math.round(e2.t - s2.t) : null, s1Local: null, latency: null, localCoupling: null };
+  const s2Local = Math.round(e2.t - s2.t), s1Local = Math.round(e1.t - s1.t);
+  return { s2Local, s1Local, latency: s2Local - s1Local, localCoupling: Math.round(e2.t - e1.t) };
+}
+
 /** One drive's readout from the events recorded during it (absolute times). */
 export function analyzeDrive(events, drive) {
   const last = drive.stims[drive.stims.length - 1];
   const coupling = drive.couplings[drive.couplings.length - 1];
-  const base = { index: drive.index, site: drive.site, label: `S${drive.couplings.length + 1}`, coupling, sustained: sustainedAfter(events, last.t, drive.end) };
+  const base = { index: drive.index, site: drive.site, label: `S${drive.couplings.length + 1}`, coupling, sustained: sustainedAfter(events, last.t, drive.end), ...localCapture(events, drive) };
   if (drive.site === 'rv') return { ...base, ...ventricularReadout(events, last) };
   const ch = SITE_CHANNEL[drive.site];
   const capture = of(events, ch, 'A').some((e) => e.origin === drive.site && e.t >= last.t && e.t <= last.t + CAPTURE_MS);
   // The His this extrastimulus produced: H events carry the time its wavefront entered the AV junction (aj).
-  const aj = capture ? of(events, 'his-d', 'A').find((e) => e.origin === drive.site && e.t >= last.t && e.t <= last.t + 120) : null;
-  const h = aj ? of(events, 'his-d', 'H').find((e) => e.aj != null && e.aj >= last.t && e.aj <= last.t + 120) : null;
+  const aj = capture ? of(events, 'his-d', 'A').find((e) => e.origin === drive.site && e.t >= last.t && e.t <= last.t + JUNCTION_MS) : null;
+  const h = aj ? of(events, 'his-d', 'H').find((e) => e.aj != null && e.aj >= last.t && e.aj <= last.t + JUNCTION_MS) : null;
   const echo = h ? of(events, 'his-d', 'A').find((e) => RETRO.has(e.origin) && e.t > h.t && e.t < h.t + 400) : null;
   // Handbook ch. 2: the AV node's input is A1A2 on the His catheter (last S1 to the extrastimulus), not S1S2.
   const prev = drive.stims[drive.stims.length - 2];
-  const a1 = prev ? of(events, 'his-d', 'A').find((e) => e.origin === drive.site && e.t >= prev.t && e.t <= prev.t + 120) : null;
+  const a1 = prev ? of(events, 'his-d', 'A').find((e) => e.origin === drive.site && e.t >= prev.t && e.t <= prev.t + JUNCTION_MS) : null;
   const a1a2 = a1 && aj ? Math.round(aj.t - a1.t) : null;
   // Handbook 5.4: a delta wave on this extrastimulus's QRS means it went down an accessory pathway.
   const delta = capture && of(events, 'ecg-ii', 'delta').some((e) => e.t > last.t && e.t <= last.t + DELTA_MS);
@@ -185,6 +203,12 @@ const sequenceSegments = (marked) => {
 
 const nodalBlock = (r) => r.capture && r.ah == null && !r.delta;
 
+/** Shortest local output coupling of the captured rows, only once a row met refractoriness (null otherwise). */
+function localFrp(rows) {
+  const out = rows.filter((r) => r.capture && r.localCoupling != null).map((r) => r.localCoupling);
+  return rows.some((r) => !r.capture && !r.sustained) && out.length ? Math.min(...out) : null;
+}
+
 /** True when the run should stop after this readout: refractory, or a tachycardia started. */
 export const driveEnds = (row) => !row.capture || row.sustained;
 
@@ -207,6 +231,10 @@ export function summarizeProgrammed(rows, { reason = null } = {}) {
     jumpEarliest: ventricular ? marked.find((r) => r.jump)?.earliest ?? null : null,
     sequence: ventricular ? sequenceSegments(marked) : [],
     echo: first((r) => r.echo),
+    // Handbook 2.5A: relative refractory period, the longest coupling with latency (S2V2 > S1V1); functional
+    // refractory period, the shortest local output coupling (V1V2 or A1A2 at the pacing site) once the ERP is reached.
+    rrp: first((r) => r.capture && r.latency > 0),
+    frp: localFrp(marked),
     induced: first((r) => r.sustained),
     reason: reason ?? (!lastRow ? null : lastRow.sustained ? 'induced' : !lastRow.capture ? 'erp' : 'limit'),
     drives: marked.length

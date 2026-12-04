@@ -306,6 +306,11 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(graded, /Sürüş siklusu S1S1 600 ms, bazal .* 400 ms sürüşte de ölçün/);
     assert.match(graded, /kesim değil, beklentidir/);
     assert.match((await page.locator('[data-ep-live-prog-rows] li').allTextContents())[0], /^S2 320: A-H \d+$/);
+    // Handbook 2.4B, 2.5A: the step just above the AERP captures late (S2-A2 > S1-A1, A1A2 > S1S2); refractoriness
+    // shortens at a faster drive (Handbook ch. 2), so the old drive-independent sentence is gone.
+    assert.ok((await page.locator('[data-ep-live-prog-rows] li').allTextContents()).some((r) => /latans: S2-A2 \d+ ms \(S1-A1 \d+\), A1A2 \d+ > S1S2 2\d0/.test(r)), 'a latency row');
+    assert.match(graded, /ARRP S2 2\d0 \(latans başlar\).*Latans:.*2\.4B, 2\.5A/);
+    assert.match(graded, /600 ms'den kısa sürüşte kısalır/); assert.doesNotMatch(graded, /yalnız ilaçla/);
     // Typical AVNRT from the HRA: the jump, the echo and the induction stop the run.
     await page.evaluate(() => window.epsLab.live.setCase('avnrt-typical'));
     await page.locator('[data-ep-live-stim=site]').selectOption('hra');

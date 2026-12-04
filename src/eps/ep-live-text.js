@@ -4,6 +4,10 @@
 
 import { REFRACTORY_RANGE, SINUS_NODE_RANGE } from './ep-live-maneuvers.js';
 import { LADDER } from './ep-live-stim.js';
+import { RESTITUTION } from './ep-live-substrates.js';
+
+// Shortening of the atrial and ventricular ERP at S1 400 against 600 (RESTITUTION), in per cent.
+const SHORTER_AT_400 = Math.round((RESTITUTION.k * (RESTITUTION.ref - 400) / RESTITUTION.ref) * 100);
 
 // Handbook ch. 9 p. 236: refractory and sinus node readings against the expected values, with the drive
 // cycle and autonomic state they were measured at (ep-live-maneuvers.js gradeRefractory) and the caveat
@@ -15,7 +19,7 @@ const NORMS = {
     autonomic: { baseline: 'bazal (otonom ilaç yok)', iso: 'izoproterenol altında', atropine: 'atropin altında', both: 'izoproterenol ve atropin altında' },
     drive: (x) => `Sürüş siklusu S1S1 ${x.drive} ms, ${NORMS.tr.autonomic[x.autonomic]}.`,
     onDrug: 'İlaç altında kayma beklenir; bazal ölçümle karşılaştırın.',
-    repeat: (x) => `ERP ve FRP siklusa bağlıdır: ${x.repeatAt.join(' ve ')} ms sürüşte de ölçün, her değeri S1S1 ve S1S2 ile yazın (bu simülasyonda refrakterlik sürüş siklusuyla değil, yalnız ilaçla değişir).`,
+    repeat: (x) => `ERP ve FRP siklusa bağlıdır: ${x.repeatAt.join(' ve ')} ms sürüşte de ölçün, her değeri S1S1 ve S1S2 ile yazın. Bu simülasyonda atriyum ve ventrikül ERP'si 600 ms'den kısa sürüşte kısalır (400 ms'de yaklaşık %${SHORTER_AT_400}); AV nodal refrakterlik sürüşle değişmez.`,
     caveat: 'Normal değerler literatür derlemesidir: kesim değil, beklentidir; laboratuvarlar arasında biraz farklıdır, siklus uzunluğu, otonom tonus, antiaritmik ve anestezik ilaçlarla değişir.',
     snrt: (x) => [
       `SNRT ${x.snrt ?? 'yok'} ms${x.snrt != null ? ` (${x.snrtLong ? 'uzun' : 'normal'}; beklenen en uzun SNRT < ${String(SINUS_NODE_RANGE.snrt / 1000).replace('.', ',')} s)` : ''}`,
@@ -28,7 +32,7 @@ const NORMS = {
     autonomic: { baseline: 'baseline (no autonomic drug)', iso: 'on isoproterenol', atropine: 'on atropine', both: 'on isoproterenol and atropine' },
     drive: (x) => `Drive cycle S1S1 ${x.drive} ms, ${NORMS.en.autonomic[x.autonomic]}.`,
     onDrug: 'A shift is expected on a drug; compare with the baseline measurement.',
-    repeat: (x) => `ERP and FRP depend on cycle length: measure at ${x.repeatAt.join(' and ')} ms drive as well and write each value with S1S1 and S1S2 (in this simulation refractoriness changes with drugs only, not with the drive cycle).`,
+    repeat: (x) => `ERP and FRP depend on cycle length: measure at ${x.repeatAt.join(' and ')} ms drive as well and write each value with S1S1 and S1S2. In this simulation the atrial and ventricular ERP shorten at a drive faster than 600 ms (about ${SHORTER_AT_400}% at 400 ms); AV nodal refractoriness does not change with the drive here.`,
     caveat: 'Normal values come from a literature survey: an expectation, not a cutoff; laboratories differ slightly, and cycle length, autonomic tone, anti-arrhythmic and anaesthetic drugs shift them.',
     snrt: (x) => [
       `SNRT ${x.snrt ?? 'n/a'} ms${x.snrt != null ? ` (${x.snrtLong ? 'long' : 'normal'}; expected maximum SNRT < ${SINUS_NODE_RANGE.snrt / 1000} s)` : ''}`,
@@ -45,6 +49,29 @@ export function refractoryNote(lang, x) {
   return [graded.length ? `${n.graded}: ${graded.join(', ')}.` : '', n.drive(x), x.autonomic !== 'baseline' ? n.onDrug : '', n.repeat(x), n.caveat].filter(Boolean).join(' ');
 }
 const withNote = (text, note) => (note ? `${text}${/\.$/.test(text) ? '' : '.'} ${note}` : text);
+
+// Capture latency of a programmed row and the relative and functional refractory periods of a run
+// (ep-live-stim.js localCapture, summarizeProgrammed): Handbook 2.4B and 2.5A (Tracing 2.4b).
+const kOf = (label) => Number(String(label).slice(1)) || 2;
+const localName = (x, k) => { const c = x.ventricular ? 'V' : 'A'; return `${c}${k - 1}${c}${k}`; };
+const LATENCY_TEXT = {
+  tr: { word: 'latans', starts: 'latans başlar', shortest: 'en kısa', note: 'Latans: ERP\'nin hemen üstünde uyarı ile lokal EGM arasında gecikme olur; iletim sistemine ulaşan kuplaj S1S2\'den uzundur. ERP yakalamayan en uzun kuplajdır (el kitabı 2.4B, 2.5A).' },
+  en: { word: 'latency', starts: 'latency begins', shortest: 'shortest', note: 'Latency: just above the ERP the local EGM comes late after the stimulus, so the coupling that reaches the conduction system is longer than S1S2. The ERP is the longest coupling that fails to capture (Handbook 2.4B, 2.5A).' }
+};
+/** Row part: S2-V2 against S1-V1 and V1V2 against S1S2 when the capture came late (empty otherwise). */
+function latencyRow(lang, r) {
+  if (!r.capture || !(r.latency > 0)) return '';
+  const k = kOf(r.label), c = r.ventricular ? 'V' : 'A';
+  return `, ${LATENCY_TEXT[lang].word}: S${k}-${c}${k} ${r.s2Local} ms (S${k - 1}-${c}${k - 1} ${r.s1Local}), ${localName(r, k)} ${r.localCoupling} > S${k - 1}S${k} ${r.coupling}`;
+}
+/** Summary sentence after the outcome: RRP and FRP, then what latency means (empty without latency). */
+const latencyNote = (lang, x) => (x.rrp != null ? ` ${latencySum(lang, x)}. ${LATENCY_TEXT[lang].note}` : '');
+/** Summary part: the relative refractory period (latency begins) and the functional one (shortest local output). */
+function latencySum(lang, x) {
+  if (x.rrp == null) return '';
+  const w = LATENCY_TEXT[lang], c = x.ventricular ? 'V' : 'A', k = kOf(x.label);
+  return [`${c}RRP ${x.label} ${x.rrp} (${w.starts})`, x.frp != null ? `${c}FRP ${x.frp} (${w.shortest} ${localName(x, k)})` : ''].filter(Boolean).join(' · ');
+}
 
 // CS sequence of a retrograde echo A (ep-live-maneuvers.js csSequence).
 const ECHO_SEQUENCE = {
@@ -322,13 +349,13 @@ export const LIVE_TEXT = {
     contOn: (site, cl) => `Sürekli pacing: ${site}, ${cl} ms (${Math.round(60000 / cl)}/dk). S1 değişince bir sonraki uyarıdan geçerli; durdurana kadar sürer.`,
     progRow: (r) => `${r.label} ${r.coupling}: ${!r.capture ? (r.sustained ? 'yakalama yok (taşikardi sürüyor)' : 'yakalama yok (refrakter)')
       : r.ventricular ? ventRow('tr', r)
-        : r.ah == null ? (r.delta ? 'A-H ölçülemez (H preeksite QRS içinde)' : 'AV nodal blok') : `A-H ${r.ah}${r.jump ? ' (sıçrama)' : ''}`}${r.delta ? ', delta (yoldan iletim)' : r.deltaLost ? ', delta kayboldu (yolda antegrad blok)' : ''}${r.echo ? (r.ventricular ? `, ${VENT_ROW.tr.echo}` : ', echo') : ''}${r.rvr ? `, tekrarlayıcı ventrikül yanıtı ×${r.rvr} (VT indüksiyonu değil)` : ''}${r.pvt ? `, sürmeyen polimorfik koşu ×${r.pvt} (VT indüksiyonu değil)` : ''}${r.sustained ? ', taşikardi başladı' : ''}`,
+        : r.ah == null ? (r.delta ? 'A-H ölçülemez (H preeksite QRS içinde)' : 'AV nodal blok') : `A-H ${r.ah}${r.jump ? ' (sıçrama)' : ''}`}${latencyRow('tr', r)}${r.delta ? ', delta (yoldan iletim)' : r.deltaLost ? ', delta kayboldu (yolda antegrad blok)' : ''}${r.echo ? (r.ventricular ? `, ${VENT_ROW.tr.echo}` : ', echo') : ''}${r.rvr ? `, tekrarlayıcı ventrikül yanıtı ×${r.rvr} (VT indüksiyonu değil)` : ''}${r.pvt ? `, sürmeyen polimorfik koşu ×${r.pvt} (VT indüksiyonu değil)` : ''}${r.sustained ? ', taşikardi başladı' : ''}`,
     progSum: (x) => withNote([
       // A refractory period not reached is named only when the run went down to the lower limit.
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'ulaşılmadı'}` : '',
       x.ventricular ? ventSum('tr', x) : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP ulaşılmadı') : '',
       !x.ventricular && x.jump ? `sıçrama ${x.label} ${x.jump}` : '', !x.ventricular && x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `taşikardi ${x.label} ${x.induced}` : ''
-    ].filter(Boolean).join(' · ') + `. ${{ induced: 'Taşikardi başladığı için durdu.', erp: 'Refrakter periyoda ulaşıldı.', limit: 'Alt sınıra ulaşıldı.', stopped: 'Durduruldu.' }[x.reason] || ''}`, refractoryNote('tr', x)),
+    ].filter(Boolean).join(' · ') + `. ${{ induced: 'Taşikardi başladığı için durdu.', erp: 'Refrakter periyoda ulaşıldı.', limit: 'Alt sınıra ulaşıldı.', stopped: 'Durduruldu.' }[x.reason] || ''}${latencyNote('tr', x)}`, refractoryNote('tr', x)),
     ablation: 'Ablasyon', target: 'Kateter ucu', rfOn: 'RF başlat', rfOff: 'RF durdur',
     rfRunning: (name) => `RF uygulanıyor: ${name}. Lezyon yaklaşık 4 s sürekli RF ile tamamlanır.`,
     targets: {
@@ -468,12 +495,12 @@ export const LIVE_TEXT = {
     contOn: (site, cl) => `Continuous pacing: ${site}, ${cl} ms (${Math.round(60000 / cl)}/min). A new S1 applies from the next stimulus; it runs until stopped.`,
     progRow: (r) => `${r.label} ${r.coupling}: ${!r.capture ? (r.sustained ? 'no capture (tachycardia running)' : 'no capture (refractory)')
       : r.ventricular ? ventRow('en', r)
-        : r.ah == null ? (r.delta ? 'A-H not measurable (H inside the pre-excited QRS)' : 'AV nodal block') : `A-H ${r.ah}${r.jump ? ' (jump)' : ''}`}${r.delta ? ', delta (over the pathway)' : r.deltaLost ? ', delta lost (antegrade block in the pathway)' : ''}${r.echo ? (r.ventricular ? `, ${VENT_ROW.en.echo}` : ', echo') : ''}${r.rvr ? `, repetitive ventricular response ×${r.rvr} (not VT induction)` : ''}${r.pvt ? `, non-sustained polymorphic run ×${r.pvt} (not VT induction)` : ''}${r.sustained ? ', tachycardia started' : ''}`,
+        : r.ah == null ? (r.delta ? 'A-H not measurable (H inside the pre-excited QRS)' : 'AV nodal block') : `A-H ${r.ah}${r.jump ? ' (jump)' : ''}`}${latencyRow('en', r)}${r.delta ? ', delta (over the pathway)' : r.deltaLost ? ', delta lost (antegrade block in the pathway)' : ''}${r.echo ? (r.ventricular ? `, ${VENT_ROW.en.echo}` : ', echo') : ''}${r.rvr ? `, repetitive ventricular response ×${r.rvr} (not VT induction)` : ''}${r.pvt ? `, non-sustained polymorphic run ×${r.pvt} (not VT induction)` : ''}${r.sustained ? ', tachycardia started' : ''}`,
     progSum: (x) => withNote([
       x.erp != null || x.reason === 'limit' ? `${x.ventricular ? 'VERP' : 'AERP'} ${x.erp ?? 'not reached'}` : '',
       x.ventricular ? ventSum('en', x) : x.nodeErp != null || x.reason === 'limit' ? (x.nodeErp != null ? `AV nodal ERP: S2 ${x.nodeErp} / A1A2 (His) ${x.nodeErpA1A2 ?? '?'}` : 'AV nodal ERP not reached') : '',
       !x.ventricular && x.jump ? `jump ${x.label} ${x.jump}` : '', !x.ventricular && x.echo ? `echo ${x.label} ${x.echo}` : '', x.induced ? `tachycardia ${x.label} ${x.induced}` : ''
-    ].filter(Boolean).join(' · ') + `. ${{ induced: 'Stopped: a tachycardia started.', erp: 'Refractory period reached.', limit: 'Lower limit reached.', stopped: 'Stopped.' }[x.reason] || ''}`, refractoryNote('en', x)),
+    ].filter(Boolean).join(' · ') + `. ${{ induced: 'Stopped: a tachycardia started.', erp: 'Refractory period reached.', limit: 'Lower limit reached.', stopped: 'Stopped.' }[x.reason] || ''}${latencyNote('en', x)}`, refractoryNote('en', x)),
     ablation: 'Ablation', target: 'Catheter tip', rfOn: 'Start RF', rfOff: 'Stop RF',
     rfRunning: (name) => `RF on: ${name}. A lesion needs about 4 s of continuous RF.`,
     targets: {

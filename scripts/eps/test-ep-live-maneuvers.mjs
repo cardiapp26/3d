@@ -159,7 +159,8 @@ assert.ok(incAvnrt.prAh > 180 && incAvnrt.avbcl < incAvnrt.prOverPp, `slow pathw
 // PR > PP without a jump (decremental fast pathway only) is reported without the dual pathway reading.
 const incOrt = protocol('avbcl', 'ort-left');
 assert.equal(incOrt.jump, null); assert.ok(incOrt.prOverPp != null, 'PR > PP can occur without a jump');
-// Handbook ch. 2: AV nodal ERP read as the His-catheter A1A2; the model has no capture latency yet, so it equals S2.
+// Handbook ch. 2: AV nodal ERP read as the His-catheter A1A2; atrial capture latency only touches the step just above
+// the AERP, so at the nodal ERP it equals S2.
 // AV nodal FRP: the shortest H1H2 (here at the last conducted S2, 300 ms).
 assert.deepEqual(protocol('erp', 'normal'), { aerp: 210, avnErp: 290, avnErpS2: 290, avnFrp: 403, jump: null, echo: null, echoSequence: null, induced: null });
 const erpAvnrt = protocol('erp', 'avnrt-typical');

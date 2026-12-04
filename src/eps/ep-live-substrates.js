@@ -67,6 +67,47 @@ export const CTI_ENTRAINED = Object.freeze(Object.fromEntries(Object.entries(ORI
   return [k, typeof v === 'number' && !['pAmp'].includes(k) ? v + shift : v];
 })));
 
+// Handbook ch. 2 (2.5A, p. 39): the ERP and FRP of every tissue depend on the drive cycle, so they are measured
+// at two drive cycles at least (600 and 400 ms). Atrial and ventricular ERP here: ERP x (1 + k x (drive - ref) / ref)
+// for a drive shorter than ref; a longer one (sinus rhythm) keeps the case's own value, so every value measured
+// at S1 600 is unchanged. The drive is the steady cycle of the stimulator train in that chamber: `steady` paced
+// cycles in a row within `tolerance` ms of each other (the S1 train), never an extrastimulus; a sinus, conducted
+// or retrograde activation ends it. The shorter ERP decides capture by the stimulator, which is what an ERP
+// measurement reads; spontaneous, conducted and reentrant wavefronts keep the case's ERP, so the designed
+// arrhythmia timings do not change (a teaching simplification). k, ref and the steady rule are teaching values:
+// the handbook gives no slope. AV nodal and His-Purkinje refractoriness stay drive independent here.
+export const RESTITUTION = Object.freeze({ k: 0.15, ref: 600, steady: 3, tolerance: 10 });
+/** Atrial or ventricular ERP at a drive cycle (RESTITUTION): shorter only for a drive under the reference cycle. */
+export const restitutionErp = (erp, drive) => {
+  const { k, ref } = RESTITUTION;
+  return drive != null && drive < ref ? Math.round(erp * (1 + (k * (drive - ref)) / ref)) : erp;
+};
+export const NO_CYCLE = Object.freeze({ cl: null, count: 0, drive: null });
+/**
+ * Steady-cycle state of a chamber after an activation `cl` ms after the one before (RESTITUTION). kind 'paced':
+ * a stimulator capture extends the run of equal cycles, which sets the drive once `steady` long; 'forced' (flutter,
+ * AF, a polymorphic run): the run breaks, the drive stays; 'other' (sinus, conducted, retrograde): no paced drive.
+ */
+export function nextCycle(c, cl, kind) {
+  if (kind === 'other') return NO_CYCLE;
+  if (kind === 'forced') return Object.freeze({ ...c, cl: null, count: 0 });
+  const count = c.cl != null && Math.abs(cl - c.cl) <= RESTITUTION.tolerance ? c.count + 1 : 1;
+  return Object.freeze({ cl, count, drive: count >= RESTITUTION.steady ? cl : c.drive });
+}
+// Handbook 2.4B and 2.5A (Tracing 2.4b, pp. 37-39): just above a tissue's ERP the extrastimulus captures with a
+// delay to the local electrogram (latency): S2V2 > S1V1 and V1V2 > S1S2, so the coupling that reaches the
+// conduction system is longer than S1S2 (S1S2 220 gave V1V2 of at least 270, which still conducted to the
+// atria). Latency = l0 x exp(-(coupling - ERP) / tau) for a coupling less than `window` ms above the ERP, none
+// above. Teaching values: with a 10 ms decrement exactly one captured step, the one just above the measured ERP
+// (S2 = ERP + 10), shows marked latency, at least 40 ms. The handbook's tracing starts latency much higher (80 ms
+// above the ERP: VRRP 280, VERP 200); a wider window would also delay the retrograde His of the RV S2 250 that
+// induces orthodromic AVRT in the earlier teaching cases (the His would recover and block the circuit). The
+// tissue under the electrode is excited at the stimulus, so its refractoriness runs from the stimulus; the
+// delay is in the spread out of it, and everything the wave reaches (His, AV node, pathway) is reached later.
+export const LATENCY = Object.freeze({ l0: 80, tau: 15, window: 10 });
+/** Capture latency (LATENCY, ms) of a stimulus `margin` ms past the tissue's ERP: 0 outside the window. */
+export const captureLatency = (margin) => (margin >= 0 && margin < LATENCY.window ? Math.round(LATENCY.l0 * Math.exp(-margin / LATENCY.tau)) : 0);
+
 // fp.retroDec / retroTau: the retrograde fast pathway decrements like the antegrade one (VA
 // lengthens as a ventricular extrastimulus approaches its retrograde ERP, about 40-70 ms
 // before VA block). junctionalCl: His escape cycle below a compact-node lesion (about

@@ -72,9 +72,12 @@ assert.equal(normal.sum.echo, null);
 for (let i = 1; i < normal.rows.length; i++) if (normal.rows[i].ah != null && normal.rows[i - 1].ah != null) assert.ok(normal.rows[i].ah >= normal.rows[i - 1].ah, 'decremental AV node');
 // A mid CS bipole measures the same AV nodal ERP.
 assert.equal(run('normal', { site: 'cs-56', extras: [400] }).sum.nodeErp, normal.sum.nodeErp);
-// Handbook ch. 2: the AV nodal ERP is also reported as the His-catheter A1A2 (no capture latency yet: equal to S2).
-assert.equal(normal.sum.nodeErpA1A2, normal.sum.nodeErp, 'A1A2 at the His catheter beside S2');
-assert.ok(normal.rows.filter((r) => r.capture).every((r) => r.a1a2 === r.coupling), 'A1A2 read on every captured drive');
+// Handbook ch. 2: the AV nodal ERP is also reported as the His-catheter A1A2. Latency of atrial capture
+// (Handbook 2.4B, p. 39 footnote) lengthens A1A2 beyond S1S2 on the one step just above the AERP; elsewhere they match.
+assert.equal(normal.sum.nodeErpA1A2, normal.sum.nodeErp, 'A1A2 at the His catheter beside S2 (no latency at the nodal ERP)');
+const capturedRows = normal.rows.filter((r) => r.capture);
+assert.ok(capturedRows.every((r) => r.a1a2 === r.coupling + r.latency), 'A1A2 = S1S2 + latency on every captured drive');
+assert.deepEqual(capturedRows.filter((r) => r.latency > 0).map((r) => r.coupling), [normal.sum.erp + 10], 'latency only just above the AERP');
 // S3 decremented after a fixed S2.
 const s3 = run('normal', { site: 'hra', extras: [400, 300] });
 assert.equal(s3.sum.label, 'S3');

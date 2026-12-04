@@ -25,13 +25,16 @@
  * from the His bundle; without a nodal lesion the backup is a wide
  * ventricular escape. Isoproterenol and atropine (DRUGS) rescale the case's
  * timings while given; an adenosine bolus (BOLUS) blocks the AV node for a
- * window and leaves the accessory pathway alone. Designed teaching timings
+ * window and leaves the accessory pathway alone. The atrial and ventricular
+ * ERP a stimulus meets shortens at a faster paced drive than 600 ms
+ * (restitution, Handbook ch. 2), and a capture just above the ERP reaches its
+ * local electrogram late (latency, Handbook 2.4B). Designed teaching timings
  * (ms), not patient physiology.
  */
 import { ev, far, mono } from './ep-beats.js';
-import { ORIGINS, LIVE_CASES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, CTI_ENTRAINED, CTI_BLOCK } from './ep-live-substrates.js';
+import { ORIGINS, LIVE_CASES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, CTI_ENTRAINED, CTI_BLOCK, RESTITUTION, LATENCY, restitutionErp, captureLatency, nextCycle, NO_CYCLE } from './ep-live-substrates.js';
 
-export { LIVE_CASES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS };
+export { LIVE_CASES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, RESTITUTION, LATENCY, restitutionErp, captureLatency };
 const DRUG_FIELDS = [...new Set(Object.values(DRUGS).flatMap((d) => Object.keys(d)))];
 export const LIVE_CHANNELS = Object.freeze(['ecg-i', 'ecg-ii', 'ecg-v1', 'hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'abl-d', 'rv']);
 // Pacing sites: the high right atrium, every coronary sinus bipole (proximal 9-10 to distal 1-2),
@@ -187,6 +190,12 @@ export function createLiveHeart(caseId = 'normal') {
   const unschedule = (kind) => { for (let i = queue.length - 1; i >= 0; i--) if (queue[i].kind === kind) queue.splice(i, 1); };
   const record = (ch, e) => log[ch]?.push(e);
   const ready = (node, t, erp) => t - last[node] >= erp;
+  // Steady paced cycle of each chamber (RESTITUTION, nextCycle) and the ERP a stimulus meets at that drive.
+  const cycle = { atrium: NO_CYCLE, v: NO_CYCLE };
+  const noteCycle = (node, t, kind) => { cycle[node] = nextCycle(cycle[node], t - last[node], kind); };
+  const cycleKind = (force, paced) => (force ? 'forced' : paced ? 'paced' : 'other');
+  const aErp = () => restitutionErp(p.aErp, cycle.atrium.drive);
+  const vErp = () => restitutionErp(p.vErp, cycle.v.drive);
 
   // Flutter sequence of the case: counterclockwise (typical), clockwise or a left atrial (perimitral) circuit.
   const flutterOffsets = () => ORIGINS[FLUTTER_SEQUENCE[p.flutter?.dir] ?? 'flutter'];
@@ -201,10 +210,14 @@ export function createLiveHeart(caseId = 'normal') {
     return { ...o, 'abl-d': Math.max(o['abl-d'] ?? 0, o.hra + CTI_BLOCK.lateralDelay) };
   }
 
-  function activateAtrium(t, origin, { force = false, offsets = null } = {}) {
-    if (!force && !ready('atrium', t, p.aErp)) return false;
+  // paced: a stimulator capture, which meets the drive-dependent ERP; latency: a paced capture just above
+  // the ERP spreads out late (LATENCY), its refractoriness running from `at`.
+  function activateAtrium(at, origin, { force = false, offsets = null, latency = 0, paced = false } = {}) {
+    if (!force && !ready('atrium', at, paced ? aErp() : p.aErp)) return false;
     if (!LIVE_SITES.includes(origin)) pacedRun = 0;   // a non-paced activation ends the paced run
-    last.atrium = t;
+    noteCycle('atrium', at, cycleKind(force, paced));
+    last.atrium = at;
+    const t = at + latency;
     lastAtrium = { t, origin };
     const o = offsets || sequenceOf(origin);
     const amp = origin === 'af' ? 0.3 : null;
@@ -329,10 +342,14 @@ export function createLiveHeart(caseId = 'normal') {
     const next = queue.map((q) => (q.kind === 'his' && q.data.path ? q.t + p.hv : q.kind === 'ventricle' && q.data.origin === 'his' ? q.t : null)).filter((x) => x != null);
     return next.length ? Math.min(1, Math.max(0.2, (Math.min(...next) - t) / PRE_FULL_MS)) : 1;
   }
-  function ventricle(t, { origin, h = null, aJunction = null, beat = 0 }, force = false) {
-    if (!force && !ready('v', t, p.vErp)) return false;
-    const coupling = t - last.v;
-    last.v = t;
+  // latency: an RV capture just above the VERP spreads out late (LATENCY), so the V and everything it
+  // reaches (His, AV node, pathway) come later; refractoriness and the escape token run from `at`.
+  function ventricle(at, { origin, h = null, aJunction = null, beat = 0, latency = 0, paced = false }, force = false) {
+    if (!force && !ready('v', at, paced ? vErp() : p.vErp)) return false;
+    const coupling = at - last.v;
+    noteCycle('v', at, cycleKind(force, paced));
+    last.v = at;
+    const t = at + latency;
     // ap.qrs: a case's own pre-excited QRS shape; a polymorphic beat its own turn of the axis.
     const q = (origin === 'ap' && p.ap?.qrs) || (origin === 'pvt' && pvtQrs(beat)) || QRS[origin] || QRS.rv;
     const pre = origin === 'ap' ? preexcitation(t) : null;
@@ -348,7 +365,7 @@ export function createLiveHeart(caseId = 'normal') {
     for (const [ch, dt] of [['cs-910', 15], ['cs-78', 17], ['cs-56', 19], ['cs-34', 21], ['cs-12', 23]]) record(ch, far('V', t + dt, 0.4, 8));
     beats.push({ v: t, h, aJunction, origin, a: lastAtrium });
     // Backup rhythm if nothing else comes: the His fires p.hv before its QRS, so V-V = junctionalCl.
-    schedule(t + (p.blockLevel === 'node' ? p.junctionalCl - p.hv : p.escapeCl), 'escape', { token: t });
+    schedule(t + (p.blockLevel === 'node' ? p.junctionalCl - p.hv : p.escapeCl), 'escape', { token: at });
     // Retrograde into the His and AV node (paced, pre-excited and VT beats; escape beats do not conduct back).
     // A repetitive response or a polymorphic run is modelled as local: it neither conducts back nor re-enters a pathway.
     if (origin === 'rvr' || origin === 'pvt') return true;
@@ -474,12 +491,13 @@ export function createLiveHeart(caseId = 'normal') {
   function paceAtrium(t, site) {
     const at = t + 2;
     const inCircuit = active.flutter && lastAtrium?.origin === 'flutter';
-    if (inCircuit && at - lastLocalA(SITE_CHANNEL[site], at) < p.aErp) return false;
+    if (inCircuit && at - lastLocalA(SITE_CHANNEL[site], at) < aErp()) return false;
     if (inCircuit) {
       for (const ch of ATRIAL_CHANNELS) log[ch] = log[ch].filter((e) => !(e.origin === 'flutter' && e.t > at));
       log['ecg-ii'] = log['ecg-ii'].filter((e) => !(e.type === 'F' && e.t > at + 20));
     }
-    return activateAtrium(at, site, { force: inCircuit, offsets: site === 'cti' && active.flutter && typicalFlutter() ? CTI_ENTRAINED : null });
+    const latency = inCircuit ? 0 : captureLatency(at - last.atrium - aErp());
+    return activateAtrium(at, site, { force: inCircuit, latency, paced: true, offsets: site === 'cti' && active.flutter && typicalFlutter() ? CTI_ENTRAINED : null });
   }
 
   function stim(t, site) {
@@ -488,15 +506,16 @@ export function createLiveHeart(caseId = 'normal') {
       // Only an extrastimulus after a paced beat counts; a first S1 landing just after a sinus QRS does not.
       const prevV = last.v, afterPaced = beats[beats.length - 1]?.origin === 'rv';
       pvtToken = null;   // pacing takes the ventricle: a polymorphic run in progress ends
-      const captured = ventricle(t + 10, { origin: 'rv' });
-      const margin = t + 10 - prevV - p.vErp;
+      const margin = t + 10 - prevV - vErp(), latency = captureLatency(margin);   // the VERP before this beat sets its drive
+      const captured = ventricle(t + 10, { origin: 'rv', latency, paced: true });
       closeRun = captured && afterPaced && margin < PVT.window ? closeRun + 1 : 0;
       const rvr = captured && afterPaced && !active.vt && margin < RVR_WINDOW;   // judged before this stimulus can start a VT
       onStim('v', t, captured, site, t + 10 - prevV);
-      if (closeRun >= PVT.extras && !active.vt) startPvt(t + 10);
+      // A repetitive response or polymorphic run follows the V itself, latency included.
+      if (closeRun >= PVT.extras && !active.vt) startPvt(t + 10 + latency);
       else if (rvr) {
         const beats = margin < RVR_WINDOW / 2 ? 2 : 1;
-        let at = t + 10;
+        let at = t + 10 + latency;
         for (let i = 0; i < beats; i++) { at += RVR_DELAY[i]; schedule(at, 'ventricle', { origin: 'rvr' }); }
       }
     }
@@ -680,6 +699,8 @@ export function createLiveHeart(caseId = 'normal') {
       return bolus;
     },
     bolus: () => bolus,
+    /** Atrial and ventricular ERP now (drugs and restitution) with the steady drive of each chamber (null: none yet). */
+    refractory: () => ({ aErp: aErp(), vErp: vErp(), aDrive: cycle.atrium.drive, vDrive: cycle.v.drive }),
     /** Current value of a drug-sensitive parameter ('sinusCl', 'fp.retroErp' ...), or null. */
     param(path) { const [a, b] = path.split('.'); const v = b ? p[a]?.[b] : p[a]; return v ?? null; },
     rf: () => (rf ? { ...rf } : null),

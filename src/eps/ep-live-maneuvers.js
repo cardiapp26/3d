@@ -8,7 +8,7 @@
  * Thresholds are the classic teaching cut-offs, not a diagnostic algorithm.
  */
 
-import { SITE_CHANNEL as PACE_CHANNEL } from './ep-live-model.js';
+import { SITE_CHANNEL as PACE_CHANNEL, LATENCY } from './ep-live-model.js';
 
 const RETRO = new Set(['avn-fast', 'avn-slow', 'ap-left', 'ap-ps']);
 export const PPI_CUTOFF = 115;     // PPI - TCL from the RV: > 115 AVNRT, otherwise AVRT
@@ -28,7 +28,10 @@ export const CSNRT_LIMIT = SINUS_NODE_RANGE.csnrt;   // corrected SNRT upper lim
 // Handbook ch. 2 (refractory periods): ERP and FRP depend on cycle length; they are measured at two
 // drive cycles at least (e.g. 600 and 400 ms) and annotated with S1S1 and S1S2.
 export const ERP_DRIVES = Object.freeze([600, 400]);
-export const ERP_PROTOCOL_S1 = ERP_DRIVES[0];        // the programmed-extrastimulus protocol drives at 600 ms
+export const ERP_PROTOCOL_S1 = ERP_DRIVES[0];        // the programmed-extrastimulus protocol drives at 600 ms by default
+// A paced activation within this long of its stimulus, and its A at the His catheter within JUNCTION_MS: capture
+// latency just above the ERP (Handbook 2.4B) delays both by up to LATENCY.l0.
+const CAPTURE_MS = 40 + LATENCY.l0, JUNCTION_MS = 120 + LATENCY.l0;
 // Handbook ch. 6: a His-refractory PVC is read only on a stable TCL; a wobble of this size
 // or more before the PVC cannot be told apart from the PVC's own effect.
 export const PVC_TCL_WOBBLE = 10;
@@ -254,7 +257,7 @@ export const AVBCL_PLAN = Object.freeze({ start: 560, step: 10, floor: 250, step
  * A continuous plan (incremental pacing) is delivered as one train; the
  * other plans deliver one step at a time.
  */
-export function planProtocol(kind, { start, site = 'hra' }) {
+export function planProtocol(kind, { start, site = 'hra', drive = ERP_PROTOCOL_S1 }) {
   const steps = [];
   let t = start;
   if (kind === 'avbcl') {
@@ -268,9 +271,10 @@ export function planProtocol(kind, { start, site = 'hra' }) {
     }
   } else if (kind === 'erp') {
     for (let s2 = 400; s2 >= 200; s2 -= 10) {
-      const stims = Array.from({ length: 8 }, (_, i) => ({ t: t + i * ERP_PROTOCOL_S1, site }));
+      // drive: S1S1 (ERP_DRIVES); refractoriness shortens at the faster one (ep-live-substrates.js RESTITUTION).
+      const stims = Array.from({ length: 8 }, (_, i) => ({ t: t + i * drive, site }));
       stims.push({ t: stims[7].t + s2, site });
-      steps.push({ s2, stims, end: stims[8].t + 1700 });
+      steps.push({ s2, s1: drive, stims, end: stims[8].t + 1700 });
       t = stims[8].t + 1800;
     }
   } else if (kind === 'snrt') {
@@ -333,8 +337,8 @@ export function analyzeStep(kind, events, step) {
   const ch = PACE_CHANNEL[step.stims[0].site];
   const aOn = of(events, ch, 'A'), hisA = of(events, 'his-d', 'A'), hisH = of(events, 'his-d', 'H');
   const surfaceV = tOf(events, 'ecg-ii', 'V');
-  const capture = (s) => aOn.find((a) => a.t >= s.t && a.t <= s.t + 40);
-  const junctionA = (s) => hisA.find((a) => a.t >= s.t && a.t <= s.t + 120 && !RETRO.has(a.origin));
+  const capture = (s) => aOn.find((a) => a.t >= s.t && a.t <= s.t + CAPTURE_MS);
+  const junctionA = (s) => hisA.find((a) => a.t >= s.t && a.t <= s.t + JUNCTION_MS && !RETRO.has(a.origin));
   // The His this stimulus produced: H events name their junctional A (aj), so a
   // long AH that ends after the next stimulus is still read on its own beat.
   const hisOf = (s) => { const a = junctionA(s); return a ? hisH.find((h) => h.aj != null && Math.abs(h.aj - a.t) < 2) || null : null; };
@@ -376,7 +380,7 @@ export function analyzeStep(kind, events, step) {
     const vt = rv.filter((e) => e.origin === 'vt').map((e) => e.t);
     const sustained = vt.length >= 4;
     return { stage: step.stage, drive: step.drive, extras: step.extras, couplings: step.couplings, coupling: step.coupling,
-      capture: rv.some((e) => e.origin === 'rv' && e.t - last <= 40), vt: sustained, vtCl: sustained ? Math.round(median(cycles(vt))) : null,
+      capture: rv.some((e) => e.origin === 'rv' && e.t - last <= CAPTURE_MS), vt: sustained, vtCl: sustained ? Math.round(median(cycles(vt))) : null,
       pvt: rv.filter((e) => e.origin === 'pvt').length, rvr: rv.filter((e) => e.origin === 'rvr').length };
   }
   if (kind === 'snrt') {
