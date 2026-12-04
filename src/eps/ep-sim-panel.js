@@ -1,10 +1,11 @@
-import { SIM_CASES, SIM_MANEUVERS, SIM_SITES, SIM_PARAHIS_OUTPUTS, SIM_VOD_VARIANTS, VOD_VARIANT_CASES, HIS_PVC_RANGE, PVC_SCAN, PVC_SCAN_SITES, defaultChoices, simulate, simMeasures } from './ep-maneuver-sim.js';
+import { SIM_SITES, SIM_PARAHIS_OUTPUTS, SIM_VOD_VARIANTS, VOD_VARIANT_CASES, HIS_PVC_RANGE, PVC_SCAN, PVC_SCAN_SITES, PAC_RANGE, PAC_SITES, ANTIDROMIC_VARIANTS, defaultChoices, simulate, simMeasures, simManeuvers, simSupports, simTcl } from './ep-maneuver-sim.js';
 import { EP_SIM_TEXT } from './ep-case-text.js';
 
 /*
  * Controls of the interactive maneuver (ep-maneuver-sim.js): maneuver,
  * pacing site, stimulus timing, PVC coupling or pacing cycle length, output, and for AVNRT
- * overdrive the lower common pathway variant (Handbook 6.4D); "Deliver"
+ * overdrive the lower common pathway variant (Handbook 6.4D); on the antidromic case the PAC
+ * site, timing against the septal A and antegrade limb (Handbook 6.8D); "Deliver"
  * builds the recording and hands it to the signal panel; the feedback lists
  * capture, refractoriness and entrainment, then the result and its reason.
  * "Try again" returns to the case's default choices.
@@ -76,38 +77,39 @@ export function createSimPanel(doc, { getLang, onRecording, scope = 'ep-sim' }) 
   function render() {
     const lang = getLang() === 'en' ? 'en' : 'tr';
     const t = EP_SIM_TEXT[lang];
-    const model = SIM_CASES[caseId];
-    heading.textContent = `${t.heading} (${t.tcl} ${model.tcl} ms)`;
+    const tcl = simTcl(caseId), pac = choices.maneuver === 'pac-antidromic';
+    heading.textContent = `${t.heading} (${t.tcl} ${tcl} ms)`;
     maneuver.name.textContent = t.maneuver;
-    options(maneuver.input, SIM_MANEUVERS.map((m) => [m, t.maneuvers[m]]));
+    options(maneuver.input, simManeuvers(caseId).map((m) => [m, t.maneuvers[m]]));
     maneuver.input.value = choices.maneuver;
     site.name.textContent = t.site;
-    options(site.input, (choices.maneuver === 'pvc-scan' ? PVC_SCAN_SITES : SIM_SITES).map((s) => [s, t.sites[s]]));
+    options(site.input, (pac ? PAC_SITES : choices.maneuver === 'pvc-scan' ? PVC_SCAN_SITES : SIM_SITES).map((s) => [s, t.sites[s]]));
     site.input.value = choices.site;
     output.name.textContent = t.output;
     options(output.input, SIM_PARAHIS_OUTPUTS.map((o) => [o, t.outputs[o]]));
     output.input.value = choices.output;
-    variant.name.textContent = t.variant;
-    options(variant.input, SIM_VOD_VARIANTS.map((v) => [v, t.variants[v]]));
+    variant.name.textContent = pac ? t.pacVariant : t.variant;
+    options(variant.input, pac ? ANTIDROMIC_VARIANTS.map((v) => [v, t.pacVariants[v]]) : SIM_VOD_VARIANTS.map((v) => [v, t.variants[v]]));
     variant.input.value = choices.variant;
-    timing.name.textContent = t.timing;
-    Object.assign(timing.input, { min: HIS_PVC_RANGE.min, max: HIS_PVC_RANGE.max, step: HIS_PVC_RANGE.step });
+    const range = pac ? PAC_RANGE : HIS_PVC_RANGE, sign = choices.timing >= 0 ? '+' : '';
+    timing.name.textContent = pac ? t.pacTiming : t.timing;
+    Object.assign(timing.input, { min: range.min, max: range.max, step: range.step });
     timing.input.value = String(choices.timing);
-    timingValue.textContent = `H${choices.timing >= 0 ? '+' : ''}${choices.timing} ms`;
+    timingValue.textContent = pac ? `His A${sign}${choices.timing} ms` : `H${sign}${choices.timing} ms`;
     pcl.name.textContent = t.pcl;
-    Object.assign(pcl.input, { min: model.tcl - 120, max: model.tcl + 40, step: 10 });
+    Object.assign(pcl.input, { min: tcl - 120, max: tcl + 40, step: 10 });
     pcl.input.value = String(choices.pcl);
     pclValue.textContent = `${choices.pcl} ms`;
     coupling.name.textContent = t.coupling;
-    Object.assign(coupling.input, { min: model.tcl - PVC_SCAN.maxPrem, max: model.tcl - PVC_SCAN.minPrem, step: PVC_SCAN.step });
+    Object.assign(coupling.input, { min: tcl - PVC_SCAN.maxPrem, max: tcl - PVC_SCAN.minPrem, step: PVC_SCAN.step });
     coupling.input.value = String(choices.coupling);
-    couplingValue.textContent = `${choices.coupling} ms, TCL - V-S = ${model.tcl - choices.coupling} ms`;
+    couplingValue.textContent = `${choices.coupling} ms, TCL - V-S = ${tcl - choices.coupling} ms`;
     coupling.label.hidden = choices.maneuver !== 'pvc-scan';
-    site.label.hidden = !['v-overdrive', 'pvc-scan'].includes(choices.maneuver);
+    site.label.hidden = !['v-overdrive', 'pvc-scan', 'pac-antidromic'].includes(choices.maneuver);
     pcl.label.hidden = choices.maneuver !== 'v-overdrive';
-    timing.label.hidden = choices.maneuver !== 'his-pvc';
+    timing.label.hidden = !['his-pvc', 'pac-antidromic'].includes(choices.maneuver);
     output.label.hidden = choices.maneuver !== 'para-his';
-    variant.label.hidden = choices.maneuver !== 'v-overdrive' || !VOD_VARIANT_CASES.includes(caseId);
+    variant.label.hidden = !pac && (choices.maneuver !== 'v-overdrive' || !VOD_VARIANT_CASES.includes(caseId));
     deliver.textContent = t.deliver;
     retry.textContent = t.retry;
     feedback.replaceChildren();
@@ -127,6 +129,7 @@ export function createSimPanel(doc, { getLang, onRecording, scope = 'ep-sim' }) 
     if (m.SA != null && m.VA != null) extra.push(`SA-VA ${m.SA - m.VA} ms`);
     if (m.PCL != null && m['A-A'] != null) extra.push(`PCL ${m.PCL} ms · A-A ${m['A-A']} ms`);
     if (m['V-S'] != null && m.TCL != null) extra.push(`${t.prematurity} ${m.TCL - m['V-S']} ms`);
+    if (m['A-A (His)'] != null && m['V-V'] != null) extra.push(`${t.vAdvance} ${m.TCL - m['V-V']} ms · ${t.septalAdvance} ${m.TCL - m['A-A (His)']} ms`);
     if (last.pei != null) extra.push(`PEI${last.choices.site === 'lv' ? ' (LV)' : ''} ${last.pei} ms`);
     result.textContent = `${t.results[last.result]}${extra.length ? ` · ${extra.join(' · ')}` : ''}`;
     result.dataset.result = last.result;
@@ -138,7 +141,7 @@ export function createSimPanel(doc, { getLang, onRecording, scope = 'ep-sim' }) 
     element: root,
     /** Case of the signal panel; resets the choices when it changes. */
     setCase(id) {
-      if (!SIM_CASES[id]) { root.hidden = true; return; }
+      if (!simSupports(id)) { root.hidden = true; return; }
       root.hidden = false;
       if (id !== caseId) { caseId = id; choices = defaultChoices(id, choices.maneuver); last = null; }
       render();
@@ -148,7 +151,7 @@ export function createSimPanel(doc, { getLang, onRecording, scope = 'ep-sim' }) 
     setActive(flag) { if (Boolean(flag) !== active) { active = Boolean(flag); render(); } },
     getChoices: () => ({ ...choices }),
     getLast: () => last,
-    supports: (id) => Boolean(SIM_CASES[id])
+    supports: simSupports
   };
 }
 

@@ -814,14 +814,14 @@ export const EP_COMPARE = Object.freeze({
       ['QRS', 'Tam preeksite, sinüs deltasıyla uyumlu', 'Preeksitasyonla ilişkisiz morfoloji'],
       ['His', 'Retrograd, V\'den sonra', 'Ayrışık veya retrograd'],
       ['A:V ilişkisi', '1:1 zorunlu (atriyum devrede)', 'AV dissosiyasyon olabilir'],
-      ['Atriyal uyarı', 'Taşikardiyi resetleyebilir', 'Genellikle etkilemez'],
+      ['Atriyal uyarı', 'Yolun atriyal ucu yakınından PAC septal A sabitken V\'yi öne alır ve resetler (el kitabı 6.8D)', 'Genellikle etkilemez'],
       ['Sonuç', 'Tek morfoloji kesin tanı vermez; manevra ve öykü birlikte', 'Tek morfoloji kesin tanı vermez']
     ] },
     en: { title: 'Wide QRS tachycardia: antidromic AVRT or VT?', head: ['', 'Antidromic AVRT', 'VT'], rows: [
       ['QRS', 'Fully preexcited, matching the sinus delta', 'Morphology unrelated to preexcitation'],
       ['His', 'Retrograde, after the V', 'Dissociated or retrograde'],
       ['A:V relation', '1:1 required (atrium in the circuit)', 'AV dissociation possible'],
-      ['Atrial stimulus', 'Can reset the tachycardia', 'Usually no effect'],
+      ['Atrial stimulus', 'A PAC near the pathway\'s atrial insertion advances the V with the septal A unchanged and resets it (Handbook 6.8D)', 'Usually no effect'],
       ['Conclusion', 'One morphology gives no definite diagnosis; maneuvers and history together', 'One morphology gives no definite diagnosis']
     ] }
   },

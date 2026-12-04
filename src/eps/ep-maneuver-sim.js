@@ -3,6 +3,9 @@ import {
   ev, merge, svtBeat, sinusBeat, pacedBeat, paraHisBeat, retroHis, PARAHIS_NODAL_SHIFT, PARAHIS_S_RVA, withRva
 } from './ep-beats.js';
 import { ref, cal, measure } from './ep-cases.js';
+import { ANTIDROMIC_MODELS, ANTIDROMIC_VARIANTS, PAC_SITES, PAC_RANGE, PAC_DEFAULT_TIMING, antidromicPac, antidromicBaseline } from './ep-antidromic-pac.js';
+
+export { ANTIDROMIC_MODELS, ANTIDROMIC_VARIANTS, PAC_SITES, PAC_RANGE, PAC_MIN_READ, readPacResponse } from './ep-antidromic-pac.js';
 
 /*
  * Interactive maneuver model (research/ELEKTROFIZYOLOJIK_ANATOMI_GELISTIRME_RAPORU.md,
@@ -73,6 +76,19 @@ const DIFF_SITE_NAMES = Object.freeze({ 'rv-apex': ['RV apeks', 'RV apex'], 'rv-
 const DIFF_SITE_KEYS = Object.freeze({ 'rv-apex': 'apex', 'rv-base': 'base', lv: 'LV' });
 
 export const SIM_MANEUVERS = Object.freeze(['his-pvc', 'v-overdrive', 'para-his', 'diff-v-pace', 'pvc-scan']);
+/*
+ * Antidromic AVRT (Handbook 6.8D): its own maneuver list. The PAC from near the pathway's atrial insertion
+ * (ep-antidromic-pac.js) is the only maneuver offered on the manifest pathway case; a PAC asked of a case
+ * that is not antidromic, or another maneuver asked of the antidromic case, gives a not diagnostic state.
+ */
+export const ANTIDROMIC_SIM_CASES = Object.freeze(['ap-left-manifest']);
+export const ANTIDROMIC_MANEUVERS = Object.freeze(['pac-antidromic']);
+/** Whether the maneuver panel serves this case. */
+export const simSupports = (caseId) => Object.hasOwn(SIM_CASES, caseId) || ANTIDROMIC_SIM_CASES.includes(caseId);
+/** Maneuvers offered for a case (empty for a case the simulator does not model). */
+export const simManeuvers = (caseId) => (ANTIDROMIC_SIM_CASES.includes(caseId) ? ANTIDROMIC_MANEUVERS : Object.hasOwn(SIM_CASES, caseId) ? SIM_MANEUVERS : []);
+/** Tachycardia cycle of a case as the panel heading shows it (the antidromic case: its AV pathway model). */
+export const simTcl = (caseId) => (ANTIDROMIC_SIM_CASES.includes(caseId) ? ANTIDROMIC_MODELS.av.tcl : (SIM_CASES[caseId] || SIM_CASES['avnrt-typical']).tcl);
 /*
  * Ventricular overdrive variant of AVNRT with block in the lower common pathway (Handbook 6.4D,
  * Tracing 6.4d): the paced wavefronts collide with the tachycardia's below the AV node, so the
@@ -151,8 +167,11 @@ const tail = (model, base = 260) => Math.max(base, Math.max(...Object.values(mod
 
 /** Default choices for a case (a valid starting point for each maneuver). */
 export function defaultChoices(caseId, maneuver = 'his-pvc') {
-  const model = SIM_CASES[caseId] || SIM_CASES['avnrt-typical'];
-  return { caseId: SIM_CASES[caseId] ? caseId : 'avnrt-typical', maneuver, site: 'rv-apex', timing: 15, pcl: model.tcl - 30, output: 'standard', coupling: model.tcl - PVC_SCAN.minPrem, variant: 'standard' };
+  const id = simSupports(caseId) ? caseId : 'avnrt-typical';
+  const offered = simManeuvers(id);
+  const m = offered.includes(maneuver) ? maneuver : offered[0];
+  const tcl = simTcl(id), pac = m === 'pac-antidromic';
+  return { caseId: id, maneuver: m, site: pac ? 'insertion' : 'rv-apex', timing: pac ? PAC_DEFAULT_TIMING : 15, pcl: tcl - 30, output: 'standard', coupling: tcl - PVC_SCAN.minPrem, variant: pac ? 'av' : 'standard' };
 }
 
 /** Stable key of a choice set (the reproducible state). */
@@ -377,6 +396,7 @@ function diffPace(caseId) {
  */
 export function simulate(choices) {
   const c = { ...defaultChoices(choices.caseId, choices.maneuver), ...choices };
+  if (c.maneuver === 'pac-antidromic' || ANTIDROMIC_SIM_CASES.includes(c.caseId)) return deepFreeze(antidromicRecording(c));
   const model = SIM_CASES[c.caseId] || SIM_CASES['avnrt-typical'];
   const timing = Math.max(HIS_PVC_RANGE.min, Math.min(HIS_PVC_RANGE.max, Math.round(Number(c.timing) || 0)));
   const pcl = Math.max(200, Math.min(700, Math.round(Number(c.pcl) || model.tcl - 30)));
@@ -396,6 +416,34 @@ export function simulate(choices) {
     ...(model.mechanism ? { mechanism: model.mechanism } : {})
   };
   return deepFreeze(recording);
+}
+
+// The tachycardia of a case that is not antidromic, unpaced: the PAC criterion has nothing to test there.
+function notAntidromic(caseId) {
+  const model = SIM_CASES[caseId] || SIM_CASES['avnrt-typical'], options = { ablV: model.ablV ?? null };
+  const events = merge(...[0, 1, 2].map((k) => svtBeat(150 + k * model.tcl, model.a, options)));
+  return {
+    events, markers: [], calipers: [cal('TCL', ref('his-d', 'V', 0), ref('his-d', 'V', 1))], windowMs: 150 + 2 * model.tcl + tail(model),
+    channels: model.channels, feedback: { antidromic: false }, result: 'insufficientEvidence', reason: 'pacNotAntidromic'
+  };
+}
+
+/** Recording of the antidromic maneuver, or the not diagnostic state of a choice set that cannot test it. */
+function antidromicRecording(c) {
+  const timing = Math.max(PAC_RANGE.min, Math.min(PAC_RANGE.max, Math.round(Number(c.timing) || 0)));
+  const site = PAC_SITES.includes(c.site) ? c.site : 'insertion';
+  const variant = ANTIDROMIC_VARIANTS.includes(c.variant) ? c.variant : 'av';
+  const fixed = { ...c, timing, site, variant };
+  const antidromic = ANTIDROMIC_SIM_CASES.includes(c.caseId);
+  const out = !antidromic ? notAntidromic(c.caseId)
+    : c.maneuver !== 'pac-antidromic' ? { ...antidromicBaseline(variant), feedback: { antidromic: true }, result: 'insufficientEvidence', reason: 'antidromicPacOnly' }
+      : antidromicPac({ variant, site, timing });
+  const { events, markers, calipers, windowMs, channels, feedback, result, reason, vAdvance, septalAdvance, prematurity, ...extra } = out;
+  return {
+    id: `sim:${choiceKey(fixed)}`, caseId: c.caseId, section: 'maneuver', maneuver: c.maneuver, channels, markers, calipers, windowMs, events,
+    result, reason, feedback, choices: fixed, teachingNumbers: {}, simulated: true, ...extra,
+    ...(vAdvance != null ? { pac: { vAdvance, septalAdvance, ...(prematurity != null ? { prematurity } : {}) } } : {})
+  };
 }
 
 /** Measured values of a simulated recording, by caliper label. */

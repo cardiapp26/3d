@@ -1,6 +1,6 @@
 /*
  * Text of the handbook strips in ep-cases-dx.js (and of the handbook strips
- * added in ep-cases-advanced.js, phases F30-F31 and F38, and in ep-cases-dx2.js, F39 and F47), Turkish and
+ * added in ep-cases-advanced.js, phases F30-F31 and F38, and in ep-cases-dx2.js, F39, F47 and F48), Turkish and
  * English, keyed by the same recording ids, plus the maneuver cards those strips introduce.
  * ep-case-text.js merges DX_CLIP_TEXT into EP_CLIP_TEXT and DX_MANEUVERS into
  * EP_MANEUVERS. Same rules as ep-case-text.js: diagnosis strips carry a
@@ -46,6 +46,24 @@ export const DX_MANEUVERS = Object.freeze({
       pitfall: 'Very early PVCs (PEI above 120 ms) can advance the atrium even in AVNRT, because at that prematurity the His and the retrograde fast pathway are often fully excitable; such an advance alone is no proof of a pathway. No advancement from the RV apex does not exclude a far left-sided pathway. A decremental pathway (PJRT) can delay the A instead of advancing it.'
     }
   },
+  'pac-antidromic': {
+    tr: {
+      name: 'Antidromik taşikardide PAC (yolun atriyal ucu yakınından)',
+      goal: 'Geniş QRS taşikardide ventrikülün AV düğüm olmadan, aksesuar yol üzerinden öne alınabildiğini göstermek: ortodromik AVRT\'de atriyumu öne alan PVC yönteminin (el kitabı 6.6) karşılığı.',
+      precondition: 'Tam preeksite QRS ve 1:1 A:V ile kararlı bir TCL. Uyarı atriyumu yakalamalıdır. Gerekirse yolun atriyal ucunun yakınından (haritalama veya ablasyon kateteri) ve septal A\'nın zamanı belirlenmişken (beklenen septal A ile yaklaşık eş zamanlı) verilir. Septal A His kanalında, V ilerlemesi V-V ile TCL karşılaştırılarak okunur.',
+      expected: 'Antegrad kol yolsa V öne gelir ve taşikardi resetlenir; septal A ya hiç değişmez ya da V\'den daha az öne gelir. El kitabı örnekleri: sağ taraflı AV yolda PAC septal A\'yı 17 ms, sonraki V\'yi 30 ms\'den fazla öne aldı (Trase 6.8d-i); atriyofasiküler yolda His kanalındaki A etkilenmedi, 70 ms erken PAC V\'yi yalnız 35 ms öne aldı (Trase 6.8d-ii).',
+      inference: 'PAC V\'yi His\'i veya düğüm yakınındaki atriyumu öne aldığından daha çok öne alıyorsa ya da düğüm yakınındaki atriyum değişmeden V\'yi öne alıyorsa, bunu ancak aksesuar yol üzerinden yapmış olabilir. Antidromik AVRT tanısı dört bulguya dayanır: tam preeksite QRS, eşmerkezli A, bu PAC yanıtı ve His-Purkinje sisteminin retrograd aktivasyonu (yakın aralıklı kateterde sağ dal ve distal His proksimal His\'ten önce; el kitabı 6.8D).',
+      pitfall: 'AV düğüm yakınından verilen PAC septal A\'yı en az V kadar öne alır ve soruyu sınayamaz. Çok erken PAC yolda bloklanıp taşikardiyi sonlandırabilir; geç PAC yerel atriyumu refrakter bulur ve yakalamaz. Atriyofasiküler yolda V ilerlemesi erkenliğin gerisinde kalır (yavaş, hıza bağımlı ileti) ve RV apeks QRS\'e göre çok erkendir; AV yolda RV apeks QRS\'e göre geç aktive olur (Trase 6.8c).'
+    },
+    en: {
+      name: 'PAC during antidromic tachycardia (near the pathway\'s atrial insertion)',
+      goal: 'Show that in a wide QRS tachycardia the ventricle can be advanced without the AV node, over an accessory pathway: the counterpart of the PVC that advances the atrium in orthodromic AVRT (Handbook 6.6).',
+      precondition: 'A stable TCL with a fully pre-excited QRS and 1:1 A:V. The stimulus must capture the atrium. It may have to be delivered near the pathway\'s atrial insertion (mapping or ablation catheter), at a time when the septal A is already committed (about with the expected septal A). The septal A is read on the His channel, the V advance by comparing the V-V with the TCL.',
+      expected: 'With the pathway as the antegrade limb the V advances and the tachycardia resets; the septal A either does not change or advances less than the V. Handbook examples: with a right-sided AV pathway the PAC advanced the septal A by 17 ms and the next V by more than 30 ms (Tracing 6.8d-i); with an atriofascicular pathway the A on the His channel was unaffected and a PAC 70 ms premature advanced the V by only 35 ms (Tracing 6.8d-ii).',
+      inference: 'If the PAC advances the ventricle more than it advances the His or the atrium near the node, or advances the ventricle while the atrium near the node is unchanged, it can only have done so over an accessory pathway. The diagnosis of antidromic AVRT rests on four findings: a fully pre-excited QRS, concentric A, this PAC response and retrograde activation of the His-Purkinje system (on a closely spaced catheter the right bundle and distal His before the proximal His; Handbook 6.8D).',
+      pitfall: 'A PAC from near the AV node advances the septal A at least as much as the V and cannot test the question. A very early PAC can block in the pathway and end the tachycardia; a late PAC finds the local atrium refractory and does not capture. With an atriofascicular pathway the V advance falls short of the prematurity (slow, rate-dependent conduction) and the RV apex is very early against the QRS; with an AV pathway the RV apex activates late against the QRS (Tracing 6.8c).'
+    }
+  },
   'entrain-criteria': {
     tr: {
       name: 'Entrainment ölçütleri (klasik: sabit füzyon, progresif füzyon, lokal blokla kesilme)',
@@ -67,17 +85,30 @@ export const DX_MANEUVERS = Object.freeze({
 });
 
 /**
- * Simulator text of the PVC scan (ep-maneuver-sim.js pvc-scan) and of the AVNRT overdrive variant with
- * lower common pathway block (v-overdrive, variant 'lcp-block'): ep-case-text.js merges each group into
- * EP_SIM_TEXT. Readings follow Handbook 6.6C (PEI measured from the strip, TCL - V-S) and 6.4D.
+ * Simulator text of the PVC scan (ep-maneuver-sim.js pvc-scan), of the AVNRT overdrive variant with
+ * lower common pathway block (v-overdrive, variant 'lcp-block') and of the PAC during antidromic AVRT
+ * (pac-antidromic, ep-antidromic-pac.js): ep-case-text.js merges each group into EP_SIM_TEXT. Readings
+ * follow Handbook 6.6C (PEI measured from the strip, TCL - V-S), 6.4D and 6.8D.
  */
 export const DX_SIM_TEXT = Object.freeze({
   tr: {
-    labels: { coupling: 'PVC kuplajı (V-S)', prematurity: 'Erkenlik (TCL - V-S)', variant: 'AVNRT modeli', variants: { standard: 'Standart (pacing devreye ulaşır)', 'lcp-block': 'Alt ortak yolda blok (ventrikül dissosiye edilebilir)' } },
-    maneuvers: { 'pvc-scan': 'PVC taraması (preeksitasyon indeksi)' },
-    sites: { lv: 'LV' },
-    feedback: { aAdvanced: 'A öne geldi', persists: 'Taşikardi sürdü' },
+    labels: {
+      coupling: 'PVC kuplajı (V-S)', prematurity: 'Erkenlik (TCL - V-S)', variant: 'AVNRT modeli', variants: { standard: 'Standart (pacing devreye ulaşır)', 'lcp-block': 'Alt ortak yolda blok (ventrikül dissosiye edilebilir)' },
+      pacTiming: 'PAC zamanı (His kanalındaki septal A\'ya göre)', pacVariant: 'Antegrad kol', pacVariants: { av: 'Sol lateral AV yol (olgunun yolu)', atriofascicular: 'Atriyofasiküler yol (el kitabı Trase 6.8d-ii karşılaştırması)' },
+      vAdvance: 'V ilerlemesi', septalAdvance: 'septal A ilerlemesi'
+    },
+    maneuvers: { 'pvc-scan': 'PVC taraması (preeksitasyon indeksi)', 'pac-antidromic': 'Antidromik taşikardide PAC' },
+    sites: { lv: 'LV', insertion: 'Yolun atriyal ucu yakını (ABL)', septal: 'AV düğüm yakını atriyum (His bölgesi)' },
+    feedback: { aAdvanced: 'A öne geldi', persists: 'Taşikardi sürdü', atrialCapture: 'Atriyal yakalama', septalFixed: 'Septal A sabit', vAdvanced: 'V öne geldi', antidromic: 'Antidromik taşikardi' },
     reasons: {
+      pacSeptalFixed: 'PAC His kanalındaki septal A\'yı değiştirmedi (A-A (His) = TCL) ama sonraki V öne geldi (V-V TCL\'den kısa) ve taşikardi yeni zamanlamayla aynı siklusta sürdü: devre resetlendi. Düğüm yakınındaki atriyum etkilenmeden V öne geldiğine göre ventrikül ancak aksesuar yol üzerinden öne alınmış olabilir; antegrad kol yoldur (el kitabı 6.8D, Trase 6.8d-ii). Tam preeksite QRS ve eşmerkezli A ile birlikte antidromik AVRT lehine. Bu modelde AV yolda V ilerlemesi yerel erkenliğe eşittir; atriyofasiküler yolda yalnız yarısıdır (el kitabı: 70 ms erkenlikte 35 ms, yavaş ve hıza bağımlı ileti).',
+      pacVMoreThanA: 'PAC septal A\'yı da öne aldı ama V\'yi ondan belirgin daha çok öne aldı. PAC ventrikülü His\'i veya düğüm yakınındaki atriyumu öne aldığından daha çok öne alıyorsa bunu ancak aksesuar yol üzerinden yapmış olabilir (el kitabı 6.8D, Trase 6.8d-i: septal A 17 ms, V 30 ms\'den fazla).',
+      pacSeptalAdvance: 'PAC septal A\'yı en az V kadar öne aldı: V\'nin AV düğüm üzerinden öne gelmediği gösterilemez; tanısal değil. Düğüm yakınından verilen uyarı bu soruyu sınayamaz: PAC\'ı yolun atriyal ucunun yakınından, septal A\'nın zamanı belirlenmişken verin (el kitabı 6.8D).',
+      pacTooLate: 'V ilerlemesi 10 ms\'nin altında: vurudan vuruya oynamadan ayrılamaz (eşik öğretim değeridir). PAC\'ı biraz daha erken verin.',
+      pacNoCapture: 'PAC, uyarı yerindeki atriyum bu siklusta zaten aktive olduktan sonra geldi: atriyum refrakterdi, yakalama yok, taşikardi değişmedi. Yorumlanamaz; uyarıyı daha erken verin.',
+      pacPathwayBlock: 'PAC çok erken geldi: yol henüz refrakterdi, antegrad kolda blok oldu ve taşikardi sonlandı (sonraki V yok). V ilerlemesi okunamaz; tanısal değil. Uyarıyı biraz geciktirin.',
+      pacNotAntidromic: 'Bu olgunun taşikardisi antidromik değil: QRS dar, ventriküle iniş AV düğümden. PAC ile ventrikülün yoldan öne alınması ölçütü burada sınanamaz; bu manevra tam preeksite, eşmerkezli A\'lı geniş QRS taşikardi içindir (el kitabı 6.8D). Kayıtta uyarısız taşikardi gösteriliyor.',
+      antidromicPacOnly: 'Antidromik taşikardide simülatör yalnız PAC manevrasını modeller; His-refrakter PVC, overdrive ve para-Hisian okumaları dar QRS taşikardi modellerine göre kuruludur. Kayıtta uyarısız taşikardi gösteriliyor; manevra olarak PAC\'ı seçin.',
       scanNoAdvance: 'Bu erkenlikte A zamanlaması değişmedi (A-A = TCL). Kuplajı 10 ms kısaltıp yeniden verin. Uyarı yerinden uzak bir devre daha çok erkenlik ister; fokal AT\'de PVC atriyumu öne almaz, AVNRT\'de ancak çok erken bir PVC (PEI 120 ms\'nin üstü) öne alabilir.',
       scanAdvanced: 'A öne geldi. PEI, atriyumu hâlâ öne alan en geç (en uzun kuplajlı) PVC\'nin erkenliğidir: kuplajı 10 ms uzatıp A\'nın yine öne gelip gelmediğine bakın.',
       scanDelayed: 'PVC A\'yı geciktirdi ve siklus uzadı: decremental retrograd yolun (PJRT) katılımı lehine. PEI atriyumun öne alınmasına dayanır; gecikmede hesaplanmaz.',
@@ -90,11 +121,23 @@ export const DX_SIM_TEXT = Object.freeze({
     }
   },
   en: {
-    labels: { coupling: 'PVC coupling (V-S)', prematurity: 'Prematurity (TCL - V-S)', variant: 'AVNRT model', variants: { standard: 'Standard (pacing reaches the circuit)', 'lcp-block': 'Block in the lower common pathway (the ventricle can be dissociated)' } },
-    maneuvers: { 'pvc-scan': 'PVC scan (pre-excitation index)' },
-    sites: { lv: 'LV' },
-    feedback: { aAdvanced: 'A advanced', persists: 'Tachycardia persisted' },
+    labels: {
+      coupling: 'PVC coupling (V-S)', prematurity: 'Prematurity (TCL - V-S)', variant: 'AVNRT model', variants: { standard: 'Standard (pacing reaches the circuit)', 'lcp-block': 'Block in the lower common pathway (the ventricle can be dissociated)' },
+      pacTiming: 'PAC time (relative to the septal A on the His channel)', pacVariant: 'Antegrade limb', pacVariants: { av: 'Left lateral AV pathway (the case\'s pathway)', atriofascicular: 'Atriofascicular pathway (Handbook Tracing 6.8d-ii comparison)' },
+      vAdvance: 'V advance', septalAdvance: 'septal A advance'
+    },
+    maneuvers: { 'pvc-scan': 'PVC scan (pre-excitation index)', 'pac-antidromic': 'PAC during antidromic tachycardia' },
+    sites: { lv: 'LV', insertion: 'Near the pathway\'s atrial insertion (ABL)', septal: 'Atrium near the AV node (His region)' },
+    feedback: { aAdvanced: 'A advanced', persists: 'Tachycardia persisted', atrialCapture: 'Atrial capture', septalFixed: 'Septal A unchanged', vAdvanced: 'V advanced', antidromic: 'Antidromic tachycardia' },
     reasons: {
+      pacSeptalFixed: 'The PAC left the septal A on the His channel unchanged (A-A (His) = TCL) but the next V advanced (V-V shorter than the TCL) and the tachycardia went on at the same cycle from the new timing: the circuit was reset. As the V advanced with the atrium near the node unaffected, the ventricle can only have been advanced over an accessory pathway; the antegrade limb is the pathway (Handbook 6.8D, Tracing 6.8d-ii). With a fully pre-excited QRS and concentric A this favors antidromic AVRT. In this model the V advance equals the local prematurity over the AV pathway and only half of it over the atriofascicular pathway (handbook: 35 ms for 70 ms of prematurity, slow rate-dependent conduction).',
+      pacVMoreThanA: 'The PAC advanced the septal A too, but the V clearly more. If a PAC advances the ventricle more than it advances the His or the atrium near the node, it can only have done so over an accessory pathway (Handbook 6.8D, Tracing 6.8d-i: septal A 17 ms, V more than 30 ms).',
+      pacSeptalAdvance: 'The PAC advanced the septal A at least as much as the V: it cannot be shown that the V was not advanced over the AV node; not diagnostic. A stimulus near the node cannot test the question: deliver the PAC near the pathway\'s atrial insertion, when the septal A is already committed (Handbook 6.8D).',
+      pacTooLate: 'The V advance is below 10 ms: it cannot be told from the beat-to-beat variation (the threshold is a teaching value). Deliver the PAC a little earlier.',
+      pacNoCapture: 'The PAC came after the atrium at the pacing site had already been activated in this cycle: the atrium was refractory, there was no capture and the tachycardia did not change. Uninterpretable; deliver the stimulus earlier.',
+      pacPathwayBlock: 'The PAC came too early: the pathway was still refractory, the antegrade limb blocked and the tachycardia ended (no next V). No V advance can be read; not diagnostic. Deliver the stimulus a little later.',
+      pacNotAntidromic: 'This case\'s tachycardia is not antidromic: the QRS is narrow and the ventricle is reached over the AV node. The criterion of a PAC advancing the ventricle over the pathway cannot be tested here; the maneuver is for a fully pre-excited wide QRS tachycardia with concentric A (Handbook 6.8D). The strip shows the tachycardia without a stimulus.',
+      antidromicPacOnly: 'For antidromic tachycardia the simulator models only the PAC maneuver; the His-refractory PVC, overdrive and para-Hisian readings are built on the narrow QRS tachycardia models. The strip shows the tachycardia without a stimulus; choose the PAC as the maneuver.',
       scanNoAdvance: 'At this prematurity the atrial timing did not change (A-A = TCL). Shorten the coupling by 10 ms and deliver again. A circuit far from the stimulation site needs more prematurity; in focal AT a PVC does not advance the atrium, and in AVNRT only a very early PVC (PEI above 120 ms) can.',
       scanAdvanced: 'The A advanced. The PEI is the prematurity of the latest (longest coupled) PVC that still advances the atrium: lengthen the coupling by 10 ms and check whether the A still advances.',
       scanDelayed: 'The PVC delayed the A and lengthened the cycle: favors participation of a decremental retrograde pathway (PJRT). The PEI rests on atrial advancement and is not computed for a delay.',
@@ -412,6 +455,16 @@ export const DX_CLIP_TEXT = Object.freeze({
       title: 'Pre-excited AVNRT: the left lateral pathway is a bystander (Handbook 6.8B, Figure 9c)',
       neutral: 'A regular wide QRS tachycardia; after a few beats the QRS narrows. Measure the A-A, H-H and HA before and after the change, the His to QRS onset interval and the atrial activation sequence yourself; compare the wide QRS with the QRS of this case\'s sinus strip. Did the tachycardia change when the QRS narrowed?',
       evidence: 'Pre-excited tachycardias fall into two groups: those in which pre-excitation is a passive (bystander) phenomenon, incidental to the tachycardia mechanism, and those in which the accessory pathway is an obligatory part of it (Handbook 6.8). Besides AF, atrial tachycardia, flutter and AVNRT can be passively pre-excited by a pathway; the result is a regular wide complex tachycardia that may resemble VT. A clue is the similarity between the pre-excited QRS in sinus rhythm and in tachycardia (Handbook 6.8B): here the H-delta is 25 ms as on the sinus strip and the local A → V at the ABL on the lateral mitral annulus is 70 ms as in sinus. Atrial activation is concentric (proximal CS first, then the His; CS 9-10 → CS 1-2 45 ms) and the HA is long (285 ms): antegrade fast pathway (AH 95 ms), retrograde slow pathway, fast-slow AVNRT. As the A comes a short AH before the next H, it reaches the lateral mitral annulus in time to conduct down the pathway. In typical slow-fast AVNRT the A falls nearly with the V and the wave coming down the pathway finds the ventricle refractory (teaching inference). From the fourth beat the pathway blocks (intermittent pathway conduction, teaching design): the QRS narrows and comes 45 ms after the His, but the A-A (380 ms), H-H and HA (285 ms) do not change. The tachycardia does not depend on the pathway: the pathway is a bystander. On the narrow beats a His with a normal HV precedes every QRS and the cycle is the same: the tachycardia is supraventricular (the Figure 9b rule); the short H-delta of the wide beats shows pre-excitation. Tachycardias with the pathway in the circuit (antidromic reentry, pathway-to-pathway reentry, nodoventricular or nodofascicular reentry) end with block in the pathway and cannot continue with AV dissociation (Figure 9c, **). To exclude VT formally it may be necessary to show that the ventricles can be dissociated from the tachycardia (the Section 6.4 methods: AV block, ventricular pacing faster than the tachycardia). The AH, the ABL A → V and the cycle are teaching values.' }
+  },
+  'ap-lm-anti-pac': {
+    tr: { btn: 'Geniş QRS, ABL\'den PAC',
+      title: 'Antidromik AVRT\'nin kanıtı: yolun atriyal ucu yakınından PAC, septal A sabitken V\'yi öne alır (el kitabı 6.8D)',
+      neutral: 'Düzenli, tam preeksite geniş QRS taşikardi; ABL lateral mitral anulustadır, RB kanalı sağ dalı kaydeder. Üçüncü siklusta ABL\'den tek bir atriyal uyarı (S) verildi. His kanalındaki A-A\'yı ve uyarıdan sonraki V-V\'yi ölçüp TCL ile karşılaştırın; RB, distal His ve proksimal His potansiyellerinin sırasını ve RV apeksin QRS\'e göre zamanını kendiniz okuyun.',
+      evidence: 'QRS tam preeksitedir ve A eşmerkezlidir (en erken His kanalında). ABL\'den verilen PAC His kanalındaki A\'yı değiştirmedi (A-A (His) 320 ms = TCL) ama sonraki V 35 ms öne geldi (V-V 285 ms) ve taşikardi yeni zamanlamayla sürdü. Düğüm yakınındaki atriyum etkilenmeden V öne geldiğine göre ventrikül ancak aksesuar yol üzerinden öne alınmış olabilir: antegrad kol yoldur (el kitabı 6.8D; Trase 6.8d-ii aynı ölçütü atriyofasiküler yolda gösterir, Trase 6.8d-i\'de PAC septal A\'yı 17 ms, V\'yi 30 ms\'den fazla öne almıştır). His-Purkinje sistemi retrograd aktive olur: RB potansiyeli distal His\'ten 12 ms, distal His proksimal His\'ten 4 ms önce. Antidromik AVRT tanısı bu dört bulguya dayanır: tam preeksite QRS, eşmerkezli A, PAC ile V ilerlemesi ve retrograd His-Purkinje aktivasyonu. RV apeks QRS\'e göre geç aktive olur; bu AV yola uyar, atriyofasiküler yolda çok erken olurdu (Trase 6.8c, 6.8d-ii). Uyarıyı düğüm yakınından vermek septal A\'yı da öne alır ve soruyu sınayamaz; Manevralar sekmesinde yeri ve zamanı kendiniz deneyin. PAC zamanı ve aralıklar öğretim değeridir.' },
+    en: { btn: 'Wide QRS, PAC from the ABL',
+      title: 'Proof of antidromic AVRT: a PAC near the pathway\'s atrial insertion advances the V with the septal A unchanged (Handbook 6.8D)',
+      neutral: 'A regular, fully pre-excited wide QRS tachycardia; the ABL sits at the lateral mitral annulus and the RB channel records the right bundle. In the third cycle a single atrial stimulus (S) was delivered from the ABL. Measure the A-A on the His channel and the V-V after the stimulus and compare them with the TCL; read the order of the RB, distal His and proximal His potentials and the RV apex timing against the QRS yourself.',
+      evidence: 'The QRS is fully pre-excited and the A is concentric (earliest on the His channel). The PAC from the ABL left the A on the His channel unchanged (A-A (His) 320 ms = TCL) but the next V advanced by 35 ms (V-V 285 ms) and the tachycardia went on from the new timing. As the V advanced with the atrium near the node unaffected, the ventricle can only have been advanced over an accessory pathway: the antegrade limb is the pathway (Handbook 6.8D; Tracing 6.8d-ii shows the same criterion with an atriofascicular pathway, and in Tracing 6.8d-i the PAC advanced the septal A by 17 ms and the V by more than 30 ms). The His-Purkinje system is activated retrogradely: the RB potential 12 ms before the distal His, the distal His 4 ms before the proximal His. The diagnosis of antidromic AVRT rests on these four findings: a fully pre-excited QRS, concentric A, V advancement by a PAC and retrograde His-Purkinje activation. The RV apex activates late against the QRS, as with an AV pathway; with an atriofascicular pathway it would be very early (Tracings 6.8c, 6.8d-ii). A stimulus near the node would advance the septal A too and could not test the question; try the site and timing yourself in the Maneuvers tab. The PAC timing and the intervals are teaching values.' }
   },
   'ap-p2p': {
     tr: { btn: 'Geniş QRS, eksantrik A',

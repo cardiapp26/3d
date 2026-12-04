@@ -4,7 +4,7 @@
 // same recording, and every generated strip is measurable and inside its window.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SIM_CASES, SIM_MANEUVERS, SIM_SITES, SIM_PARAHIS_OUTPUTS, HIS_PVC_RANGE, HIS_PVC_EARLIEST, DIFF_PACE_CASES, LV_ACCENT_MS, PVC_SCAN, PVC_SCAN_SITES, PVC_SCAN_CASES, diffPaceReading, peiReading, peiScan, simulate, simMeasures, defaultChoices, choiceKey } from '../../src/eps/ep-maneuver-sim.js';
+import { SIM_CASES, SIM_MANEUVERS, SIM_SITES, SIM_PARAHIS_OUTPUTS, HIS_PVC_RANGE, HIS_PVC_EARLIEST, DIFF_PACE_CASES, LV_ACCENT_MS, PVC_SCAN, PVC_SCAN_SITES, PVC_SCAN_CASES, diffPaceReading, peiReading, peiScan, simulate, simMeasures, defaultChoices, choiceKey, ANTIDROMIC_SIM_CASES, ANTIDROMIC_MANEUVERS, ANTIDROMIC_VARIANTS, ANTIDROMIC_MODELS, PAC_SITES, PAC_RANGE, PAC_MIN_READ, readPacResponse, simManeuvers, simSupports } from '../../src/eps/ep-maneuver-sim.js';
 import { EP_SIM_TEXT, EP_MANEUVERS } from '../../src/eps/ep-case-text.js';
 import { V_EXTRA_LOCALIZATIONS, vExtraRecording, vExtraMeasurements } from '../../src/eps/svt-avrt-localizations.js';
 import { buildLadder, inferLadderEvents } from '../../src/eps/ep-ladder.js';
@@ -277,6 +277,93 @@ assert.match(V_EXTRA_LOCALIZATIONS.find((s) => s.id === 'vex-right-lateral').not
 assert.match(V_EXTRA_LOCALIZATIONS.find((s) => s.id === 'vex-inferior-paraseptal').notes[1], /posterior retrograde exit.*differential ventricular pacing/);
 assert.deepEqual(vExtraMeasurements(simulate({ caseId: 'pjrt', maneuver: 'diff-v-pace' })), {}, 'no V extrastimulus readout for other recordings');
 
+// PAC during antidromic AVRT (Handbook 6.8D, Tracings 6.8d-i and 6.8d-ii; phase F48): from near the pathway's
+// atrial insertion, with the septal A committed, the PAC advances the next V while the septal A is unchanged.
+const pac = (timing, site = 'insertion', variant = 'av', caseId = 'ap-left-manifest') => simulate({ caseId, maneuver: 'pac-antidromic', site, timing, variant });
+const pacRead = (r) => { const m = simMeasures(r); return { v: m.TCL - m['V-V'], a: m.TCL - m['A-A (His)'], m }; };
+const pacGrid = [];
+for (const variant of ANTIDROMIC_VARIANTS) for (const site of PAC_SITES) for (let t = PAC_RANGE.min; t <= PAC_RANGE.max; t += PAC_RANGE.step) pacGrid.push(pac(t, site, variant));
+for (const r of pacGrid) {
+  const key = choiceKey(r.choices);
+  assert.ok(inWindow(r), `${key}: events inside the window`);
+  for (const [label, value] of Object.entries(simMeasures(r))) assert.ok(Number.isFinite(value), `${key}: ${label} measured`);
+  for (const lang of ['tr', 'en']) assert.ok(EP_SIM_TEXT[lang].reasons[r.reason], `${r.reason} ${lang} text`);
+  assert.ok(Object.isFrozen(r) && r.circuit === 'antidromic' && r.channels.includes('rb'), `${key}: frozen antidromic strip with the RB channel`);
+  const { v, a, m } = pacRead(r);
+  // Retrograde His-Purkinje activation on every beat: RB and distal His before the proximal His.
+  assert.ok(m['RB → H d'] > 0 && m['H d → H p'] > 0, `${key}: RB, then distal His, then proximal His`);
+  // A diagnostic result needs a measured V advance; only the pathway rule makes it valid.
+  if (r.result === 'valid') {
+    assert.ok(v >= PAC_MIN_READ && (a === 0 || v - a >= PAC_MIN_READ), `${key}: valid only with V advanced beyond the septal A`);
+    assert.equal(r.feedback.atrialCapture, true);
+  }
+  if (r.choices.site === 'septal' && r.feedback.atrialCapture) assert.ok(a >= v && r.result !== 'valid', `${key}: a PAC near the node advances the septal A at least as much as the V, never diagnostic`);
+}
+// The acceptance: V advanced, septal A unchanged, from the pathway side once the septal A is committed.
+for (const variant of ANTIDROMIC_VARIANTS) for (const t of [0, 20]) {
+  const r = pac(t, 'insertion', variant), { v, a, m } = pacRead(r);
+  assert.deepEqual([r.result, r.reason], ['valid', 'pacSeptalFixed'], `${variant} H A+${t}: pathway proof`);
+  assert.equal(a, 0, `${variant} H A+${t}: septal A unchanged (A-A (His) = TCL)`);
+  assert.ok(v >= PAC_MIN_READ, `${variant} H A+${t}: next V advanced`);
+  assert.equal(m.TCL, ANTIDROMIC_MODELS[variant].tcl);
+  assert.deepEqual(r.feedback, { atrialCapture: true, septalFixed: true, vAdvanced: true, persists: true });
+  assert.deepEqual(r.pac, { vAdvance: v, septalAdvance: 0, prematurity: r.pac.prematurity });
+  // The tachycardia is reset: the cycle after the advanced V is the TCL again.
+  const rv = r.events.rv.filter((e) => e.type === 'V').map((e) => e.t);
+  assert.equal(rv[4] - rv[3], m.TCL, `${variant}: same cycle after the reset`);
+}
+// AV pathway: V advance = local prematurity; atriofascicular: the handbook's 35 ms for 70 ms (Tracing 6.8d-ii).
+assert.equal(pacRead(pac(20)).v, pac(20).pac.prematurity, 'AV pathway: V advance equals the prematurity');
+const af = pac(-10, 'insertion', 'atriofascicular');
+assert.deepEqual([af.pac.prematurity, pacRead(af).v, pacRead(af).a], [70, 35, 0], 'atriofascicular: 70 ms premature, V 35 ms, His A unaffected');
+// RV apex against the QRS: late with the AV pathway, very early with the atriofascicular one (Tracings 6.8c, 6.8d-ii).
+const rvMinusQrs = (r) => r.events.rv.find((e) => e.type === 'V').t - r.events['ecg-ii'].find((e) => e.type === 'V').t;
+assert.ok(rvMinusQrs(pac(20)) > rvMinusQrs(af) + 30, 'RV apex late (AV) vs very early (atriofascicular)');
+assert.equal(af.antegradeApZone, 'right-free-wall');
+// Invalid states, each with its own reason and never diagnostic.
+const invalid = [
+  [pac(75), 'invalidCapture', 'pacNoCapture'],                       // after the local A: atrium refractory
+  [pac(65), 'insufficientEvidence', 'pacTooLate'],                  // V advance below the beat-to-beat wobble
+  [pac(-40), 'insufficientEvidence', 'pacPathwayBlock'],            // too premature: pathway block ends the tachycardia
+  [pac(-30, 'septal'), 'insufficientEvidence', 'pacSeptalAdvance'], // near the node: septal A advanced as much as the V
+  [pac(10, 'septal'), 'invalidCapture', 'pacNoCapture'],            // septum already activated
+  [pac(20, 'insertion', 'av', 'avnrt-typical'), 'insufficientEvidence', 'pacNotAntidromic'],
+  [pac(20, 'insertion', 'av', 'ap-left-lateral'), 'insufficientEvidence', 'pacNotAntidromic'],
+  [simulate({ caseId: 'ap-left-manifest', maneuver: 'his-pvc', timing: 15 }), 'insufficientEvidence', 'antidromicPacOnly']
+];
+for (const [r, result, reason] of invalid) assert.deepEqual([r.result, r.reason], [result, reason], `${choiceKey(r.choices)}: ${reason}`);
+assert.equal(pacRead(pac(75)).v, 0, 'no capture: tachycardia unchanged');
+assert.equal(pacRead(pac(-30, 'septal')).a, 30, 'septal PAC advances the septal A');
+assert.equal(pac(-40).feedback.persists, false, 'pathway block terminates');
+assert.ok(!pac(-40).events.rv.some((e) => e.type === 'V' && e.t > pac(-40).markers[0].t), 'no V after the blocked PAC');
+assert.ok(Object.values(pac(20, 'insertion', 'av', 'avnrt-typical').events).flat().every((e) => e.type !== 'S'), 'no stimulus on a case that is not antidromic');
+// The rule itself (Handbook 6.8D): V advanced with the septal A unchanged, or advanced clearly more than the septal A.
+assert.deepEqual(readPacResponse({ vAdvance: 35, septalAdvance: 0 }), { result: 'valid', reason: 'pacSeptalFixed' });
+assert.deepEqual(readPacResponse({ vAdvance: 31, septalAdvance: 17 }), { result: 'valid', reason: 'pacVMoreThanA' }, 'Tracing 6.8d-i: septal 17, V > 30');
+assert.deepEqual(readPacResponse({ vAdvance: 30, septalAdvance: 30 }), { result: 'insufficientEvidence', reason: 'pacSeptalAdvance' });
+assert.deepEqual(readPacResponse({ vAdvance: 5, septalAdvance: 0 }), { result: 'insufficientEvidence', reason: 'pacTooLate' });
+// Clamped and reproducible choices; the case offers only its own maneuver.
+assert.deepEqual(pac(20), pac(20), 'same choices, same recording');
+assert.equal(pac(500).choices.timing, PAC_RANGE.max);
+assert.equal(simulate({ caseId: 'ap-left-manifest', maneuver: 'pac-antidromic', site: 'rv-apex', variant: 'lcp-block' }).choices.site, 'insertion', 'unknown site falls back');
+assert.deepEqual(simManeuvers('ap-left-manifest'), ANTIDROMIC_MANEUVERS);
+assert.deepEqual(simManeuvers('avnrt-typical'), SIM_MANEUVERS);
+assert.deepEqual(simManeuvers('flutter-cti'), []);
+assert.ok(ANTIDROMIC_SIM_CASES.every(simSupports) && !simSupports('flutter-cti'));
+assert.deepEqual([defaultChoices('ap-left-manifest').maneuver, defaultChoices('ap-left-manifest', 'his-pvc').maneuver], ['pac-antidromic', 'pac-antidromic'], 'the antidromic case defaults to its PAC');
+assert.equal(defaultChoices('avnrt-typical', 'pac-antidromic').maneuver, 'his-pvc', 'no PAC offered for a narrow QRS case');
+assert.equal(simulate(defaultChoices('ap-left-manifest')).result, 'valid', 'antidromic default choice is valid');
+for (const lang of ['tr', 'en']) {
+  const t = EP_SIM_TEXT[lang];
+  assert.ok(t.maneuvers['pac-antidromic'] && PAC_SITES.every((s) => t.sites[s]) && ANTIDROMIC_VARIANTS.every((v) => t.pacVariants[v]) && t.pacTiming && t.vAdvance && t.septalAdvance);
+  assert.ok(['atrialCapture', 'septalFixed', 'vAdvanced', 'antidromic'].every((k) => t.feedback[k]));
+  assert.match(t.reasons.pacSeptalFixed, /6\.8d-ii/);
+  assert.match(t.reasons.pacVMoreThanA, /17 ms/);
+  const card = EP_MANEUVERS['pac-antidromic'][lang];
+  assert.match(card.expected, /35 ms/);
+  assert.match(card.inference, lang === 'tr' ? /proksimal His/ : /proximal His/);
+}
+
 // Defaults are valid starting points; text covers every control in both languages.
 for (const caseId of Object.keys(SIM_CASES)) for (const maneuver of SIM_MANEUVERS) {
   assert.equal(simulate(defaultChoices(caseId, maneuver)).result, 'valid', `${caseId} ${maneuver}: default choice is valid`);
@@ -285,7 +372,7 @@ for (const lang of ['tr', 'en']) {
   const t = EP_SIM_TEXT[lang];
   assert.ok(SIM_MANEUVERS.every((m) => t.maneuvers[m]) && SIM_SITES.every((s) => t.sites[s]) && SIM_PARAHIS_OUTPUTS.every((o) => t.outputs[o]));
 }
-for (const file of ['../../src/eps/ep-maneuver-sim.js', '../../src/eps/svt-avrt-localizations.js', '../../src/eps/ep-sim-panel.js', '../../src/eps/ep-fullscreen.js', '../../src/eps/ep-activation-map.js', '../../src/eps/ep-beats.js']) {
+for (const file of ['../../src/eps/ep-maneuver-sim.js', '../../src/eps/ep-antidromic-pac.js', '../../src/eps/svt-avrt-localizations.js', '../../src/eps/ep-sim-panel.js', '../../src/eps/ep-fullscreen.js', '../../src/eps/ep-activation-map.js', '../../src/eps/ep-beats.js']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log(`PASS ep-sim: ${grid.length} choice sets, reproducible state, His-refractory window, entrainment conditions, V-A-V/A-A-V, differential RV pacing, para-Hisian capture states, differential ventricular pacing (apex vs base S-A, CS os pair, LV), V extrastimulus by location (S1/S2 S-A delta), PVC scan (PEI: left lateral 80, AVNRT above 120)`);
+console.log(`PASS ep-sim: ${grid.length} choice sets, reproducible state, His-refractory window, entrainment conditions, V-A-V/A-A-V, differential RV pacing, para-Hisian capture states, differential ventricular pacing (apex vs base S-A, CS os pair, LV), V extrastimulus by location (S1/S2 S-A delta), PVC scan (PEI: left lateral 80, AVNRT above 120), PAC during antidromic AVRT (${pacGrid.length} choice sets: V advanced with the septal A unchanged, atriofascicular 35 for 70, invalid states)`);

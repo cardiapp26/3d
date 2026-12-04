@@ -81,7 +81,7 @@ for (const id of EP_RECORDING_IDS) {
     assert.ok(bodies.every((b) => !/^\s|Sentetik kayıt|Synthetic strip/.test(b)), `${id} ${lang}: no per-clip disclaimer`);
   }
 }
-assert.equal(EP_RECORDING_IDS.length, 92, '92 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants, the twenty-two handbook strips (ep-cases-dx.js, with the Tracing 3.4 progressive fusion strip of F32, the criterion 3 strip of F33, the crista double-potential and Tracing 3.5 atypical flutter strips of F34, the two slow pathway RF warning strips of F36; the two-pathway RF strips of F39 and the RSPV AT, bystander and pathway-to-pathway strips of F47 in ep-cases-dx2.js), the five handbook 7.4C/7.4D strips of the advanced cases the Tracing 3.2 burst acceleration strip (F31) and the Tracing 8.4b-iii RF acceleration and termination strip (F38)');
+assert.equal(EP_RECORDING_IDS.length, 93, '93 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants, the twenty-two handbook strips (ep-cases-dx.js, with the Tracing 3.4 progressive fusion strip of F32, the criterion 3 strip of F33, the crista double-potential and Tracing 3.5 atypical flutter strips of F34, the two slow pathway RF warning strips of F36; the two-pathway RF strips of F39 and the RSPV AT, bystander and pathway-to-pathway strips of F47 and the antidromic PAC strip of F48 in ep-cases-dx2.js), the five handbook 7.4C/7.4D strips of the advanced cases the Tracing 3.2 burst acceleration strip (F31) and the Tracing 8.4b-iii RF acceleration and termination strip (F38)');
 
 // Cases: separate axes and citations; text and clips in every section they claim.
 for (const c of EP_CASES) {
@@ -107,7 +107,8 @@ const BANNED = {
   'flutter-svt': /flutter|\bCTI\b|istmus|isthmus/i, 'ph-svt': /para-His|paraseptal|\bAP\b|pathway/i,
   'avnrt-atyp-post': /AVNRT|posterior|slow|fast|yavaş|hızlı/i, 'avnrt-atyp-slowslow': /AVNRT|slow|fast|yavaş|hızlı/i,
   'wct-rspv-at': /atriyal taşikardi|atrial tachycardia|pulmon|\bAT\b|aberan|aberr/i, 'ap-lm-byst-avnrt': /AVNRT|seyirci|bystander|antidrom/i,
-  'ap-p2p': /yoldan yola|pathway-to-pathway|antidrom|ortodrom|orthodrom/i
+  'ap-p2p': /yoldan yola|pathway-to-pathway|antidrom|ortodrom|orthodrom/i,
+  'ap-lm-anti-pac': /antidrom|AVRT|WPW|aksesuar|accessory|yol üzerinden|over the pathway/i
 };
 for (const [id, banned] of Object.entries(BANNED)) {
   for (const lang of ['tr', 'en']) {
@@ -430,7 +431,7 @@ assert.ok(measure(epRecording('ap-lm-uni-site1'), epRecording('ap-lm-uni-site1')
 // text and cards merged from ep-case-text-dx.js, the ladder reads each beat the way the book draws it.
 const ladderOf = (r) => buildLadder(inferLadderEvents(r.events, { mechanism: EP_CASES.find((c) => c.id === r.caseId).mechanism }), { until: r.windowMs });
 const dxIds = DX_DEFS.map((d) => d.id);
-assert.deepEqual(dxIds, ['his-extrasystole', 'ph-parahis-rva', 'v-extra-infrahis', 'two-for-one', 'at-onset', 'avnrt-term-a', 'ap-lm-term-a', 'at-term-v', 'ap-ll-term-v', 'avrt-cl-var', 'at-csos', 'avrt-lbbb', 'avrt-rbbb', 'avnrt-2to1', 'flutter-entrain-fusion', 'flutter-entrain-block', 'flutter-crista-dp', 'flutter-atypical-his', 'junctional-av-block', 'rf-pac-mimic', 'ap-two-path-rf1', 'ap-two-path-rf2', 'wct-rspv-at', 'ap-lm-byst-avnrt', 'ap-p2p']);
+assert.deepEqual(dxIds, ['his-extrasystole', 'ph-parahis-rva', 'v-extra-infrahis', 'two-for-one', 'at-onset', 'avnrt-term-a', 'ap-lm-term-a', 'at-term-v', 'ap-ll-term-v', 'avrt-cl-var', 'at-csos', 'avrt-lbbb', 'avrt-rbbb', 'avnrt-2to1', 'flutter-entrain-fusion', 'flutter-entrain-block', 'flutter-crista-dp', 'flutter-atypical-his', 'junctional-av-block', 'rf-pac-mimic', 'ap-two-path-rf1', 'ap-two-path-rf2', 'wct-rspv-at', 'ap-lm-byst-avnrt', 'ap-p2p', 'ap-lm-anti-pac']);
 for (const id of dxIds) {
   assert.ok(EP_RECORDING_IDS.includes(id) && epClips(epRecording(id).caseId, epRecording(id).section).includes(id), `${id} registered in its case and section`);
   assert.equal(EP_CLIP_TEXT[id], DX_CLIP_TEXT[id], `${id}: text merged from ep-case-text-dx.js`);
@@ -687,6 +688,34 @@ const mOf = (r) => Object.fromEntries(r.calipers.map((c) => [c.label, measure(r,
     assert.equal(card.head.length, 4);
     assert.ok(card.rows.some((row) => row.filter((c) => c.includes('**')).length === 2), `${lang}: AV dissociation impossible with the pathway in the circuit`);
   }
+  // Proof of antidromic AVRT (Handbook 6.8D, phase F48): a PAC from the ABL at the lateral mitral annulus, timed
+  // after the septal A is committed, leaves the His-channel A unchanged and advances the next V; the tachycardia
+  // goes on at its cycle; RB and distal His before the proximal His; fully pre-excited, concentric A, RV apex late.
+  const ap = epRecording('ap-lm-anti-pac'), mAp = mOf(ap);
+  assert.deepEqual([ap.caseId, ap.section, ap.circuit], ['ap-left-manifest', 'diagnosis', 'antidromic']);
+  assert.equal(mAp['A-A (His)'], mAp.TCL, 'septal A unchanged by the PAC');
+  assert.equal(mAp.TCL - mAp['V-V'], 35, 'next V advanced by 35 ms');
+  assert.equal(mAp.TCL, mOf(epRecording('ap-lm-antidromic')).TCL, 'the case\'s antidromic tachycardia (same TCL)');
+  const apS = ap.events['abl-d'].find((e) => e.type === 'S').t, apHisA = aOf(ap, 'his-d');
+  assert.ok(apS > apHisA[2], 'stimulus after the septal A of its cycle (committed)');
+  assert.ok(aOf(ap, 'abl-d')[2] === apS, 'the PAC captures the local atrium at the pathway insertion');
+  const apRv = vOf(ap, 'rv');
+  assert.equal(apRv[4] - apRv[3], mAp.TCL, 'reset: the TCL again after the advanced V');
+  const apRb = ap.events.rb.filter((e) => e.type === 'RB').map((e) => e.t), apHp = ap.events['his-p'].filter((e) => e.type === 'H').map((e) => e.t);
+  hOf(ap).forEach((h, k) => assert.ok(apRb[k] < h.t && h.t < apHp[k] && h.retro, `beat ${k + 1}: RB, distal His, proximal His (retrograde)`));
+  const apDelta = ap.events['ecg-ii'].filter((e) => e.type === 'delta').map((e) => e.t);
+  assert.equal(apDelta.length, apRv.length, 'every QRS fully pre-excited');
+  apDelta.forEach((d, k) => assert.ok(apRv[k] - d > 20, `beat ${k + 1}: RV apex late against the QRS onset`));
+  for (const k of [0, 1, 3]) assert.ok(aOf(ap, 'his-d')[k] < aOf(ap, 'cs-12')[k] && aOf(ap, 'cs-910')[k] < aOf(ap, 'cs-12')[k], `cycle ${k}: concentric A`);
+  for (const lang of ['tr', 'en']) {
+    const text = EP_CLIP_TEXT['ap-lm-anti-pac'][lang];
+    assert.match(text.evidence, /6\.8D/);
+    assert.match(text.evidence, /35 ms/);
+    assert.match(text.evidence, /A-A \(His\) 320 ms/);
+    assert.match(text.evidence, /17 ms/);
+    assert.match(EP_COMPARE['ap-lm-antidromic'][lang].rows[3][1], /6\.8D/, `${lang}: antidromic vs VT card names the PAC criterion`);
+  }
+  assert.equal(EP_MANEUVERS['pac-antidromic'], DX_MANEUVERS['pac-antidromic'], 'PAC card merged');
 }
 
 // Section labels and the neutral prompt exist in both languages; no em dash anywhere.
@@ -695,7 +724,7 @@ for (const lang of ['tr', 'en']) {
   assert.ok(EP_TEXT[lang].neutralPrompt.length > 40 && EP_TEXT[lang].csCompare.length > 40, `${lang} prompts`);
   assert.ok(MANEUVER_RESULTS.every((r) => EP_TEXT[lang].results[r]), `${lang} result labels`);
 }
-for (const file of ['../../src/eps/ep-cases.js', '../../src/eps/ep-case-text.js', '../../src/eps/ep-cases-dx.js', '../../src/eps/ep-cases-dx2.js', '../../src/eps/ep-case-text-dx.js', '../../src/eps/ep-egm.js']) {
+for (const file of ['../../src/eps/ep-cases.js', '../../src/eps/ep-case-text.js', '../../src/eps/ep-cases-dx.js', '../../src/eps/ep-cases-dx2.js', '../../src/eps/ep-antidromic-pac.js', '../../src/eps/ep-case-text-dx.js', '../../src/eps/ep-egm.js']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log('PASS ep-cases: 92 recordings with event-measured calipers, WCT strips (aberrant RSPV AT with CS within 10 ms and HV 50, bystander pre-excited AVNRT with the sinus H-delta and a pathway block that leaves the cycle, pathway-to-pathway with eccentric A), handbook strips (His extrasystole, para-Hisian RV apex, infra-His VA jump, two-for-one, LBBB/RBBB in AVRT with the local VA pitfall, AVNRT with 2:1 infra-His block), AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');
+console.log('PASS ep-cases: 93 recordings with event-measured calipers, WCT strips (aberrant RSPV AT with CS within 10 ms and HV 50, bystander pre-excited AVNRT with the sinus H-delta and a pathway block that leaves the cycle, pathway-to-pathway with eccentric A, antidromic PAC that advances the V with the septal A unchanged), handbook strips (His extrasystole, para-Hisian RV apex, infra-His VA jump, two-for-one, LBBB/RBBB in AVRT with the local VA pitfall, AVNRT with 2:1 infra-His block), AVNRT diagnostic AH jump/echo, AVNRT variants by His-channel AH/HA, separate mechanism/zone/conduction axes, neutral diagnosis texts, maneuver validity and post-ablation endpoints');

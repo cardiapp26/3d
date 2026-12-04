@@ -97,6 +97,23 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.panel.getRecording().pei), 130, 'AVNRT: the A advances only beyond 120 ms');
     assert.match(await page.locator('[data-ep-sim] .ep-sim-result').textContent(), /PEI 130 ms/);
     assert.match(await page.locator('[data-ep-sim] .ep-sim-reason').textContent(), /120 ms/);
+    // PAC during antidromic AVRT (Handbook 6.8D, phase F48): the manifest pathway case offers only its PAC; from the
+    // ABL the septal A stays and the V advances; from the His region the septal A advances too (not diagnostic).
+    await page.locator('[data-ep-case]').selectOption('ap-left-manifest');
+    assert.equal(await page.locator('[data-ep-sim]').isVisible(), true, 'simulator on the antidromic case');
+    assert.deepEqual(await page.locator('[data-ep-sim-control=maneuver] option').evaluateAll((os) => os.map((o) => o.value)), ['pac-antidromic']);
+    assert.deepEqual(await page.locator('[data-ep-sim-control=site] option').evaluateAll((os) => os.map((o) => o.value)), ['insertion', 'septal']);
+    assert.equal(await page.locator('[data-ep-sim-control=variant]').isVisible(), true, 'antegrade limb choice');
+    await page.locator('[data-ep-sim-action=deliver]').click();
+    const antiPac = await page.evaluate(() => { const r = window.epsLab.panel.getRecording(); return [r.maneuver, r.result, r.reason]; });
+    assert.deepEqual(antiPac, ['pac-antidromic', 'valid', 'pacSeptalFixed']);
+    assert.match(await page.locator('[data-ep-sim] .ep-sim-result').textContent(), /(V ilerlemesi|V advance) 50 ms · (septal A ilerlemesi|septal A advance) 0 ms/);
+    assert.match(await page.locator('[data-ep-sim] .ep-sim-reason').textContent(), /6\.8d-ii/);
+    await page.locator('[data-ep-sim-control=site]').selectOption('septal');
+    await page.locator('[data-ep-sim-control=timing]').fill('-30');
+    await page.locator('[data-ep-sim-action=deliver]').click();
+    assert.equal(await page.evaluate(() => window.epsLab.panel.getRecording().reason), 'pacSeptalAdvance', 'PAC near the node: not diagnostic');
+    assert.equal(await page.locator('[data-ep-sim] .ep-sim-result').getAttribute('data-result'), 'insufficientEvidence');
 
     // Treatment: zone on the schematic for a left free wall pathway.
     await page.locator('[data-ep-section=treatment]').click();

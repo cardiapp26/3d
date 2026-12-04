@@ -3,12 +3,14 @@
  * strips live here under the same contract (designed synthetic timings,
  * calipers measured from the events, teachingNumbers equal to the measured
  * values, every strip on an existing case and section; text in
- * ep-case-text-dx.js under the same ids). ep-cases-dx.js appends DX2_DEFS to
+ * ep-case-text-dx.js under the same ids; the F48 PAC strip comes from the
+ * maneuver model ep-antidromic-pac.js). ep-cases-dx.js appends DX2_DEFS to
  * DX_DEFS, so ep-cases.js registers them with the rest.
  */
 import { AH, HV, ev, far, merge, mono, onlyChannels, retroVia, surfaceBeat } from './ep-beats.js';
 import { ref, cal } from './ep-caliper.js';
 import { AP_MAP_LABELS, PRE_DELTA, PRE_SEQ, preexcitedPacedBeat } from './ap-ablation-recordings.js';
+import { antidromicPac } from './ep-antidromic-pac.js';
 
 const DEFS = [];
 const define = (def) => { DEFS.push(def); return def.id; };
@@ -212,6 +214,22 @@ define({
     cal('ABL A → V', ref('abl-d', 'A', 0), ref('abl-d', 'V', 0))
   ],
   teachingNumbers: { TCL: P2P.tcl, 'delta → CS 1-2 A': 140, 'CS 1-2 → CS 9-10': 38, 'CS 1-2 → His A': 50, 'delta → H': 50, 'ABL A → V': P2P.apAv }
+});
+
+// ---------------------------------------------------------------------------
+// Proof of antidromic AVRT by a PAC (Handbook 6.8D, Tracings 6.8d-i and 6.8d-ii; phase F48). The case's
+// antidromic tachycardia over its left lateral pathway (TCL 320, as ap-lm-antidromic), built by the maneuver
+// model (ep-antidromic-pac.js): a PAC from the ABL at the lateral mitral annulus 35 ms after the expected His A
+// leaves the septal A unchanged and advances the next V by 35 ms; RB and distal His before the proximal His.
+// The PAC time is a teaching value; the simulator (Maneuvers tab) varies site, timing and pathway.
+// ---------------------------------------------------------------------------
+export const ANTI_PAC = Object.freeze({ id: 'ap-lm-anti-pac', timing: 35 });
+const antiPac = antidromicPac({ variant: 'av', site: 'insertion', timing: ANTI_PAC.timing });
+define({
+  id: ANTI_PAC.id, caseId: 'ap-left-manifest', section: 'diagnosis', windowMs: antiPac.windowMs, channels: antiPac.channels,
+  channelLabels: antiPac.channelLabels, circuit: antiPac.circuit,
+  events: antiPac.events, markers: antiPac.markers, calipers: antiPac.calipers,
+  teachingNumbers: { TCL: 320, 'A-A (His)': 320, 'V-V': 285, 'RB → H d': 12, 'H d → H p': 4 }
 });
 
 /** Recording definitions of the continued handbook strips (appended to DX_DEFS by ep-cases-dx.js). */
