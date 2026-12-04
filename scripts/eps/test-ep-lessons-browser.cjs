@@ -66,6 +66,13 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-sim-action=deliver]').click();
     assert.ok(await page.evaluate(() => Boolean(window.epsLab.panel.getView().sim)), 'delivered maneuver on the strip');
     assert.equal(await page.locator('.egm-scenarios [aria-pressed=true]').count(), 0, 'no clip pressed while the delivery is shown');
+    // Differential ventricular pacing in sinus (Handbook 5.6): RV apex, RV base and LV beats, no site or cycle controls.
+    await page.locator('[data-ep-sim-control=maneuver]').selectOption('diff-v-pace');
+    assert.equal(await page.locator('[data-ep-sim-control=site]').isVisible(), false, 'all three sites on one strip');
+    await page.locator('[data-ep-sim-action=deliver]').click();
+    const dvp = await page.evaluate(() => { const r = window.epsLab.panel.getRecording(); return { maneuver: r.maneuver, reason: r.reason, sites: r.markers.length }; });
+    assert.deepEqual([dvp.maneuver, dvp.sites], ['diff-v-pace', 3]);
+    assert.match(await page.locator('[data-ep-sim] .ep-sim-reason').textContent(), /apeks|apex/);
 
     // Treatment: zone on the schematic for a left free wall pathway.
     await page.locator('[data-ep-section=treatment]').click();
@@ -182,7 +189,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('.ep-lesson').isHidden(), true);
     assert.equal(await page.locator('[data-ep-live]').isVisible(), true);
     assert.deepEqual(errors, []);
-    console.log('PASS ep-lessons-browser: hash tab, strip + side layout, neutral diagnosis then evidence zone, ladder and impulse heart locked until the reading, step to strip cursor, ladder on the channels, delivered maneuver, treatment zone on the schematic, full-screen strip, activation mapping tab (focal, Y > X, De Ponti, region, truth), pace map tab (source, click, scar sinus vs VT, warnings, match map), EGM basics tab (QS, filter, catheter, HV limit, block level, AH jump), TR/EN, live tab');
+    console.log('PASS ep-lessons-browser: hash tab, strip + side layout, neutral diagnosis then evidence zone, ladder and impulse heart locked until the reading, step to strip cursor, ladder on the channels, delivered maneuver, differential ventricular pacing, treatment zone on the schematic, full-screen strip, activation mapping tab (focal, Y > X, De Ponti, region, truth), pace map tab (source, click, scar sinus vs VT, warnings, match map), EGM basics tab (QS, filter, catheter, HV limit, block level, AH jump), TR/EN, live tab');
   } finally {
     await browser.close();
   }

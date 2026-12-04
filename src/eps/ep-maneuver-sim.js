@@ -1,5 +1,5 @@
 import {
-  AH, HV, A_TYPICAL, A_ATYPICAL, A_LEFT_LAT, A_INF_PS, A_PJRT, CH_SVT, CH_CS_FULL,
+  AH, HV, A_TYPICAL, A_ATYPICAL, A_LEFT_LAT, A_INF_PS, A_PJRT, A_NODAL_PACED, CH_SVT, CH_CS_FULL,
   ev, merge, svtBeat, sinusBeat, pacedBeat, paraHisBeat, PARAHIS_NODAL_SHIFT, PARAHIS_S_RVA, withRva
 } from './ep-beats.js';
 import { ref, cal, measure } from './ep-cases.js';
@@ -37,7 +37,35 @@ export const SIM_CASES = Object.freeze({
   'focal-at': { tcl: 400, a: A_CRISTAL, pull: 0, ppiTcl: { 'rv-apex': 0, 'rv-base': 0 }, sa: 175, response: 'AAV', paraHis: 'nodal', channels: CH_SVT }
 });
 
-export const SIM_MANEUVERS = Object.freeze(['his-pvc', 'v-overdrive', 'para-his']);
+/*
+ * Differential ventricular pacing in sinus rhythm (Handbook 5.6A-C, Tracing 5.6), not entrainment.
+ * seq: retrograde atrial sequence (re-zeroed to its earliest A, the same from every site);
+ * sa: stimulus to earliest A from each site. Without a pathway an RV base stimulus has to reach
+ * the apex before it enters the His-Purkinje system, so its S-A is longer (base - apex 35 ms is
+ * a teaching value; the handbook gives no number). A right-sided or inferior paraseptal pathway
+ * is reached more directly from the base: same or shorter S-A (140 vs 100 ms, Tracing 5.6). LV
+ * pacing accentuates a left-sided pathway. The CS-ostium-earliest pair (atypical AVNRT with a
+ * posterior nodal exit, inferior paraseptal pathway) differs only in this S-A comparison. Values
+ * other than Tracing 5.6 are teaching values.
+ */
+const withoutAbl = (a) => Object.fromEntries(Object.entries(a).filter(([ch]) => ch !== 'abl-d'));
+export const DIFF_PACE_SITES = Object.freeze(['rv-apex', 'rv-base', 'lv']);
+export const DIFF_PACE_CASES = Object.freeze({
+  'avnrt-typical': { seq: A_NODAL_PACED, sa: { 'rv-apex': 140, 'rv-base': 175, lv: 180 } },
+  'avnrt-atypical': { seq: A_ATYPICAL, sa: { 'rv-apex': 200, 'rv-base': 235, lv: 240 } },
+  'ap-left-lateral': { seq: withoutAbl(A_LEFT_LAT), sa: { 'rv-apex': 150, 'rv-base': 145, lv: 95 } },
+  'ap-inf-paraseptal': { seq: withoutAbl(A_INF_PS), sa: { 'rv-apex': 140, 'rv-base': 100, lv: 150 } },
+  'ap-parahisian': { seq: A_PARAHIS_SVT, sa: { 'rv-apex': 110, 'rv-base': 90, lv: 130 } },
+  pjrt: { seq: A_PJRT, sa: { 'rv-apex': 230, 'rv-base': 200, lv: 245 } },
+  'focal-at': { seq: A_NODAL_PACED, sa: { 'rv-apex': 140, 'rv-base': 175, lv: 180 } }
+});
+/** LV S-A at least this much shorter than RV apex reads as an accentuated left pathway (teaching value). */
+export const LV_ACCENT_MS = 30;
+const DIFF_PACE_CL = 600;   // drive cycle of Tracing 5.6
+const DIFF_SITE_NAMES = Object.freeze({ 'rv-apex': ['RV apeks', 'RV apex'], 'rv-base': ['RV bazal', 'RV base'], lv: ['LV', 'LV'] });
+const DIFF_SITE_KEYS = Object.freeze({ 'rv-apex': 'apex', 'rv-base': 'base', lv: 'LV' });
+
+export const SIM_MANEUVERS = Object.freeze(['his-pvc', 'v-overdrive', 'para-his', 'diff-v-pace']);
 export const SIM_SITES = Object.freeze(['rv-apex', 'rv-base']);
 export const SIM_PARAHIS_OUTPUTS = Object.freeze(['standard', 'direct-a', 'pure-his']);
 /** His-PVC timing: stimulus relative to the His (H) of the target beat, ms. */
@@ -186,6 +214,27 @@ function paraHis(model, output) {
   };
 }
 
+/** Reading of differential pacing from the three S-A values. */
+export function diffPaceReading(sa) {
+  if (sa.lv <= sa['rv-apex'] - LV_ACCENT_MS) return 'diffLeftPathway';
+  return sa['rv-base'] <= sa['rv-apex'] ? 'diffPathway' : 'diffNodal';
+}
+
+// One paced beat from each site, the last beat of a 600 ms drive at that site; the stimulus is
+// drawn on the pacing row (rv) whichever ventricle is paced, and the marker names the site.
+function diffPace(caseId) {
+  const d = DIFF_PACE_CASES[caseId] || DIFF_PACE_CASES['avnrt-typical'];
+  const first = Math.min(...Object.values(d.seq));
+  const seq = shifted(d.seq, -first);
+  const earliest = Object.keys(seq).find((ch) => seq[ch] === 0);
+  const beats = DIFF_PACE_SITES.map((site, i) => ({ site, s: 150 + i * DIFF_PACE_CL }));
+  const events = merge(...beats.map(({ site, s }) => pacedBeat(s, shifted(seq, d.sa[site]))));
+  const markers = beats.map(({ site, s }) => ({ t: s, label: { tr: `S (${DIFF_SITE_NAMES[site][0]})`, en: `S (${DIFF_SITE_NAMES[site][1]})` } }));
+  const calipers = beats.map(({ site }, i) => cal(`S-A ${DIFF_SITE_KEYS[site]}`, ref('rv', 'S', i), ref(earliest, 'A', i), earliest));
+  const windowMs = beats.at(-1).s + Math.max(...Object.values(d.sa)) + Math.max(...Object.values(seq)) + 150;
+  return { events, markers, calipers, windowMs, feedback: { capture: true, sameSequence: true }, result: 'valid', reason: diffPaceReading(d.sa) };
+}
+
 /**
  * Deliver a maneuver.
  * @param {{ caseId: string, maneuver: string, site?: string, timing?: number, pcl?: number, output?: string }} choices
@@ -199,7 +248,8 @@ export function simulate(choices) {
   const site = SIM_SITES.includes(c.site) ? c.site : 'rv-apex';
   const out = c.maneuver === 'v-overdrive' ? overdrive(model, pcl, site)
     : c.maneuver === 'para-his' ? paraHis(model, SIM_PARAHIS_OUTPUTS.includes(c.output) ? c.output : 'standard')
-      : hisPvc(model, timing);
+      : c.maneuver === 'diff-v-pace' ? diffPace(c.caseId)
+        : hisPvc(model, timing);
   const recording = {
     id: `sim:${choiceKey({ ...c, timing, pcl, site })}`, caseId: c.caseId, section: 'maneuver', maneuver: c.maneuver,
     channels: c.maneuver === 'para-his' ? withRva(model.channels) : model.channels, markers: out.markers, calipers: out.calipers, windowMs: out.windowMs, events: out.events,

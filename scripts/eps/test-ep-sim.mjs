@@ -4,8 +4,10 @@
 // same recording, and every generated strip is measurable and inside its window.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SIM_CASES, SIM_MANEUVERS, SIM_SITES, SIM_PARAHIS_OUTPUTS, HIS_PVC_RANGE, HIS_PVC_EARLIEST, simulate, simMeasures, defaultChoices, choiceKey } from '../../src/eps/ep-maneuver-sim.js';
-import { EP_SIM_TEXT } from '../../src/eps/ep-case-text.js';
+import { SIM_CASES, SIM_MANEUVERS, SIM_SITES, SIM_PARAHIS_OUTPUTS, HIS_PVC_RANGE, HIS_PVC_EARLIEST, DIFF_PACE_CASES, LV_ACCENT_MS, diffPaceReading, simulate, simMeasures, defaultChoices, choiceKey } from '../../src/eps/ep-maneuver-sim.js';
+import { EP_SIM_TEXT, EP_MANEUVERS } from '../../src/eps/ep-case-text.js';
+import { V_EXTRA_LOCALIZATIONS, vExtraRecording, vExtraMeasurements } from '../../src/eps/svt-avrt-localizations.js';
+import { buildLadder, inferLadderEvents } from '../../src/eps/ep-ladder.js';
 import { resolveRef } from '../../src/eps/ep-cases.js';
 
 const inWindow = (r) => Object.values(r.events).every((list) => list.every((e) => e.t >= 0 && e.t <= r.windowMs));
@@ -17,6 +19,7 @@ for (const caseId of Object.keys(SIM_CASES)) {
   for (let timing = HIS_PVC_RANGE.min; timing <= HIS_PVC_RANGE.max; timing += 10) grid.push({ caseId, maneuver: 'his-pvc', timing });
   for (const site of SIM_SITES) for (const pcl of [tcl - 100, tcl - 60, tcl - 30, tcl - 10, tcl, tcl + 30]) grid.push({ caseId, maneuver: 'v-overdrive', site, pcl });
   for (const output of SIM_PARAHIS_OUTPUTS) grid.push({ caseId, maneuver: 'para-his', output });
+  grid.push({ caseId, maneuver: 'diff-v-pace' });
 }
 for (const choice of grid) {
   const r = simulate(choice);
@@ -125,6 +128,88 @@ for (const caseId of Object.keys(SIM_CASES)) {
   else assert.equal(m['S-A (RV)'], m['S-A (His+RV)']);
 }
 
+// Differential ventricular pacing in sinus (Handbook 5.6A-C, Tracing 5.6): one beat each from RV apex, RV base and LV.
+const dvp = (caseId) => simulate({ caseId, maneuver: 'diff-v-pace' });
+const aOrder = (r, beat) => Object.entries(r.events).flatMap(([ch, list]) => list.filter((e) => e.type === 'A').slice(beat, beat + 1).map((e) => [ch, e.t]))
+  .sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0])).map(([ch]) => ch);
+for (const caseId of Object.keys(SIM_CASES)) {
+  const r = dvp(caseId), m = simMeasures(r);
+  assert.ok(DIFF_PACE_CASES[caseId], `${caseId}: differential pacing model`);
+  assert.equal(r.result, 'valid');
+  assert.equal(r.feedback.sameSequence, true);
+  assert.deepEqual(aOrder(r, 1), aOrder(r, 0), `${caseId}: base keeps the apical retrograde sequence`);
+  assert.deepEqual(aOrder(r, 2), aOrder(r, 0), `${caseId}: LV keeps the apical retrograde sequence`);
+  assert.deepEqual([m['S-A apex'], m['S-A base'], m['S-A LV']], [DIFF_PACE_CASES[caseId].sa['rv-apex'], DIFF_PACE_CASES[caseId].sa['rv-base'], DIFF_PACE_CASES[caseId].sa.lv], `${caseId}: S-A measured from the events`);
+  assert.equal(r.reason, diffPaceReading({ 'rv-apex': m['S-A apex'], 'rv-base': m['S-A base'], lv: m['S-A LV'] }), `${caseId}: reading follows the measured S-A`);
+}
+// Without a pathway the base stimulus must reach the apex first: base S-A longer.
+for (const caseId of ['avnrt-typical', 'avnrt-atypical', 'focal-at']) {
+  const m = simMeasures(dvp(caseId));
+  assert.ok(m['S-A base'] > m['S-A apex'], `${caseId}: base S-A longer than apex`);
+  assert.equal(dvp(caseId).reason, 'diffNodal');
+}
+// Tracing 5.6: right posterior (inferior paraseptal) pathway, proximal CS earliest, S-A 140 ms from the apex, 100 ms from the base.
+{
+  const m = simMeasures(dvp('ap-inf-paraseptal'));
+  assert.equal(m['S-A apex'], 140); assert.equal(m['S-A base'], 100);
+  assert.equal(dvp('ap-inf-paraseptal').calipers[0].row, 'cs-910', 'S-A to the proximal CS A');
+}
+// Acceptance (WP23c): two substrates with the earliest A at the CS os and the same sequence are separated only by apex vs base S-A.
+{
+  const nodal = dvp('avnrt-atypical'), pathway = dvp('ap-inf-paraseptal');
+  assert.equal(aOrder(nodal, 0)[0], 'cs-910'); assert.equal(aOrder(pathway, 0)[0], 'cs-910');
+  assert.deepEqual(aOrder(nodal, 0), aOrder(pathway, 0), 'same retrograde sequence from the RV apex');
+  const delta = (r) => { const m = simMeasures(r); return m['S-A base'] - m['S-A apex']; };
+  assert.ok(delta(nodal) > 0 && delta(pathway) <= 0, `apex vs base S-A: node +${delta(nodal)}, pathway ${delta(pathway)}`);
+  assert.equal(nodal.reason, 'diffNodal'); assert.equal(pathway.reason, 'diffPathway');
+}
+// LV pacing accentuates a left pathway; RV base and apex differ little for it.
+{
+  const m = simMeasures(dvp('ap-left-lateral'));
+  assert.ok(m['S-A apex'] - m['S-A LV'] >= LV_ACCENT_MS && Math.abs(m['S-A base'] - m['S-A apex']) <= 10);
+  assert.equal(dvp('ap-left-lateral').calipers[2].row, 'cs-12');
+  assert.equal(dvp('ap-left-lateral').reason, 'diffLeftPathway');
+}
+for (const lang of ['tr', 'en']) {
+  const card = EP_MANEUVERS['diff-v-pace'][lang];
+  for (const key of ['name', 'goal', 'precondition', 'expected', 'inference', 'pitfall']) assert.ok(card[key], `diff-v-pace ${lang} ${key}`);
+  assert.match(card.expected, /140.*100 ms/, `${lang}: Tracing 5.6 numbers`);
+  assert.match(card.goal, /CS/, `${lang}: CS os use`);
+  assert.match(card.name, lang === 'tr' ? /entrainment değil/ : /not entrainment/);
+  assert.ok(EP_SIM_TEXT[lang].feedback.sameSequence);
+}
+
+// Retrograde V extrastimulus by pathway location (Handbook 5.3, Tracings 5.3a-d): S1 vs S2 S-A.
+const vex = (id) => vExtraMeasurements(vExtraRecording(id));
+for (const site of V_EXTRA_LOCALIZATIONS) {
+  const r = vExtraRecording(site.id), m = vex(site.id);
+  assert.equal(m.S1S2, site.s1s2, `${site.id}: coupling interval`);
+  assert.equal(aOrder(r, 1)[0], site.earliest, `${site.id}: earliest A after S1`);
+  assert.equal(aOrder(r, 2)[0], site.earliest, `${site.id}: earliest A after S2`);
+  assert.ok(Object.values(r.events).every((list) => list.every((e) => e.t >= 0 && e.t <= r.windowMs)), `${site.id}: inside the window`);
+  const ladder = buildLadder(inferLadderEvents(r.events, { mechanism: r.mechanism }), { until: r.windowMs });
+  assert.equal(ladder.atria.length, 3, `${site.id}: one retrograde A per stimulus`);
+  assert.ok(ladder.links.some((l) => l.kind === (site.origin === 'avn-fast' ? 'retro-fast' : 'ap-retro')), `${site.id}: ladder route`);
+  for (const i of [0, 1]) assert.ok(site.names[i] && site.notes[i].length > 80, `${site.id}: bilingual name and note`);
+  assert.ok(Object.isFrozen(site) && Object.isFrozen(r));
+}
+// Acceptance (WP23b): a non-decremental pathway keeps the S-A to its earliest A (delta 0); the node lengthens it.
+for (const id of ['vex-left-lateral', 'vex-right-lateral', 'vex-inferior-paraseptal', 'vex-superior-paraseptal']) assert.equal(vex(id)['Delta S-A earliest'], 0, `${id}: no decrement`);
+assert.ok(vex('vex-nodal')['Delta S-A earliest'] > 0 && vex('vex-nodal')['Delta S-A His'] > 0, 'node: S-A lengthens after S2');
+assert.ok(vex('vex-inferior-paraseptal')['Delta S-A His'] > 0, 'posteroseptal: His A delayed after S2, more eccentric');
+assert.equal(vex('vex-superior-paraseptal')['Delta S-A His'], 0, 'anteroseptal: His S-A identical after S1 and S2');
+{
+  // Retrograde His after S1 merges into the A after S2.
+  const r = vExtraRecording('vex-superior-paraseptal');
+  const his = r.events['his-d'], h = his.filter((e) => e.type === 'H'), a = his.filter((e) => e.type === 'A');
+  assert.equal(h.length, 2);
+  assert.ok(a[1].t - h[0].t >= 30 && a[2].t - h[1].t <= 5, 'retrograde His separate after S1, inside the A after S2');
+}
+assert.match(V_EXTRA_LOCALIZATIONS.find((s) => s.id === 'vex-right-lateral').notes[0], /kateterlerin yerinden oynamadığı/);
+assert.match(V_EXTRA_LOCALIZATIONS.find((s) => s.id === 'vex-right-lateral').notes[1], /catheters have not moved/);
+assert.match(V_EXTRA_LOCALIZATIONS.find((s) => s.id === 'vex-inferior-paraseptal').notes[1], /posterior retrograde exit.*differential ventricular pacing/);
+assert.deepEqual(vExtraMeasurements(simulate({ caseId: 'pjrt', maneuver: 'diff-v-pace' })), {}, 'no V extrastimulus readout for other recordings');
+
 // Defaults are valid starting points; text covers every control in both languages.
 for (const caseId of Object.keys(SIM_CASES)) for (const maneuver of SIM_MANEUVERS) {
   assert.equal(simulate(defaultChoices(caseId, maneuver)).result, 'valid', `${caseId} ${maneuver}: default choice is valid`);
@@ -133,7 +218,7 @@ for (const lang of ['tr', 'en']) {
   const t = EP_SIM_TEXT[lang];
   assert.ok(SIM_MANEUVERS.every((m) => t.maneuvers[m]) && SIM_SITES.every((s) => t.sites[s]) && SIM_PARAHIS_OUTPUTS.every((o) => t.outputs[o]));
 }
-for (const file of ['../../src/eps/ep-maneuver-sim.js', '../../src/eps/ep-sim-panel.js', '../../src/eps/ep-fullscreen.js', '../../src/eps/ep-activation-map.js', '../../src/eps/ep-beats.js']) {
+for (const file of ['../../src/eps/ep-maneuver-sim.js', '../../src/eps/svt-avrt-localizations.js', '../../src/eps/ep-sim-panel.js', '../../src/eps/ep-fullscreen.js', '../../src/eps/ep-activation-map.js', '../../src/eps/ep-beats.js']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log(`PASS ep-sim: ${grid.length} choice sets, reproducible state, His-refractory window, entrainment conditions, V-A-V/A-A-V, differential RV pacing, para-Hisian capture states`);
+console.log(`PASS ep-sim: ${grid.length} choice sets, reproducible state, His-refractory window, entrainment conditions, V-A-V/A-A-V, differential RV pacing, para-Hisian capture states, differential ventricular pacing (apex vs base S-A, CS os pair, LV), V extrastimulus by location (S1/S2 S-A delta)`);

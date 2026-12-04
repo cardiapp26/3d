@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
     assert.deepEqual(await page.locator('[data-svt-example-item]').evaluateAll((nodes) => nodes.map((n) => n.dataset.svtExampleItem)), examples);
     assert.equal(await page.locator('[data-svt-example]').isVisible(), false);
     assert.equal(await page.locator('[data-svt-example-item][aria-pressed=true]').count(), 1);
-    assert.equal(examples.length, 41);
+    assert.equal(examples.length, 46);
     assert.ok(examples.includes('ap-concealed-compare'), 'concealed versus manifest pathway in the worked recordings');
     assert.ok(examples.includes('ap-lm-antidromic'), 'antidromic AVRT in the worked recordings');
     for (const id of examples) {
@@ -70,6 +70,15 @@ const assert = require('node:assert/strict');
       assert.match(await page.locator('[data-svt-measures]').textContent(), /TCL 400 ms.*VA local 85 ms/);
       assert.match(await page.locator('[data-svt-interpretation]').textContent(), /Boston/);
     }
+    // Handbook 5.3: retrograde V extrastimulus by location; S-A to the earliest A unchanged over a pathway, longer over the node.
+    for (const [id, re] of [['vex-left-lateral', /S1S2 340 ms.*Delta S-A His 0 ms.*Delta S-A earliest 0 ms/], ['vex-inferior-paraseptal', /Delta S-A His 30 ms.*Delta S-A earliest 0 ms/],
+      ['vex-superior-paraseptal', /S-A His S1 90 ms.*S-A His S2 90 ms/], ['vex-nodal', /Delta S-A His 60 ms.*Delta S-A earliest 60 ms/]]) {
+      await page.locator(`[data-svt-example-item="${id}"]`).click();
+      assert.match(await page.locator('[data-svt-measures]').textContent(), re, id);
+      assert.equal(await page.locator('[data-svt-localization-source]').isVisible(), false, `${id}: handbook cited in the note, no article link`);
+    }
+    await page.locator('[data-svt-example-item="vex-right-lateral"]').click();
+    assert.match(await page.locator('[data-svt-interpretation]').textContent(), /kateterlerin yerinden oynamadığı.*Trase 5.3b/);
     await page.locator('[data-svt-example-item="ap-map-retrograde"]').click();
     assert.match(await page.locator('[data-svt-measures]').textContent(), /VA local pre 65 ms.*S–A pre 145 ms.*S–V local 80 ms/);
     assert.match(await page.locator('[data-svt-localization-source]').getAttribute('href'), /2025.02.023/);
@@ -143,6 +152,6 @@ const assert = require('node:assert/strict');
     assert.match(await page.locator('[data-ep-pvi-energy]').textContent(), /geri dönüşümsüz elektroporasyon/);
     await page.locator('[data-ep-section=svt]').click();
     assert.deepEqual(errors, []);
-    console.log('PASS EPS recordings browser: 41 examples, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, PA/AH/HV, SNRT/cSNRT, PPI/cPPI, localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text');
+    console.log('PASS EPS recordings browser: 46 examples, V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, PA/AH/HV, SNRT/cSNRT, PPI/cPPI, localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text');
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

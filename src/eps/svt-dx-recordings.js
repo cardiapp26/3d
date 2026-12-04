@@ -5,7 +5,7 @@ import { buildLadder, inferLadderEvents, drawLadder, LADDER_STYLE } from './ep-l
 import { stripLinks } from './ep-strip-links.js';
 import { createImpulseView } from './ep-impulse-view.js';
 import { EP_CLIP_TEXT } from './ep-case-text.js';
-import { AVRT_LOCALIZATIONS, AVRT_LOCALIZATION_SOURCE, avrtLocalizationRecording } from './svt-avrt-localizations.js';
+import { AVRT_LOCALIZATIONS, AVRT_LOCALIZATION_SOURCE, avrtLocalizationRecording, V_EXTRA_LOCALIZATIONS, vExtraRecording, vExtraMeasurements } from './svt-avrt-localizations.js';
 import { STANDARD_EPS_EXAMPLES, STANDARD_EPS_TEXT, standardEpsRecording, standardEpsMeasurements } from './eps-standard-recordings.js';
 import { ECTOR_EXAMPLE, ECTOR_SOURCE, ECTOR_TEXT, ectorRecording } from './avnrt-ector-recording.js';
 import { AP_ABLATION_EXAMPLES, AP_ABLATION_SOURCE, AP_ABLATION_TEXT, apAblationRecording } from './ap-ablation-recordings.js';
@@ -14,7 +14,7 @@ import { CONCEALED_EXAMPLE, CONCEALED_SOURCE, CONCEALED_TEXT, concealedRecording
 import { WCT_EXAMPLES, WCT_SOURCE, WCT_TEXT, wctRecording, wctMeasurements } from './wct-entrain-recordings.js';
 import { ATYPICAL_PHENOMENA_EXAMPLES, ATYPICAL_PHENOMENA_SOURCE, ATYPICAL_PHENOMENA_TEXT, atypicalPhenomenaRecording, atypicalPhenomenaMeasurements } from './atypical-ap-phenomena.js';
 
-export const svtExampleRecording = (id) => epRecording(id) || avrtLocalizationRecording(id) || standardEpsRecording(id) || ectorRecording(id) || apAblationRecording(id) || atRecording(id) || concealedRecording(id) || wctRecording(id) || atypicalPhenomenaRecording(id);
+export const svtExampleRecording = (id) => epRecording(id) || avrtLocalizationRecording(id) || vExtraRecording(id) || standardEpsRecording(id) || ectorRecording(id) || apAblationRecording(id) || atRecording(id) || concealedRecording(id) || wctRecording(id) || atypicalPhenomenaRecording(id);
 
 // Examples grouped for the side list; SVT_EXAMPLES is the same order, flat.
 export const SVT_EXAMPLE_GROUPS = Object.freeze([
@@ -34,6 +34,8 @@ export const SVT_EXAMPLE_GROUPS = Object.freeze([
     ['pjrt-svt', 'PJRT: concealed yavaş retrograd yol', 'PJRT: concealed slow retrograde pathway'],
     ['ap-lm-antidromic', 'Antidromik AVRT: sol lateral manifest yol', 'Antidromic AVRT: manifest left lateral pathway']
   ] },
+  // Handbook 5.3: retrograde S1/S2 patterns outside tachycardia, one strip per pathway location and a node-only comparison.
+  { tr: 'Retrograd V ekstrastimulus: yol yeri', en: 'Retrograde V extrastimulus: pathway location', items: V_EXTRA_LOCALIZATIONS.map((s) => [s.id, s.names[0], s.names[1]]) },
   { tr: 'Atriyal taşikardi ve flutter', en: 'Atrial tachycardia and flutter', items: [
     ['at-svt', 'Atriyal taşikardi', 'Atrial tachycardia'],
     ...AT_EXAMPLES,
@@ -222,9 +224,10 @@ export function createSvtRecordings(doc, getLang) {
     ladderCanvas.setAttribute('aria-label', en ? 'A, AV and V conduction ladder' : 'A, AV ve V iletim ladder diyagramı');
     const wct = WCT_TEXT[id];
     const atypical = ATYPICAL_PHENOMENA_TEXT[id];
-    readout.textContent = `${en ? 'Channels' : 'Kanallar'}: ${channels.length} · ${Object.entries({ ...standardEpsMeasurements(recording), ...wctMeasurements(recording), ...atypicalPhenomenaMeasurements(recording) }).map(([label, value]) => `${label} ${value ?? (en ? 'n/a' : 'yok')} ms`).join(' · ')}`;
+    readout.textContent = `${en ? 'Channels' : 'Kanallar'}: ${channels.length} · ${Object.entries({ ...standardEpsMeasurements(recording), ...wctMeasurements(recording), ...atypicalPhenomenaMeasurements(recording), ...vExtraMeasurements(recording) }).map(([label, value]) => `${label} ${value ?? (en ? 'n/a' : 'yok')} ms`).join(' · ')}`;
     const text = EP_CLIP_TEXT[id]?.[en ? 'en' : 'tr'];
     const localization = AVRT_LOCALIZATIONS.find((s) => s.id === id);
+    const vExtra = V_EXTRA_LOCALIZATIONS.find((s) => s.id === id);
     const standard = STANDARD_EPS_TEXT[id];
     const ap = AP_ABLATION_TEXT[id]?.[en ? 'en' : 'tr'];
     const at = AT_RECORDING_TEXT[id]?.[en ? 'en' : 'tr'];
@@ -233,7 +236,7 @@ export function createSvtRecordings(doc, getLang) {
     legend.hidden = stages.hidden = !ector;
     legend.textContent = ector?.legend || '';
     stages.replaceChildren(...(ector?.stages || []).map((text) => { const li = el('li'); li.textContent = text; return li; }));
-    interpretation.textContent = concealed || at || ap || ector?.description || standard?.[en ? 'en' : 'tr'] || wct?.[en ? 'en' : 'tr'] || atypical?.[en ? 'en' : 'tr'] || (localization
+    interpretation.textContent = vExtra?.notes[en ? 1 : 0] || concealed || at || ap || ector?.description || standard?.[en ? 'en' : 'tr'] || wct?.[en ? 'en' : 'tr'] || atypical?.[en ? 'en' : 'tr'] || (localization
       ? `${localization.notes[en ? 1 : 0]} ${en ? 'Illustrative catheter positions and timings; exact localization requires mapping and maneuvers.' : 'Kateter konumları ve süreler örnek amaçlıdır; kesin lokalizasyon haritalama ve manevra gerektirir.'}`
       : text?.evidence || text?.text || text?.neutral || '');
     source.hidden = !localization && !standard && !ector && !ap && !at && !concealed && !wct && !atypical;

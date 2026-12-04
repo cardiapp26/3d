@@ -136,6 +136,24 @@ export const EP_MANEUVERS = Object.freeze({
       pitfall: 'The rule "nodal response = no pathway" is not used: a far left-sided or slowly conducting pathway can be masked by nodal conduction. Para-Hisian pacing in sinus is not the same test as para-Hisian entrainment during tachycardia.'
     }
   },
+  'diff-v-pace': {
+    tr: {
+      name: 'Diferansiyel ventriküler pacing (sinüste; entrainment değil)',
+      goal: 'Pacing yerini değiştirip S-A aralığını karşılaştırarak retrograd iletimin AV düğümden mi yoldan mı geçtiğini ayırmak. En çok, RV pacing sırasında en erken retrograd A CS ostiumunda olduğunda AV düğümün posterior çıkışını posteroseptal (inferior paraseptal) yoldan ayırmak için kullanılır.',
+      precondition: 'Her yerden ventrikül yakalaması doğrulanmalı ve retrograd atriyal dizi her yerde aynı kalmalı; dizi değişirse aynı yol karşılaştırılmıyordur. S-A aynı kanaldaki en erken A\'ya ölçülür ve sürüş siklusu yerler arasında aynı tutulur.',
+      expected: 'Yol yoksa RV bazal uyarı His-Purkinje sistemine girmeden önce apekse ulaşmak zorundadır: S-A apeksten uzun. Sağ taraflı veya posteroseptal yolda bazal uyarı atriyuma daha doğrudan ulaşır: S-A eşit ya da (uyarı yola yakınsa) daha kısa; el kitabı örneğinde proksimal CS en erken, S-A apeksten 140, bazalden 100 ms. LV pacing sol taraflı yolun atriyal "preeksitasyonunu" vurgular.',
+      inference: 'Bazal S-A apeksten uzunsa nodal iletim, eşit veya kısaysa bazale yakın bir yol lehinedir. LV pacing ile S-A belirgin kısalırsa sol taraflı yol lehinedir; CS kanüle edilemediğinde sol yolu doğrulamakta yararlıdır.',
+      pitfall: 'Sol serbest duvar yolu iki RV yerine de uzaktır: RV bazal ile apeks arasında fark küçük kalır ve LV pacing gerekir. Nodal yanıt tek başına yolu dışlamaz. Taşikardi sırasında iki yerden entrainment (PPI-TCL farkı) aynı test değildir.'
+    },
+    en: {
+      name: 'Differential ventricular pacing (in sinus; not entrainment)',
+      goal: 'Separate retrograde conduction over the AV node from conduction over a pathway by comparing the S-A interval from different pacing sites. It is most useful when the earliest retrograde A during RV pacing is at the CS os, to separate a posterior exit of the AV node from a posteroseptal (inferior paraseptal) pathway.',
+      precondition: 'Ventricular capture must be confirmed from every site and the retrograde atrial sequence must stay the same; if the sequence changes, the same route is not being compared. The S-A is measured to the earliest A on the same channel, with the same drive cycle at each site.',
+      expected: 'Without a pathway an RV base stimulus has to reach the apex before it enters the His-Purkinje system: the S-A is longer than from the apex. With a right-sided or posteroseptal pathway the base stimulus reaches the atrium more directly: the S-A is the same or shorter (if the stimulus is near the pathway); in the handbook example the proximal CS is earliest, S-A 140 ms from the apex and 100 ms from the base. LV pacing accentuates atrial "pre-excitation" over a left-sided pathway.',
+      inference: 'A base S-A longer than the apex S-A favors nodal conduction; the same or shorter favors a pathway near the base. A clearly shorter S-A with LV pacing favors a left-sided pathway; it helps confirm one when the CS cannot be cannulated.',
+      pitfall: 'A left free wall pathway is far from both RV sites: the base and apex differ little and LV pacing is needed. A nodal response alone does not exclude a pathway. Entrainment from two sites during tachycardia (the PPI-TCL difference) is not the same test.'
+    }
+  },
   'entrain-cti': {
     tr: {
       name: 'CTI\'den entrainment (flutter sırasında)',
@@ -679,10 +697,10 @@ export const EP_SIM_TEXT = Object.freeze({
   tr: {
     heading: 'Manevrayı sen uygula', maneuver: 'Manevra', site: 'Pacing yeri', timing: 'Uyarı zamanı (H\'ye göre)', pcl: 'Pacing siklusu', output: 'Çıkış / yakalama',
     deliver: 'Uyar', retry: 'Yeniden dene', tcl: 'TCL',
-    maneuvers: { 'his-pvc': 'His-refrakter PVC', 'v-overdrive': 'Ventriküler overdrive', 'para-his': 'Para-Hisian pacing (sinüste)' },
+    maneuvers: { 'his-pvc': 'His-refrakter PVC', 'v-overdrive': 'Ventriküler overdrive', 'para-his': 'Para-Hisian pacing (sinüste)', 'diff-v-pace': 'Diferansiyel ventriküler pacing (sinüste)' },
     sites: { 'rv-apex': 'RV apeks', 'rv-base': 'RV bazal' },
     outputs: { standard: 'Yüksek sonra düşük çıkış (His+RV, yalnız RV)', 'direct-a': 'Çok yüksek çıkış / atriyuma yakın', 'pure-his': 'Yalnız His yakalama' },
-    feedback: { capture: 'Ventrikül yakalama', hisRefractory: 'His refrakter', entrained: 'Entrainment', directA: 'Doğrudan A yakalama', rvCapture: 'RV yakalama', yes: 'var', no: 'yok' },
+    feedback: { capture: 'Ventrikül yakalama', hisRefractory: 'His refrakter', entrained: 'Entrainment', directA: 'Doğrudan A yakalama', rvCapture: 'RV yakalama', sameSequence: 'Her yerde aynı retrograd dizi', yes: 'var', no: 'yok' },
     results: { valid: 'Tanısal sonuç', invalidCapture: 'Yorumlanamaz: yakalama koşulu', insufficientEvidence: 'Tanısal değil' },
     reasons: {
       aUnchanged: 'His refrakterken verilen PVC A zamanlamasını değiştirmedi: bu siklusta yol katılımı gösterilmedi. Negatif yanıt AP\'yi dışlamaz.',
@@ -697,16 +715,19 @@ export const EP_SIM_TEXT = Object.freeze({
       nodal: 'His yakalaması kaybolunca S-A en az 50 ms uzadı, dizi aynı: nodal yanıt. RV apeks de geç aktive oldu (S-RVA). Uzak sol yol veya yavaş (decremental) retrograd yol nodal iletimle maskelenebilir; "AP yok" sonucu çıkarılmaz.',
       extranodal: 'His yakalaması kaybolunca S-A değişmedi ve dizi aynı: extranodal yanıt, septal yol lehine.',
       directA: 'Uyarı atriyumu doğrudan yakaladı: A uyarıyla birlikte. Retrograd iletim ölçülemez; yorumlanamaz.',
-      pureHis: 'Yalnız His yakalandı, lokal RV miyokardı yakalanmadı: karşılaştırmanın V yakalama koşulu yok; yorumlanamaz.'
+      pureHis: 'Yalnız His yakalandı, lokal RV miyokardı yakalanmadı: karşılaştırmanın V yakalama koşulu yok; yorumlanamaz.',
+      diffNodal: 'RV bazal uyarıda en erken A\'ya S-A apekse göre uzadı, dizi aynı: nodal iletim lehine. Yol yokken bazal uyarı His-Purkinje sistemine girmeden önce apekse ulaşmak zorundadır. En erken A CS ostiumundaysa bu, posteroseptal yoldan çok AV düğümün posterior çıkışını düşündürür. LV pacing de S-A\'yı kısaltmadı. Nodal yanıt tek başına yolu dışlamaz.',
+      diffPathway: 'RV bazal uyarıda S-A apeksle aynı ya da daha kısa, dizi aynı: atriyuma bazale yakın bir yoldan daha doğrudan ulaşılıyor; sağ taraflı veya septal yol lehine (el kitabı örneği: apeks 140, bazal 100 ms). En erken A CS ostiumundaysa posteroseptal yolu AV düğümün posterior çıkışından ayırır.',
+      diffLeftPathway: 'LV pacing S-A\'yı RV apekse göre belirgin kısalttı ve en erken A distal CS\'de: sol taraflı yolun atriyal "preeksitasyonu" vurgulandı. RV bazal ile apeks arasındaki fark küçük, çünkü yol iki RV yerine de uzak.'
     }
   },
   en: {
     heading: 'Run the maneuver yourself', maneuver: 'Maneuver', site: 'Pacing site', timing: 'Stimulus time (relative to H)', pcl: 'Pacing cycle length', output: 'Output / capture',
     deliver: 'Deliver', retry: 'Try again', tcl: 'TCL',
-    maneuvers: { 'his-pvc': 'His-refractory PVC', 'v-overdrive': 'Ventricular overdrive', 'para-his': 'Para-Hisian pacing (in sinus)' },
+    maneuvers: { 'his-pvc': 'His-refractory PVC', 'v-overdrive': 'Ventricular overdrive', 'para-his': 'Para-Hisian pacing (in sinus)', 'diff-v-pace': 'Differential ventricular pacing (in sinus)' },
     sites: { 'rv-apex': 'RV apex', 'rv-base': 'RV base' },
     outputs: { standard: 'High then low output (His+RV, RV only)', 'direct-a': 'Very high output / near the atrium', 'pure-his': 'His-only capture' },
-    feedback: { capture: 'Ventricular capture', hisRefractory: 'His refractory', entrained: 'Entrainment', directA: 'Direct atrial capture', rvCapture: 'RV capture', yes: 'yes', no: 'no' },
+    feedback: { capture: 'Ventricular capture', hisRefractory: 'His refractory', entrained: 'Entrainment', directA: 'Direct atrial capture', rvCapture: 'RV capture', sameSequence: 'Same retrograde sequence from every site', yes: 'yes', no: 'no' },
     results: { valid: 'Diagnostic result', invalidCapture: 'Uninterpretable: capture condition', insufficientEvidence: 'Not diagnostic' },
     reasons: {
       aUnchanged: 'The PVC delivered while the His is refractory left the atrial timing unchanged: no pathway participation shown in this cycle. A negative response does not exclude a pathway.',
@@ -721,7 +742,10 @@ export const EP_SIM_TEXT = Object.freeze({
       nodal: 'When His capture was lost the S-A lengthened by 50 ms or more with the same sequence: a nodal response. The RV apex also activated late (S-RVA). A far left-sided or slowly conducting (decremental) retrograde pathway can be masked by nodal conduction; no "no pathway" conclusion is drawn.',
       extranodal: 'When His capture was lost the S-A stayed the same with the same sequence: an extranodal response, favoring a septal pathway.',
       directA: 'The stimulus captured the atrium directly: the A comes with the stimulus. Retrograde conduction cannot be measured; uninterpretable.',
-      pureHis: 'Only the His was captured, not the local RV myocardium: the ventricular capture condition of the comparison is missing; uninterpretable.'
+      pureHis: 'Only the His was captured, not the local RV myocardium: the ventricular capture condition of the comparison is missing; uninterpretable.',
+      diffNodal: 'From the RV base the S-A to the earliest A was longer than from the apex, with the same sequence: favors nodal conduction. Without a pathway a base stimulus has to reach the apex before it enters the His-Purkinje system. With the earliest A at the CS os this points to a posterior exit of the AV node rather than a posteroseptal pathway. LV pacing did not shorten the S-A either. A nodal response alone does not exclude a pathway.',
+      diffPathway: 'From the RV base the S-A was the same as or shorter than from the apex, with the same sequence: the atrium is reached more directly over a pathway near the base; favors a right-sided or septal pathway (handbook example: apex 140, base 100 ms). With the earliest A at the CS os this separates a posteroseptal pathway from a posterior exit of the AV node.',
+      diffLeftPathway: 'LV pacing clearly shortened the S-A against the RV apex and the earliest A is on the distal CS: atrial "pre-excitation" over a left-sided pathway is accentuated. The RV base and apex differ little because the pathway is far from both RV sites.'
     }
   }
 });
