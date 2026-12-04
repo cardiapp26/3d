@@ -1,6 +1,7 @@
 import { sampleLeads, polarity, transitionLead } from './ecg12.js';
 import { ev, mono, merge } from './ep-beats.js';
 import { ref, cal } from './ep-cases.js';
+import { activationSequence, fourCatheterPattern } from './ep-activation-map.js';
 
 /*
  * PAC / PVC source-region exercise (research/EASY_ECG_EP_OZGUN_GELISTIRME_RAPORU.md,
@@ -15,10 +16,21 @@ import { ref, cal } from './ep-cases.js';
  * deterministic.
  */
 
+const mid = (a, b) => (a != null && b != null ? (a + b) / 2 : undefined);
+/** CS 7-8 and 3-4 midway between their neighbours unless given (a teaching interpolation, not a recording). */
+function fullCs(c) {
+  const out = { ...c };
+  if (out['cs-78'] == null && mid(c['cs-910'], c['cs-56']) != null) out['cs-78'] = mid(c['cs-910'], c['cs-56']);
+  if (out['cs-34'] == null && mid(c['cs-56'], c['cs-12']) != null) out['cs-34'] = mid(c['cs-56'], c['cs-12']);
+  return out;
+}
+// Recorder order of the atrial example strip.
+const CATHETER_ORDER = Object.freeze(['hra', 'lra', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12']);
+
 export const ORIGIN_KINDS = Object.freeze(['ventricular', 'atrial']);
 export const REGIONS = Object.freeze({
   ventricular: Object.freeze(['rvot', 'lvot-cusp', 'lv-summit', 'mitral-superior', 'ta-free-wall', 'lv-inferior']),
-  atrial: Object.freeze(['crista-high', 'cs-ostium', 'ta-superior', 'rspv', 'laa'])
+  atrial: Object.freeze(['crista-high', 'ra-mid', 'anteroseptal', 'cs-ostium', 'ta-superior', 'rspv', 'la-high', 'laa'])
 });
 
 const L = (dir, t, sigma, amp) => Object.freeze({ dir: Object.freeze(dir), t, sigma, amp });
@@ -26,7 +38,9 @@ const L = (dir, t, sigma, amp) => Object.freeze({ dir: Object.freeze(dir), t, si
 /**
  * Examples: region, clinical context and heart-vector lobes (QRS for PVCs, P
  * for atrial foci). Designed teaching vectors, not measured patterns.
- * Atrial `catheter`: local A on each recorded bipole relative to P onset (ms).
+ * Atrial `catheter`: local A on each recorded bipole relative to P onset (ms),
+ * teaching values; `catheterPattern`: the Handbook 3.2 (p. 57) statement the
+ * timing illustrates (ep-activation-map.js FOUR_CATHETER_PATTERNS).
  */
 export const ORIGIN_EXAMPLES = Object.freeze([
   { id: 'pvc-rvot', kind: 'ventricular', region: 'rvot', context: 'normal', lobes: [L([0.16, 0.35, 0.68], 40, 16, 0.9), L([0.22, 0.84, -0.56], 95, 28, 1.4)] },
@@ -41,16 +55,30 @@ export const ORIGIN_EXAMPLES = Object.freeze([
   // Structural heart disease: the QRS is wider and notched; it points to the exit at the scar border, not to the isthmus.
   { id: 'vt-lv-inferior-scar', kind: 'ventricular', region: 'lv-inferior', context: 'inferiorScar', lobes: [L([-0.2, -0.3, 0.4], 45, 20, 0.4), L([-0.2, -0.8, 0.55], 115, 36, 1.3), L([0.3, -0.2, -0.2], 185, 14, 0.35)] },
   { id: 'pac-crista-high', kind: 'atrial', region: 'crista-high', context: 'normal', lobes: [L([0.3, 0.6, 0.7], 35, 18, 0.12), L([0.6, 0.6, 0.1], 72, 18, 0.12)],
-    catheter: { hra: -15, 'his-d': 35, 'cs-910': 45, 'cs-56': 60, 'cs-12': 75 } },
+    catheter: { hra: -15, lra: 25, 'his-d': 35, 'cs-910': 45, 'cs-56': 60, 'cs-12': 75 }, catheterPattern: 'hra-before-cs' },
+  // Mid lateral RA, between the high and low RA catheters: neither is at the focus, both equally early (Handbook 3.2).
+  // P wave: V1 biphasic, a smaller inferior component than the high crista (teaching vector).
+  { id: 'pac-ra-mid', kind: 'atrial', region: 'ra-mid', context: 'normal', lobes: [L([0.3, 0.3, 0.7], 35, 18, 0.12), L([0.8, 0, -0.2], 72, 18, 0.12)],
+    catheter: { hra: 10, lra: 12, 'his-d': 35, 'cs-910': 45, 'cs-56': 60, 'cs-12': 75 }, catheterPattern: 'hra-equals-lra' },
+  // Anteroseptal RA next to the His catheter: His A earliest, before P onset (Handbook 3.2). P wave: narrow, V1 negative
+  // then positive, low inferior leads (teaching vector); the surface P overlaps the mid RA pattern, the catheters do not.
+  { id: 'pac-anteroseptal', kind: 'atrial', region: 'anteroseptal', context: 'normal', lobes: [L([0.5, 0.25, -0.6], 35, 14, 0.09), L([0.35, 0.15, 0.8], 68, 14, 0.13)],
+    catheter: { 'his-d': -10, 'cs-910': 10, hra: 20, lra: 25, 'cs-56': 30, 'cs-12': 45 }, catheterPattern: 'his-first' },
   { id: 'pac-cs-ostium', kind: 'atrial', region: 'cs-ostium', context: 'normal', lobes: [L([0.4, -0.8, 0.3], 50, 22, 0.14)],
-    catheter: { 'cs-910': -10, 'his-d': 10, 'cs-56': 20, 'cs-12': 35, hra: 45 } },
+    catheter: { 'cs-910': -10, 'his-d': 10, 'cs-56': 20, lra: 25, 'cs-12': 35, hra: 45 }, catheterPattern: 'cs-proximal-first' },
   { id: 'pac-ta-superior', kind: 'atrial', region: 'ta-superior', context: 'normal', lobes: [L([0.5, 0.25, -0.75], 50, 22, 0.14)],
-    catheter: { hra: 15, 'his-d': 30, 'cs-910': 45, 'cs-56': 60, 'cs-12': 75 } },
+    catheter: { hra: 15, 'his-d': 30, lra: 40, 'cs-910': 45, 'cs-56': 60, 'cs-12': 75 }, catheterPattern: 'hra-before-cs' },
+  // Near the RSPV the wave may reach the HRA before the CS (Handbook 3.2): an RA-looking sequence from a left atrial
+  // focus; even the earliest A comes after P onset.
   { id: 'pac-rspv', kind: 'atrial', region: 'rspv', context: 'normal', lobes: [L([0.15, 0.75, 0.6], 50, 22, 0.14)],
-    catheter: { 'his-d': 25, 'cs-910': 30, hra: 35, 'cs-56': 40, 'cs-12': 55 } },
+    catheter: { hra: 25, 'his-d': 35, 'cs-910': 40, 'cs-56': 45, 'cs-12': 55, lra: 55 }, catheterPattern: 'hra-before-cs' },
+  // High LA (roof): the wave reaches the CS from above, all bipoles within a few ms (Handbook 3.2). P wave: V1 positive,
+  // inferior axis, lead I isoelectric (teaching vector); overlaps the RSPV pattern.
+  { id: 'pac-la-high', kind: 'atrial', region: 'la-high', context: 'normal', lobes: [L([0, 0.7, 0.6], 50, 22, 0.14)],
+    catheter: { 'cs-56': 30, 'cs-78': 31, 'cs-34': 31, 'cs-910': 32, 'cs-12': 33, hra: 45, 'his-d': 45, lra: 75 }, catheterPattern: 'cs-simultaneous' },
   { id: 'pac-laa', kind: 'atrial', region: 'laa', context: 'normal', lobes: [L([-0.6, 0.6, 0.45], 50, 22, 0.14)],
-    catheter: { 'cs-12': 25, 'cs-56': 35, 'cs-910': 50, 'his-d': 55, hra: 70 } }
-].map((e) => Object.freeze({ ...e, lobes: Object.freeze(e.lobes), catheter: e.catheter ? Object.freeze(e.catheter) : null })));
+    catheter: { 'cs-12': 25, 'cs-56': 35, 'cs-910': 50, 'his-d': 55, hra: 70, lra: 80 }, catheterPattern: 'cs-distal-first' }
+].map((e) => Object.freeze({ ...e, lobes: Object.freeze(e.lobes), catheter: e.catheter ? Object.freeze(fullCs(e.catheter)) : null, catheterPattern: e.catheterPattern || null })));
 
 const WINDOW = Object.freeze({ ventricular: { from: 0, to: 230 }, atrial: { from: 0, to: 130 } });
 const FLAT = Object.freeze({ ventricular: 0.05, atrial: 0.01 });
@@ -100,7 +128,12 @@ export const REGION_PATTERNS = Object.freeze({
   'crista-high': [['inferior', (f) => f.axis === 'inferior'], ['leadI', (f) => f.leadI === '+'], ['aVR', (f) => f.aVR === '-'], ['v1', (f) => f.v1 === '±' || f.v1 === '+']],
   'cs-ostium': [['inferior', (f) => f.axis === 'superior'], ['aVL', (f) => f.aVL === '+'], ['v1', (f) => f.v1 !== '-']],
   'ta-superior': [['v1', (f) => f.v1 === '-'], ['inferior', (f) => f.axis !== 'superior']],
+  // Mid lateral RA and anteroseptal RA share a biphasic V1 and low inferior leads (teaching patterns): the P wave does
+  // not separate them, the His and RA catheters do (Handbook 3.2).
+  'ra-mid': [['v1', (f) => f.v1 === '±'], ['inferior', (f) => f.axis === 'intermediate'], ['leadI', (f) => f.leadI === '+'], ['aVR', (f) => f.aVR === '-']],
+  anteroseptal: [['v1', (f) => f.v1 === '±'], ['inferior', (f) => f.axis === 'intermediate'], ['leadI', (f) => f.leadI === '+'], ['aVL', (f) => f.aVL === '+']],
   rspv: [['v1', (f) => f.v1 === '+'], ['inferior', (f) => f.axis === 'inferior'], ['leadI', (f) => f.leadI !== '-']],
+  'la-high': [['v1', (f) => f.v1 === '+'], ['inferior', (f) => f.axis === 'inferior'], ['leadI', (f) => f.leadI === '0' || f.leadI === '±']],
   laa: [['leadI', (f) => f.leadI === '-'], ['aVL', (f) => f.aVL === '-'], ['inferior', (f) => f.axis === 'inferior'], ['v1', (f) => f.v1 === '+']]
 });
 
@@ -160,12 +193,24 @@ export function originRecording(example) {
   const [first] = Object.entries(example.catheter).reduce((best, e) => (e[1] < best[1] ? e : best));
   return Object.freeze({
     id: `origin:${example.id}`, caseId: null, section: 'diagnosis', lab: 'origin', maneuver: null,
-    channels: ['ecg-ii', 'ecg-v1', 'hra', 'his-d', 'cs-910', 'cs-56', 'cs-12'],
+    channels: ['ecg-ii', 'ecg-v1', ...CATHETER_ORDER.filter((ch) => ch in example.catheter)],
     markers: [{ t: t0, label: { tr: 'P başlangıcı', en: 'P onset' } }],
     calipers: [cal('P-A (en erken)', ref('ecg-ii', 'Pon', 0), ref(first, 'A', 0), first)],
     windowMs: t0 + Math.max(...Object.values(example.catheter)) + 140, events, earliest: first,
     earliestLead: example.catheter[first], result: null, reason: null, simulated: true, teachingNumbers: {}
   });
+}
+
+/**
+ * Four-catheter reading of an atrial example (Handbook 3.2): the activation
+ * bar sequence of its catheter recording and the book pattern read from it.
+ * @returns {{ sequence: { ch: string, label: string, rel: number }[], pattern: string|null }|null}
+ */
+export function catheterReading(example) {
+  const rec = originRecording(example);
+  if (!rec) return null;
+  const sequence = activationSequence(rec, 0);
+  return Object.freeze({ sequence, pattern: fourCatheterPattern(sequence) });
 }
 
 /** Deterministic example order within a kind (the next example after `id`). */

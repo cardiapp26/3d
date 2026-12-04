@@ -236,6 +236,18 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-origin-answer="rspv"]').click();
     assert.equal(await page.evaluate(() => window.epsLab.panel.getRecording().lab), 'origin', 'catheter activation on the strip after the answer');
     assert.match(await page.locator('[data-ep-origin]').textContent(), /örnekleme sınırı/, 'sampling limit explained');
+    // Handbook 3.2 four-catheter reading: LRA on the strip, the bar chart drawn and the six-rule card with the example's rule marked.
+    assert.ok((await page.evaluate(() => window.epsLab.panel.getRecording().channels)).includes('lra'), 'LRA channel on the strip');
+    assert.equal(await page.locator('[data-ep-origin-catheter]').isVisible(), true, 'four-catheter card after the answer');
+    assert.equal(await page.locator('[data-ep-origin-rule]').count(), 6, 'six rules');
+    assert.equal(await page.locator('[data-ep-origin-rule][data-match]').getAttribute('data-ep-origin-rule'), 'hra-before-cs', 'RSPV: HRA before the CS');
+    assert.ok(await page.locator('[data-ep-origin-map]').evaluate((c) => c.width > 0 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 0 && v > 150)), 'activation bars drawn');
+    assert.match(await page.locator('[data-ep-origin-map]').getAttribute('aria-label'), /^HRA 0, LRA 30, His d 10/, 'bar chart: HRA earliest');
+    await page.evaluate(() => window.epsLab.panel.origin.show('pac-la-high'));
+    assert.equal(await page.locator('[data-ep-origin-catheter]').isHidden(), true, 'card held back until the answer');
+    await page.locator('[data-ep-origin-answer="la-high"]').click();
+    assert.equal(await page.locator('[data-ep-origin-rule][data-match]').getAttribute('data-ep-origin-rule'), 'cs-simultaneous', 'high LA: CS bipoles simultaneous');
+    assert.equal(await page.evaluate(() => Boolean(document.querySelector('.ep-schematic [data-shape=la-high]'))), true, 'high LA marked on the schematic');
     await page.locator('[data-ep-practice-back]').click();
     assert.equal(await page.evaluate(() => window.epsLab.panel.getActiveView()), 'ves', 'back to the localization tab');
     await page.locator('[data-ep-section=diagnosis]').click();

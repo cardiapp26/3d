@@ -11,7 +11,7 @@ export const ORIGIN_TEXT = Object.freeze({
     contexts: { normal: 'Yapısal kalp hastalığı yok.', inferiorScar: 'Eski inferior miyokard enfarktüsü (skar) var.' },
     regions: {
       rvot: 'RVOT', 'lvot-cusp': 'Aort kökü (sol koroner kusp)', 'lv-summit': 'LV summit (epikardiyal)', 'mitral-superior': 'Mitral anulus, süperior', 'ta-free-wall': 'Triküspit anulus, serbest duvar', 'lv-inferior': 'LV inferior bazal',
-      'crista-high': 'Krista terminalis, yüksek', 'cs-ostium': 'CS ağzı', 'ta-superior': 'Triküspit anulus süperior / RAA', rspv: 'Sağ üst pulmoner ven', laa: 'Sol atriyal apendiks'
+      'crista-high': 'Krista terminalis, yüksek', 'ra-mid': 'Sağ atriyum lateral duvar, orta', anteroseptal: 'Anteroseptal sağ atriyum (His yakını)', 'cs-ostium': 'CS ağzı', 'ta-superior': 'Triküspit anulus süperior / RAA', rspv: 'Sağ üst pulmoner ven', 'la-high': 'Yüksek sol atriyum (tavan)', laa: 'Sol atriyal apendiks'
     },
     question: 'Olası kaynak bölgesi hangisi?',
     grades: {
@@ -40,8 +40,21 @@ export const ORIGIN_TEXT = Object.freeze({
     before: 'A, P başlangıcından önce: bu kateter odağa yakın.',
     after: 'En erken kayıtlı A bile P başlangıcından sonra: odak kayıt kateterlerinin olmadığı bir yerde (örnekleme sınırı). En erken kanal odak değildir.',
     stripTitle: 'Atriyal odak: kateter aktivasyonu',
+    // Handbook 3.2 (p. 57): reading atrial ectopy from the static catheters, in the book's order.
+    catheterTitle: 'Kateterlerle atriyal odak: altı kural (el kitabı 3.2)',
+    catheterRules: {
+      'his-first': 'En erken A His kateterinde: anteroseptal sağ atriyum.',
+      'cs-proximal-first': 'En erken A proksimal CS\'de: posteroseptal köken.',
+      'hra-equals-lra': 'Yüksek ve alçak sağ atriyum (HRA, LRA) eşit erken: sağ atriyumun başka bir yeri.',
+      'cs-distal-first': 'En erken A distal CS\'de: genellikle lateral sol atriyum.',
+      'cs-simultaneous': 'Tüm CS bipolleri hemen hemen eş zamanlı: yüksek sol atriyum.',
+      'hra-before-cs': 'HRA CS\'den önce: sağ atriyum gibi görünür, ama sağ üst pulmoner ven yakınındaki bir odak da HRA\'ya CS\'den önce ulaşabilir.'
+    },
+    catheterThis: 'Bu örnek',
+    catheterCaution: 'Sabit kateterler yalnız bulundukları yeri örnekler: en erken kanal odak değildir. Odağı güvenle bulmak için haritalama gerekir (el kitabı 3.2).',
+    mapTitle: 'Kateter aktivasyon dizisi (çubuk grafik, en erkene göre ms)',
     scene: 'Şemada kaynak bölge turuncu daire ile işaretlendi.',
-    limits: 'Kalp vektörleri öğretim için tasarlandı; amplitüd görecelidir. Desenler kaynaklardaki bulguların sadeleştirilmiş karşılığıdır. LV summit: Yamada 2010 (C10), Kuniewicz 2021 (C11); summit büyük kardiyak ven ile ulaşılabilir alt ve koroner arterlere yakınlık nedeniyle ulaşılamaz üst bölgeye ayrılır. Kaynaklar C1-C11: research/EP_FAZ_BCD_KAYNAK_STORYBOARD.md.'
+    limits: 'Kalp vektörleri öğretim için tasarlandı; amplitüd görecelidir. Desenler kaynaklardaki bulguların sadeleştirilmiş karşılığıdır. LV summit: Yamada 2010 (C10), Kuniewicz 2021 (C11); summit büyük kardiyak ven ile ulaşılabilir alt ve koroner arterlere yakınlık nedeniyle ulaşılamaz üst bölgeye ayrılır. Kaynaklar C1-C11: research/EP_FAZ_BCD_KAYNAK_STORYBOARD.md. Kateter kuralları: el kitabı 3.2 (s. 57); kateter zamanları ve orta RA, anteroseptal ve yüksek LA P vektörleri öğretim değerleridir.'
   },
   en: {
     heading: 'Source region: PAC / PVC',
@@ -51,7 +64,7 @@ export const ORIGIN_TEXT = Object.freeze({
     contexts: { normal: 'No structural heart disease.', inferiorScar: 'Old inferior myocardial infarction (scar).' },
     regions: {
       rvot: 'RVOT', 'lvot-cusp': 'Aortic root (left coronary cusp)', 'lv-summit': 'LV summit (epicardial)', 'mitral-superior': 'Mitral annulus, superior', 'ta-free-wall': 'Tricuspid annulus, free wall', 'lv-inferior': 'Basal inferior LV',
-      'crista-high': 'High crista terminalis', 'cs-ostium': 'CS ostium', 'ta-superior': 'Superior tricuspid annulus / RAA', rspv: 'Right superior pulmonary vein', laa: 'Left atrial appendage'
+      'crista-high': 'High crista terminalis', 'ra-mid': 'Mid lateral right atrium', anteroseptal: 'Anteroseptal right atrium (near the His)', 'cs-ostium': 'CS ostium', 'ta-superior': 'Superior tricuspid annulus / RAA', rspv: 'Right superior pulmonary vein', 'la-high': 'High left atrium (roof)', laa: 'Left atrial appendage'
     },
     question: 'Which is the likely source region?',
     grades: {
@@ -80,8 +93,20 @@ export const ORIGIN_TEXT = Object.freeze({
     before: 'The A comes before the P onset: this catheter is close to the focus.',
     after: 'Even the earliest recorded A comes after the P onset: the focus lies where no recording catheter is (a sampling limit). The earliest channel is not the focus.',
     stripTitle: 'Atrial focus: catheter activation',
+    catheterTitle: 'Atrial focus from the catheters: six rules (Handbook 3.2)',
+    catheterRules: {
+      'his-first': 'Earliest A on the His catheter: anteroseptal right atrium.',
+      'cs-proximal-first': 'Earliest A in the proximal CS: posteroseptal origin.',
+      'hra-equals-lra': 'High and low right atrium (HRA, LRA) equally early: elsewhere in the right atrium.',
+      'cs-distal-first': 'Earliest A in the distal CS: usually the lateral left atrium.',
+      'cs-simultaneous': 'All CS bipoles virtually simultaneous: high left atrium.',
+      'hra-before-cs': 'HRA before the CS: looks right atrial, but a focus near the right superior pulmonary vein can also reach the HRA before the CS.'
+    },
+    catheterThis: 'This example',
+    catheterCaution: 'Static catheters sample only where they lie: the earliest channel is not the focus. Mapping is needed to pin-point the focus with confidence (Handbook 3.2).',
+    mapTitle: 'Catheter activation sequence (bar chart, ms after the earliest)',
     scene: 'The schematic marks the source region with an orange circle.',
-    limits: 'The heart vectors were designed for teaching; amplitude is relative. The patterns are simplified versions of published findings. Sources C1-C11: research/EP_FAZ_BCD_KAYNAK_STORYBOARD.md. LV summit: Yamada 2010 (C10), Kuniewicz 2021 (C11); the great cardiac vein splits the summit into an accessible inferior area and an inaccessible superior area close to the coronary arteries.'
+    limits: 'The heart vectors were designed for teaching; amplitude is relative. The patterns are simplified versions of published findings. Sources C1-C11: research/EP_FAZ_BCD_KAYNAK_STORYBOARD.md. LV summit: Yamada 2010 (C10), Kuniewicz 2021 (C11); the great cardiac vein splits the summit into an accessible inferior area and an inaccessible superior area close to the coronary arteries. Catheter rules: Handbook 3.2 (p. 57); the catheter timings and the mid RA, anteroseptal and high LA P vectors are teaching values.'
   }
 });
 

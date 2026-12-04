@@ -8,8 +8,9 @@ import { readFileSync } from 'node:fs';
 import { LEADS, leadsOf, sampleLeads, polarity, transitionLead } from '../../src/eps/ecg12.js';
 import {
   ORIGIN_KINDS, ORIGIN_EXAMPLES, REGIONS, REGION_PATTERNS,
-  originFeatures, likelyRegions, gradeOrigin, originRecording, nextExample
+  originFeatures, likelyRegions, gradeOrigin, originRecording, nextExample, catheterReading
 } from '../../src/eps/ep-origin.js';
+import { FOUR_CATHETER_PATTERNS, SIMULTANEOUS_MS, fourCatheterPattern, activationSequence } from '../../src/eps/ep-activation-map.js';
 import { ORIGIN_TEXT } from '../../src/eps/ep-origin-text.js';
 import { resolveRef, measure } from '../../src/eps/ep-cases.js';
 
@@ -45,9 +46,13 @@ const expected = {
   'pvc-ta-free-wall': { bundle: 'LBBB', axis: 'superior', leadI: '+', aVL: '+', likely: ['ta-free-wall'], confidence: 'moderate' },
   'vt-lv-inferior-scar': { bundle: 'RBBB', axis: 'superior', likely: ['lv-inferior'], confidence: 'moderate', reasons: ['single', 'scarExit'] },
   'pac-crista-high': { v1: '±', axis: 'inferior', leadI: '+', aVR: '-', likely: ['crista-high'], confidence: 'moderate' },
+  // Mid lateral RA and anteroseptal RA: the same surface P pattern; only the catheters separate them (Handbook 3.2).
+  'pac-ra-mid': { v1: '±', axis: 'intermediate', leadI: '+', aVR: '-', likely: ['ra-mid', 'anteroseptal'], confidence: 'low' },
+  'pac-anteroseptal': { v1: '±', axis: 'intermediate', leadI: '+', aVL: '+', likely: ['ra-mid', 'anteroseptal'], confidence: 'low' },
   'pac-cs-ostium': { axis: 'superior', aVL: '+', likely: ['cs-ostium'], confidence: 'moderate' },
   'pac-ta-superior': { v1: '-', likely: ['ta-superior'], confidence: 'moderate' },
   'pac-rspv': { v1: '+', axis: 'inferior', likely: ['crista-high', 'rspv'], confidence: 'low' },
+  'pac-la-high': { v1: '+', axis: 'inferior', leadI: '0', likely: ['rspv', 'la-high'], confidence: 'low' },
   'pac-laa': { v1: '+', axis: 'inferior', leadI: '-', aVL: '-', likely: ['laa'], confidence: 'moderate' }
 };
 for (const e of ORIGIN_EXAMPLES) {
@@ -103,7 +108,69 @@ assert.ok(originRecording(ORIGIN_EXAMPLES.find((e) => e.id === 'pac-crista-high'
 assert.ok(originRecording(ORIGIN_EXAMPLES.find((e) => e.id === 'pac-rspv')).earliestLead > 0, 'unsampled focus: earliest A after P');
 assert.equal(originRecording(ORIGIN_EXAMPLES.find((e) => e.id === 'pvc-rvot')), null, 'PVC examples have no catheter strip');
 
-// 4. Deterministic order, text and wording: no accuracy percentage, no definite-target claim.
+// 4. Four-catheter localization (Handbook 3.2, p. 57): the six patterns, each reproduced by the catheter bar
+// chart (activationSequence of the example's recording) and read back by fourCatheterPattern.
+{
+  const atrial = ORIGIN_EXAMPLES.filter((x) => x.kind === 'atrial');
+  const rel = (seq, ch) => seq.find((r) => r.ch === ch).rel;
+  const CS = ['cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12'];
+  for (const e of atrial) {
+    const { sequence, pattern } = catheterReading(e);
+    assert.ok(FOUR_CATHETER_PATTERNS.includes(e.catheterPattern), `${e.id}: book pattern`);
+    assert.equal(pattern, e.catheterPattern, `${e.id}: bar chart reads as ${e.catheterPattern}`);
+    assert.deepEqual(sequence.map((r) => r.ch), ['hra', 'lra', 'his-d', ...CS], `${e.id}: HRA, LRA, His and all five CS bipoles in recorder order`);
+    assert.deepEqual(sequence, activationSequence(originRecording(e), 0), `${e.id}: the bars come from the recording events`);
+    assert.ok(Math.min(...sequence.map((r) => r.rel)) === 0);
+  }
+  const reading = (id) => catheterReading(ORIGIN_EXAMPLES.find((x) => x.id === id)).sequence;
+  // 1. His earliest: anteroseptal RA; the His catheter sits near the focus (A before P onset).
+  const as = reading('pac-anteroseptal');
+  assert.ok(onlyEarliest(as, 'his-d'), 'anteroseptal: His A first');
+  assert.ok(originRecording(ORIGIN_EXAMPLES.find((x) => x.id === 'pac-anteroseptal')).earliestLead < 0, 'anteroseptal: His A before P onset');
+  // 2. Proximal CS earliest: posteroseptal; CS activates proximal to distal.
+  const cso = reading('pac-cs-ostium');
+  assert.ok(onlyEarliest(cso, 'cs-910') && CS.every((c, i) => i === 0 || rel(cso, c) > rel(cso, CS[i - 1])), 'CS ostium: proximal CS first, proximal to distal');
+  // 3. High and low RA equally early, both before His and CS: elsewhere in the RA; no catheter at the focus.
+  const mid = reading('pac-ra-mid');
+  assert.ok(Math.abs(rel(mid, 'hra') - rel(mid, 'lra')) <= SIMULTANEOUS_MS && Math.max(rel(mid, 'hra'), rel(mid, 'lra')) < Math.min(rel(mid, 'his-d'), ...CS.map((c) => rel(mid, c))), 'mid RA: HRA = LRA, before His and CS');
+  assert.ok(originRecording(ORIGIN_EXAMPLES.find((x) => x.id === 'pac-ra-mid')).earliestLead > 0, 'mid RA: unsampled focus');
+  // 4. Distal CS earliest: lateral LA; CS activates distal to proximal.
+  const laa = reading('pac-laa');
+  assert.ok(onlyEarliest(laa, 'cs-12') && CS.every((c, i) => i === 0 || rel(laa, c) < rel(laa, CS[i - 1])), 'LAA: distal CS first, distal to proximal');
+  // 5. High LA: all five CS bipoles within about 5 ms, before the RA and His.
+  const roof = reading('pac-la-high');
+  const csT = CS.map((c) => rel(roof, c));
+  assert.ok(Math.max(...csT) - Math.min(...csT) <= SIMULTANEOUS_MS, 'high LA: CS bipoles virtually simultaneous');
+  assert.ok(Math.max(...csT) < Math.min(rel(roof, 'hra'), rel(roof, 'lra'), rel(roof, 'his-d')), 'high LA: CS before HRA, LRA and His');
+  // 6. RSPV: HRA before every CS bipole (an RA-looking sequence from a left atrial focus), earliest A after P onset.
+  const rspv = reading('pac-rspv');
+  assert.ok(CS.every((c) => rel(rspv, 'hra') < rel(rspv, c)) && onlyEarliest(rspv, 'hra'), 'RSPV: HRA before the CS');
+  // Every one of the six patterns has an example, and each region's example keeps one book pattern.
+  for (const id of FOUR_CATHETER_PATTERNS) assert.ok(atrial.some((e) => e.catheterPattern === id), `${id}: an example`);
+  // Classifier edges: ties and missing catheters.
+  const seq = (o) => Object.entries(o).map(([ch, r]) => ({ ch, label: ch, t: r, rel: r }));
+  assert.equal(fourCatheterPattern(seq({ hra: 0, 'his-d': 0, 'cs-910': 10, 'cs-12': 20 })), null, 'His tied with HRA: no single earliest, no reading');
+  assert.equal(fourCatheterPattern(seq({ hra: 20, 'his-d': 30, 'cs-910': 0, 'cs-12': 4 })), 'cs-simultaneous', 'CS within the tolerance: simultaneous before proximal-first');
+  assert.equal(fourCatheterPattern(seq({ hra: 20, 'his-d': 30, 'cs-910': 0, 'cs-12': 6 })), 'cs-proximal-first');
+  assert.equal(fourCatheterPattern(seq({ hra: 0, lra: 5, 'his-d': 30, 'cs-910': 40, 'cs-12': 50 })), 'hra-equals-lra');
+  assert.equal(fourCatheterPattern(seq({ hra: 0, lra: 6, 'his-d': 30, 'cs-910': 40, 'cs-12': 50 })), 'hra-before-cs');
+  assert.equal(fourCatheterPattern(seq({ 'his-d': 0, 'cs-910': 10, 'cs-12': 20 })), null, 'no HRA: no reading');
+  assert.equal(fourCatheterPattern([]), null);
+  assert.equal(catheterReading(ORIGIN_EXAMPLES.find((x) => x.id === 'pvc-rvot')), null, 'PVC examples: no catheter reading');
+  for (const lang of ['tr', 'en']) {
+    const t = ORIGIN_TEXT[lang];
+    assert.deepEqual(Object.keys(t.catheterRules), [...FOUR_CATHETER_PATTERNS], `${lang}: six-rule card in the book's order`);
+    for (const key of ['catheterTitle', 'catheterThis', 'catheterCaution', 'mapTitle']) assert.ok(t[key], `${lang} ${key}`);
+  }
+  assert.match(ORIGIN_TEXT.tr.catheterRules['hra-before-cs'], /pulmoner ven/);
+  assert.match(ORIGIN_TEXT.en.catheterCaution, /not the focus/);
+}
+function onlyEarliest(seq, ch) {
+  const first = seq.find((r) => r.ch === ch).rel;
+  return seq.every((r) => r.ch === ch || r.rel > first);
+}
+
+// 5. Deterministic order, text and wording: no accuracy percentage, no definite-target claim.
 assert.equal(nextExample('atrial').id, 'pac-crista-high');
 assert.equal(nextExample('atrial', 'pac-laa').id, 'pac-crista-high', 'wraps around');
 for (const lang of ['tr', 'en']) {
@@ -113,7 +180,7 @@ for (const lang of ['tr', 'en']) {
   const all = JSON.stringify(t, (k, v) => (typeof v === 'function' ? v.toString() : v));
   assert.ok(!all.includes('%'), `${lang}: no accuracy percentage`);
 }
-for (const file of ['../../src/eps/ecg12.js', '../../src/eps/ep-origin.js', '../../src/eps/ep-origin-text.js', '../../src/eps/ep-origin-panel.js']) {
+for (const file of ['../../src/eps/ecg12.js', '../../src/eps/ep-origin.js', '../../src/eps/ep-origin-text.js', '../../src/eps/ep-origin-panel.js', '../../src/eps/ep-activation-map.js']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log(`PASS ep-origin: one-dipole 12 leads (Einthoven), ${ORIGIN_EXAMPLES.length} examples read back from their leads, overlap gives low confidence, scar example locates an exit, atrial sampling limit from events`);
+console.log(`PASS ep-origin: one-dipole 12 leads (Einthoven), ${ORIGIN_EXAMPLES.length} examples read back from their leads, overlap gives low confidence, scar example locates an exit, atrial sampling limit from events, six four-catheter patterns (Handbook 3.2) from the bar chart`);

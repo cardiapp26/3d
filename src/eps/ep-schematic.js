@@ -58,7 +58,9 @@ const ZONE_SHAPES = Object.freeze({
 const ORIGIN_POINTS = Object.freeze({
   rvot: [72, 30], 'lvot-cusp': [176, 40], 'lv-summit': [206, 32], 'mitral-superior': point(MA, -95, 10),
   'ta-free-wall': point(TA, 180, 10), 'lv-inferior': point(MA, 95, 24), 'crista-high': [30, 50],
-  'cs-ostium': CS_OS, 'ta-superior': point(TA, -100, 10), rspv: PVS[0], laa: [266, 36]
+  'cs-ostium': CS_OS, 'ta-superior': point(TA, -100, 10), rspv: PVS[0], laa: [266, 36],
+  // Handbook 3.2 atrial sites: mid lateral RA on the crista arc, anteroseptal RA next to the His, high LA (roof) above the mitral ring.
+  'ra-mid': point(TA, 180, 22), anteroseptal: point(TA, -45, 4), 'la-high': point(MA, -78, 26)
 });
 
 /** Shapes of the anatomy and of the active overlays. */

@@ -15,6 +15,8 @@ export const EP_CHANNELS = Object.freeze([
   { id: 'ecg-ii', label: 'II', surface: true },
   { id: 'ecg-v1', label: 'V1', surface: true },
   { id: 'hra', label: 'HRA', noElectrode: true },
+  // Low lateral right atrium (Handbook 3.2: "high and low right atrial electrograms"); no atlas electrode.
+  { id: 'lra', label: 'LRA', noElectrode: true },
   { id: 'his-p', label: 'His p' },
   { id: 'his-3', label: 'His 3' },
   { id: 'his-2', label: 'His 2' },

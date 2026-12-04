@@ -31,6 +31,45 @@ export function earliestChannels(sequence) {
   return sequence.filter((r) => r.rel === 0).map((r) => r.ch);
 }
 
+/*
+ * Atrial ectopy read from static catheters (Handbook 3.2, p. 57), in the
+ * book's order: His earliest (anteroseptal RA); proximal CS earliest
+ * (posteroseptal); high and low RA equally early (elsewhere in the RA);
+ * distal CS earliest (lateral LA); all CS bipoles virtually simultaneous
+ * (high LA); HRA before the CS, which a focus near the right superior PV can
+ * also give. A reading aid only: the book adds that mapping is needed to
+ * pin-point the focus.
+ */
+export const FOUR_CATHETER_PATTERNS = Object.freeze(['his-first', 'cs-proximal-first', 'hra-equals-lra', 'cs-distal-first', 'cs-simultaneous', 'hra-before-cs']);
+const CS_BIPOLES = Object.freeze(['cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12']);
+// "Equally early" and "virtually simultaneous": teaching tolerance (plan WP49, about 5 ms), not a book number.
+export const SIMULTANEOUS_MS = 5;
+
+/**
+ * Book pattern of a sequence from activationSequence(), or null when none
+ * applies (no HRA, His or CS, or a sequence the six statements do not cover).
+ * The simultaneous-CS test runs before the proximal and distal ones: with all
+ * bipoles within the tolerance, which one is first carries no meaning.
+ * @param {{ ch: string, rel: number }[]} sequence
+ * @returns {string|null}
+ */
+export function fourCatheterPattern(sequence) {
+  const at = (ch) => sequence.find((r) => r.ch === ch)?.rel ?? null;
+  const hra = at('hra'), lra = at('lra'), his = at('his-d') ?? at('his-p');
+  const cs = CS_BIPOLES.map(at).filter((v) => v != null);
+  if (hra == null || his == null || cs.length < 2) return null;
+  const csFirst = Math.min(...cs), csSpread = Math.max(...cs) - csFirst;
+  const rest = (...vals) => Math.min(...vals.filter((v) => v != null));
+  if (his < rest(hra, lra, csFirst)) return 'his-first';
+  if (csSpread <= SIMULTANEOUS_MS && csFirst < rest(hra, lra, his)) return 'cs-simultaneous';
+  const prox = at('cs-910'), dist = at('cs-12');
+  if (prox != null && prox === csFirst && prox < rest(hra, lra, his)) return 'cs-proximal-first';
+  if (dist != null && dist === csFirst && dist < rest(hra, lra, his)) return 'cs-distal-first';
+  if (lra != null && Math.abs(hra - lra) <= SIMULTANEOUS_MS && Math.min(hra, lra) < Math.min(his, csFirst)) return 'hra-equals-lra';
+  if (hra < Math.min(his, csFirst, lra ?? Infinity)) return 'hra-before-cs';
+  return null;
+}
+
 /**
  * Draw the sequence as horizontal bars (short bar = early).
  * @param {HTMLCanvasElement} canvas

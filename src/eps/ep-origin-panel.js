@@ -1,4 +1,5 @@
-import { ORIGIN_KINDS, ORIGIN_EXAMPLES, REGIONS, nextExample, originEcg, likelyRegions, gradeOrigin, originRecording } from './ep-origin.js';
+import { ORIGIN_KINDS, ORIGIN_EXAMPLES, REGIONS, nextExample, originEcg, likelyRegions, gradeOrigin, originRecording, catheterReading } from './ep-origin.js';
+import { FOUR_CATHETER_PATTERNS, drawActivationMap } from './ep-activation-map.js';
 import { drawEcg12 } from './ecg12.js';
 import { ORIGIN_TEXT } from './ep-origin-text.js';
 import { EP_CHANNELS } from './ep-cases.js';
@@ -8,7 +9,9 @@ import { EP_CHANNELS } from './ep-cases.js';
  * synthetic 12-lead ECG of one example, the region choice, then the features
  * read from the ECG, the likely regions with the confidence reason and, for
  * an atrial focus, the catheter activation on the signal strip with its
- * sampling limit. The schematic region marker appears after the answer.
+ * sampling limit, its catheter activation bar chart and the six-rule card of
+ * Handbook 3.2 with the example's pattern marked. The schematic region marker
+ * appears after the answer.
  */
 
 const CHANNEL_LABEL = new Map(EP_CHANNELS.map((c) => [c.id, c.label]));
@@ -52,8 +55,16 @@ export function createOriginPanel(doc, { getLang, onRecording, onAnswer }) {
   const likely = el('ul', 'ep-pace-list');
   const sampling = el('p', 'ep-pace-note');
   const sceneNote = el('p', 'ep-pace-note');
+  // Four-catheter reading (Handbook 3.2): bar chart and the six-rule card, atrial examples after the answer.
+  const catheterBox = el('div', 'ep-origin-catheter', { 'data-ep-origin-catheter': '' });
+  const mapTitle = el('p', 'ep-pace-subtitle');
+  const mapCanvas = el('canvas', 'ep-map-canvas', { role: 'img', 'data-ep-origin-map': '' });
+  const rulesTitle = el('p', 'ep-pace-subtitle');
+  const rules = el('ol', 'ep-pace-list');
+  const caution = el('p', 'ep-pace-note');
+  catheterBox.append(mapTitle, mapCanvas, rulesTitle, rules, caution);
   const limits = el('p', 'ep-pace-note ep-pace-limits');
-  body.append(context, canvas, question, answers, grade, featuresTitle, features, likelyTitle, likely, sampling, sceneNote);
+  body.append(context, canvas, question, answers, grade, featuresTitle, features, likelyTitle, likely, sampling, catheterBox, sceneNote);
   root.append(summary, intro, controls, body, limits);
 
   // The catheter strip of an atrial focus goes to the signal panel only after the answer:
@@ -80,6 +91,22 @@ export function createOriginPanel(doc, { getLang, onRecording, onAnswer }) {
     if (!example || !root.open) return;
     const t = ORIGIN_TEXT[getLang() === 'en' ? 'en' : 'tr'];
     drawEcg12(canvas, originEcg(example), { lang: getLang(), title: t.kinds[example.kind] });
+    if (!catheterBox.hidden) drawActivationMap(mapCanvas, catheterReading(example)?.sequence || [], { lang: getLang() });
+  }
+
+  function renderCatheter(t) {
+    const reading = catheterReading(example);
+    mapTitle.textContent = t.mapTitle;
+    mapCanvas.setAttribute('aria-label', reading.sequence.map((r) => `${r.label} ${r.rel}`).join(', '));
+    rulesTitle.textContent = t.catheterTitle;
+    rules.replaceChildren(...FOUR_CATHETER_PATTERNS.map((id) => {
+      const li = el('li', '', { 'data-ep-origin-rule': id });
+      const match = id === reading.pattern;
+      if (match) { li.setAttribute('data-match', ''); li.style.fontWeight = '600'; }
+      li.textContent = match ? `${t.catheterThis}: ${t.catheterRules[id]}` : t.catheterRules[id];
+      return li;
+    }));
+    caution.textContent = t.catheterCaution;
   }
 
   function render() {
@@ -110,6 +137,7 @@ export function createOriginPanel(doc, { getLang, onRecording, onAnswer }) {
     const answered = Boolean(answer);
     for (const node of [grade, featuresTitle, features, likelyTitle, likely, sceneNote]) node.hidden = !answered;
     sampling.hidden = !answered || !last;
+    catheterBox.hidden = !answered || !last;
     if (answered) {
       const state = gradeOrigin(example, answer);
       const result = likelyRegions(example);
@@ -123,6 +151,7 @@ export function createOriginPanel(doc, { getLang, onRecording, onAnswer }) {
         const ms = last.earliestLead;
         sampling.textContent = `${t.sampling(CHANNEL_LABEL.get(last.earliest) || last.earliest, ms)} ${ms < 0 ? t.before : t.after}`;
       }
+      if (last) renderCatheter(t);
       sceneNote.textContent = t.scene;
     }
     draw();
