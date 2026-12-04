@@ -9,7 +9,7 @@
  * unless a comment quotes the handbook tracing.
  */
 import {
-  AH, A_LEFT_LAT, A_TYPICAL, CH_CS_FULL, CH_SVT, HV, atrialPacedBeat, ev, far, merge, mono, onlyChannels, pacedBeat, paraHisBeat, retroHis, retroVia, sinusBeat, svtBeat, svtRun, withRva
+  AH, A_LEFT_LAT, A_TYPICAL, CH_CS_FULL, CH_SVT, FLUTTER_CCW, HV, atrialPacedBeat, ev, far, merge, mono, onlyChannels, pacedBeat, paraHisBeat, retroHis, retroVia, sinusBeat, surfaceBeat, svtBeat, svtRun, withRva
 } from './ep-beats.js';
 import { ref, cal } from './ep-caliper.js';
 
@@ -485,6 +485,86 @@ define({
   ],
   teachingNumbers: { 'H-H': AVNRT_21_TCL, 'V-V': 2 * AVNRT_21_TCL, HV, 'HA (V)': HV + A_TYPICAL['his-d'], 'HA (no V)': HV + A_TYPICAL['his-d'], 'A-A': AVNRT_21_TCL }
 });
+
+// ---------------------------------------------------------------------------
+// Entrainment of typical flutter with progressive fusion (Handbook 3.4,
+// Tracing 3.4): incremental pacing from the low lateral RA at 210, 200, 190,
+// 180 and 170 ms, then OFF. The surface wave is stable at each cycle length
+// (constant fusion) and shifts from the flutter wave towards the purely paced
+// P as the cycle shortens (progressive fusion); the last entrained cycle has
+// the flutter sequence (criterion 1). The 240 ms TCL, three beats per step and
+// the 10 ms return beyond the TCL (PPI 250) are teaching values; the handbook
+// gives only the pacing cycles.
+// Ring logic of ep-flutter-circuit.js: each capture joins the circuit
+// FLP_EXTRA / 2 ms after its stimulus; a channel takes the earlier of the
+// previous orthodromic wave and the new antidromic one, so the antidromic
+// paced front reaches (TCL - PCL) / 2 ms up the lateral wall before it
+// collides. The surface share of the paced P is fusionFraction() of the ring
+// (not importable here: ep-egm.js imports ep-cases.js), pinned by
+// test-ep-flutter-circuit.mjs.
+// ---------------------------------------------------------------------------
+const FLP_TCL = 240, FLP_EXTRA = 10, FLP_ERP = 160, FLP_SITE = 'halo-34';
+const FLP_STEPS = Object.freeze([210, 200, 190, 180, 170]);
+const FLP_PER_STEP = 3, FLP_WINDOW = 4200, FLP_F_AMP = -0.16, FLP_P_AMP = -0.14;
+const CH_FLP = ['ecg-ii', 'hra', 'his-d', 'cs-910', 'cs-12', 'halo-910', 'halo-78', 'halo-56', 'halo-34', 'halo-12', 'abl-d', 'rv'];
+const FLP_D = FLP_EXTRA / 2;
+const flpShare = (pcl) => Math.round(((FLP_TCL - pcl + FLP_EXTRA) / (FLP_TCL - FLP_ERP + FLP_EXTRA)) * 100) / 100;
+/** Time from the circuit at the pacing site to each channel, forward round the circuit (0 < fwd <= TCL). */
+const flpFwd = (ch) => ((((FLUTTER_CCW[ch] - FLUTTER_CCW[FLP_SITE] - 1) % FLP_TCL) + FLP_TCL) % FLP_TCL) + 1;
+const FLP_ATRIAL = CH_FLP.filter((ch) => FLUTTER_CCW[ch] != null && ch !== FLP_SITE);
+// The site's electrogram sits FLP_D from the circuit: a wave passing its circuit point at p reaches it at p + TCL + FLP_D.
+const flpWave = (p) => ({ ...Object.fromEntries(FLP_ATRIAL.map((ch) => [ch, p + flpFwd(ch)])), [FLP_SITE]: p + FLP_TCL + FLP_D });
+const FLP_LOCAL_A = 60 + FLP_TCL + FLUTTER_CCW[FLP_SITE] + FLP_D;   // local flutter A before the first stimulus
+const FLP_STIMS = [FLP_LOCAL_A + FLP_STEPS[0]];
+FLP_STEPS.forEach((pcl) => { for (let j = 0; j < FLP_PER_STEP; j++) FLP_STIMS.push(FLP_STIMS.at(-1) + pcl); });
+/** Circuit pass times at the site: the last flutter wave, then each capture. */
+const FLP_PASS = [FLP_LOCAL_A - FLP_D, ...FLP_STIMS.map((s) => s + FLP_D)];
+/** Atrial activation per cycle: { times per channel, F time and share of the paced P }. */
+const flpCycles = () => {
+  const before = [2, 1].map((n) => ({ times: flpWave(FLP_PASS[0] - n * FLP_TCL), f: FLP_PASS[0] - n * FLP_TCL + flpFwd('cs-910') + 120, share: 0 }));
+  const paced = FLP_STIMS.map((s, k) => {
+    const prev = flpWave(FLP_PASS[k]), p = FLP_PASS[k + 1];
+    const times = Object.fromEntries(FLP_ATRIAL.map((ch) => [ch, Math.min(prev[ch], p + FLP_TCL - flpFwd(ch))]));
+    return { times: { ...times, [FLP_SITE]: s + 2 }, f: FLP_PASS[k] + flpFwd('cs-910') + 120, p: s + 30, share: flpShare(p - FLP_PASS[k]) };
+  });
+  const last = FLP_PASS.at(-1);
+  const after = [0, 1, 2].map((n) => ({ times: flpWave(last + n * FLP_TCL), f: last + n * FLP_TCL + flpFwd('cs-910') + 120, share: 0 }));
+  return [...before, ...paced, ...after];
+};
+/** One cycle's events: atrial electrograms, the fused surface wave and, every second cycle, the conducted QRS. */
+const flpCycleEvents = (c, i) => {
+  const atrial = Object.fromEntries(Object.entries(c.times).map(([ch, t]) => [ch, [ev('A', t, ch === 'abl-d' ? 0.35 : 0.6)]]));
+  const surface = { 'ecg-ii': [...(c.share < 1 ? [mono('F', c.f, FLP_F_AMP * (1 - c.share), 45)] : []), ...(c.share > 0 ? [mono('P', c.p, FLP_P_AMP * c.share, 18)] : [])] };
+  if (i % 2) return merge(atrial, surface);
+  const v = c.times['his-d'] + AH + HV;
+  const qrs = surfaceBeat(v);
+  return merge(atrial, surface, { 'ecg-ii': qrs['ecg-ii'] }, { rv: [ev('V', v - 5, 0.9)], 'his-d': [ev('H', v - HV, 0.6, 4), far('V', v, 0.5, 8)] });
+};
+const FLP_EVENTS = (() => {
+  const all = merge(...flpCycles().map(flpCycleEvents), { [FLP_SITE]: FLP_STIMS.map((s) => ev('S', s, 0.5, 2)) });
+  return Object.fromEntries(Object.entries(all).map(([ch, list]) => [ch, list.filter((e) => e.t >= 20 && e.t <= FLP_WINDOW - 20)]));
+})();
+const FLP_RETURN = FLP_STIMS.at(-1) + FLP_TCL + FLP_EXTRA;
+const flpA = (t) => FLP_EVENTS[FLP_SITE].filter((e) => e.type === 'A' && e.t < t).length;
+const flpPclCalipers = FLP_STEPS.map((pcl, i) => cal(`PCL ${pcl}`, ref(FLP_SITE, 'S', FLP_PER_STEP * i + 1), ref(FLP_SITE, 'S', FLP_PER_STEP * i + 2)));
+define({
+  id: 'flutter-entrain-fusion', caseId: 'flutter-cti', section: 'maneuver', maneuver: 'entrain-criteria', result: 'valid',
+  windowMs: FLP_WINDOW, channels: CH_FLP,
+  events: FLP_EVENTS,
+  markers: [
+    ...FLP_STEPS.map((pcl, i) => ({ t: FLP_STIMS[FLP_PER_STEP * i], label: label(i ? `${pcl}` : `S ${pcl} (LLRA)`) })),
+    { t: FLP_STIMS.at(-1) + FLP_STEPS.at(-1), label: label('KAPALI', 'OFF') }
+  ],
+  calipers: [
+    ...flpPclCalipers,
+    cal('PPI', ref(FLP_SITE, 'S', FLP_STIMS.length - 1), ref(FLP_SITE, 'A', flpA(FLP_RETURN))),
+    cal('TCL', ref(FLP_SITE, 'A', flpA(FLP_RETURN)), ref(FLP_SITE, 'A', flpA(FLP_RETURN) + 1))
+  ],
+  teachingNumbers: { ...Object.fromEntries(FLP_STEPS.map((pcl) => [`PCL ${pcl}`, pcl])), PPI: FLP_TCL + FLP_EXTRA, TCL: FLP_TCL },
+  catheters: ['halo']
+});
+/** Tracing 3.4 strip parameters, for the test that pins its fusion to the ring's fusionFraction. */
+export const FLUTTER_FUSION_STRIP = Object.freeze({ id: 'flutter-entrain-fusion', site: FLP_SITE, tcl: FLP_TCL, ppiExtra: FLP_EXTRA, erp: FLP_ERP, steps: FLP_STEPS, perStep: FLP_PER_STEP, stims: Object.freeze([...FLP_STIMS]) });
 
 /** Recording definitions of the handbook strips (merged into the catalog by ep-cases.js). */
 export const DX_DEFS = DEFS;

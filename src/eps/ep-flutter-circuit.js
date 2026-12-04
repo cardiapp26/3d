@@ -211,6 +211,68 @@ export function ppiExtraAt(ppiExtra, site) {
   return Math.round(ppiExtra['cs-prox'] + ((ppiExtra['cs-dist'] - ppiExtra['cs-prox']) * k) / (CS_SITES.length - 1));
 }
 
+// ---- Resetting and fusion (Handbook 3.4, Fig 3.4b-c) ----
+/**
+ * Refractory period of the circuit tissue behind the front. Teaching value (the handbook gives
+ * none): an excitable gap of a third of the 240 ms cycle, short enough for the 170 ms pacing of
+ * Tracing 3.4 to capture every beat. The live laboratory's capture rule uses the case's atrial
+ * ERP (ep-live-model.js), so its window is narrower than the ring's.
+ */
+export const CIRCUIT_ERP = 160;
+/** Outcomes of a single premature impulse during flutter. */
+export const RESET_OUTCOMES = Object.freeze(['refractory', 'reset', 'late']);
+
+/**
+ * One premature atrial impulse during flutter, `coupling` ms after the local flutter A at the
+ * pacing site; it needs ppiExtra / 2 ms to reach the circuit (and as long to come back).
+ * - refractory: the tissue behind the circulating front has not recovered; nothing changes.
+ * - reset: it enters the excitable gap; its antidromic limb collides with the circulating front,
+ *   the orthodromic one runs the circuit early (Fig 3.4b). The circuit is advanced by
+ *   TCL - coupling - ppiExtra and the return cycle at the pacing site is TCL + ppiExtra at every
+ *   coupling (a flat curve: the gap is fully excitable in this model).
+ * - late: the next circulating front passes the entry first; the two collide outside the circuit,
+ *   the circuit goes on, and the front after next is the first to reach the captured site again
+ *   (return 2 TCL - coupling; it meets the reset line where the zones join).
+ * @returns {{ coupling: number, outcome: string, returnCycle: number|null, advance: number }}
+ */
+export function resetResponse({ coupling, tcl = DEFAULT_TCL, ppiExtra = 0, erp = CIRCUIT_ERP }) {
+  if (coupling < erp) return { coupling, outcome: 'refractory', returnCycle: null, advance: 0 };
+  const advance = Math.round(tcl - coupling - ppiExtra);
+  if (advance <= 0) return { coupling, outcome: 'late', returnCycle: Math.round(2 * tcl - coupling), advance: 0 };
+  return { coupling, outcome: 'reset', returnCycle: Math.round(tcl + ppiExtra), advance };
+}
+
+/** Reset curve of a site: resetResponse over couplings from 20 ms inside the refractory period up to the TCL, every `step` ms. */
+export function resetCurve({ tcl = DEFAULT_TCL, ppiExtra = 0, erp = CIRCUIT_ERP, step = 5 } = {}) {
+  const from = Math.max(step, Math.floor((erp - 20) / step) * step);
+  return Array.from({ length: Math.floor((tcl - 1 - from) / step) + 1 }, (_, i) => resetResponse({ coupling: from + i * step, tcl, ppiExtra, erp }));
+}
+
+/**
+ * Share of the atrium activated by the paced wave during entrainment (0: the flutter's own
+ * activation, 1: the purely paced one), Handbook 3.4 criteria 1 and 2. Teaching model: in steady
+ * entrainment the paced wave leaves the site (TCL - PCL) + ppiExtra ms before the circuit's wave
+ * would come back to it; that lead is largest, TCL - ERP + ppiExtra, when pacing at the
+ * refractory period takes the whole excitable gap. The share is the ratio: constant at a constant
+ * PCL, growing as the PCL shortens, and larger at the same PCL from a site farther from the
+ * circuit (manifest fusion outside the circuit too). From the protected isthmus the paced wave
+ * leaves the way the circuit does: 0 (concealed). Null when the PCL cannot entrain.
+ */
+export function fusionFraction({ tcl = DEFAULT_TCL, pcl, ppiExtra = 0, erp = CIRCUIT_ERP, concealed = false }) {
+  if (!Number.isFinite(pcl) || pcl >= tcl || pcl < erp) return null;
+  if (concealed) return 0;
+  return Math.round(((tcl - pcl + ppiExtra) / (tcl - erp + ppiExtra)) * 100) / 100;
+}
+
+/** Atrial channels of one activation in time order (the first A of each channel at or after t0, within the cycle). */
+function sequenceAfter(events, t0, origin, tcl) {
+  return ATRIAL.map((ch) => [ch, (events?.[ch] || []).find((e) => e.type === 'A' && e.origin === origin && e.t >= t0 && e.t < t0 + tcl)])
+    .filter(([, e]) => e).sort((a, b) => a[1].t - b[1].t).map(([ch]) => ch);
+}
+const FLUTTER_ORDER = ATRIAL.filter((ch) => FL[ch] != null).sort((a, b) => FL[a] - FL[b]);
+/** True when the channels follow the flutter's own activation order. */
+const isFlutterOrder = (seq) => seq.length > 1 && seq.join() === FLUTTER_ORDER.filter((ch) => seq.includes(ch)).join();
+
 /** Captured atrial stimuli in time order: { site, s }. */
 function atrialCaptures(events) {
   return cached(events, 'captures', () => findCaptures(events));
@@ -264,9 +326,14 @@ export function entrainmentAt(events, t, { tcl = DEFAULT_TCL, ppiExtra = null, d
   const ppi = ret ? Math.round(ret.t - last.s) : null;
   const ppiTcl = ppi != null ? ppi - tcl : null;
   const verdict = ppiTcl == null ? null : ppiTcl <= 30 ? 'inCircuit' : 'outside';
-  const fusion = verdict === 'inCircuit' ? (site === 'cti' ? 'concealed' : 'manifest') : verdict ? 'none' : null;
+  // Manifest fusion from every site but the protected isthmus, outside the circuit too (Handbook 3.4).
+  const fusion = verdict ? (site === 'cti' ? 'concealed' : 'manifest') : null;
   const pcls = caps.slice(1).map((c, i) => c.s - caps[i].s);
   const pcl = pcls.length ? Math.round(pcls[pcls.length - 1]) : null;
+  const fusionShare = pcl == null ? null : fusionFraction({ tcl, pcl, ppiExtra: extra, concealed: site === 'cti' });
+  // Criterion 1: the last entrained beat runs round the circuit unopposed; its cycle has the flutter sequence.
+  const lastSeq = hReturn != null && t >= hReturn ? sequenceAfter(events, hReturn + phaseOf('cs-910') - 1, 'flutter', tcl) : null;
+  const lastBeat = lastSeq ? { sequence: lastSeq, flutterSequence: isFlutterOrder(lastSeq), pacedSequence: sequenceAfter(events, last.s, site, tcl) } : null;
 
   const fronts = [], collisions = [];
   const live = hReturn == null || t < hReturn;
@@ -289,7 +356,7 @@ export function entrainmentAt(events, t, { tcl = DEFAULT_TCL, ppiExtra = null, d
     site, pcl, captures: caps.length, stimAge: t - caps.filter((c) => c.s <= t).at(-1).s, outside: !IN_CIRCUIT.has(site), entryAngle: circuitAngle(tauE, tcl).angle,
     fronts, collisions, path: pathCap ? (t - pathCap.s) / (pathCap.e - pathCap.s) : null,
     pacing: t - last.s < (pcl ?? tcl) + CAPTURE_MS, returned: hReturn != null && t >= hReturn,
-    ppi, ppiTcl, verdict, fusion
+    ppi, ppiTcl, verdict, fusion, fusionShare, lastBeat
   };
 }
 

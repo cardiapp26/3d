@@ -8,7 +8,10 @@ import { readFileSync } from 'node:fs';
 import { createLiveHeart, planTrain, LIVE_SITES, SITE_CHANNEL, LIVE_CHANNELS } from '../../src/eps/ep-live-model.js';
 import { planOverdrive, overdriveStart, analyzeOverdrive, interpretSite } from '../../src/eps/ep-live-maneuvers.js';
 import { ORIGINS } from '../../src/eps/ep-live-substrates.js';
-import { CIRCUIT_SEGMENTS, CIRCUIT_SITES, circuitAngle, segmentSpeeds, circuitAt, circuitClock, flutterAnchors, lastActivation, originSpot, leadIiTrace, normAngle, entrainmentAt, blockCheck, pacedSpread, LESION_ANGLE, schematicFWave } from '../../src/eps/ep-flutter-circuit.js';
+import { CIRCUIT_SEGMENTS, CIRCUIT_SITES, circuitAngle, segmentSpeeds, circuitAt, circuitClock, flutterAnchors, lastActivation, originSpot, leadIiTrace, normAngle, entrainmentAt, blockCheck, pacedSpread, LESION_ANGLE, schematicFWave, resetResponse, resetCurve, fusionFraction, CIRCUIT_ERP, RESET_OUTCOMES, ppiExtraAt } from '../../src/eps/ep-flutter-circuit.js';
+import { epRecording, measure } from '../../src/eps/ep-cases.js';
+import { FLUTTER_FUSION_STRIP } from '../../src/eps/ep-cases-dx.js';
+import { EP_CLIP_TEXT, EP_MANEUVERS } from '../../src/eps/ep-case-text.js';
 import { LIVE_TEXT } from '../../src/eps/ep-live-text.js';
 
 // ---- Geometry and time course of one cycle ----
@@ -104,7 +107,9 @@ const doubles = (events, ch, from, to) => {
   const a = events[ch].filter((e) => e.type === 'A' && e.t >= from && e.t <= to).map((e) => e.t).sort((x, y) => x - y);
   return a.slice(1).filter((t, i) => t - a[i] < 150).length;
 };
-const expected = { hra: ['inCircuit', 'manifest'], 'cs-prox': ['inCircuit', 'manifest'], cti: ['inCircuit', 'concealed'], 'cs-56': ['outside', 'none'], 'cs-dist': ['outside', 'none'] };
+// Outside the circuit the fusion is manifest too (Handbook 3.4), not absent.
+const expected = { hra: ['inCircuit', 'manifest'], 'cs-prox': ['inCircuit', 'manifest'], cti: ['inCircuit', 'concealed'], 'cs-56': ['outside', 'manifest'], 'cs-dist': ['outside', 'manifest'] };
+const shares = {};
 for (const [site, [verdict, fusion]] of Object.entries(expected)) {
   const { st, end, events, r, opts } = overdrive(site);
   assert.ok(r.captured && r.entrained && !r.terminated, `${site}: entrained ${JSON.stringify(r)}`);
@@ -116,6 +121,12 @@ for (const [site, [verdict, fusion]] of Object.entries(expected)) {
   assert.equal(ring.verdict, verdict);
   assert.equal(ring.fusion, fusion);
   assert.equal(ring.outside, verdict === 'outside');
+  // Fused share at the train's PCL; criterion 1: the cycle after the last capture has the flutter sequence.
+  assert.equal(ring.pcl, 220);
+  assert.equal(ring.fusionShare, fusionFraction({ tcl: 240, pcl: 220, ppiExtra: ppiExtraAt(opts.ppiExtra, site), concealed: site === 'cti' }), `${site}: fused share`);
+  shares[site] = ring.fusionShare;
+  assert.ok(ring.lastBeat && ring.lastBeat.flutterSequence, `${site}: last entrained beat not fused ${JSON.stringify(ring.lastBeat)}`);
+  if (site !== 'cti') assert.notEqual(ring.lastBeat.pacedSequence.join(), ring.lastBeat.sequence.join(), `${site}: the paced beats had another sequence`);
   // During the train: an orthodromic front on the ring, antidromic fronts that meet the wave ahead.
   let anti = 0, hits = 0, path = 0;
   for (let t = st[0].t; t < last + 240; t += 5) {
@@ -146,6 +157,8 @@ for (const [site, [verdict, fusion]] of Object.entries(expected)) {
     assert.equal(events['ecg-ii'].filter((e) => e.type === 'F' && e.t > st[3].t + 50 && e.t < last).length, 0, `${site}: paced P waves replace the F waves (manifest)`);
   }
 }
+assert.equal(shares.cti, 0, 'concealed: no fused share');
+assert.ok(shares['cs-prox'] < shares.hra && shares.hra < shares['cs-56'] && shares['cs-56'] < shares['cs-dist'], `the farther from the circuit, the more fusion at the same PCL ${JSON.stringify(shares)}`);
 // Pacing in sinus rhythm is not entrainment.
 const sinusPaced = createLiveHeart('normal');
 sinusPaced.advanceTo(2000);
@@ -243,7 +256,17 @@ for (const lang of ['tr', 'en']) {
   assert.equal(typeof c.noReentry(null), 'string');
   assert.equal(typeof LIVE_TEXT[lang].circuitBtn, 'string');
   assert.equal(typeof LIVE_TEXT[lang].sites.cti, 'string');
-  for (const fusion of ['concealed', 'manifest', 'none']) assert.match(c.entrainResult({ siteName: 'X', ppi: 245, ppiTcl: 5, verdict: 'inCircuit', fusion }), /PPI−TCL 5 ms/);
+  for (const fusion of ['concealed', 'manifest']) assert.match(c.entrainResult({ siteName: 'X', ppi: 245, ppiTcl: 5, verdict: 'inCircuit', fusion }), /PPI−TCL 5 ms/);
+  const out = c.entrainResult({ siteName: 'X', ppi: 360, ppiTcl: 120, verdict: 'outside', fusion: 'manifest', fusionShare: 0.7, pcl: 220, lastBeat: { flutterSequence: true } });
+  assert.match(out, lang === 'tr' ? /manifest füzyon: dalga devreye CS ağzından.*%70 \(PCL 220 ms\).*flutter dizisinde/ : /manifest fusion: the wave joins the circuit at the CS ostium.*70 % \(PCL 220 ms\).*flutter sequence/, `${lang} outside: manifest, share, last beat`);
+  assert.doesNotMatch(c.entrainResult({ siteName: 'X', ppi: 245, ppiTcl: 5, verdict: 'inCircuit', fusion: 'concealed', fusionShare: 0, pcl: 220 }), /%|share/, `${lang}: no share line for concealed`);
+  for (const k of ['resetBtn', 'resetNote']) assert.ok(c[k].length > 3, `${lang} ${k}`);
+  assert.match(c.resetNote, lang === 'tr' ? /antidromik.*ortodromik.*entrainment/ : /antidromic.*orthodromic.*entrainment/);
+  assert.match(c.resetNote, lang === 'tr' ? /yavaş iletim/ : /slow conduction/);
+  assert.match(c.resetTitle('X'), /X/);
+  assert.deepEqual(Object.keys(c.resetZones), RESET_OUTCOMES);
+  assert.match(c.resetSummary({ siteName: 'X', from: 160, to: 230, returnCycle: 245 }), /160–230.*245/);
+  assert.match(c.resetSummary({ siteName: 'X', from: null }), /X/);
   assert.match(c.entraining('X', 220), /220/);
   for (const id of CIRCUIT_SEGMENTS.map((x) => x.id)) assert.equal(typeof c.segmentsCw[id], 'string');
   assert.match(c.blockCheck({ siteName: 'X', site: 'cs-prox', interval: 127, hraFirst: true, block: true }), /127 ms/);
@@ -263,8 +286,99 @@ for (const lang of ['tr', 'en']) {
   assert.ok(Math.abs(schematicFWave(0, tcl) - schematicFWave(tcl - 0.01, tcl)) < 0.01, 'continuous over the cycle');
 }
 
-for (const f of ['ep-flutter-circuit.js', 'ep-flutter-view.js', 'ep-live-text.js', 'ep-live-substrates.js']) {
+// ---- F32 (WP36a, Handbook 3.4): resetting by a single premature impulse ----
+{
+  // In-circuit isthmus site (ppiExtra 5): refractory, then a flat reset zone, then late.
+  const curve = resetCurve({ tcl: 240, ppiExtra: 5 });
+  assert.deepEqual([...new Set(curve.map((r) => r.outcome))], ['refractory', 'reset', 'late'], 'three zones in coupling order');
+  assert.ok(curve.filter((r) => r.outcome === 'refractory').every((r) => r.coupling < CIRCUIT_ERP && r.returnCycle == null), 'refractory: no capture, nothing to plot');
+  const reset = curve.filter((r) => r.outcome === 'reset');
+  assert.equal(reset[0].coupling, CIRCUIT_ERP, 'reset from the circuit refractory period');
+  assert.ok(reset.every((r) => r.returnCycle === 245), 'flat reset curve: TCL + ppiExtra at every coupling');
+  assert.ok(reset.every((r, i) => !i || r.advance < reset[i - 1].advance), 'the later the impulse, the less it advances the circuit');
+  assert.ok(reset.every((r) => r.advance === 240 - r.coupling - 5));
+  const late = curve.filter((r) => r.outcome === 'late');
+  assert.ok(late.length && late.every((r) => r.coupling >= 235 && r.returnCycle === 480 - r.coupling), 'late: the next front passes first');
+  assert.equal(resetResponse({ coupling: 235, ppiExtra: 5 }).returnCycle, resetResponse({ coupling: 230, ppiExtra: 5 }).returnCycle, 'the zones join without a step');
+  // The farther the site, the narrower the window; from the distal CS no single impulse resets.
+  const width = (extra) => resetCurve({ tcl: 240, ppiExtra: extra }).filter((r) => r.outcome === 'reset').length;
+  assert.ok(width(5) > width(20) && width(20) > width(60) && width(120) === 0, 'reset window narrows with distance');
+  // The live model agrees where both capture: a single capture returns TCL + ppiExtra after its stimulus.
+  for (const [site, coupling] of [['cti', 225], ['cti', 230], ['hra', 218]]) {
+    const h = createLiveHeart('flutter-cti');
+    h.advanceTo(1000); h.stimulate(planTrain({ site: 'hra', start: 1000, s1: 250, n: 8 })); h.advanceTo(9000);
+    const ch = SITE_CHANNEL[site];
+    let s = h.events(0, 9000)[ch].filter((e) => e.type === 'A' && e.origin === 'flutter').at(-1).t + coupling;
+    while (s < 9000) s += 240;
+    h.stimulate([{ t: s, site }]); h.advanceTo(s + 1500);
+    const back = h.events(0, s + 1500)[ch].find((e) => e.type === 'A' && e.origin === 'flutter' && e.t > s).t - s;
+    const r = resetResponse({ coupling, tcl: 240, ppiExtra: h.param('flutter.ppiExtra')[site] });
+    assert.equal(r.outcome, 'reset', `${site} ${coupling}: in the reset zone`);
+    assert.equal(back, r.returnCycle, `${site} ${coupling}: live return ${back} = reset curve ${r.returnCycle}`);
+  }
+}
+// ---- F32: fusion grows as the PCL shortens (criterion 2), constant at a constant PCL (criterion 1) ----
+{
+  for (const extra of [5, 10, 20, 120]) {
+    const f = [230, 220, 210, 200, 190, 180, 170, 160].map((pcl) => fusionFraction({ tcl: 240, pcl, ppiExtra: extra }));
+    assert.ok(f.every((v, i) => !i || v > f[i - 1]), `ppiExtra ${extra}: each 10 ms shorter PCL fuses more ${f}`);
+    assert.ok(f[0] > 0 && f.at(-1) === 1, 'some fusion just below the TCL, purely paced at the refractory period');
+    if (extra <= 20) assert.ok(f[0] <= 0.3, `in the circuit: minimal fusion 10 ms below the TCL (${f[0]})`);
+  }
+  assert.equal(fusionFraction({ pcl: 240 }), null, 'no entrainment at the TCL');
+  assert.equal(fusionFraction({ pcl: 150 }), null, 'inside the refractory period: no 1:1 capture');
+  assert.equal(fusionFraction({ pcl: 200, ppiExtra: 5, concealed: true }), 0, 'protected isthmus: concealed');
+  assert.ok(fusionFraction({ pcl: 220, ppiExtra: 120 }) > fusionFraction({ pcl: 220, ppiExtra: 20 }), 'outside the circuit: more fusion at the same PCL');
+}
+// ---- F32: Tracing 3.4 strip (LLRA incremental entrainment 210-170, then OFF) ----
+{
+  const S = FLUTTER_FUSION_STRIP, r = epRecording(S.id);
+  assert.deepEqual([r.caseId, r.section, r.maneuver, r.result], ['flutter-cti', 'maneuver', 'entrain-criteria', 'valid']);
+  assert.deepEqual([...S.steps], [210, 200, 190, 180, 170]);
+  for (const c of r.calipers) assert.equal(measure(r, c), r.teachingNumbers[c.label], `${c.label} measured`);
+  assert.equal(r.teachingNumbers.PPI - r.teachingNumbers.TCL, S.ppiExtra);
+  // The surface: the flutter wave's share falls and the paced P's grows by step; constant within a step.
+  const ii = r.events['ecg-ii'];
+  const near = (type, t, span) => ii.find((e) => e.type === type && e.t > t && e.t <= t + span);
+  const stepShares = S.steps.map((pcl, i) => {
+    // Beat k's flutter component comes from the previous capture's orthodromic wave: about 190 ms after it.
+    const beats = S.stims.slice(S.perStep * i + 1, S.perStep * i + 1 + S.perStep);
+    const share = beats.map((s) => 1 - near('F', s - pcl + 150, 80).amp / -0.16);
+    const paced = beats.map((s) => near('P', s, 40).amp / -0.14);
+    assert.ok(paced.every((v, k) => Math.abs(v - share[k]) < 1e-9), `PCL ${pcl}: paced P share equals the lost F share`);
+    assert.ok(share.every((v) => Math.abs(v - share[0]) < 1e-9), `PCL ${pcl}: constant fusion ${share}`);
+    const want = fusionFraction({ tcl: S.tcl, pcl, ppiExtra: S.ppiExtra, erp: S.erp });
+    assert.ok(Math.abs(share[0] - want) < 1e-9, `PCL ${pcl}: share ${share[0]} = ring fusionFraction ${want}`);
+    return share[0];
+  });
+  assert.ok(stepShares.every((v, i) => !i || v > stepShares[i - 1]), `progressive fusion ${stepShares}`);
+  assert.equal(S.erp, CIRCUIT_ERP, 'strip and ring share the circuit refractory period');
+  // Last entrained cycle: a full flutter wave and the flutter sequence; the paced cycles' sequence differs.
+  const last = S.stims.at(-1);
+  const order = (from, to) => ['hra', 'halo-910', 'halo-78', 'halo-56', 'halo-34', 'halo-12', 'abl-d'].map((ch) => [ch, r.events[ch].find((e) => e.type === 'A' && e.t > from && e.t <= to)?.t]).sort((a, b) => a[1] - b[1]).map(([ch]) => ch).join();
+  assert.equal(near('F', last + 100, 140).amp, -0.16, 'unfused flutter wave after the last stimulus');
+  assert.ok(!ii.some((e) => e.type === 'P' && e.t > last + 40), 'no paced P after pacing stops');
+  assert.equal(order(last + 50, last + 300), 'hra,halo-910,halo-78,halo-56,halo-34,halo-12,abl-d', 'last entrained cycle: flutter sequence down the lateral wall');
+  const halo = (ch, s) => r.events[ch].find((e) => e.type === 'A' && e.t > s - 60 && e.t < s + 60).t;
+  const s170 = S.stims[S.perStep * 4 + 2], s210 = S.stims[2];
+  // Halo 5-6 lies 25 ms of circuit time above the site: the antidromic front reaches it once (TCL - PCL) / 2 exceeds 25 ms.
+  const d = S.ppiExtra / 2, up = 25, ortho = (pcl) => d - pcl + (S.tcl - up), anti = d + up;
+  assert.equal(halo('halo-56', s210) - s210, ortho(210), 'PCL 210: Halo 5-6 from the previous orthodromic wave (from above)');
+  assert.ok(ortho(210) < anti);
+  assert.equal(halo('halo-56', s170) - s170, anti, 'PCL 170: Halo 5-6 from the antidromic paced wave (from below)');
+  assert.ok(anti < ortho(170));
+  for (const lang of ['tr', 'en']) {
+    assert.match(EP_CLIP_TEXT[S.id][lang].text, /210.*170/);
+    assert.match(EP_CLIP_TEXT[S.id][lang].text, lang === 'tr' ? /%44.*%89/ : /44 %.*89 %/);
+    for (const k of ['name', 'goal', 'precondition', 'expected', 'inference', 'pitfall']) assert.ok(EP_MANEUVERS['entrain-criteria'][lang][k], `card ${lang} ${k}`);
+    assert.match(EP_MANEUVERS['entrain-criteria'][lang].expected, lang === 'tr' ? /1\. ölçüt.*2\. ölçüt.*3\. ölçüt/ : /Criterion 1.*Criterion 2.*Criterion 3/);
+  }
+  assert.equal(Math.round(fusionFraction({ tcl: 240, pcl: 210, ppiExtra: 10 }) * 100), 44);
+  assert.equal(Math.round(fusionFraction({ tcl: 240, pcl: 170, ppiExtra: 10 }) * 100), 89);
+}
+
+for (const f of ['ep-flutter-circuit.js', 'ep-flutter-view.js', 'ep-live-text.js', 'ep-live-substrates.js', 'ep-cases-dx.js', 'ep-case-text-dx.js']) {
   assert.ok(!readFileSync(new URL(`../../src/eps/${f}`, import.meta.url), 'utf8').includes(String.fromCharCode(0x2014)), `no em dash in ${f}`);
 }
 
-console.log('PASS ep-flutter-circuit: counterclockwise LAO ring timed from the His A (His and HRA catheters in step), slowest isthmus, lead II limbs (septum and roof descending, nadir at the free wall, lateral positive, isthmus plateau), sinus and paced origins, entrainment from HRA, CS proximal, CTI (concealed fusion, no double activation), mid and distal CS (outside, via the CS ostium) with ring PPI equal to the maneuver and a seamless return, CTI ablation stops the drawn circuit; clockwise flutter (positive F, mirrored ring, entrainment by site); isthmus line and bidirectional block check (long way round from the CS ostium and from the lateral isthmus); schematic F wave of the teaching animation (negative sawtooth, positive reverse typical)');
+console.log('PASS ep-flutter-circuit: counterclockwise LAO ring timed from the His A (His and HRA catheters in step), slowest isthmus, lead II limbs (septum and roof descending, nadir at the free wall, lateral positive, isthmus plateau), sinus and paced origins, entrainment from HRA, CS proximal, CTI (concealed fusion, no double activation), mid and distal CS (outside, via the CS ostium) with ring PPI equal to the maneuver and a seamless return, CTI ablation stops the drawn circuit; clockwise flutter (positive F, mirrored ring, entrainment by site); isthmus line and bidirectional block check (long way round from the CS ostium and from the lateral isthmus); schematic F wave of the teaching animation (negative sawtooth, positive reverse typical); F32 resetting (refractory, flat reset and late zones, window narrowing with distance, live return equal to the curve), fusion growing with each 10 ms shorter PCL and with distance (manifest outside the circuit, concealed at the isthmus), last entrained beat in the flutter sequence, Tracing 3.4 strip pinned to the ring fusion');

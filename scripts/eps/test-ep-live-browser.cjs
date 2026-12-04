@@ -527,6 +527,16 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.evaluate(() => window.epsLab.live.advance(4000));
     assert.match(await page.locator('[data-ep-live-circuit-entrain]').textContent(), /^CTI \(ABL d\): PPI 245 ms, PPI−TCL 5 ms → devre içi; gizli füzyon/);
     assert.equal(await page.evaluate(() => window.epsLab.live.circuit().active), true, 'the circuit runs on after the train');
+    // Reset curve (Handbook 3.4) of the latest pacing site: refractory, flat reset and late zones.
+    assert.equal(await page.locator('[data-ep-live-circuit-reset-box]').isVisible(), false, 'reset curve off by default');
+    await page.locator('[data-ep-live-circuit-reset]').click();
+    assert.equal(await page.locator('[data-ep-live-circuit-reset]').getAttribute('aria-pressed'), 'true');
+    const resetState = await page.evaluate(() => window.epsLab.live.circuit().reset);
+    assert.deepEqual([resetState.site, resetState.outcomes, resetState.returnCycles], ['cti', ['refractory', 'reset', 'late'], [245]], `reset curve of the CTI ${JSON.stringify(resetState)}`);
+    assert.ok(await page.locator('[data-ep-live-circuit-reset-box] [data-outcome=reset]').count() > 10, 'reset points plotted');
+    assert.match(await page.locator('[data-ep-live-circuit-reset-summary]').textContent(), /CTI \(ABL d\): 160–230 ms kuplajda reset; dönüş siklusu her kuplajda 245 ms/);
+    await page.locator('[data-ep-live-circuit-reset]').click();
+    assert.equal(await page.locator('[data-ep-live-circuit-reset-box]').isVisible(), false, 'reset curve hidden again');
     await page.locator('[data-app-lang-option=en]').click();
     assert.equal(await page.locator('.ep-circ-title').textContent(), 'Right atrium, LAO: tricuspid annulus');
     assert.match(await page.locator('[data-ep-live-circuit-front]').textContent(), /^Wavefront: /);

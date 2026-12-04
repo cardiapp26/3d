@@ -5,9 +5,11 @@
  * coloured by the limb of the circuit it is in, and lead II beside it is drawn in the same
  * colours (ep-flutter-circuit.js gives the timing), so each part of the F wave shows where the
  * front was. Without a flutter cycle the latest atrial activation is shown at its origin.
- * Frozen strips can replay the last cycles slowly. Colours live in style.css.
+ * Frozen strips can replay the last cycles slowly. A reset curve (Handbook 3.4) plots the return
+ * cycle of a single extrastimulus against its coupling for the latest atrial pacing site.
+ * Colours live in style.css.
  */
-import { CIRCUIT_SEGMENTS, CIRCUIT_SITES, LESION_ANGLE, circuitClock, circuitAngle, lastActivation, leadIiTrace, entrainmentAt, blockCheck, pacedSpread, schematicFWave } from './ep-flutter-circuit.js';
+import { CIRCUIT_SEGMENTS, CIRCUIT_SITES, LESION_ANGLE, circuitClock, circuitAngle, lastActivation, leadIiTrace, entrainmentAt, blockCheck, pacedSpread, schematicFWave, resetCurve, ppiExtraAt } from './ep-flutter-circuit.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const MAP = Object.freeze({ w: 300, h: 236, cx: 150, cy: 118, squash: 0.86, rTa: 44, rIn: 52, rMid: 67, rOut: 82 });
@@ -23,6 +25,9 @@ const SPOTS = Object.freeze({ sinus: [330, 100], hra: [CIRCUIT_SITES.hra, MAP.rO
 const CS_SITE_INDEX = Object.freeze({ 'cs-prox': 0, 'cs-78': 1, 'cs-56': 2, 'cs-34': 3, 'cs-dist': 4 });
 const ENTRAIN = Object.freeze({ wake: 0.3, pulseMs: 90, collideR: 16, collideMs: 70 });
 const CS_PATH = Object.freeze([[150, 94], [128, 112], [102, 122], [76, 126], [56, 128]]);
+// Reset curve plot: frame, axis padding and the zone of each point (classes from the ring's palette).
+const RESET = Object.freeze({ w: 300, h: 120, left: 34, right: 8, top: 16, bottom: 22 });
+const RESET_CLASS = Object.freeze({ reset: 'ep-circ-pen seg-roof', late: 'ep-circ-pen seg-cti' });
 const nextFrame = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : 0);
 const cancelFrame = (id) => { if (id && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id); };
 
@@ -61,12 +66,18 @@ export function createFlutterView(doc, { text }) {
   const title = html('h4', 'ep-circ-title');
   const replayBtn = html('button', 'ep-circ-replay', { type: 'button', 'data-ep-live-circuit-replay': '' });
   const demoBtn = html('button', 'ep-circ-replay ep-circ-demo', { type: 'button', 'data-ep-live-circuit-demo': '' });
-  head.append(title, demoBtn, replayBtn);
+  const resetBtn = html('button', 'ep-circ-replay', { type: 'button', 'data-ep-live-circuit-reset': '', 'aria-pressed': 'false' });
+  head.append(title, demoBtn, resetBtn, replayBtn);
   const side = html('div', 'ep-circ-side');
   const front = html('p', 'ep-circ-front', { 'data-ep-live-circuit-front': '' });
   const entrainLine = html('p', 'ep-circ-entrain', { 'data-ep-live-circuit-entrain': '', 'aria-live': 'polite' });
   const legend = html('ul', 'ep-circ-legend');
   const note = html('p', 'ep-circ-note');
+  const resetBox = html('div', 'ep-circ-resetbox', { 'data-ep-live-circuit-reset-box': '' });
+  const resetTitle = html('p', 'ep-circ-note');
+  const resetSummary = html('p', 'ep-circ-note', { 'data-ep-live-circuit-reset-summary': '' });
+  const resetNote = html('p', 'ep-circ-note');
+  resetBox.hidden = true;
   const body = html('div', 'ep-circ-body');
   element.append(head, body);
   element.hidden = true;       // the panel shows it; the drawing is built the first time it is visible
@@ -77,7 +88,9 @@ export function createFlutterView(doc, { text }) {
     if (parts) return parts;
     const map = svg('svg', { viewBox: `0 0 ${MAP.w} ${MAP.h}`, class: 'ep-circ-map', role: 'img' });
     const trace = svg('svg', { viewBox: `0 0 ${TRACE.w} ${TRACE.h}`, class: 'ep-circ-trace', role: 'img' });
-    side.append(trace, front, entrainLine, legend, note);
+    const resetPlot = svg('svg', { viewBox: `0 0 ${RESET.w} ${RESET.h}`, class: 'ep-circ-trace', role: 'img' });
+    resetBox.append(resetTitle, resetPlot, resetSummary, resetNote);
+    side.append(trace, front, entrainLine, resetBox, legend, note);
     body.append(map, side);
     const labels = {};
     const label = (key, [x, y], cls = 'ep-circ-label', anchor = 'middle') => { labels[key] = svg('text', { x: x.toFixed(1), y: y.toFixed(1), class: cls, 'text-anchor': anchor }, map); };
@@ -134,7 +147,7 @@ export function createFlutterView(doc, { text }) {
     const lesion = svg('line', { class: 'ep-circ-lesion' }, map);
     const lesionMark = svg('text', { class: 'ep-circ-label ep-circ-lesion-label', 'text-anchor': 'middle' }, map);
     const live = svg('g', { class: 'ep-circ-live' }, map);
-    parts = { map, trace, labels, arrows, lesion, lesionMark, live, tips: [['his-d', hisTip], ['hra', hraTip], ['abl-d', ablTip], ...csDots] };
+    parts = { map, trace, resetPlot, labels, arrows, lesion, lesionMark, live, tips: [['his-d', hisTip], ['hra', hraTip], ['abl-d', ablTip], ...csDots] };
     applyText();
     return parts;
   }
@@ -149,6 +162,9 @@ export function createFlutterView(doc, { text }) {
   let blockNow = null;         // block check at the painted time
   let blockText = '';
   let demo = null;             // teaching animation: { t (ms of circuit time), last, raf }
+  let resetOn = false;         // reset curve shown
+  let resetSite = 'hra';       // its site: the latest atrial pacing site during flutter
+  let resetShown = null;       // what the plot shows (test hook)
 
   /** A front's wake: where it was over the last `span` ms, fading backwards (dir -1: an antidromic front). */
   function drawWake(live, phase, tcl, span, cls, dir = 1, way = 'ccw') {
@@ -279,6 +295,45 @@ export function createFlutterView(doc, { text }) {
     svg('text', { x: TRACE.pad, y: 12, class: 'ep-circ-label', 'text-anchor': 'start' }, trace).textContent = tx.traceLabel;
   }
 
+  /** Reset curve of the latest atrial pacing site: return cycle against coupling, the zones marked. */
+  function drawReset() {
+    const on = resetOn && Boolean(props?.ppiExtra);
+    resetBox.hidden = !on;
+    resetBtn.hidden = !props?.ppiExtra;
+    if (!on) { resetShown = null; return; }
+    const tx = text(), tcl = props.tcl || 240, extra = ppiExtraAt(props.ppiExtra, resetSite) ?? 0;
+    const key = `${resetSite}|${tcl}|${extra}|${tx.resetBtn}`;
+    if (resetShown?.key === key) return;
+    const curve = resetCurve({ tcl, ppiExtra: extra });
+    const plotted = curve.filter((r) => r.returnCycle != null);
+    const x0 = curve[0].coupling, y0 = tcl - 10, y1 = Math.max(tcl + 10, ...plotted.map((r) => r.returnCycle + 10));
+    const x = (c) => RESET.left + ((c - x0) / (tcl - x0)) * (RESET.w - RESET.left - RESET.right);
+    const y = (v) => RESET.h - RESET.bottom - ((v - y0) / (y1 - y0)) * (RESET.h - RESET.top - RESET.bottom);
+    const plot = parts.resetPlot, base = RESET.h - RESET.bottom;
+    plot.replaceChildren();
+    plot.setAttribute('aria-label', tx.resetTitle(tx.sites[resetSite] ?? resetSite));
+    const textAt = (str, px, py, anchor = 'middle', cls = 'ep-circ-side-label') => { svg('text', { x: px.toFixed(1), y: py.toFixed(1), class: cls, 'text-anchor': anchor }, plot).textContent = str; };
+    svg('line', { x1: RESET.left, y1: base, x2: RESET.w - RESET.right, y2: base, class: 'ep-circ-base' }, plot);
+    svg('line', { x1: RESET.left, y1: RESET.top, x2: RESET.left, y2: base, class: 'ep-circ-base' }, plot);
+    textAt(String(x0), x(x0), base + 10); textAt(String(tcl), x(tcl), base + 10); textAt(tx.resetAxes.x, (RESET.left + RESET.w) / 2, RESET.h - 2);
+    textAt(String(Math.round(y0)), RESET.left - 3, y(y0) + 3, 'end'); textAt(String(Math.round(y1)), RESET.left - 3, y(y1) + 3, 'end'); svg('text', { x: 0, y: 0, class: 'ep-circ-side-label', 'text-anchor': 'middle', transform: `translate(8 ${(RESET.top + base) / 2}) rotate(-90)` }, plot).textContent = tx.resetAxes.y;
+    if (plotted.length > 1) svg('polyline', { points: fmt(plotted.map((r) => [x(r.coupling), y(r.returnCycle)])), class: 'ep-circ-full' }, plot);
+    for (const r of curve) {
+      if (r.returnCycle == null) svg('path', { d: `M${x(r.coupling) - 2.5},${base - 6} l5,5 M${x(r.coupling) + 2.5},${base - 6} l-5,5`, class: 'ep-circ-block' }, plot);
+      else svg('circle', { cx: x(r.coupling).toFixed(1), cy: y(r.returnCycle).toFixed(1), r: 2.6, class: RESET_CLASS[r.outcome], 'data-outcome': r.outcome }, plot);
+    }
+    for (const zone of ['refractory', 'reset', 'late']) {
+      const run = curve.filter((r) => r.outcome === zone);
+      if (run.length) textAt(tx.resetZones[zone], x((run[0].coupling + run.at(-1).coupling) / 2), RESET.top - 4);
+    }
+    const reset = curve.filter((r) => r.outcome === 'reset');
+    const siteName = tx.sites[resetSite] ?? resetSite;
+    resetTitle.textContent = tx.resetTitle(siteName);
+    resetSummary.textContent = tx.resetSummary({ siteName, from: reset[0]?.coupling ?? null, to: reset.at(-1)?.coupling ?? null, returnCycle: reset[0]?.returnCycle ?? null });
+    resetNote.textContent = tx.resetNote;
+    resetShown = { key, site: resetSite, points: curve.length, outcomes: [...new Set(curve.map((r) => r.outcome))], returnCycles: [...new Set(reset.map((r) => r.returnCycle))] };
+  }
+
   function paint() {
     if (demo) return;          // the teaching animation owns the drawing while it runs
     if (!props || element.hidden) return;
@@ -287,7 +342,9 @@ export function createFlutterView(doc, { text }) {
     const clock = circuitClock(props.events, { tcl: props.tcl, dir: props.dir || 'ccw' });
     entrainNow = entrainmentAt(props.events, t, { tcl: props.tcl || 240, ppiExtra: props.ppiExtra, dir: props.dir || 'ccw' });
     blockNow = blockCheck(props.events, t);
+    if (entrainNow) resetSite = entrainNow.site;
     drawMap(clock, props.events, t);
+    drawReset();
     drawTrace(props.events, t, clock(t)?.tcl ?? props.tcl);
     const tx = text();
     const site = entrainNow ? tx.sites[entrainNow.site] ?? entrainNow.site : '';
@@ -405,6 +462,7 @@ export function createFlutterView(doc, { text }) {
     paint();
   }
   replayBtn.addEventListener('click', () => { if (replay) { stopReplay(); paint(); } else startReplay(); });
+  resetBtn.addEventListener('click', () => { resetOn = !resetOn; resetBtn.setAttribute('aria-pressed', String(resetOn)); resetShown = null; paint(); });
 
   /** Legend of the limbs, worded for the circuit's direction. */
   let legendKey = '';
@@ -435,7 +493,10 @@ export function createFlutterView(doc, { text }) {
     title.textContent = text().title;
     demoBtn.textContent = demo ? text().demoStop : text().demo;
     demoBtn.setAttribute('aria-pressed', String(Boolean(demo)));
+    resetBtn.textContent = text().resetBtn;
+    resetBtn.hidden = !props?.ppiExtra;
     if (!parts) return;
+    resetShown = null;
     applyText();
     paint();
   }
@@ -451,7 +512,7 @@ export function createFlutterView(doc, { text }) {
       paint();
     },
     /** Test hook: what is shown. */
-    state: () => ({ ...shown, replaying: Boolean(replay), demo: demo ? { t: demo.t, dir: demoDir(demo.t) } : null, visible: !element.hidden }),
+    state: () => ({ ...shown, replaying: Boolean(replay), demo: demo ? { t: demo.t, dir: demoDir(demo.t) } : null, visible: !element.hidden, reset: resetShown && { site: resetShown.site, points: resetShown.points, outcomes: resetShown.outcomes, returnCycles: resetShown.returnCycles } }),
     /** Teaching animation: start, stop, or jump to a circuit time (test hook). */
     demo(cmd, t) { if (cmd === 'start' && !demo) startDemo(); else if (cmd === 'stop') stopDemo(); else if (cmd === 'seek' && demo) { demo.t = t; paintDemo(); } },
     /** Replay at once to its end (test hook). */
