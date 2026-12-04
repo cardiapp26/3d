@@ -247,6 +247,26 @@ const hDeltaText = (lang, hd) => (hd == null ? (lang === 'en' ? 'No H before the
   : lang === 'en' ? `H-delta ${hd} ms (the H ${hd >= 0 ? `${hd} ms before` : `${-hd} ms after`} the delta onset)`
     : `H-delta ${hd} ms (H delta başlangıcından ${hd >= 0 ? `${hd} ms önce` : `${-hd} ms sonra`})`);
 
+// Pacing sites by language (the stimulator list and the coach's notes).
+const SITES = {
+  tr: { hra: 'HRA', 'cs-prox': 'CS 9-10 (proksimal)', 'cs-78': 'CS 7-8', 'cs-56': 'CS 5-6', 'cs-34': 'CS 3-4', 'cs-dist': 'CS 1-2 (distal)', cti: 'CTI (ABL d)', rv: 'RV apeks' },
+  en: { hra: 'HRA', 'cs-prox': 'CS 9-10 (proximal)', 'cs-78': 'CS 7-8', 'cs-56': 'CS 5-6', 'cs-34': 'CS 3-4', 'cs-dist': 'CS 1-2 (distal)', cti: 'CTI (ABL d)', rv: 'RV apex' }
+};
+// Classic entrainment criteria met by a flutter train (ep-flutter-circuit.js entrainmentCriteria; Handbook 3.4).
+const CRIT_NAME = {
+  tr: { 1: '1. ölçüt (sabit hızda sabit füzyon, son entrain edilen vuru füzyonsuz)', 2: '2. ölçüt (PCL kısaldıkça progresif füzyon)', 3: '3. ölçüt (kesilmeyle bir yere blok, sonra o yerin başka yönden aktivasyonu)' },
+  en: { 1: 'criterion 1 (constant fusion at a constant rate, the last entrained beat not fused)', 2: 'criterion 2 (progressive fusion as the PCL shortens)', 3: 'criterion 3 (interruption with block to a site, then its activation from another direction)' }
+};
+const critList = (lang, met) => met.map((k) => CRIT_NAME[lang][k]).join(lang === 'en' ? ' and ' : ' ve ');
+const ENTRAIN_CRIT = {
+  tr: (c) => (c?.met?.length ? ` Entrainment ölçütü karşılandı: ${critList('tr', c.met)}.` : c?.concealed ? ' Gizli füzyon: 1. ve 2. ölçütün füzyonu yüzeyde görülmez.' : ''),
+  en: (c) => (c?.met?.length ? ` Entrainment criterion met: ${critList('en', c.met)}.` : c?.concealed ? ' Concealed fusion: the fusion of criteria 1 and 2 cannot be seen on the surface.' : '')
+};
+const ENTRAIN_COACH = {
+  tr: (n) => `Flutter entrainment'ı, ${SITES.tr[n.site] ?? n.site}${n.pcl ? `, PCL ${n.pcl} ms` : ''}: ${n.met.length ? `${critList('tr', n.met)} karşılandı; bu, uyarılabilir aralığı olan bir reentri devresinin kanıtıdır (el kitabı 3.4).` : n.concealed ? 'gizli füzyon; 1. ve 2. ölçüt yüzeyde okunamaz, yeri PPI−TCL söyler.' : 'füzyon ölçütü okunamadı.'}${n.met.includes(1) && !n.met.includes(2) ? ' 2. ölçüt için aynı yerden daha kısa bir siklusla (atriyum yakalıyorsa) ikinci bir dizi verin: füzyon artmalıdır.' : ''}`,
+  en: (n) => `Flutter entrainment, ${SITES.en[n.site] ?? n.site}${n.pcl ? `, PCL ${n.pcl} ms` : ''}: ${n.met.length ? `${critList('en', n.met)} met; this proves a reentrant circuit with an excitable gap (Handbook 3.4).` : n.concealed ? 'concealed fusion; criteria 1 and 2 cannot be read on the surface, the PPI−TCL tells the site.' : 'no fusion criterion could be read.'}${n.met.includes(1) && !n.met.includes(2) ? ' For criterion 2, pace again from the same site at a shorter cycle (if the atrium captures): fusion should increase.' : ''}`
+};
+
 export const LIVE_TEXT = {
   tr: {
     caseLabel: 'Substrat', hidden: '? Gizli olgu', surprise: 'Gizli olgu', diagnose: 'Tanı koy', hints: 'İpuçları',
@@ -254,12 +274,13 @@ export const LIVE_TEXT = {
     run: 'Dondur', resume: 'Devam', speed: 'Tarama', review: 'Geri sar', calipers: 'Kaliper', waves: 'Dalga adları', ladder: 'Ladder diyagram', links: 'Kanalda ladder', linksTitle: 'Her aktivasyonun HRA, His, CS ve RV sinyallerini birleştirir; iletim çizgileri gizli olguda tanı verilince gösterilir.', ladderLocked: 'Gizli olguda tanı verilince gösterilir (mekanizmayı açık eder).', ladderLabel: 'Ladder diyagram: atriyum, AV düğüm ve ventrikül aktivasyonu ile iletim yolları',
     stim: 'Stimülatör', site: 'Uyarı yeri', s1: 'S1 (ms)', n: 'S1 sayısı', pace: 'Uyar (S1 + ekstra)', burst: 'Burst (yalnız S1)', ramp: 'Rampa (her aralık dekrement kadar kısalır)',
     pacePause: 'Uyar ve dondur', stop: 'Uyarıyı durdur', shock: 'Kardiyoversiyon',
-    sites: { hra: 'HRA', 'cs-prox': 'CS 9-10 (proksimal)', 'cs-78': 'CS 7-8', 'cs-56': 'CS 5-6', 'cs-34': 'CS 3-4', 'cs-dist': 'CS 1-2 (distal)', cti: 'CTI (ABL d)', rv: 'RV apeks' },
+    sites: SITES.tr,
     step: 'Dekrement (ms)', limit: 'Alt sınır (ms)', rest: 'Dinlenme (s)', hr: 'Hız', perMin: 'dk',
     drugTitle: 'İlaçlar ve eğitmen', drugs: { iso: 'İzoproterenol', atropine: 'Atropin' }, bolus: 'Adenozin bolusu', bolusTitle: 'Geçici AV nodal blok (yaklaşık 1 s sonra, 6 s); aksesuar yol etkilenmez', coachEmpty: 'Bir dekrement protokolü çalıştırın ya da ilaç verin; bulgu ve sonraki adım burada yazılır.',
     caliperRead: (c) => (c.a == null ? 'Kaliper: ilk çizgi için şeride tıklayın.' : c.b == null ? 'Kaliper: ikinci çizgi için tıklayın.'
       : `Kaliper: ${Math.abs(c.b - c.a)} ms${c.b !== c.a ? ` · ${Math.round(60000 / Math.abs(c.b - c.a))} /dk` : ''} (yeni ölçüm için tekrar tıklayın)`),
     coach: {
+      entrainCriteria: (n) => ENTRAIN_COACH.tr(n),
       syncS1: (n) => `İlk dizi yakalamadı: S1 ${n.s1} ms sinüs siklusuna (${n.sinusCl} ms) çok yakın. S1'i sinüs siklusunun en az 40 ms altına indirin.`,
       induced: (n) => `${n.label} ${n.coupling} ms ile taşikardi başladı. VA aralığı ve CS dizilimine bakın; His-refrakter PVC ve V overdrive ile mekanizmayı ayırın.${deltaText('tr', n.delta, n.label)}${onsetText('tr', n.onset, n.label)}`,
       inducedOnDrug: (n) => `İlaç altında ${n.label} ${n.coupling} ms ile taşikardi başladı: bazalde indüklenmeyen substrat ilaçla ortaya çıktı. Ablasyon sonrası da ilaç altında indüksiyon denenmeli.${deltaText('tr', n.delta, n.label)}${onsetText('tr', n.onset, n.label)}`,
@@ -377,7 +398,7 @@ export const LIVE_TEXT = {
         manifest: x.verdict === 'outside'
           ? '; manifest füzyon: dalga devreye CS ağzından girer, pacing yeri çevresindeki atriyumu ise her vuruda paced dalga aktive eder.'
           : '; manifest füzyon: pacing sırasında yüzey dalgası değişir (antidromik cephe devreden taşar).'
-      }[x.fusion] ?? '.'}${x.fusionShare ? ` Füzyon payı %${Math.round(x.fusionShare * 100)} (PCL ${x.pcl} ms); sabit PCL'de sabit, PCL kısaldıkça artar.` : ''}${x.lastBeat?.flutterSequence ? ' Son entrain edilen vurunun döngüsü flutter dizisinde: füzyonsuz.' : ''}`,
+      }[x.fusion] ?? '.'}${x.fusionShare ? ` Füzyon payı %${Math.round(x.fusionShare * 100)} (PCL ${x.pcl} ms); sabit PCL'de sabit, PCL kısaldıkça artar.` : ''}${x.lastBeat?.flutterSequence ? ' Son entrain edilen vurunun döngüsü flutter dizisinde: füzyonsuz.' : ''}${ENTRAIN_CRIT.tr(x.criteria)}`,
       resetBtn: 'Reset eğrisi',
       resetTitle: (site) => `Tek ekstrastimulus, ${site}: dönüş siklusu ve kuplaj`,
       resetAxes: { x: 'kuplaj (ms)', y: 'dönüş (ms)' },
@@ -393,12 +414,13 @@ export const LIVE_TEXT = {
     run: 'Freeze', resume: 'Run', speed: 'Sweep', review: 'Review', calipers: 'Calipers', waves: 'Wave names', ladder: 'Ladder diagram', links: 'Ladder on channels', linksTitle: 'Joins the HRA, His, CS and RV signals of each activation; the conduction lines show once the hidden case is answered.', ladderLocked: 'Shown once the hidden case is answered (it names the mechanism).', ladderLabel: 'Ladder diagram: atrial, AV nodal and ventricular activation and the conduction routes',
     stim: 'Stimulator', site: 'Pacing site', s1: 'S1 (ms)', n: 'S1 count', pace: 'Pace (S1 + extras)', burst: 'Burst (S1 only)', ramp: 'Ramp (each interval shorter by the decrement)',
     pacePause: 'Pace and freeze', stop: 'Stop pacing', shock: 'Cardiovert',
-    sites: { hra: 'HRA', 'cs-prox': 'CS 9-10 (proximal)', 'cs-78': 'CS 7-8', 'cs-56': 'CS 5-6', 'cs-34': 'CS 3-4', 'cs-dist': 'CS 1-2 (distal)', cti: 'CTI (ABL d)', rv: 'RV apex' },
+    sites: SITES.en,
     step: 'Decrement (ms)', limit: 'Lower limit (ms)', rest: 'Rest (s)', hr: 'Rate', perMin: 'min',
     drugTitle: 'Drugs and coach', drugs: { iso: 'Isoproterenol', atropine: 'Atropine' }, bolus: 'Adenosine bolus', bolusTitle: 'Transient AV nodal block (after about 1 s, for 6 s); the accessory pathway is not affected', coachEmpty: 'Run a decremental protocol or give a drug; the finding and the next step appear here.',
     caliperRead: (c) => (c.a == null ? 'Calipers: click the strip for the first line.' : c.b == null ? 'Calipers: click for the second line.'
       : `Calipers: ${Math.abs(c.b - c.a)} ms${c.b !== c.a ? ` · ${Math.round(60000 / Math.abs(c.b - c.a))} bpm` : ''} (click again to measure anew)`),
     coach: {
+      entrainCriteria: (n) => ENTRAIN_COACH.en(n),
       syncS1: (n) => `The first drive did not capture: S1 ${n.s1} ms is too close to the sinus cycle (${n.sinusCl} ms). Pace at least 40 ms below the sinus cycle.`,
       induced: (n) => `${n.label} ${n.coupling} ms induced a tachycardia. Read the VA interval and the CS sequence; separate the mechanisms with a His-refractory PVC and V overdrive.${deltaText('en', n.delta, n.label)}${onsetText('en', n.onset, n.label)}`,
       inducedOnDrug: (n) => `On the drug, ${n.label} ${n.coupling} ms induced a tachycardia: a substrate not inducible at baseline came out. After ablation, test inducibility on the drug too.${deltaText('en', n.delta, n.label)}${onsetText('en', n.onset, n.label)}`,
@@ -515,7 +537,7 @@ export const LIVE_TEXT = {
         manifest: x.verdict === 'outside'
           ? '; manifest fusion: the wave joins the circuit at the CS ostium, while the paced wave activates the atrium around the site on every beat.'
           : '; manifest fusion: the surface wave changes during pacing (the antidromic front leaves the circuit).'
-      }[x.fusion] ?? '.'}${x.fusionShare ? ` Fused share ${Math.round(x.fusionShare * 100)} % (PCL ${x.pcl} ms); constant at a constant PCL, larger as the PCL shortens.` : ''}${x.lastBeat?.flutterSequence ? ' The last entrained beat\'s cycle has the flutter sequence: not fused.' : ''}`,
+      }[x.fusion] ?? '.'}${x.fusionShare ? ` Fused share ${Math.round(x.fusionShare * 100)} % (PCL ${x.pcl} ms); constant at a constant PCL, larger as the PCL shortens.` : ''}${x.lastBeat?.flutterSequence ? ' The last entrained beat\'s cycle has the flutter sequence: not fused.' : ''}${ENTRAIN_CRIT.en(x.criteria)}`,
       resetBtn: 'Reset curve',
       resetTitle: (site) => `Single extrastimulus, ${site}: return cycle vs coupling`,
       resetAxes: { x: 'coupling (ms)', y: 'return (ms)' },

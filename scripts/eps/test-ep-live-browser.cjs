@@ -526,6 +526,10 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('[data-ep-live-circuit-front]').textContent(), /^Entrainment, CTI \(ABL d\)/);
     await page.evaluate(() => window.epsLab.live.advance(4000));
     assert.match(await page.locator('[data-ep-live-circuit-entrain]').textContent(), /^CTI \(ABL d\): PPI 245 ms, PPI−TCL 5 ms → devre içi; gizli füzyon/);
+    // F33: the readout and the coach name the entrainment criteria (Handbook 3.4); concealed at the isthmus.
+    assert.match(await page.locator('[data-ep-live-circuit-entrain]').textContent(), /Gizli füzyon: 1\. ve 2\. ölçütün füzyonu yüzeyde görülmez/);
+    await page.evaluate(() => window.epsLab.live.advance(1500));   // the maneuver reads its result once the train has returned
+    assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /^Flutter entrainment'ı, CTI \(ABL d\), PCL 220 ms: gizli füzyon/);
     assert.equal(await page.evaluate(() => window.epsLab.live.circuit().active), true, 'the circuit runs on after the train');
     // Reset curve (Handbook 3.4) of the latest pacing site: refractory, flat reset and late zones.
     assert.equal(await page.locator('[data-ep-live-circuit-reset-box]').isVisible(), false, 'reset curve off by default');
@@ -537,6 +541,13 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('[data-ep-live-circuit-reset-summary]').textContent(), /CTI \(ABL d\): 160–230 ms kuplajda reset; dönüş siklusu her kuplajda 245 ms/);
     await page.locator('[data-ep-live-circuit-reset]').click();
     assert.equal(await page.locator('[data-ep-live-circuit-reset-box]').isVisible(), false, 'reset curve hidden again');
+    // F33: from the HRA (manifest fusion) the readout and the coach name criterion 1 and suggest the second train for criterion 2.
+    await page.locator('[data-ep-live-stim=site]').selectOption('hra');
+    await page.locator('[data-ep-live-maneuver=a-od]').click();
+    await page.evaluate(() => window.epsLab.live.advance(7000));
+    assert.match(await page.locator('[data-ep-live-circuit-entrain]').textContent(), /^HRA: PPI 260 ms.*Entrainment ölçütü karşılandı: 1\. ölçüt \(sabit hızda sabit füzyon, son entrain edilen vuru füzyonsuz\)/);
+    assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /^Flutter entrainment'ı, HRA, PCL 220 ms: 1\. ölçüt .* karşılandı.*2\. ölçüt için/);
+    assert.equal(await page.locator('[data-ep-live-coach] li').count(), 1, 'the newer entrainment note replaces the older one');
     await page.locator('[data-app-lang-option=en]').click();
     assert.equal(await page.locator('.ep-circ-title').textContent(), 'Right atrium, LAO: tricuspid annulus');
     assert.match(await page.locator('[data-ep-live-circuit-front]').textContent(), /^Wavefront: /);
@@ -598,7 +609,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.panel.afmap.getState().playing), false, 'DF map: nothing to play');
 
     assert.deepEqual(errors, []);
-    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, isthmus line and block check, clockwise flutter, EN, locked on a hidden case, sinus origin)');
+    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, EN, locked on a hidden case, sinus origin)');
   } finally {
     await browser.close();
   }

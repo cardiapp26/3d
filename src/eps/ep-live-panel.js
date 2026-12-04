@@ -28,6 +28,7 @@ import { readFlag, writeFlag } from './view-prefs.js';
 import { buildLadder, drawLadder, LADDER_STYLE } from './ep-ladder.js';
 import { stripLinks, shiftLinks } from './ep-strip-links.js';
 import { createFlutterView } from './ep-flutter-view.js';
+import { entrainmentAt } from './ep-flutter-circuit.js';
 import { createVt12Box } from './ep-live-vt12.js';
 
 const PX_PER_MM = 3.78;            // CSS pixels per millimetre (96 dpi)
@@ -292,9 +293,18 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
       }
       const line = r ? `${t.overdrive(r)}${va && va.deltaVa != null ? ` · ${t.vaLink(va)}` : ''}` : '';
       state.maneuverText = line ? `${line}. ${verdict}` : verdict;
+      if (m.kind === 'a-od' && r?.captured && !r.terminated) noteEntrainment();
     }
     state.maneuver = null;
     renderManeuver();
+  }
+
+  /** Atrial overdrive during flutter: the coach names the classic entrainment criteria met (Handbook 3.4). */
+  function noteEntrainment() {
+    const ring = entrainmentAt(heart.events(simNow - 15000, simNow), simNow, { tcl: heart.param('flutter.tcl'), ppiExtra: heart.param('flutter.ppiExtra'), dir: heart.param('flutter.dir') });
+    if (!ring?.verdict) return;
+    state.coach = addNotes(state.coach, [{ key: 'entrainCriteria', site: ring.site, pcl: ring.pcl, met: ring.criteria.met, concealed: ring.criteria.concealed }]);
+    renderDrugs();
   }
 
   // ---- Protocols ----

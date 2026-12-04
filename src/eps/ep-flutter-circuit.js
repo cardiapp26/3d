@@ -273,6 +273,93 @@ const FLUTTER_ORDER = ATRIAL.filter((ch) => FL[ch] != null).sort((a, b) => FL[a]
 /** True when the channels follow the flutter's own activation order. */
 const isFlutterOrder = (seq) => seq.length > 1 && seq.join() === FLUTTER_ORDER.filter((ch) => seq.includes(ch)).join();
 
+// ---- Entrainment criteria 1-3 (Handbook 3.4, Fig 3.4b-d) ----
+const STEP_TOL_MS = 3;            // pacing intervals this close belong to one PCL step
+const PAIR_MS = 60;               // a neighbour's A this close tells the direction of a site's activation
+
+/**
+ * Pacing during flutter at a constant cycle `pcl` (Handbook 3.4): 'none' at or above the TCL,
+ * 'noCapture' inside the refractory period of the circuit tissue, 'interrupt' when the slow zone
+ * cannot follow the cycle (its refractory period `slowErp` is longer than the PCL: the paced
+ * wave meets the refractory tail of its predecessor there, Fig 3.4d), otherwise 'entrain'.
+ * The ring's slow zone recovers as fast as the rest by default (slowErp = erp: no interruption
+ * window, as in the live laboratory and the Tracing 3.4 strip); a case gives its own slowErp.
+ */
+export function pacingOutcome({ pcl, tcl = DEFAULT_TCL, erp = CIRCUIT_ERP, slowErp = erp }) {
+  if (!Number.isFinite(pcl) || pcl >= tcl) return 'none';
+  if (pcl < erp) return 'noCapture';
+  return pcl < slowErp ? 'interrupt' : 'entrain';
+}
+
+/** Pacing intervals of a train grouped into steps of one PCL: [{ pcl, beats }] (beats: intervals at that PCL). */
+export function pclSteps(stims) {
+  return stims.slice(1).reduce((out, s, i) => {
+    const pcl = Math.round(s - stims[i]), last = out.at(-1);
+    return last && Math.abs(last.pcl - pcl) <= STEP_TOL_MS ? [...out.slice(0, -1), { ...last, beats: last.beats + 1 }] : [...out, { pcl, beats: 1 }];
+  }, []);
+}
+
+const aTimes = (events, ch) => (events?.[ch] || []).filter((e) => e.type === 'A').map((e) => e.t).sort((a, b) => a - b);
+/** 'siteFirst' or 'refFirst': which of the two neighbouring channels fired first; null without a partner within PAIR_MS. */
+function orderAt(t, refTimes) {
+  const near = refTimes.filter((r) => Math.abs(r - t) <= PAIR_MS);
+  if (!near.length) return null;
+  const r = near.reduce((m, x) => (Math.abs(x - t) < Math.abs(m - t) ? x : m));
+  return r > t ? 'siteFirst' : 'refFirst';
+}
+
+/**
+ * Entrainment criterion 3 (Handbook 3.4, Fig 3.4d): tachycardia interruption accompanied by
+ * block to a recording site, followed by activation of the same site from a different direction.
+ * Read from the events: the direction of each activation of `site` is its order against a
+ * neighbouring channel `ref`; during the tachycardia it has one order. Block for one beat: two
+ * stimuli fall between two activations of the site (one paced cycle without it). The activation
+ * after the block must come in the opposite order, and no activation in the tachycardia's order
+ * may follow the last stimulus (interrupted). Null when no beat was blocked at the site.
+ * @param {Record<string, object[]>} events
+ * @param {{ pace: string, site: string, ref: string }} channels pacing, recording and neighbour channels
+ * @returns {{ met: boolean, blockedStim: number, tachyOrder: string, before: string, after: string, terminated: boolean, conduction: { before: number, after: number } }|null}
+ */
+export function localBlockCriterion(events, { pace, site, ref }) {
+  const stims = (events?.[pace] || []).filter((e) => e.type === 'S').map((e) => e.t).sort((a, b) => a - b);
+  const R = aTimes(events, site), N = aTimes(events, ref);
+  if (stims.length < 2) return null;
+  const tachyOrder = orderAt(R.filter((t) => t < stims[0]).at(-1), N);
+  if (!tachyOrder) return null;
+  for (let i = 0; i + 1 < R.length; i++) {
+    const inside = stims.filter((s) => s > R[i] && s <= R[i + 1]);
+    if (inside.length !== 2) continue;
+    const before = orderAt(R[i], N), after = orderAt(R[i + 1], N);
+    const terminated = !R.some((t) => t > stims.at(-1) && orderAt(t, N) === tachyOrder);
+    const sBefore = stims.filter((s) => s < R[i]).at(-1);
+    return {
+      met: before === tachyOrder && after != null && after !== tachyOrder && terminated, blockedStim: inside[0], tachyOrder, before, after, terminated,
+      conduction: { before: sBefore == null ? null : Math.round(R[i] - sBefore), after: Math.round(R[i + 1] - inside[1]) }
+    };
+  }
+  return null;
+}
+
+/**
+ * Which classic entrainment criteria a readout meets (Handbook 3.4). 1: manifest fusion at a
+ * constant PCL (at least two intervals of the last step) and the last entrained beat in the
+ * tachycardia's sequence (not fused). 2: two PCL steps from the site with a larger fused share at
+ * the shorter one (progressive fusion). 3: interruption with block to a site and its activation
+ * from another direction (localBlockCriterion). From the protected isthmus the fusion is
+ * concealed: criteria 1 and 2 cannot be seen on the surface.
+ * @returns {{ met: number[], concealed: boolean }}
+ */
+export function entrainmentCriteria({ fusion = null, fusionShare = null, steps = [], lastBeat = null, interruption = null } = {}) {
+  const manifest = fusion === 'manifest' && fusionShare > 0;
+  const fused = steps.filter((s) => s.share > 0);
+  const met = [
+    manifest && steps.at(-1)?.beats >= 2 && lastBeat?.flutterSequence ? 1 : null,
+    manifest && fused.some((a) => fused.some((b) => b.pcl < a.pcl && b.share > a.share)) ? 2 : null,
+    interruption?.met ? 3 : null
+  ].filter(Boolean);
+  return { met, concealed: fusion === 'concealed' };
+}
+
 /** Captured atrial stimuli in time order: { site, s }. */
 function atrialCaptures(events) {
   return cached(events, 'captures', () => findCaptures(events));
@@ -334,6 +421,11 @@ export function entrainmentAt(events, t, { tcl = DEFAULT_TCL, ppiExtra = null, d
   // Criterion 1: the last entrained beat runs round the circuit unopposed; its cycle has the flutter sequence.
   const lastSeq = hReturn != null && t >= hReturn ? sequenceAfter(events, hReturn + phaseOf('cs-910') - 1, 'flutter', tcl) : null;
   const lastBeat = lastSeq ? { sequence: lastSeq, flutterSequence: isFlutterOrder(lastSeq), pacedSequence: sequenceAfter(events, last.s, site, tcl) } : null;
+  // PCL steps of the train (a live S1 change) after those of the site's previous train during flutter: criterion 2.
+  const share = (pcl) => fusionFraction({ tcl, pcl, ppiExtra: extra, concealed: site === 'cti' });
+  const prior = previousTrain(all.slice(0, all.length - train.length), site, anchors, tcl);
+  const steps = [...pclSteps(prior.map((c) => c.s)).map((st) => ({ ...st, previous: true })), ...pclSteps(train.map((c) => c.s))].map((st) => ({ ...st, share: share(st.pcl) }));
+  const criteria = entrainmentCriteria({ fusion, fusionShare, steps, lastBeat });
 
   const fronts = [], collisions = [];
   const live = hReturn == null || t < hReturn;
@@ -356,8 +448,17 @@ export function entrainmentAt(events, t, { tcl = DEFAULT_TCL, ppiExtra = null, d
     site, pcl, captures: caps.length, stimAge: t - caps.filter((c) => c.s <= t).at(-1).s, outside: !IN_CIRCUIT.has(site), entryAngle: circuitAngle(tauE, tcl).angle,
     fronts, collisions, path: pathCap ? (t - pathCap.s) / (pathCap.e - pathCap.s) : null,
     pacing: t - last.s < (pcl ?? tcl) + CAPTURE_MS, returned: hReturn != null && t >= hReturn,
-    ppi, ppiTcl, verdict, fusion, fusionShare, lastBeat
+    ppi, ppiTcl, verdict, fusion, fusionShare, lastBeat, steps, criteria
   };
+}
+
+/** The site's train just before `earlier` ends, when it was paced during flutter (else empty). */
+function previousTrain(earlier, site, anchors, tcl) {
+  if (earlier.at(-1)?.site !== site) return [];
+  const train = [earlier.at(-1)];
+  for (let i = earlier.length - 2; i >= 0 && earlier[i].site === site && train[0].s - earlier[i].s <= tcl + TRAIN_GAP_MS; i--) train.unshift(earlier[i]);
+  const h0 = anchors.filter((a) => a <= train[0].s).at(-1);
+  return h0 != null && train[0].s - h0 <= tcl + TRAIN_GAP_MS ? train : [];
 }
 
 // ---- Isthmus line and the bidirectional block check ----

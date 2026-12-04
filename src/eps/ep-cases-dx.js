@@ -566,5 +566,104 @@ define({
 /** Tracing 3.4 strip parameters, for the test that pins its fusion to the ring's fusionFraction. */
 export const FLUTTER_FUSION_STRIP = Object.freeze({ id: 'flutter-entrain-fusion', site: FLP_SITE, tcl: FLP_TCL, ppiExtra: FLP_EXTRA, erp: FLP_ERP, steps: FLP_STEPS, perStep: FLP_PER_STEP, stims: Object.freeze([...FLP_STIMS]) });
 
+// ---------------------------------------------------------------------------
+// Entrainment criterion 3 (Handbook 3.4, Fig 3.4d): interruption of typical
+// flutter with block to a recording site, followed by activation of the same
+// site from a different direction. Schematic strip on the same ring as the
+// Tracing 3.4 strip (FLUTTER_CCW, TCL 240), paced from the high RA. R is the
+// CS ostium (CS 9-10), the septal exit of the isthmus (the zone of slow
+// conduction): during flutter and entrainment the wave emerging from the
+// isthmus reaches it before the His (up the septum). HRA 220 ms entrains
+// (three beats). The first beat at 180 ms is too premature for the isthmus:
+// its orthodromic limb meets the refractory tail of its predecessor there and
+// its antidromic limb collides with the head of that predecessor in the
+// septum, so the circuit stops and no wave reaches CS 9-10 on this cycle. The
+// next beat is purely paced: down the septum, the His before CS 9-10 (the
+// opposite direction). Pacing stops and sinus rhythm follows. Teaching values
+// (the handbook gives no numbers for Fig 3.4d): this case's isthmus
+// refractory period of 190 ms (longer than the 160 ms of the rest of the
+// circuit, ep-flutter-circuit.js pacingOutcome), the 220 and 180 ms cycles,
+// the 20 ms return beyond the TCL from the HRA (as the live flutter case).
+// ---------------------------------------------------------------------------
+const FLB_SITE = 'hra', FLB_EXTRA = 20, FLB_SLOW_ERP = 190, FLB_R = 'cs-910', FLB_REF = 'his-d';
+const FLB_ENTRAIN = 220, FLB_FAST = 180, FLB_N_ENTRAIN = 3, FLB_N_FAST = 2, FLB_WINDOW = 2600, FLB_P_AMP = 0.14;
+const CH_FLB = ['ecg-ii', 'hra', 'his-d', 'cs-910', 'halo-910', 'halo-78', 'halo-56', 'halo-34', 'halo-12', 'abl-d', 'rv'];
+const FLB_D = FLB_EXTRA / 2;
+const FLB_RING = CH_FLB.filter((ch) => FLUTTER_CCW[ch] != null && ch !== FLB_SITE);
+const flbFwd = (ch) => ((((FLUTTER_CCW[ch] - FLUTTER_CCW[FLB_SITE] - 1) % FLP_TCL) + FLP_TCL) % FLP_TCL) + 1;
+/** The isthmus starts beyond Halo 1-2: the blocked beat's orthodromic limb reaches the channels up to there. */
+const FLB_CTI_ENTRY = flbFwd('halo-12');
+const flbShare = (pcl) => Math.round(((FLP_TCL - pcl + FLB_EXTRA) / (FLP_TCL - FLP_ERP + FLB_EXTRA)) * 100) / 100;
+const flbRing = (fn) => Object.fromEntries(FLB_RING.map((ch) => [ch, fn(flbFwd(ch), ch)]));
+const FLB_LOCAL_A = 60 + FLP_TCL + FLUTTER_CCW[FLB_SITE] + FLB_D;
+const FLB_STIMS = [FLB_LOCAL_A + FLB_ENTRAIN];
+for (let k = 1; k < FLB_N_ENTRAIN + FLB_N_FAST; k++) FLB_STIMS.push(FLB_STIMS.at(-1) + (k < FLB_N_ENTRAIN ? FLB_ENTRAIN : FLB_FAST));
+/** Circuit pass of each capture at the site; before them the last flutter wave. */
+const FLB_PASS0 = FLB_LOCAL_A - FLB_D, flbPass = (k) => FLB_STIMS[k] + FLB_D;
+const FLB_BLOCKED = FLB_N_ENTRAIN, FLB_PURE = FLB_N_ENTRAIN + 1;
+const flbF = (cs) => cs + 120;   // the F wave follows the CS ostium A as in flutterRun
+/** Atrial cycles: { times per channel, f (F wave time) and share of the paced P, p (P time) }. */
+const flbCycles = () => {
+  const flutter = [2, 1].map((n) => { const p = FLB_PASS0 - n * FLP_TCL; return { times: { ...flbRing((fwd) => p + fwd), [FLB_SITE]: p + FLP_TCL + FLB_D }, f: flbF(p + flbFwd(FLB_R)), share: 0 }; });
+  // Entrained captures and the blocked one: the previous orthodromic wave against this capture's antidromic limb.
+  const paced = FLB_STIMS.slice(0, FLB_PURE).map((s, k) => {
+    const prev = k ? flbPass(k - 1) : FLB_PASS0, p = flbPass(k);
+    return { times: { ...flbRing((fwd) => Math.min(prev + fwd, p + FLP_TCL - fwd)), [FLB_SITE]: s + 2 }, f: flbF(prev + flbFwd(FLB_R)), p: s + 30, share: flbShare(p - prev) };
+  });
+  // The blocked beat's orthodromic limb stops at the isthmus entry (no surface wave of its own).
+  const pb = flbPass(FLB_BLOCKED);
+  const tail = { times: Object.fromEntries(FLB_RING.filter((ch) => flbFwd(ch) <= FLB_CTI_ENTRY).map((ch) => [ch, pb + flbFwd(ch)])), share: null };
+  // Purely paced: both limbs from the site, no circuit left to collide with.
+  const pp = flbPass(FLB_PURE);
+  const pure = { times: { ...flbRing((fwd) => pp + Math.min(fwd, FLP_TCL - fwd)), [FLB_SITE]: FLB_STIMS[FLB_PURE] + 2 }, p: FLB_STIMS[FLB_PURE] + 30, share: 1 };
+  return { beats: [...flutter, ...paced, pure], tail };
+};
+const flbBeatEvents = (c, i) => {
+  const atrial = Object.fromEntries(Object.entries(c.times).map(([ch, t]) => [ch, [ev('A', t, ch === 'abl-d' ? 0.35 : 0.6)]]));
+  const surface = { 'ecg-ii': [...(c.share < 1 ? [mono('F', c.f, -0.16 * (1 - c.share), 45)] : []), ...(c.share > 0 ? [mono('P', c.p, FLB_P_AMP * c.share, 18)] : [])] };
+  if (i % 2) return merge(atrial, surface);
+  const v = c.times['his-d'] + AH + HV;
+  return merge(atrial, surface, { 'ecg-ii': surfaceBeat(v)['ecg-ii'] }, { rv: [ev('V', v - 5, 0.9)], 'his-d': [ev('H', v - HV, 0.6, 4), far('V', v, 0.5, 8)] });
+};
+const FLB_SINUS = FLB_STIMS.at(-1) + 700;
+// Sinus beat after the interruption; the Halo records the high-to-low lateral wall (teaching offsets).
+const flbSinus = merge(onlyChannels(sinusBeat(FLB_SINUS), CH_FLB), Object.fromEntries(['halo-910', 'halo-78', 'halo-56', 'halo-34', 'halo-12'].map((ch, i) => [ch, [ev('A', FLB_SINUS + 20 + 15 * i, 0.6)]])));
+const FLB_EVENTS = (() => {
+  const { beats, tail } = flbCycles();
+  const tailEvents = Object.fromEntries(Object.entries(tail.times).map(([ch, t]) => [ch, [ev('A', t, 0.6)]]));
+  const all = merge(...beats.map(flbBeatEvents), tailEvents, flbSinus, { [FLB_SITE]: FLB_STIMS.map((s) => ev('S', s, 0.5, 2)) });
+  return Object.fromEntries(Object.entries(all).map(([ch, list]) => [ch, list.filter((e) => e.t >= 20 && e.t <= FLB_WINDOW - 20)]));
+})();
+const flbOcc = (ch, type, t) => FLB_EVENTS[ch].filter((e) => e.type === type && e.t < t).length;
+const flbFirstAfter = (ch, t) => FLB_EVENTS[ch].find((e) => e.type === 'A' && e.t > t).t;
+const FLB_R_BEFORE = flbFirstAfter(FLB_R, FLB_STIMS[FLB_BLOCKED - 1]), FLB_R_AFTER = flbFirstAfter(FLB_R, FLB_STIMS[FLB_PURE]);
+const flbS = (k) => ref(FLB_SITE, 'S', k);
+define({
+  id: 'flutter-entrain-block', caseId: 'flutter-cti', section: 'maneuver', maneuver: 'entrain-criteria', result: 'valid',
+  windowMs: FLB_WINDOW, channels: CH_FLB,
+  events: FLB_EVENTS,
+  markers: [
+    { t: FLB_STIMS[0], label: label(`S ${FLB_ENTRAIN} (HRA)`) },
+    { t: FLB_STIMS[FLB_BLOCKED], label: label(`${FLB_FAST}`) },
+    { t: flbPass(FLB_BLOCKED) + flbFwd(FLB_R), label: label('CS 9-10 blok', 'CS 9-10 block') },
+    { t: FLB_STIMS.at(-1) + FLB_FAST, label: label('KAPALI', 'OFF') },
+    { t: FLB_SINUS, label: label('Sinüs', 'Sinus') }
+  ],
+  calipers: [
+    cal(`PCL ${FLB_ENTRAIN}`, flbS(0), flbS(1)),
+    cal(`PCL ${FLB_FAST}`, flbS(FLB_BLOCKED), flbS(FLB_PURE)),
+    cal('S-R', flbS(FLB_BLOCKED - 1), ref(FLB_R, 'A', flbOcc(FLB_R, 'A', FLB_R_BEFORE))),
+    cal('R-R', ref(FLB_R, 'A', flbOcc(FLB_R, 'A', FLB_R_BEFORE)), ref(FLB_R, 'A', flbOcc(FLB_R, 'A', FLB_R_AFTER))),
+    cal("S-R'", flbS(FLB_PURE), ref(FLB_R, 'A', flbOcc(FLB_R, 'A', FLB_R_AFTER)))
+  ],
+  teachingNumbers: { [`PCL ${FLB_ENTRAIN}`]: FLB_ENTRAIN, [`PCL ${FLB_FAST}`]: FLB_FAST, 'S-R': 175, 'R-R': 270, "S-R'": 85 },
+  catheters: ['halo']
+});
+/** Criterion 3 strip parameters, for the test that reads it with the ring's localBlockCriterion and pacingOutcome. */
+export const FLUTTER_BLOCK_STRIP = Object.freeze({
+  id: 'flutter-entrain-block', site: FLB_SITE, record: FLB_R, ref: FLB_REF, tcl: FLP_TCL, ppiExtra: FLB_EXTRA, erp: FLP_ERP, slowErp: FLB_SLOW_ERP,
+  entrainCl: FLB_ENTRAIN, fastCl: FLB_FAST, stims: Object.freeze([...FLB_STIMS]), blocked: FLB_BLOCKED, pure: FLB_PURE
+});
+
 /** Recording definitions of the handbook strips (merged into the catalog by ep-cases.js). */
 export const DX_DEFS = DEFS;

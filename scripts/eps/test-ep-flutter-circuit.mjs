@@ -8,9 +8,9 @@ import { readFileSync } from 'node:fs';
 import { createLiveHeart, planTrain, LIVE_SITES, SITE_CHANNEL, LIVE_CHANNELS } from '../../src/eps/ep-live-model.js';
 import { planOverdrive, overdriveStart, analyzeOverdrive, interpretSite } from '../../src/eps/ep-live-maneuvers.js';
 import { ORIGINS } from '../../src/eps/ep-live-substrates.js';
-import { CIRCUIT_SEGMENTS, CIRCUIT_SITES, circuitAngle, segmentSpeeds, circuitAt, circuitClock, flutterAnchors, lastActivation, originSpot, leadIiTrace, normAngle, entrainmentAt, blockCheck, pacedSpread, LESION_ANGLE, schematicFWave, resetResponse, resetCurve, fusionFraction, CIRCUIT_ERP, RESET_OUTCOMES, ppiExtraAt } from '../../src/eps/ep-flutter-circuit.js';
+import { CIRCUIT_SEGMENTS, CIRCUIT_SITES, circuitAngle, segmentSpeeds, circuitAt, circuitClock, flutterAnchors, lastActivation, originSpot, leadIiTrace, normAngle, entrainmentAt, blockCheck, pacedSpread, LESION_ANGLE, schematicFWave, resetResponse, resetCurve, fusionFraction, CIRCUIT_ERP, RESET_OUTCOMES, ppiExtraAt, pacingOutcome, pclSteps, localBlockCriterion, entrainmentCriteria } from '../../src/eps/ep-flutter-circuit.js';
 import { epRecording, measure } from '../../src/eps/ep-cases.js';
-import { FLUTTER_FUSION_STRIP } from '../../src/eps/ep-cases-dx.js';
+import { FLUTTER_FUSION_STRIP, FLUTTER_BLOCK_STRIP } from '../../src/eps/ep-cases-dx.js';
 import { EP_CLIP_TEXT, EP_MANEUVERS } from '../../src/eps/ep-case-text.js';
 import { LIVE_TEXT } from '../../src/eps/ep-live-text.js';
 
@@ -377,8 +377,84 @@ for (const lang of ['tr', 'en']) {
   assert.equal(Math.round(fusionFraction({ tcl: 240, pcl: 170, ppiExtra: 10 }) * 100), 89);
 }
 
+// ---- F33 (WP36b, Handbook 3.4, Fig 3.4d): criterion 3 strip, the criteria named ----
+{
+  // Pacing outcome by cycle: entrain, interrupt (the slow zone cannot follow), no capture.
+  assert.equal(pacingOutcome({ pcl: 220 }), 'entrain');
+  assert.equal(pacingOutcome({ pcl: 170 }), 'entrain', 'uniform ring: no interruption window (Tracing 3.4 strip, live laboratory)');
+  assert.equal(pacingOutcome({ pcl: 150 }), 'noCapture');
+  assert.equal(pacingOutcome({ pcl: 240 }), 'none');
+  assert.deepEqual(pclSteps([0, 220, 440, 640, 840, 1041]), [{ pcl: 220, beats: 2 }, { pcl: 200, beats: 3 }], 'steps of one PCL (1 ms jitter kept in the step)');
+  // The criterion 3 strip.
+  const S = FLUTTER_BLOCK_STRIP, r = epRecording(S.id);
+  assert.deepEqual([r.caseId, r.section, r.maneuver, r.result], ['flutter-cti', 'maneuver', 'entrain-criteria', 'valid']);
+  for (const c of r.calipers) assert.equal(measure(r, c), r.teachingNumbers[c.label], `${c.label} measured`);
+  assert.equal(S.erp, CIRCUIT_ERP, 'the rest of the circuit recovers as on the ring');
+  assert.equal(pacingOutcome({ pcl: S.entrainCl, tcl: S.tcl, erp: S.erp, slowErp: S.slowErp }), 'entrain', `${S.entrainCl} ms entrains`);
+  assert.equal(pacingOutcome({ pcl: S.fastCl, tcl: S.tcl, erp: S.erp, slowErp: S.slowErp }), 'interrupt', `${S.fastCl} ms interrupts in the isthmus`);
+  const crit = localBlockCriterion(r.events, { pace: S.site, site: S.record, ref: S.ref });
+  assert.ok(crit && crit.met, `criterion 3 read from the strip ${JSON.stringify(crit)}`);
+  assert.equal(crit.blockedStim, S.stims[S.blocked], 'block to CS 9-10 on the first 180 ms beat');
+  assert.deepEqual([crit.tachyOrder, crit.before, crit.after, crit.terminated], ['siteFirst', 'siteFirst', 'refFirst', true], 'CS 9-10 before the His in flutter and entrainment, after it on the purely paced beat; flutter interrupted');
+  assert.deepEqual(crit.conduction, { before: r.teachingNumbers['S-R'], after: r.teachingNumbers["S-R'"] });
+  assert.deepEqual(entrainmentCriteria({ interruption: crit }).met, [3], 'the strip names criterion 3');
+  // The blocked beat: its orthodromic limb stops at the isthmus entry (ABL d and CS 9-10 not reached), Halo reached.
+  const between = (ch) => r.events[ch].filter((e) => e.type === 'A' && e.t > S.stims[S.blocked] + 2 && e.t < S.stims[S.pure]).length;
+  assert.equal(between('abl-d'), 0, 'isthmus not reached by the blocked beat');
+  assert.equal(between(S.record), 0, 'no CS 9-10 activation between the blocked and the purely paced stimulus');
+  assert.ok(['halo-910', 'halo-78', 'halo-56', 'halo-34', 'halo-12'].every((ch) => between(ch) >= 1), 'lateral wall reached by the blocked beat');
+  // No flutter after pacing: the next atrial activation after the purely paced cycle is the sinus beat (HRA first, positive P).
+  const ii = r.events['ecg-ii'];
+  assert.ok(!ii.some((e) => e.type === 'F' && e.t > S.stims[S.pure]), 'no F wave after the purely paced beat');
+  assert.ok(ii.some((e) => e.type === 'P' && e.amp > 0.2 && e.t > S.stims.at(-1) + 400), 'sinus P after pacing stops');
+  // Without interruption the Tracing 3.4 strip meets no criterion 3.
+  const F = FLUTTER_FUSION_STRIP, fr = epRecording(F.id);
+  const none = localBlockCriterion(fr.events, { pace: F.site, site: 'cs-910', ref: 'his-d' });
+  assert.ok(!none || !none.met, `no criterion 3 in the Tracing 3.4 strip ${JSON.stringify(none)}`);
+  // Criteria from readouts.
+  const steady = [{ pcl: 220, beats: 7, share: 0.4 }];
+  assert.deepEqual(entrainmentCriteria({ fusion: 'manifest', fusionShare: 0.4, steps: steady, lastBeat: { flutterSequence: true } }).met, [1]);
+  assert.deepEqual(entrainmentCriteria({ fusion: 'manifest', fusionShare: 0.4, steps: steady, lastBeat: { flutterSequence: false } }).met, [], 'a fused last beat: no criterion 1');
+  assert.deepEqual(entrainmentCriteria({ fusion: 'manifest', fusionShare: 0.55, steps: [...steady, { pcl: 205, beats: 5, share: 0.55 }], lastBeat: { flutterSequence: true } }).met, [1, 2]);
+  assert.deepEqual(entrainmentCriteria({ fusion: 'concealed', fusionShare: 0, steps: [{ pcl: 220, beats: 7, share: 0 }, { pcl: 205, beats: 5, share: 0 }], lastBeat: { flutterSequence: true } }), { met: [], concealed: true }, 'concealed: neither 1 nor 2 on the surface');
+  // On the live heart: atrial overdrive meets criterion 1 (manifest sites), none at the isthmus (concealed).
+  for (const [site, want] of [['hra', [1]], ['cs-dist', [1]], ['cti', []]]) {
+    const { events, end, opts } = overdrive(site);
+    const ring = entrainmentAt(events, end, opts);
+    assert.deepEqual(ring.criteria.met, want, `${site}: criteria ${JSON.stringify(ring.criteria)}`);
+    assert.deepEqual(ring.steps.map((st) => st.pcl), [220]);
+  }
+  // Live criterion 2: under isoproterenol (atrial ERP 198 ms) a second HRA train at 205 ms fuses more than the first at 220.
+  const h = createLiveHeart('flutter-cti');
+  h.advanceTo(1000); h.stimulate(planTrain({ site: 'hra', start: 1000, s1: 250, n: 8 })); h.advanceTo(9000);
+  h.setDrug('iso', true); h.advanceTo(10000);
+  const lastA = (from, to) => h.events(from, to).hra.filter((e) => e.type === 'A').at(-1).t;
+  const t1 = planTrain({ site: 'hra', start: lastA(9000, 10000) + 230, s1: 220, n: 6 });
+  h.stimulate(t1); const e1 = t1.at(-1).t + 2000; h.advanceTo(e1);
+  const t2 = planTrain({ site: 'hra', start: lastA(e1 - 1000, e1) + 215, s1: 205, n: 6 });
+  h.stimulate(t2); const e2 = t2.at(-1).t + 2000; h.advanceTo(e2);
+  const two = entrainmentAt(h.events(e2 - 10000, e2), e2, { tcl: 240, ppiExtra: h.param('flutter.ppiExtra') });
+  assert.deepEqual(two.steps.map((st) => [st.pcl, Boolean(st.previous)]), [[220, true], [205, false]], 'previous train then this one');
+  assert.ok(two.steps[1].share > two.steps[0].share, 'more fusion at the shorter PCL');
+  assert.deepEqual(two.criteria.met, [1, 2], 'criteria 1 and 2 named');
+  // Texts: the ring readout and the coach name the criteria met.
+  for (const lang of ['tr', 'en']) {
+    const c = LIVE_TEXT[lang].circuit;
+    const base = { siteName: 'HRA', ppi: 260, ppiTcl: 20, verdict: 'inCircuit', fusion: 'manifest', fusionShare: 0.55, pcl: 205, lastBeat: { flutterSequence: true } };
+    assert.match(c.entrainResult({ ...base, criteria: { met: [1, 2], concealed: false } }), lang === 'tr' ? /ölçütü karşılandı: 1\. ölçüt.*ve 2\. ölçüt/ : /criterion met: criterion 1.*and criterion 2/);
+    assert.match(c.entrainResult({ ...base, fusion: 'concealed', fusionShare: 0, criteria: { met: [], concealed: true } }), lang === 'tr' ? /1\. ve 2\. ölçüt/ : /criteria 1 and 2/);
+    const coach = LIVE_TEXT[lang].coach.entrainCriteria;
+    const one = coach({ key: 'entrainCriteria', site: 'hra', pcl: 220, met: [1], concealed: false });
+    assert.match(one, lang === 'tr' ? /HRA, PCL 220 ms: 1\. ölçüt.*karşılandı.*2\. ölçüt için/ : /HRA, PCL 220 ms: criterion 1.*met.*For criterion 2/);
+    assert.doesNotMatch(coach({ key: 'entrainCriteria', site: 'hra', pcl: 205, met: [1, 2], concealed: false }), lang === 'tr' ? /2\. ölçüt için/ : /For criterion 2/, 'no hint once both are met');
+    assert.match(coach({ key: 'entrainCriteria', site: 'cti', pcl: 220, met: [], concealed: true }), lang === 'tr' ? /CTI \(ABL d\).*gizli füzyon/ : /CTI \(ABL d\).*concealed fusion/);
+    assert.match(EP_CLIP_TEXT[S.id][lang].text, lang === 'tr' ? /3\. entrainment ölçütü/ : /entrainment criterion 3/);
+    assert.match(EP_CLIP_TEXT[S.id][lang].text, /175.*85/);
+  }
+}
+
 for (const f of ['ep-flutter-circuit.js', 'ep-flutter-view.js', 'ep-live-text.js', 'ep-live-substrates.js', 'ep-cases-dx.js', 'ep-case-text-dx.js']) {
   assert.ok(!readFileSync(new URL(`../../src/eps/${f}`, import.meta.url), 'utf8').includes(String.fromCharCode(0x2014)), `no em dash in ${f}`);
 }
 
-console.log('PASS ep-flutter-circuit: counterclockwise LAO ring timed from the His A (His and HRA catheters in step), slowest isthmus, lead II limbs (septum and roof descending, nadir at the free wall, lateral positive, isthmus plateau), sinus and paced origins, entrainment from HRA, CS proximal, CTI (concealed fusion, no double activation), mid and distal CS (outside, via the CS ostium) with ring PPI equal to the maneuver and a seamless return, CTI ablation stops the drawn circuit; clockwise flutter (positive F, mirrored ring, entrainment by site); isthmus line and bidirectional block check (long way round from the CS ostium and from the lateral isthmus); schematic F wave of the teaching animation (negative sawtooth, positive reverse typical); F32 resetting (refractory, flat reset and late zones, window narrowing with distance, live return equal to the curve), fusion growing with each 10 ms shorter PCL and with distance (manifest outside the circuit, concealed at the isthmus), last entrained beat in the flutter sequence, Tracing 3.4 strip pinned to the ring fusion');
+console.log('PASS ep-flutter-circuit: counterclockwise LAO ring timed from the His A (His and HRA catheters in step), slowest isthmus, lead II limbs (septum and roof descending, nadir at the free wall, lateral positive, isthmus plateau), sinus and paced origins, entrainment from HRA, CS proximal, CTI (concealed fusion, no double activation), mid and distal CS (outside, via the CS ostium) with ring PPI equal to the maneuver and a seamless return, CTI ablation stops the drawn circuit; clockwise flutter (positive F, mirrored ring, entrainment by site); isthmus line and bidirectional block check (long way round from the CS ostium and from the lateral isthmus); schematic F wave of the teaching animation (negative sawtooth, positive reverse typical); F32 resetting (refractory, flat reset and late zones, window narrowing with distance, live return equal to the curve), fusion growing with each 10 ms shorter PCL and with distance (manifest outside the circuit, concealed at the isthmus), last entrained beat in the flutter sequence, Tracing 3.4 strip pinned to the ring fusion; F33 criterion 3 strip (HRA 220 entrains, 180 interrupts in the isthmus, one-beat block to CS 9-10, then CS 9-10 after the His) read by localBlockCriterion, criteria named from readouts and on the live heart (1 at manifest sites, none at the concealed isthmus, 1 and 2 with a second shorter train under isoproterenol), ring readout and coach texts');
