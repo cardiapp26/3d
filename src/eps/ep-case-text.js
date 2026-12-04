@@ -580,12 +580,12 @@ export const EP_CLIP_TEXT = Object.freeze({
     tr: {
       title: 'Fasiküler VT: P1 diastolik, P2 presistolik',
       neutral: `Geniş ama görece dar QRS taşikardi, TCL 340 ms. LVS kanallarındaki diastolik ve presistolik potansiyellerin yönünü, His zamanını ve atriyal diziyi kendiniz okuyun.`,
-      evidence: 'AV dissosiyasyonu var (sinüs A-A 880 ms, V\'den bağımsız). LV septumda P1 bazalden apekse diastolde, P2 apeksten bazale presistolde; His retrograd (H, V başlangıcından sonra). Verapamil duyarlı posterior fasiküler VT ile uyumludur; SVT + aberasyon bu kayıtla dışlanır çünkü atriyum bağımsızdır (R21, R22). Tek kayıt kesin tanı vermez.'
+      evidence: 'AV dissosiyasyonu var (sinüs A-A 880 ms, V\'den bağımsız). LV septumda P1 bazalden apekse diastolde, P2 apeksten bazale presistolde; His retrograd (H, V başlangıcından sonra). Verapamil duyarlı posterior fasiküler VT ile uyumludur; SVT + aberasyon bu kayıtla dışlanır çünkü atriyum bağımsızdır (R21, R22). QRS görece dar olduğu için dar QRS ayırıcı tanısına girebilir; 1:1 VA iletimde atriyum konsantrik bile aktive olabilir, bu yüzden His zamanlaması (V\'den sonra ya da kısa HV) belirleyicidir. Tek kayıt kesin tanı vermez.'
     },
     en: {
       title: 'Fascicular VT: diastolic P1, presystolic P2',
       neutral: `A relatively narrow wide QRS tachycardia, TCL 340 ms. Read the direction of the diastolic and presystolic potentials on the LVS channels, the His timing and the atrial sequence yourself.`,
-      evidence: 'AV dissociation is present (sinus A-A 880 ms, independent of the V). On the LV septum P1 runs base to apex in diastole and P2 apex to base presystolic; the His is retrograde (H after QRS onset). The pattern fits verapamil-sensitive posterior fascicular VT; SVT with aberrancy is excluded by the independent atrium (R21, R22). One recording never proves the diagnosis.'
+      evidence: 'AV dissociation is present (sinus A-A 880 ms, independent of the V). On the LV septum P1 runs base to apex in diastole and P2 apex to base presystolic; the His is retrograde (H after QRS onset). The pattern fits verapamil-sensitive posterior fascicular VT; SVT with aberrancy is excluded by the independent atrium (R21, R22). Because the QRS is relatively narrow, it can enter the narrow QRS differential; with 1:1 VA conduction the atrium may even activate concentrically, so the His timing (after the V or a short HV) decides. One recording never proves the diagnosis.'
     }
   },
   'fvt-entrain': {

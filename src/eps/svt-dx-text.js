@@ -12,8 +12,9 @@ export const SVT_DX_TEXT = {
     reset: 'Sıfırla',
     candidates: 'Aday mekanizmalar',
     reasons: 'Neden elendi / öne çıktı',
-    noReasons: 'Henüz bulgu seçilmedi: yedi mekanizmanın hepsi açık.',
-    status: { possible: 'olası', favored: 'öne çıktı', excluded: 'elendi' },
+    noReasons: 'Henüz bulgu seçilmedi: listedeki sekiz mekanizmanın hepsi açık.',
+    status: { possible: 'olası', favored: 'öne çıktı', excluded: 'elendi', outside: 'liste dışı' },
+    nomenclature: 'Adlandırma (kitap Bl.3): yatak başında atriyal siklus yaklaşık 250-500 ms (120-240/dk) ise AT, 220 ms\'nin altındaysa (270/dk üstü) flutter denir. Bu bir hız geleneğidir, mekanizma değil: antiaritmik ilaç tipik flutter\'ı aynı devreyle 250 ms\'nin üstüne yavaşlatabilir. Mekanizmaya göre dört grup vardır: sinüs bölgesi kaynaklı, fokal AT (otomatik, tetiklenmiş, mikro-reentran), makroreentri ("flutter") ve AF. SVT ventrikül dışı her taşikardidir; "paroksismal atriyal taşikardi" terimi kullanılmaz. Dar QRS\'te önce VT dışlanır: nadiren fasiküler veya septal VT SVT gibi görünebilir.',
     conflict: 'Seçilen bulgular listedeki her mekanizmayı eliyor: bulgular birbiriyle çelişiyor ya da ritim bu listenin dışında (örneğin nodoventriküler taşikardi).',
     single: (name) => `Tek aday kaldı: ${name}.`,
     steps: { ecg: 'Yüzey EKG', drug: 'Karotis masajı / adenozin', ep: 'EFÇ' },
@@ -24,8 +25,10 @@ export const SVT_DX_TEXT = {
       avrt: { name: 'Ortodromik AVRT', note: 'hızlı retrograd yol; kısa RP, VA uzun' },
       avrtSlow: { name: 'Yavaş retrograd yollu AVRT (PJRT benzeri)', note: 'uzun RP' },
       at: { name: 'Atriyal taşikardi', note: 'odak atriyumda; AV iletiden bağımsız' },
-      snrt: { name: 'Sinüs nodu reentran taşikardisi', note: 'P sinüs P\'siyle aynı; hız genelde ~180' },
-      flutter: { name: 'Atriyal flutter', note: 'testere dişi dalgalar' }
+      sinusTach: { name: 'Sinüs taşikardisi', note: 'aktivasyon HRA\'da başlar, yukarıdan aşağı; kademeli başlar ve biter' },
+      snrt: { name: 'Sinüs nodu reentran taşikardisi', note: 'P sinüs P\'siyle aynı; ani başlar ve biter, hız genelde ~180' },
+      flutter: { name: 'Atriyal flutter', note: 'testere dişi dalgalar' },
+      fascVt: { name: 'Fasiküler VT (liste dışı)', note: 'nispeten dar QRS (yaklaşık 110-140 ms), RBBB ve sol aks; His V\'den sonra veya HV kısa; 1:1 VA olabilir' }
     },
     groups: {
       av: {
@@ -33,7 +36,7 @@ export const SVT_DX_TEXT = {
         hint: 'AVRT için her atriyal vurunun ventrikülü izlemesi gerekir.',
         options: {
           oneToOne: { label: 'Birebir (1:1)', why: 'Hepsine izin verir.' },
-          aMoreV: { label: 'A > V (AV blok, taşikardi sürüyor)', why: 'AVRT olamaz: ventrikül devrenin zorunlu parçasıdır, ventriküle iletilemeyen atriyal vuru devreyi kırar.' },
+          aMoreV: { label: 'A > V (AV blok, taşikardi sürüyor)', why: 'AVRT olamaz: ventrikül devrenin zorunlu parçasıdır, ventriküle iletilemeyen atriyal vuru devreyi kırar. AVNRT düğümün altında (His-Purkinje) 2:1 blokla sürebilir: her H\'yi bir A izler, ama her ikinci H\'den sonra V yoktur. Yüzeyde dar, aşağıdan yukarı P dalgaları QRS\'lerin tam ortasındadır; P şekli 2:1 flutter\'dan ayırır.' },
           vMoreA: { label: 'V > A', why: 'AVRT ve atriyal ritimler olamaz. Kural olarak atriyum taşikardiden ayrışabiliyorsa (dissosiye) tanı ne AVNRT ne AVRT\'dir; üst ortak yol bloğuyla süren AVNRT çok nadirdir. Kavşak ektopik taşikardisi (JET), nodoventriküler devreler ve seyrek olarak çift antegrat yol ile 1:2 iletim de düşünülür.' }
         }
       },
@@ -91,7 +94,17 @@ export const SVT_DX_TEXT = {
         title: 'Atriyal aktivasyon yönü (EFÇ)',
         hint: 'AVNRT ve AVRT atriyumu aşağıdan yukarı, retrograd aktive eder.',
         options: {
-          superiorInferior: { label: 'Yukarıdan aşağıya', why: 'AVNRT ve AVRT\'de aktivasyon retrograttır (aşağıdan yukarı); bunlar elenir. AT veya SNRT kalır.' }
+          superiorInferior: { label: 'Yukarıdan aşağıya', why: 'AVNRT ve AVRT\'de aktivasyon retrograttır (aşağıdan yukarı); bunlar elenir. AT, sinüs taşikardisi veya SNRT kalır.' },
+          concentric: { label: 'Konsantrik (His veya CS ağzı en erken)', why: 'Düğüme yakın AT, AVNRT, septal AVRT ve kavşak taşikardisi ile uyumlu. HRA\'da başlayan sinüs mekanizmaları ve flutter elenir.' },
+          eccentric: { label: 'Eksantrik (CS distal veya orta en erken)', why: 'Dar QRS\'te yalnız AT veya serbest duvar yolu üzerinden AVRT kalır; AVNRT ve sinüs mekanizmaları elenir.' }
+        }
+      },
+      his: {
+        title: 'His ve V ilişkisi (EFÇ)',
+        hint: 'SVT\'de her V\'den önce H vardır ve HV sinüstekine eşit ya da uzundur.',
+        options: {
+          hvSinus: { label: 'Her V\'den önce H, HV sinüse eşit veya uzun', why: 'Supraventriküler mekanizma ile uyumlu; liste dışı VT öne çıkmaz.' },
+          hvShort: { label: 'His yok, V\'den sonra ya da HV sinüsten kısa', why: 'Dar görünse de ritim SVT değildir: SVT listesi elenir. Fasiküler (veya septal) VT düşünülür; 1:1 VA ile konsantrik atriyal aktivasyon bile olabilir.' }
         }
       },
       aaPr: {
@@ -128,8 +141,9 @@ export const SVT_DX_TEXT = {
     reset: 'Reset',
     candidates: 'Candidate mechanisms',
     reasons: 'Why excluded / favored',
-    noReasons: 'No finding picked yet: all seven mechanisms are open.',
-    status: { possible: 'possible', favored: 'favored', excluded: 'excluded' },
+    noReasons: 'No finding picked yet: all eight listed mechanisms are open.',
+    status: { possible: 'possible', favored: 'favored', excluded: 'excluded', outside: 'outside the list' },
+    nomenclature: 'Naming (handbook ch. 3): at the bedside an atrial cycle length of about 250-500 ms (120-240/min) is called AT and one under 220 ms (over 270/min) flutter. This is a rate convention, not a mechanism: an antiarrhythmic drug can slow typical flutter beyond 250 ms with the same circuit. By mechanism there are four groups: sinus region, focal AT (automatic, triggered, micro-reentrant), macroreentry ("flutter") and AF. SVT means any tachycardia that is not ventricular; "paroxysmal atrial tachycardia" is avoided. In a narrow QRS tachycardia VT is excluded first: rarely a fascicular or septal VT looks like SVT.',
     conflict: 'The findings picked exclude every mechanism in the list: they contradict each other, or the rhythm is outside this list (for example nodoventricular tachycardia).',
     single: (name) => `One candidate left: ${name}.`,
     steps: { ecg: 'Surface ECG', drug: 'Carotid massage / adenosine', ep: 'EP study' },
@@ -140,8 +154,10 @@ export const SVT_DX_TEXT = {
       avrt: { name: 'Orthodromic AVRT', note: 'fast retrograde pathway; short RP, long VA' },
       avrtSlow: { name: 'AVRT with a slow retrograde pathway (PJRT-like)', note: 'long RP' },
       at: { name: 'Atrial tachycardia', note: 'focus in the atrium; independent of AV conduction' },
-      snrt: { name: 'Sinus node reentrant tachycardia', note: 'P wave as the sinus P; rate usually ~180' },
-      flutter: { name: 'Atrial flutter', note: 'saw-tooth waves' }
+      sinusTach: { name: 'Sinus tachycardia', note: 'activation starts in the HRA, high to low; gradual onset and offset' },
+      snrt: { name: 'Sinus node reentrant tachycardia', note: 'P wave as the sinus P; abrupt onset and offset, rate usually ~180' },
+      flutter: { name: 'Atrial flutter', note: 'saw-tooth waves' },
+      fascVt: { name: 'Fascicular VT (outside the list)', note: 'relatively narrow QRS (about 110-140 ms), RBBB with left axis; His after the V or a short HV; 1:1 VA possible' }
     },
     groups: {
       av: {
@@ -149,7 +165,7 @@ export const SVT_DX_TEXT = {
         hint: 'AVRT needs every atrial beat to be followed by a ventricular one.',
         options: {
           oneToOne: { label: 'One to one (1:1)', why: 'Allows all of them.' },
-          aMoreV: { label: 'A > V (AV block, tachycardia goes on)', why: 'Not AVRT: the ventricle is an obligatory part of the circuit; an atrial beat failing to reach the ventricle breaks the circuit.' },
+          aMoreV: { label: 'A > V (AV block, tachycardia goes on)', why: 'Not AVRT: the ventricle is an obligatory part of the circuit; an atrial beat failing to reach the ventricle breaks the circuit. AVNRT can go on with 2:1 block below the node (His-Purkinje): every H is followed by an A, but every second H has no V. On the surface narrow low-to-high P waves sit midway between the QRS complexes; the P shape separates it from 2:1 flutter.' },
           vMoreA: { label: 'V > A', why: 'Not AVRT and not an atrial rhythm. As a rule, if the atria can be dissociated from the tachycardia the diagnosis is neither AVNRT nor AVRT; AVNRT continuing with upper common pathway block is very rare. Also consider junctional ectopic tachycardia (JET), nodoventricular circuits and, rarely, dual antegrade pathways with 1:2 conduction.' }
         }
       },
@@ -207,7 +223,17 @@ export const SVT_DX_TEXT = {
         title: 'Direction of atrial activation (EP study)',
         hint: 'AVNRT and AVRT activate the atrium retrogradely, from below upward.',
         options: {
-          superiorInferior: { label: 'From above downward', why: 'Atrial activation is retrograde in AVNRT and AVRT, so they are excluded; AT or SNRT remain.' }
+          superiorInferior: { label: 'From above downward', why: 'Atrial activation is retrograde in AVNRT and AVRT, so they are excluded; AT, sinus tachycardia or SNRT remain.' },
+          concentric: { label: 'Concentric (His or CS ostium earliest)', why: 'Fits AT near the node, AVNRT, septal AVRT and junctional tachycardia. Sinus mechanisms starting in the HRA and flutter are excluded.' },
+          eccentric: { label: 'Eccentric (distal or mid CS earliest)', why: 'In a narrow QRS tachycardia only AT or AVRT over a free wall pathway remain; AVNRT and sinus mechanisms are excluded.' }
+        }
+      },
+      his: {
+        title: 'His and V relation (EP study)',
+        hint: 'In SVT an H precedes every V with an HV equal to or longer than in sinus.',
+        options: {
+          hvSinus: { label: 'H before every V, HV equal to or longer than sinus', why: 'Fits a supraventricular mechanism; no VT from outside the list comes forward.' },
+          hvShort: { label: 'No His, His after the V, or HV shorter than sinus', why: 'Narrow as it looks, the rhythm is not SVT: the SVT list is excluded. Consider fascicular (or septal) VT; it can even show 1:1 VA with concentric atrial activation.' }
         }
       },
       aaPr: {

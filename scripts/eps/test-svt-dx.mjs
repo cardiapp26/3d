@@ -1,7 +1,8 @@
 // SVT algorithm tab (src/eps/svt-dx-model.js, svt-dx-panel.js): each finding
 // of the lecture series closes the doors it should and no others.
 import assert from 'node:assert/strict';
-import { MECHANISMS, GROUPS, evaluate, groupEnabled, optionIds } from '../../src/eps/svt-dx-model.js';
+import { MECHANISMS, LISTED, OUTSIDE, GROUPS, evaluate, groupEnabled, optionIds } from '../../src/eps/svt-dx-model.js';
+import { EP_CLIP_TEXT } from '../../src/eps/ep-case-text.js';
 import { SVT_DX_TEXT } from '../../src/eps/svt-dx-text.js';
 import { createSvtDxPanel } from '../../src/eps/svt-dx-panel.js';
 import { SVT_EXAMPLES, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
@@ -43,25 +44,25 @@ const left = (selection) => evaluate(selection).remaining.sort();
 const status = (selection, id) => evaluate(selection).mechanisms.find((m) => m.id === id).status;
 
 // Nothing picked: everything is open.
-assert.deepEqual(left({}), [...MECHANISMS].sort());
+assert.deepEqual(left({}), [...LISTED].sort());
 assert.equal(evaluate({}).conflict, false);
 
 // The five excluding and diagnosing EP findings.
-assert.deepEqual(left({ activation: 'superiorInferior' }), ['at', 'flutter', 'snrt'].sort(), 'superior to inferior: excludes AVNRT and AVRT');
+assert.deepEqual(left({ activation: 'superiorInferior' }), ['at', 'flutter', 'sinusTach', 'snrt'].sort(), 'superior to inferior: excludes AVNRT and AVRT');
 assert.ok(!left({ av: 'aMoreV' }).includes('avrt') && !left({ av: 'aMoreV' }).includes('avrtSlow'), 'A > V excludes AVRT');
 assert.ok(left({ av: 'aMoreV' }).includes('avnrtTyp'), 'blocked AVNRT stays possible');
-assert.deepEqual(left({ aaPr: 'aaConstRpVariable' }), ['at', 'flutter', 'snrt'].sort(), 'AA constant with variable RP: excludes AVNRT and AVRT');
+assert.deepEqual(left({ aaPr: 'aaConstRpVariable' }), ['at', 'flutter', 'sinusTach', 'snrt'].sort(), 'AA constant with variable RP: excludes AVNRT and AVRT');
 assert.deepEqual(left({ bbb: 'vaPlus30' }), ['avrt', 'avrtSlow'], 'VA +30 ms with bundle branch block: accessory pathway');
 assert.equal(status({ bbb: 'vaPlus30' }, 'avrt'), 'favored');
-assert.deepEqual(left({ bbb: 'noChange' }), [...MECHANISMS].sort(), 'no change excludes nothing');
+assert.deepEqual(left({ bbb: 'noChange' }), [...LISTED].sort(), 'no change excludes nothing');
 assert.ok(!left({ ending: 'nonPrematureA' }).includes('at'), 'ending with a non-premature A excludes AT');
 assert.ok(left({ ending: 'nonPrematureA' }).includes('avrt'));
-assert.deepEqual(left({ ending: 'qrs' }), [...MECHANISMS].sort(), 'ending with a QRS separates nothing');
+assert.deepEqual(left({ ending: 'qrs' }), [...LISTED].sort(), 'ending with a QRS separates nothing');
 
 // RP against PR.
 const short = left({ rp: 'short' }), long = left({ rp: 'long' });
-assert.deepEqual(short, ['at', 'avnrtTyp', 'avrt', 'flutter', 'snrt'].sort());
-assert.deepEqual(long, ['at', 'avnrtAtyp', 'avrtSlow', 'flutter', 'snrt'].sort());
+assert.deepEqual(short, ['at', 'avnrtTyp', 'avrt', 'flutter', 'sinusTach', 'snrt'].sort());
+assert.deepEqual(long, ['at', 'avnrtAtyp', 'avrtSlow', 'flutter', 'sinusTach', 'snrt'].sort());
 assert.ok(!short.includes('avnrtAtyp') && !long.includes('avnrtTyp'));
 
 // VA interval.
@@ -71,11 +72,11 @@ assert.ok(!left({ va: 'gt70' }).includes('avnrtTyp') && left({ va: 'gt70' }).inc
 
 // Carotid massage or adenosine.
 assert.deepEqual(left({ adeno: 'terminatesP' }), ['avnrtAtyp', 'avnrtTyp', 'avrt', 'avrtSlow'].sort(), 'ending with a P excludes atrial rhythms');
-assert.deepEqual(left({ adeno: 'terminatesQRS' }), [...MECHANISMS].sort());
+assert.deepEqual(left({ adeno: 'terminatesQRS' }), [...LISTED].sort());
 assert.ok(!left({ adeno: 'blockPersists' }).includes('avrt'));
 const waves = GROUPS.find((g) => g.id === 'waves');
 assert.equal(groupEnabled(waves, {}), false, 'waves wait for a persisting block');
-assert.deepEqual(left({ waves: 'sawtooth' }), [...MECHANISMS].sort(), 'a locked group is ignored');
+assert.deepEqual(left({ waves: 'sawtooth' }), [...LISTED].sort(), 'a locked group is ignored');
 assert.deepEqual(left({ adeno: 'blockPersists', waves: 'sawtooth' }), ['flutter'], 'saw-tooth: flutter');
 // Handbook ch. 3: an isoelectric baseline does not exclude a macroreentrant AT (atypical flutter).
 assert.ok(left({ adeno: 'blockPersists', waves: 'isoelectric' }).includes('flutter'), 'isoelectric baseline: flutter not excluded');
@@ -88,6 +89,27 @@ for (const lang of ['tr', 'en']) {
   const text = JSON.stringify(SVT_DX_TEXT[lang]);
   assert.ok(!/olağan|typical AVNRT mechanism is block/.test(text), `${lang}: no "usual" upper common pathway block`);
   assert.match(text, /ne AVNRT ne AVRT|neither AVNRT nor AVRT/, `${lang}: dissociation rule`);
+}
+
+// Handbook ch. 9 (Fig 9c): eccentric narrow leaves only AT and AVRT; concentric keeps AVNRT and septal AVRT;
+// sinus tachycardia is a candidate (HRA first, high to low).
+assert.deepEqual(left({ activation: 'eccentric' }), ['at', 'avrt', 'avrtSlow'], 'eccentric: only AT and AVRT');
+assert.deepEqual(left({ activation: 'concentric' }), ['at', 'avnrtAtyp', 'avnrtTyp', 'avrt', 'avrtSlow'], 'concentric: AT, AVNRT, septal AVRT');
+assert.ok(left({ activation: 'superiorInferior' }).includes('sinusTach'), 'sinus tachycardia stays with high-to-low activation');
+assert.ok(LISTED.includes('sinusTach') && !LISTED.includes('fascVt'));
+// Handbook ch. 9 (p. 234-235): fascicular VT is outside the list until the His finding brings it in.
+assert.equal(status({}, 'fascVt'), 'outside');
+assert.ok(!left({}).includes('fascVt'));
+assert.deepEqual(left({ his: 'hvShort' }), ['fascVt'], 'His absent / short HV: fascicular VT, the SVT list closes');
+assert.equal(status({ his: 'hvShort' }, 'fascVt'), 'favored');
+assert.equal(evaluate({ his: 'hvShort' }).single, 'fascVt');
+assert.deepEqual(left({ his: 'hvSinus' }), [...LISTED].sort());
+// Handbook ch. 6: A > V keeps AVNRT with block below the node (H without V).
+for (const lang of ['tr', 'en']) {
+  assert.match(SVT_DX_TEXT[lang].groups.av.options.aMoreV.why, lang === 'tr' ? /V yoktur/ : /has no V/);
+  assert.match(SVT_DX_TEXT[lang].nomenclature, /250-500 ms/);
+  assert.match(SVT_DX_TEXT[lang].nomenclature, /220 ms/);
+  assert.match(JSON.stringify(EP_CLIP_TEXT), lang === 'tr' ? /dar QRS ayırıcı tanısına/ : /narrow QRS differential/);
 }
 
 // P wave morphology.

@@ -27,6 +27,7 @@ export function createSvtDxPanel(doc, { getLang = () => 'tr', onPractice = null 
   root.hidden = true;
   const heading = el('h3', 'amap-title');
   const intro = el('p', 'amap-note');
+  const nomenclature = el('p', 'amap-note', { 'data-svt-nomenclature': '' });
   const source = el('p', 'amap-source');
   const layout = el('div', 'svt-layout');
   const findings = el('div', 'svt-findings');
@@ -38,7 +39,7 @@ export function createSvtDxPanel(doc, { getLang = () => 'tr', onPractice = null 
   const practice = el('button', 'amap-toggle svt-practice', { type: 'button', 'data-svt-practice': '' });
   practice.hidden = typeof onPractice !== 'function';
   practice.addEventListener('click', () => onPractice?.());
-  root.append(heading, intro, practice, recordings.element, atGuide.element, layout, source);
+  root.append(heading, intro, nomenclature, practice, recordings.element, atGuide.element, layout, source);
 
   // Findings: one card per group, grouped under their step.
   const stepHeads = new Map();
@@ -91,7 +92,7 @@ export function createSvtDxPanel(doc, { getLang = () => 'tr', onPractice = null 
   function render() {
     recordings.render();
     const t = T();
-    heading.textContent = t.heading; intro.textContent = t.intro; source.textContent = t.source; practice.textContent = t.practice;
+    heading.textContent = t.heading; intro.textContent = t.intro; nomenclature.textContent = t.nomenclature; source.textContent = t.source; practice.textContent = t.practice;
     candTitle.textContent = t.candidates; reasonsTitle.textContent = t.reasons; reset.textContent = t.reset;
     atGuide.render();
     for (const [step, head] of stepHeads) head.textContent = t.steps[step];
@@ -111,6 +112,7 @@ export function createSvtDxPanel(doc, { getLang = () => 'tr', onPractice = null 
       item.note.textContent = t.mechanisms[m.id].note;
       item.badge.textContent = t.status[m.status];
       item.li.setAttribute('data-status', m.status);
+      item.li.hidden = m.status === 'outside';
     }
     verdict.textContent = result.conflict ? t.conflict : result.single ? t.single(t.mechanisms[result.single].name) : '';
     verdict.hidden = !verdict.textContent;

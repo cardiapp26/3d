@@ -5,11 +5,20 @@
 // carotid massage or adenosine, and the P wave morphology. Nothing here is
 // a patient-level decision aid: it teaches which finding closes which door.
 
-export const MECHANISMS = Object.freeze(['avnrtTyp', 'avnrtAtyp', 'avrt', 'avrtSlow', 'at', 'snrt', 'flutter']);
+export const MECHANISMS = Object.freeze(['avnrtTyp', 'avnrtAtyp', 'avrt', 'avrtSlow', 'at', 'sinusTach', 'snrt', 'flutter', 'fascVt']);
+/**
+ * Outside the SVT list (handbook ch. 9, p. 234-235): a rare VT that mimics
+ * SVT. It joins the candidates only when a finding favors it (His absent,
+ * after the V or with an HV shorter than sinus); otherwise it stays 'outside'.
+ */
+export const OUTSIDE = Object.freeze(['fascVt']);
+/** The narrow QRS (SVT) candidate list. */
+export const LISTED = Object.freeze(MECHANISMS.filter((id) => !OUTSIDE.includes(id)));
 
 const AVNRT = ['avnrtTyp', 'avnrtAtyp'];
 const AVRT = ['avrt', 'avrtSlow'];
-const ATRIAL = ['at', 'snrt', 'flutter'];
+const SINUS = ['sinusTach', 'snrt'];
+const ATRIAL = ['at', ...SINUS, 'flutter'];
 const without = (list, keep) => list.filter((id) => !keep.includes(id));
 
 /**
@@ -44,15 +53,23 @@ export const GROUPS = Object.freeze([
     sawtooth: { excludes: without(MECHANISMS, ['flutter']) },
     // Handbook ch. 3: an isoelectric baseline argues against typical saw-tooth flutter
     // but does not exclude a macroreentrant (atypical) flutter, so it only favors AT/SNRT.
-    isoelectric: { favors: ['at', 'snrt'] }
+    isoelectric: { favors: ['at', ...SINUS] }
   } },
   { id: 'pwave', step: 'drug', options: {
-    negInferior: { excludes: ['snrt'] },
-    differs: { excludes: ['snrt'], favors: ['at'] },
-    sinusLike: { excludes: [...AVNRT, ...AVRT], favors: ['snrt'] }
+    negInferior: { excludes: SINUS },
+    differs: { excludes: SINUS, favors: ['at'] },
+    sinusLike: { excludes: [...AVNRT, ...AVRT], favors: SINUS }
   } },
   { id: 'activation', step: 'ep', options: {
-    superiorInferior: { excludes: [...AVNRT, ...AVRT] }
+    superiorInferior: { excludes: [...AVNRT, ...AVRT] },
+    // Handbook ch. 9 (Fig 9c): concentric narrow = AT near the node, AVNRT, septal AVRT;
+    // eccentric narrow = AT or AVRT only. Sinus mechanisms start high in the HRA.
+    concentric: { excludes: [...SINUS, 'flutter'] },
+    eccentric: { excludes: [...AVNRT, ...SINUS, 'flutter'] }
+  } },
+  { id: 'his', step: 'ep', options: {
+    hvSinus: {},
+    hvShort: { excludes: LISTED, favors: OUTSIDE }
   } },
   { id: 'aaPr', step: 'ep', options: {
     aaConstRpVariable: { excludes: [...AVNRT, ...AVRT] }
@@ -77,7 +94,8 @@ export function groupEnabled(group, selection = {}) {
 
 /**
  * Selection: { groupId: optionId }. Returns every mechanism with its status
- * ('possible' | 'favored' | 'excluded') and the reasons ({ group, option }),
+ * ('possible' | 'favored' | 'excluded' | 'outside': not yet in the SVT list)
+ * and the reasons ({ group, option }),
  * the list of survivors, and `conflict` when the findings exclude everything
  * (an inconsistent set of findings, or a rhythm outside this list).
  */
@@ -93,8 +111,8 @@ export function evaluate(selection = {}) {
   }
   const mechanisms = [...status.values()].map((m) => ({
     ...m,
-    status: m.excludedBy.length ? 'excluded' : m.favoredBy.length ? 'favored' : 'possible'
+    status: m.excludedBy.length ? 'excluded' : m.favoredBy.length ? 'favored' : OUTSIDE.includes(m.id) ? 'outside' : 'possible'
   }));
-  const remaining = mechanisms.filter((m) => m.status !== 'excluded').map((m) => m.id);
+  const remaining = mechanisms.filter((m) => m.status === 'possible' || m.status === 'favored').map((m) => m.id);
   return { mechanisms, remaining, conflict: remaining.length === 0, single: remaining.length === 1 ? remaining[0] : null };
 }

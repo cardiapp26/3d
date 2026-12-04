@@ -21,7 +21,9 @@ const assert = require('node:assert/strict');
       assert.equal(await page.locator('[data-svt-recordings]').getAttribute('data-recording'), id);
       assert.ok(await page.locator('[data-svt-strip]').evaluate((c) => c.width > 0 && c.height > 0));
       assert.ok(await page.locator('[data-svt-ladder]').evaluate((c) => c.width > 0 && c.height > 0));
-      assert.equal(await page.locator('[data-svt-mechanism][data-status=possible]').count(), 7);
+      // Eight listed SVT candidates (sinus tachycardia included); fascicular VT stays outside and hidden.
+      assert.equal(await page.locator('[data-svt-mechanism][data-status=possible]').count(), 8);
+      assert.equal(await page.locator('[data-svt-mechanism=fascVt]').isHidden(), true);
       assert.ok((await page.locator('[data-svt-interpretation]').textContent()).length > 20);
     }
     // Follow the impulse: steps of the mechanism, a step moves the strip cursor, play moves both.
