@@ -2,7 +2,8 @@
  * Maneuvers and protocols of the live EP laboratory: stimulus plans and
  * their readouts, all computed from the recorded events (ms). His-refractory
  * PVC, overdrive pacing (entrainment: PPI - TCL, SA - VA, V-A-V versus
- * V-A-A-V; a ventricle dissociated from an atrium that keeps its cycle), incremental atrial pacing (AV block cycle length), programmed
+ * V-A-A-V; a ventricle dissociated from an atrium that keeps its cycle), incremental atrial pacing (AV block cycle length
+ * and its level, AH or HV), incremental ventricular pacing (VA block cycle length, VH and HA), programmed
  * atrial extrastimuli (ERPs, AH jump, echo), sinus node recovery time and the
  * staged programmed ventricular stimulation of VT induction with the specificity of its result.
  * Thresholds are the classic teaching cut-offs, not a diagnostic algorithm.
@@ -247,24 +248,35 @@ export function atrialCycle(events, site, t) {
   return a.length >= 3 ? Math.round(median(cycles(a))) : null;
 }
 
-// Incremental atrial pacing without pauses: the cycle starts at 560 ms and
-// shortens by 10 ms about every 3 s down to the floor; the panel stops the
-// train at the first AV nodal block (Wenckebach).
-export const AVBCL_PLAN = Object.freeze({ start: 560, step: 10, floor: 250, stepMs: 3000 });
+// Incremental pacing without pauses (Handbook 2.7A-B and 2.8, pp. 47-51): the cycle starts at 560 ms, a little
+// faster than sinus rhythm, and shortens by 10 ms about every 3 s down to the Wenckebach point or the floor of 300 ms
+// (pacing is usually not faster during basic testing); the panel stops the train at the first block. planProtocol
+// takes a lower `floor` to go on below 300 ms. The same steps serve atrial (AV WCL) and ventricular (VA WCL) pacing.
+export const AVBCL_PLAN = Object.freeze({ start: 560, step: 10, floor: 300, stepMs: 3000 });
+export const VABCL_PLAN = AVBCL_PLAN;
+// A QRS more than this after its His is not conducted from it (block below the His); teaching window.
+export const HV_WINDOW = 150;
+// VA of the last 1:1 step at least this much longer than at the first: decremental retrograde conduction
+// (a node); less: fixed VA, as over an accessory pathway. Teaching threshold.
+export const VA_DECREMENT_MS = 10;
+// A paced V within this long after a non-retrograde atrial activation (or with one before its VA window ends) may meet
+// a node and atrium already taken by that beat (teaching window, about an atrial ERP).
+const SINUS_COLLISION_MS = 200;
 
 /**
  * Protocol plans: every step's stimuli and the time its readout window ends.
  * A continuous plan (incremental pacing) is delivered as one train; the
  * other plans deliver one step at a time.
  */
-export function planProtocol(kind, { start, site = 'hra', drive = ERP_PROTOCOL_S1 }) {
+export function planProtocol(kind, { start, site = 'hra', drive = ERP_PROTOCOL_S1, floor = AVBCL_PLAN.floor }) {
   const steps = [];
   let t = start;
-  if (kind === 'avbcl') {
-    const { start: first, step, floor, stepMs } = AVBCL_PLAN;
+  if (kind === 'avbcl' || kind === 'vabcl') {
+    const { start: first, step, stepMs } = AVBCL_PLAN;
+    const at = kind === 'vabcl' ? 'rv' : site;   // incremental ventricular pacing from the RV apex
     for (let cl = first; cl >= floor; cl -= step) {
       const n = Math.max(4, Math.round(stepMs / cl));
-      const stims = Array.from({ length: n }, (_, i) => ({ t: t + i * cl, site }));
+      const stims = Array.from({ length: n }, (_, i) => ({ t: t + i * cl, site: at }));
       // Read after the last beat of the step has reached the ventricle.
       steps.push({ cl, stims, end: stims[n - 1].t + 600, continuous: true });
       t = stims[n - 1].t + cl - step;   // the next step follows at its own, shorter cycle
@@ -344,20 +356,25 @@ export function analyzeStep(kind, events, step) {
   const hisOf = (s) => { const a = junctionA(s); return a ? hisH.find((h) => h.aj != null && Math.abs(h.aj - a.t) < 2) || null : null; };
   const conducted = (s) => { const a = junctionA(s), h = hisOf(s); return a && h ? Math.round(h.t - a.t) : null; };
   if (kind === 'avbcl') {
-    const beats = step.stims.filter((s) => capture(s)).map((s) => {
+    // Handbook 2.8: the level of rate-dependent block, in the node (an A without an H: AH block) or below it
+    // (an H without a QRS: HV block). A step is read in its steady state: its first beat is the change from the cycle
+    // before (in the first step a long-short sequence from the spontaneous rhythm, which can meet a long bundle ERP).
+    const beats = step.stims.slice(1).filter((s) => capture(s)).map((s) => {
       const h = hisOf(s);
-      if (!h) return null;
-      const v = surfaceV.find((x) => x >= h.t);
-      return { ah: conducted(s), pr: v != null ? Math.round(v - s.t) : null };
+      if (!h) return { level: 'AH' };
+      const v = surfaceV.find((x) => x >= h.t && x <= h.t + HV_WINDOW);
+      if (v == null) return { level: 'HV', ah: conducted(s) };
+      return { level: null, ah: conducted(s), hv: Math.round(v - h.t), pr: Math.round(v - s.t) };
     });
-    const ok = beats.filter(Boolean), last = ok[ok.length - 1];
+    const ok = beats.filter((b) => !b.level), last = ok[ok.length - 1], blocked = beats.filter((b) => b.level);
     return {
-      cl: step.cl, captured: beats.length, block: beats.some((b) => !b),
-      ah: last?.ah ?? null, pr: last?.pr ?? null, maxAh: Math.max(0, ...ok.map((b) => b.ah)),
+      cl: step.cl, captured: beats.length, block: blocked.length > 0, level: blocked[0]?.level ?? null, blocked: blocked.length,
+      ah: last?.ah ?? null, hv: last?.hv ?? null, pr: last?.pr ?? null, maxAh: Math.max(0, ...ok.map((b) => b.ah)),
       // Stimulus to QRS longer than the pacing cycle with 1:1 conduction.
       prOverPp: ok.some((b) => b.pr != null && b.pr > step.cl)
     };
   }
+  if (kind === 'vabcl') return analyzeVaStep(events, step);
   if (kind === 'erp') {
     const s2 = step.stims[step.stims.length - 1], s1 = step.stims[step.stims.length - 2];
     const cap = Boolean(capture(s2));
@@ -391,6 +408,47 @@ export function analyzeStep(kind, events, step) {
   return null;
 }
 
+/**
+ * Incremental ventricular pacing step (Handbook 2.7B, p. 36): each captured RV beat conducts back to the atria
+ * (a retrograde A on the His catheter before the next beat) or blocks. With the retrograde His the VA splits into
+ * VH (His-Purkinje) and HA (node); a block with a retrograde His and no A is in the node, one without even the His
+ * below it, in the His-Purkinje system (Tracing 2.7b). A VA longer than the cycle is not read here.
+ */
+function analyzeVaStep(events, step) {
+  const rvV = of(events, 'rv', 'V'), hisA = of(events, 'his-d', 'A'), retroH = of(events, 'his-d', 'H').filter((h) => h.retro);
+  const own = hisA.filter((a) => !RETRO.has(a.origin)).map((a) => a.t);
+  const collides = (v) => own.some((t) => t > v.t - SINUS_COLLISION_MS && t <= v.t + step.cl + 20);
+  const read = step.stims.map((s) => rvV.find((v) => v.origin === 'rv' && v.t >= s.t && v.t <= s.t + CAPTURE_MS)).filter(Boolean).map((v) => {
+    const h = retroH.find((x) => Math.abs(x.v - v.t) < 2) || null;
+    const a = hisA.find((x) => RETRO.has(x.origin) && x.t > v.t + 20 && x.t <= v.t + step.cl + 20);
+    if (!a) return { level: h ? 'node' : 'hps', collides: collides(v) };
+    return { level: null, va: Math.round(a.t - v.t), vh: h ? Math.round(h.t - v.t) : null, ha: h && a.t > h.t ? Math.round(a.t - h.t) : null, v: v.t };
+  });
+  // A blocked beat met by a sinus (non-retrograde) atrial activation before the retrograde capture of the atria took
+  // over in this step is a collision, not VA block: skipped. With no conduction at all it is VA block (dissociation).
+  const firstOk = read.findIndex((b) => !b.level);
+  const beats = read.filter((b, i) => !(b.collides && firstOk >= 0 && i < firstOk));
+  const ok = beats.filter((b) => !b.level), last = ok[ok.length - 1], blocked = beats.filter((b) => b.level);
+  return { cl: step.cl, captured: beats.length, conducted: ok.length, block: blocked.length > 0, level: blocked[0]?.level ?? null,
+    va: last?.va ?? null, vh: last?.vh ?? null, ha: last?.ha ?? null, sequence: last ? csSequence(events, last.v) : null };
+}
+
+/** Incremental ventricular pacing summary: VA WCL and its level, VA, VH and HA from the first to the last 1:1 step, the sequence. */
+function summarizeVabcl(rows) {
+  const stop = rows.findIndex((r) => r.block);
+  const read = stop >= 0 ? rows.slice(0, stop) : rows;
+  const first = read[0], last = read[read.length - 1];
+  const noVa = rows.length > 0 && rows.every((r) => !r.conducted);
+  const vaDelta = first && last && first.va != null && last.va != null ? last.va - first.va : null;
+  return {
+    vabcl: stop >= 0 && !noVa ? rows[stop].cl : null, level: stop >= 0 && !noVa ? rows[stop].level : null, noVa,
+    floor: rows.length ? rows[rows.length - 1].cl : null, vaFirst: first?.va ?? null, vaLast: last?.va ?? null, vaDelta,
+    decremental: vaDelta != null ? vaDelta >= VA_DECREMENT_MS : null,
+    haFirst: first?.ha ?? null, haLast: last?.ha ?? null, vhFirst: first?.vh ?? null, vhLast: last?.vh ?? null,
+    sequenceFirst: first?.sequence ?? null, sequence: last?.sequence ?? null
+  };
+}
+
 /** Protocol summary from the step readouts. */
 export function summarizeProtocol(kind, rows, { sinusCl = 800, drugs = {} } = {}) {
   if (kind === 'avbcl') {
@@ -401,10 +459,12 @@ export function summarizeProtocol(kind, rows, { sinusCl = 800, drugs = {} } = {}
     // AH jump between consecutive steps: >= 50 ms for the 10 ms shorter cycle.
     const jumpAt = read.findIndex((r, i) => i > 0 && r.ah != null && read[i - 1].ah != null && r.ah - read[i - 1].ah >= 50);
     return {
-      avbcl: stop >= 0 ? rows[stop].cl : null, jump: jumpAt > 0 ? read[jumpAt].cl : null,
-      prOverPp: pr?.cl ?? null, prAh: pr?.ah ?? null, maxAh: Math.max(0, ...read.map((r) => r.maxAh))
+      avbcl: stop >= 0 ? rows[stop].cl : null, level: stop >= 0 ? rows[stop].level ?? 'AH' : null, jump: jumpAt > 0 ? read[jumpAt].cl : null,
+      prOverPp: pr?.cl ?? null, prAh: pr?.ah ?? null, maxAh: Math.max(0, ...read.map((r) => r.maxAh)),
+      hv: read.length ? read[read.length - 1].hv ?? null : null, floor: rows.length ? rows[rows.length - 1].cl : null
     };
   }
+  if (kind === 'vabcl') return summarizeVabcl(rows);
   if (kind === 'erp') {
     // Steps after an induced tachycardia are not baseline measurements.
     const stop = rows.findIndex((r) => r.sustained);

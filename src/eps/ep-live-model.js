@@ -27,7 +27,8 @@
  * timings while given; an adenosine bolus (BOLUS) blocks the AV node for a
  * window and leaves the accessory pathway alone. The atrial and ventricular
  * ERP a stimulus meets shortens at a faster paced drive than 600 ms
- * (restitution, Handbook ch. 2), and a capture just above the ERP reaches its
+ * (restitution, Handbook ch. 2), the retrograde fast pathway ERP lengthens under a
+ * fast paced ventricular drive (Handbook 2.4A), and a capture just above the ERP reaches its
  * local electrogram late (latency, Handbook 2.4B). A case with bundle branch
  * refractory periods conducts an early His with aberration or not at all, so the
  * gap phenomenon arises from AV nodal delay (Handbook 2.6A). The adenosine
@@ -35,9 +36,9 @@
  * patient physiology.
  */
 import { ev, far, mono } from './ep-beats.js';
-import { ORIGINS, LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, CTI_ENTRAINED, CTI_BLOCK, RESTITUTION, LATENCY, BUNDLES, restitutionErp, captureLatency, bundleErp, nextCycle, NO_CYCLE } from './ep-live-substrates.js';
+import { ORIGINS, LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, CTI_ENTRAINED, CTI_BLOCK, RESTITUTION, LATENCY, BUNDLES, RETRO_DRIVE, restitutionErp, captureLatency, bundleErp, retroDriveErp, nextCycle, NO_CYCLE } from './ep-live-substrates.js';
 
-export { LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, RESTITUTION, LATENCY, BUNDLES, restitutionErp, captureLatency, bundleErp };
+export { LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, RESTITUTION, LATENCY, BUNDLES, RETRO_DRIVE, restitutionErp, captureLatency, bundleErp, retroDriveErp };
 export { readBolus } from './ep-live-bolus.js';
 const DRUG_FIELDS = [...new Set(Object.values(DRUGS).flatMap((d) => Object.keys(d)))];
 export const LIVE_CHANNELS = Object.freeze(['ecg-i', 'ecg-ii', 'ecg-v1', 'hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'abl-d', 'rv']);
@@ -325,10 +326,11 @@ export function createLiveHeart(caseId = 'normal') {
     schedule(x + retro, 'atrium', { origin: 'avn-fast' });
   }
 
-  // Retrograde over the AV node from below (paced, VT or junctional beats).
+  // Retrograde over the AV node from below (paced, VT or junctional beats); the fast pathway's ERP lengthens
+  // under a steady paced ventricular drive (RETRO_DRIVE, Handbook 2.4A).
   function avnRetro(hr) {
     if (p.avBlock) return;
-    if (ready('fp', hr, nodeErp(p.fp.retroErp, hr, true))) {
+    if (ready('fp', hr, retroDriveErp(nodeErp(p.fp.retroErp, hr, true), cycle.v.drive))) {
       if (p.sp && ready('spBottom', hr, p.sp.erp)) last.spBottom = hr;   // concealed from below
       fpRetro(hr);
     } else if (spRetroReady(hr)) spRetro(hr);

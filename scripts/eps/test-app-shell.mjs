@@ -65,6 +65,12 @@ byAttr('data-ep-live-protocol-run').listeners.click();
 panel.advance(120000);
 assert.equal(panel.protocol().running, false, 'protocol ended at the block');
 assert.match(panel.protocol().summary, /AH sıçraması 370 ms'de.*PR, PP'yi 350 ms'de aştı/);
+// His-Purkinje disease: HV block at 440 ms (Handbook 2.8) ends the protocol and cuts the train there: sinus returns.
+panel.setCase('hps-disease');
+byAttr('data-ep-live-protocol-run').listeners.click();
+panel.advance(60000);
+assert.equal(panel.protocol().running, false, 'protocol ended at the HV block');
+assert.match(panel.protocol().summary, /440 ms'de HV blok/);
 panel.advance(6000);
 assert.equal(panel.intervals().rr, 800, 'pacing train cut at the block');
 

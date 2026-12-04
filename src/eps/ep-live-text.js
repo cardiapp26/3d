@@ -19,7 +19,7 @@ const NORMS = {
     autonomic: { baseline: 'bazal (otonom ilaç yok)', iso: 'izoproterenol altında', atropine: 'atropin altında', both: 'izoproterenol ve atropin altında' },
     drive: (x) => `Sürüş siklusu S1S1 ${x.drive} ms, ${NORMS.tr.autonomic[x.autonomic]}.`,
     onDrug: 'İlaç altında kayma beklenir; bazal ölçümle karşılaştırın.',
-    repeat: (x) => `ERP ve FRP siklusa bağlıdır: ${x.repeatAt.join(' ve ')} ms sürüşte de ölçün, her değeri S1S1 ve S1S2 ile yazın. Bu simülasyonda atriyum ve ventrikül ERP'si 600 ms'den kısa sürüşte kısalır (400 ms'de yaklaşık %${SHORTER_AT_400}); AV nodal refrakterlik sürüşle değişmez.`,
+    repeat: (x) => `ERP ve FRP siklusa bağlıdır: ${x.repeatAt.join(' ve ')} ms sürüşte de ölçün, her değeri S1S1 ve S1S2 ile yazın. Bu simülasyonda atriyum ve ventrikül ERP'si 600 ms'den kısa sürüşte kısalır (400 ms'de yaklaşık %${SHORTER_AT_400}); antegrad AV nodal refrakterlik sürüşle değişmez.`,
     caveat: 'Normal değerler literatür derlemesidir: kesim değil, beklentidir; laboratuvarlar arasında biraz farklıdır, siklus uzunluğu, otonom tonus, antiaritmik ve anestezik ilaçlarla değişir.',
     snrt: (x) => [
       `SNRT ${x.snrt ?? 'yok'} ms${x.snrt != null ? ` (${x.snrtLong ? 'uzun' : 'normal'}; beklenen en uzun SNRT < ${String(SINUS_NODE_RANGE.snrt / 1000).replace('.', ',')} s)` : ''}`,
@@ -32,7 +32,7 @@ const NORMS = {
     autonomic: { baseline: 'baseline (no autonomic drug)', iso: 'on isoproterenol', atropine: 'on atropine', both: 'on isoproterenol and atropine' },
     drive: (x) => `Drive cycle S1S1 ${x.drive} ms, ${NORMS.en.autonomic[x.autonomic]}.`,
     onDrug: 'A shift is expected on a drug; compare with the baseline measurement.',
-    repeat: (x) => `ERP and FRP depend on cycle length: measure at ${x.repeatAt.join(' and ')} ms drive as well and write each value with S1S1 and S1S2. In this simulation the atrial and ventricular ERP shorten at a drive faster than 600 ms (about ${SHORTER_AT_400}% at 400 ms); AV nodal refractoriness does not change with the drive here.`,
+    repeat: (x) => `ERP and FRP depend on cycle length: measure at ${x.repeatAt.join(' and ')} ms drive as well and write each value with S1S1 and S1S2. In this simulation the atrial and ventricular ERP shorten at a drive faster than 600 ms (about ${SHORTER_AT_400}% at 400 ms); antegrade AV nodal refractoriness does not change with the drive here.`,
     caveat: 'Normal values come from a literature survey: an expectation, not a cutoff; laboratories differ slightly, and cycle length, autonomic tone, anti-arrhythmic and anaesthetic drugs shift them.',
     snrt: (x) => [
       `SNRT ${x.snrt ?? 'n/a'} ms${x.snrt != null ? ` (${x.snrtLong ? 'long' : 'normal'}; expected maximum SNRT < ${SINUS_NODE_RANGE.snrt / 1000} s)` : ''}`,
@@ -333,6 +333,47 @@ const ENTRAIN_COACH = {
   en: (n) => `Flutter entrainment, ${SITES.en[n.site] ?? n.site}${n.pcl ? `, PCL ${n.pcl} ms` : ''}: ${n.met.length ? `${critList('en', n.met)} met; this proves a reentrant circuit with an excitable gap (Handbook 3.4).` : n.concealed ? 'concealed fusion; criteria 1 and 2 cannot be read on the surface, the PPI−TCL tells the site.' : 'no fusion criterion could be read.'}${n.met.includes(1) && !n.met.includes(2) ? ' For criterion 2, pace again from the same site at a shorter cycle (if the atrium captures): fusion should increase.' : ''}`
 };
 
+// Incremental pacing readouts (ep-live-maneuvers.js; Handbook 2.7A-B and 2.8, pp. 36, 47-51): the AV block cycle and
+// its level (AH block in the node, HV block below the His), the VA WCL with VH and HA and the site of retrograde block.
+const SEQ = { tr: { concentric: 'konsantrik', eccentric: 'eksantrik' }, en: { concentric: 'concentric', eccentric: 'eccentric' } };
+const seqText = (lang, x) => (!x.sequence ? '' : x.sequenceFirst && x.sequenceFirst !== x.sequence ? `${INC[lang].seqWord} ${SEQ[lang][x.sequenceFirst]} → ${SEQ[lang][x.sequence]}.`
+  : `${INC[lang].seqWord} ${SEQ[lang][x.sequence]}.`) + (x.sequence === 'eccentric' ? ` ${INC[lang].eccentric}` : '');
+// Decremental VA with the delay in the HA (HA lengthens more than VH), decremental without a split, or fixed.
+const haDelay = (x) => [x.haFirst, x.haLast, x.vhFirst, x.vhLast].every((v) => v != null) && x.haLast - x.haFirst > x.vhLast - x.vhFirst;
+const vaTrend = (lang, x) => (x.vaFirst == null || x.vaLast == null ? '' : !x.decremental ? INC[lang].vaFixed(x) : haDelay(x) ? INC[lang].vaHa(x) : INC[lang].vaDec(x));
+const vaSum = (lang, x) => (x.noVa ? INC[lang].noVa : [x.vabcl ? INC[lang].vaBlock(x) : INC[lang].vaNone(x), vaTrend(lang, x), seqText(lang, x)].filter(Boolean).join(' '));
+const avSum = (lang, x) => [x.avbcl ? INC[lang].avBlock(x) : INC[lang].avNone(x), x.hv > 55 ? INC[lang].hvLong(x.hv) : ''].filter(Boolean).join(' ');
+const INC = {
+  tr: {
+    avLevel: { AH: 'AH blok (A var, H yok: düğümde)', HV: 'HV blok (H var, QRS yok: His altında)' }, vaLevel: { node: 'retrograd His var, A yok: blok düğümde', hps: 'retrograd His de yok: blok His-Purkinje sisteminde, düğümün altında' },
+    avRow: (r) => `S1 ${r.cl}: ${r.block ? `${INC.tr.avLevel[r.level]}, ${r.blocked}/${r.captured} atım` : `1:1, AH ${r.ah}, HV ${r.hv}, PR ${r.pr}${r.prOverPp ? ' > PP' : ''}`}`,
+    vaRow: (r) => `RV ${r.cl}: ${!r.captured ? 'okunacak atım yok' : !r.conducted ? `VA yok (${INC.tr.vaLevel[r.level]})` : r.block ? `VA blok, ${r.captured - r.conducted}/${r.captured} atım (${INC.tr.vaLevel[r.level]})` : `1:1 VA ${r.va}${r.vh != null && r.ha != null ? ` (VH ${r.vh} + HA ${r.ha})` : ''}${r.sequence ? `, ${SEQ.tr[r.sequence]}` : ''}`}`,
+    avBlock: (x) => (x.level === 'HV' ? `${x.avbcl} ms'de HV blok: H var, QRS yok; blok His'in altında (infra-His). İnkremental pacingde hıza bağlı His altı blok anormaldir, His-Purkinje hastalığını gösterir; olağan blok AV düğümdedir (AH blok, el kitabı 2.8).`
+      : `AV blok siklusu (AV WCL): ${x.avbcl} ms; AH blok: A var, H yok, blok AV düğümde (Wenckebach).`),
+    avNone: (x) => `${x.floor} ms'ye kadar 1:1 AV iletim, blok yok (AV WCL < ${x.floor} ms). Temel çalışmada pacing genellikle 300 ms'den hızlı yapılmaz (el kitabı 2.8).`, hvLong: (hv) => `HV ${hv} ms: uzun (beklenen 35-55 ms).`,
+    noVa: 'Hiçbir siklusta VA iletim yok: en yavaş adımda bile retrograd A gelmedi. Pek çok hastada VA iletim hiçbir siklusta gösterilemez ve bu normal kabul edilir (el kitabı 2.4); AVNRT ve ortodromik AVRT olasılığını azaltır, dışlamaz.',
+    vaBlock: (x) => `VA blok siklusu (VA WCL): ${x.vabcl} ms; ${INC.tr.vaLevel[x.level]}. VA bloku klasik Wenckebach düzeninde olmayabilir ve düğümün altında da olabilir (el kitabı 2.7B, Trase 2.7b: 320'de 1:1, 300'de aralıklı VA blok).`,
+    vaNone: (x) => `${x.floor} ms'ye kadar 1:1 VA iletim (VA WCL < ${x.floor} ms).`,
+    vaHa: (x) => `VA ${x.vaFirst} → ${x.vaLast} ms (HA ${x.haFirst} → ${x.haLast}, VH ${x.vhFirst} → ${x.vhLast}): gecikme HA'da, His'in üstünde. İnkremental ventrikül pacingde retrograd gecikme çoğunlukla düğümdedir (HA uzar), ventriküler ekstrastimulusta çoğunlukla His-Purkinje sistemindedir (VH uzar) (el kitabı 2.4).`,
+    vaDec: (x) => `VA ${x.vaFirst} → ${x.vaLast} ms: dekremental retrograd iletim.`, vaFixed: (x) => `VA sabit (${x.vaFirst} → ${x.vaLast} ms): dekremental olmayan VA iletim aksesuar yolu düşündürür (el kitabı 2.8).`,
+    seqWord: 'Retrograd dizilim', eccentric: 'Eksantrik dizilim (CS distal önce) aksesuar yolu düşündürür.'
+  },
+  en: {
+    avLevel: { AH: 'AH block (an A without an H: in the node)', HV: 'HV block (an H without a QRS: below the His)' }, vaLevel: { node: 'a retrograde His but no A: block in the node', hps: 'no retrograde His either: block in the His-Purkinje system, below the node' },
+    avRow: (r) => `S1 ${r.cl}: ${r.block ? `${INC.en.avLevel[r.level]}, ${r.blocked}/${r.captured} beats` : `1:1, AH ${r.ah}, HV ${r.hv}, PR ${r.pr}${r.prOverPp ? ' > PP' : ''}`}`,
+    vaRow: (r) => `RV ${r.cl}: ${!r.captured ? 'no beat to read' : !r.conducted ? `no VA (${INC.en.vaLevel[r.level]})` : r.block ? `VA block, ${r.captured - r.conducted}/${r.captured} beats (${INC.en.vaLevel[r.level]})` : `1:1 VA ${r.va}${r.vh != null && r.ha != null ? ` (VH ${r.vh} + HA ${r.ha})` : ''}${r.sequence ? `, ${SEQ.en[r.sequence]}` : ''}`}`,
+    avBlock: (x) => (x.level === 'HV' ? `HV block at ${x.avbcl} ms: an H without a QRS; the block is below the His (infra-His). Rate-dependent block below the His during incremental pacing is abnormal and points to His-Purkinje disease; the usual block is in the AV node (AH block, Handbook 2.8).`
+      : `AV block cycle length (AV WCL): ${x.avbcl} ms; AH block: an A without an H, block in the AV node (Wenckebach).`),
+    avNone: (x) => `1:1 AV conduction down to ${x.floor} ms, no block (AV WCL < ${x.floor} ms). During basic testing pacing is usually not faster than 300 ms (Handbook 2.8).`, hvLong: (hv) => `HV ${hv} ms: long (expected 35-55 ms).`,
+    noVa: 'No VA conduction at any cycle: no retrograde A even at the slowest step. In many patients VA conduction cannot be shown at any cycle length, which is considered normal (Handbook 2.4); it makes AVNRT and orthodromic AVRT less likely, not impossible.',
+    vaBlock: (x) => `VA block cycle length (VA WCL): ${x.vabcl} ms; ${INC.en.vaLevel[x.level]}. VA block may not follow a classic Wenckebach pattern and may lie below the node (Handbook 2.7B, Tracing 2.7b: 1:1 at 320, intermittent VA block at 300).`,
+    vaNone: (x) => `1:1 VA conduction down to ${x.floor} ms (VA WCL < ${x.floor} ms).`,
+    vaHa: (x) => `VA ${x.vaFirst} → ${x.vaLast} ms (HA ${x.haFirst} → ${x.haLast}, VH ${x.vhFirst} → ${x.vhLast}): the delay is in the HA, above the His. With incremental ventricular pacing retrograde delay is chiefly nodal (the HA lengthens); with ventricular extrastimuli chiefly His-Purkinje (the VH lengthens) (Handbook 2.4).`,
+    vaDec: (x) => `VA ${x.vaFirst} → ${x.vaLast} ms: decremental retrograde conduction.`, vaFixed: (x) => `Fixed VA (${x.vaFirst} → ${x.vaLast} ms): non-decremental VA conduction suggests an accessory pathway (Handbook 2.8).`,
+    seqWord: 'Retrograde sequence', eccentric: 'An eccentric sequence (distal CS first) suggests an accessory pathway.'
+  }
+};
+
 export const LIVE_TEXT = {
   tr: {
     caseLabel: 'Substrat', hidden: '? Gizli olgu', surprise: 'Gizli olgu', diagnose: 'Tanı koy', hints: 'İpuçları',
@@ -431,12 +472,12 @@ export const LIVE_TEXT = {
       vaUnlinked: 'ΔVA ≥ 10 ms (VA bağımsız): atriyal taşikardi lehine (retrograd VA sabit bir iletim yoluna bağlı değil).'
     },
     protocols: 'Protokoller', protocolStart: 'Protokolü başlat', protocolStop: 'Protokolü durdur',
-    protocolKinds: { avbcl: 'İnkremental atriyal pacing (560 ms\'den 10\'ar ms, AV blok siklusu)', erp: 'Programlı atriyal ekstrastimulus (ERP)', snrt: 'Sinüs düğümü toparlanma zamanı (SNRT)', vt: VT_PROTO.tr.kind },
-    rowAvbcl: (r) => `S1 ${r.cl}: ${r.block ? 'blok (Wenckebach)' : `1:1, AH ${r.ah}, PR ${r.pr}${r.prOverPp ? ' > PP' : ''}`}`,
+    protocolKinds: { avbcl: 'İnkremental atriyal pacing (560 ms\'den 10\'ar ms 300\'e: AV WCL, blok düzeyi AH/HV)', vabcl: 'İnkremental ventriküler pacing (RV, 560 ms\'den 10\'ar ms 300\'e: VA WCL)', erp: 'Programlı atriyal ekstrastimulus (ERP)', snrt: 'Sinüs düğümü toparlanma zamanı (SNRT)', vt: VT_PROTO.tr.kind },
+    rowAvbcl: INC.tr.avRow, rowVabcl: INC.tr.vaRow, sumVabcl: (x) => vaSum('tr', x),
     rowErp: (r) => `S2 ${r.s2}: ${!r.capture ? 'atriyal yakalama yok' : r.ah == null ? 'AV nodal blok' : `AH ${r.ah}`}${r.echo ? `, echo${r.echoSequence ? ` (${ECHO_SEQUENCE.tr[r.echoSequence]})` : ''}` : ''}${r.sustained ? ', taşikardi' : ''}`,
     rowSnrt: (r) => `Son uyarıdan ilk sinüs atımına: ${r.snrt ?? 'yok'} ms`, rowVt: VT_PROTO.tr.row, sumVt: (x) => sumVt('tr', x),
     sumAvbcl: (x) => [
-      x.avbcl ? `AV blok siklusu (Wenckebach): ${x.avbcl} ms.` : 'Denenen aralıkta AV blok yok.',
+      avSum('tr', x),
       x.jump ? `AH sıçraması ${x.jump} ms'de (10 ms kısalmada ≥ 50 ms).` : '',
       !x.prOverPp ? `PR hiçbir adımda PP'yi aşmadı (en uzun AH ${x.maxAh} ms).`
         : x.jump ? `PR, PP'yi ${x.prOverPp} ms'de aştı (AH ${x.prAh} ms): uyarı yavaş yoldan iniyor; dual AV düğüm fizyolojisini destekler.`
@@ -577,12 +618,12 @@ export const LIVE_TEXT = {
       vaUnlinked: 'ΔVA ≥ 10 ms (VA unlinked): favors atrial tachycardia (the return VA is not fixed to a retrograde pathway).'
     },
     protocols: 'Protocols', protocolStart: 'Start protocol', protocolStop: 'Stop protocol',
-    protocolKinds: { avbcl: 'Incremental atrial pacing (from 560 ms in 10 ms steps, AV block cycle length)', erp: 'Programmed atrial extrastimuli (ERP)', snrt: 'Sinus node recovery time (SNRT)', vt: VT_PROTO.en.kind },
-    rowAvbcl: (r) => `S1 ${r.cl}: ${r.block ? 'block (Wenckebach)' : `1:1, AH ${r.ah}, PR ${r.pr}${r.prOverPp ? ' > PP' : ''}`}`,
+    protocolKinds: { avbcl: 'Incremental atrial pacing (from 560 ms in 10 ms steps to 300: AV WCL, block level AH/HV)', vabcl: 'Incremental ventricular pacing (RV, from 560 ms in 10 ms steps to 300: VA WCL)', erp: 'Programmed atrial extrastimuli (ERP)', snrt: 'Sinus node recovery time (SNRT)', vt: VT_PROTO.en.kind },
+    rowAvbcl: INC.en.avRow, rowVabcl: INC.en.vaRow, sumVabcl: (x) => vaSum('en', x),
     rowErp: (r) => `S2 ${r.s2}: ${!r.capture ? 'no atrial capture' : r.ah == null ? 'AV nodal block' : `AH ${r.ah}`}${r.echo ? `, echo${r.echoSequence ? ` (${ECHO_SEQUENCE.en[r.echoSequence]})` : ''}` : ''}${r.sustained ? ', tachycardia' : ''}`,
     rowSnrt: (r) => `Last stimulus to the first sinus beat: ${r.snrt ?? 'n/a'} ms`, rowVt: VT_PROTO.en.row, sumVt: (x) => sumVt('en', x),
     sumAvbcl: (x) => [
-      x.avbcl ? `AV block cycle length (Wenckebach): ${x.avbcl} ms.` : 'No AV block in the tested range.',
+      avSum('en', x),
       x.jump ? `AH jump at ${x.jump} ms (≥ 50 ms for a 10 ms shorter cycle).` : '',
       !x.prOverPp ? `The PR never exceeded the PP (longest AH ${x.maxAh} ms).`
         : x.jump ? `The PR exceeded the PP at ${x.prOverPp} ms (AH ${x.prAh} ms): conduction goes down the slow pathway; supports dual AV nodal physiology.`
@@ -639,8 +680,8 @@ const AT_CARD = {
 /** Substrate names (also the quiz choices) and hints, per case id. */
 export const LIVE_CASE_TEXT = {
   normal: {
-    tr: { name: 'Normal iletim', hints: ['AH 55–125, HV 35–55 ms; PP = RR, 1:1 AV iletim.', 'Atriyal ekstrastimulusta AH sıçraması yok; hiçbir protokol taşikardi başlatmaz.', 'RV pacingde retrograd A konsantrik: AV düğüm üzerinden.', 'VT indüksiyon protokolü 6 aşamayı bitirir, sürekli VT yoktur. Üç sıkı kuplajlı ekstrastimulus sürmeyen polimorfik bir koşu başlatabilir: VT değil, özgül olmayan bir bulgu (el kitabı 7.2B).'] },
-    en: { name: 'Normal conduction', hints: ['AH 55–125, HV 35–55 ms; PP = RR, 1:1 AV conduction.', 'No AH jump with atrial extrastimuli; no protocol induces a tachycardia.', 'With RV pacing the retrograde A is concentric: over the AV node.', 'The VT induction protocol completes all 6 stages without a sustained VT. Three closely coupled extrastimuli can set off a non-sustained polymorphic run: not VT but a nonspecific finding (Handbook 7.2B).'] }
+    tr: { name: 'Normal iletim', hints: ['AH 55–125, HV 35–55 ms; PP = RR, 1:1 AV iletim.', 'Atriyal ekstrastimulusta AH sıçraması yok; hiçbir protokol taşikardi başlatmaz.', 'RV pacingde retrograd A konsantrik: AV düğüm üzerinden. İnkremental ventriküler pacing: HA hızla uzar, VA WCL ~330 ms (blok düğümde); tek ekstrastimulusla ölçülen retrograd ERP\'den (S1 600\'de ~300 ms) uzun, çünkü retrograd refrakterlik hızlı sürüşte uzar (el kitabı 2.4A, öğretim değeri). İnkremental atriyal pacingde 300 ms\'ye kadar 1:1.', 'VT indüksiyon protokolü 6 aşamayı bitirir, sürekli VT yoktur. Üç sıkı kuplajlı ekstrastimulus sürmeyen polimorfik bir koşu başlatabilir: VT değil, özgül olmayan bir bulgu (el kitabı 7.2B).'] },
+    en: { name: 'Normal conduction', hints: ['AH 55–125, HV 35–55 ms; PP = RR, 1:1 AV conduction.', 'No AH jump with atrial extrastimuli; no protocol induces a tachycardia.', 'With RV pacing the retrograde A is concentric: over the AV node. Incremental ventricular pacing: the HA lengthens with rate and the VA WCL is ~330 ms (block in the node); longer than the retrograde ERP measured with single extrastimuli (~300 ms at S1 600) because retrograde refractoriness lengthens at a fast drive (Handbook 2.4A, teaching value). Incremental atrial pacing conducts 1:1 down to 300 ms.', 'The VT induction protocol completes all 6 stages without a sustained VT. Three closely coupled extrastimuli can set off a non-sustained polymorphic run: not VT but a nonspecific finding (Handbook 7.2B).'] }
   },
   'avnrt-typical': {
     tr: { name: 'Tipik AVNRT (yavaş-hızlı)', hints: ['HRA S1 600 + S2, 10\'ar ms kısaltın: hızlı yol ERP\'sinde (S2 ~370 ms) AH en az 50 ms sıçrar.', 'İnkremental pacing protokolünde (560 ms\'den 10\'ar ms): ~370 ms\'de AH sıçrar, ~350 ms\'den itibaren PR > PP (uyarı yavaş yoldan iner).', 'Sıçramadan sonra tipik AVNRT: VA ≤ 70 ms (burada ~40); A ve V neredeyse eşzamanlı.', 'Retrograd aktivasyon konsantrik: His\'te A en erken, CS proksimalden distale.', 'Ablasyon: yavaş yol (CS ağzının önü); RF sırasında kavşak atımları beklenen bir işarettir.', 'Kompakt düğüm / His bölgesinde RF tam AV bloğa yol açar.', 'Manevralar: His-refrakter PVC etkisiz; V overdrive sonrası V-A-V, PPI−TCL > 115, SA−VA > 85 ms.', 'Adenozin bolusu taşikardiyi AV düğümde blokla sonlandırır: son görünen olay A (el kitabı 6.2A).'] },
@@ -741,6 +782,10 @@ export const LIVE_CASE_TEXT = {
       'Rule (Handbook 2.5C): with a gap, conduction is taken to have ceased at the first block, the longest S1S2 that blocks, and measurements refer to that point: AV nodal ERP S2 240; the left bundle ERP lies between the H1H2 of the first aberrant beat (337) and that of the narrow beat before it (345).',
       'Bundle branch ERPs follow the preceding cycle (Handbook 2.6B: a change in preceding cycle length shifts refractoriness): at S1 600 the left bundle ERP is a little longer and aberration starts at a longer S2. The left bundle ERP of 340 ms, the right bundle 300 ms (at a 500 ms cycle) and the AV nodal values are teaching values; the handbook gives only the tracing pair.'
     ] }
+  },
+  'hps-disease': {
+    tr: { name: 'His-Purkinje hastalığı (His altı blok)', hints: ['Sinüs ritminde 1:1 iletim, AH normal, HV uzun (70 ms; beklenen 35-55 ms): yavaş iletim His-Purkinje sisteminde (el kitabı 2.8, temel aralıklar).', 'İnkremental atriyal pacing protokolü: AH yalnız biraz uzar; ~440 ms\'de H gelir ama QRS gelmez (HV blok, 2:1), AV düğümün kendi Wenckebach noktasından çok önce. Blok düzeyini His kateteri gösterir: A var H yok ise düğümde (AH blok), H var QRS yok ise His altında (HV blok).', 'İnkremental pacingde hıza bağlı His altı blok anormaldir; olağan bulgu AV düğümde Wenckebach\'tır.', 'Retrograd iletim normaldir: inkremental ventriküler pacingde VA WCL ~330 ms. Dal ERP\'leri (500 ms siklusta 450 ms) ve HV öğretim değeridir; el kitabı yalnız okuma kuralını verir.'] },
+    en: { name: 'His-Purkinje disease (infra-His block)', hints: ['1:1 conduction in sinus rhythm with a normal AH and a long HV (70 ms; expected 35-55 ms): slow conduction in the His-Purkinje system (Handbook 2.8, basic intervals).', 'Incremental atrial pacing protocol: the AH lengthens only a little; at ~440 ms an H comes without a QRS (HV block, 2:1), long before the AV node\'s own Wenckebach point. The His catheter shows the level: an A without an H is block in the node (AH block), an H without a QRS block below the His (HV block).', 'Rate-dependent block below the His during incremental pacing is abnormal; the usual finding is Wenckebach in the AV node.', 'Retrograde conduction is normal: incremental ventricular pacing gives a VA WCL of ~330 ms. The bundle branch ERPs (450 ms at a 500 ms cycle) and the HV are teaching values; the handbook gives only the reading rule.'] }
   },
   'sinus-node-disease': {
     tr: { name: 'Sinüs düğümü disfonksiyonu', hints: ['Sinüs hızı yavaş (siklus 1000 ms); AV iletim normal.', 'SNRT protokolü: HRA 600 ms × 30 sonrası ilk sinüs atımı geç gelir.', 'Düzeltilmiş SNRT (SNRT − sinüs siklusu) > 550 ms anormaldir; burada belirgin uzun.', 'Hiçbir protokol taşikardi başlatmaz.'] },

@@ -20,9 +20,10 @@ import { notesAfterRun, noteForDrug, addNotes } from './ep-live-coach.js';
 import { LIVE_TEXT, LIVE_CASE_TEXT } from './ep-live-text.js';
 import {
   tclBefore, atrialCycle, hisPvcTime, analyzeHisPvc, overdriveStart, planOverdrive, atriumEntrained, analyzeOverdrive,
-  interpretOverdrive, interpretSite, planProtocol, nextVtStep, analyzeStep, summarizeProtocol, analyzeVaLinking, gradeRefractory, ERP_PROTOCOL_S1
+  interpretOverdrive, interpretSite, analyzeVaLinking, gradeRefractory
 } from './ep-live-maneuvers.js';
 import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, markJumps, summarizeProgrammed, analyzeVtPacing, STIM_DEFAULTS } from './ep-live-stim.js';
+import { createProtocolBox } from './ep-live-protocols.js';
 import { CALIPER_SNAP_MS, SATURATION_MV, noCaliper, snapTime, placeCaliper, peakToPeak } from './ep-user-caliper.js';
 import { readFlag, writeFlag } from './view-prefs.js';
 import { buildLadder, drawLadder, LADDER_STYLE } from './ep-ladder.js';
@@ -58,7 +59,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const caseText = (id) => LIVE_CASE_TEXT[id][L()];
   const state = { caseId: 'avnrt-typical', active: false, running: true, speed: 25, rate: 1, back: 0, frozenAt: null, pauseAt: null, caliperOn: false, caliper: noCaliper(), status: '', waves: readFlag('waves'), ladder: readFlag('ladder'), links: readFlag('links'), circuit: false,
     hidden: false, quizOpen: false, answer: null, showHints: false, rfOn: false, rfTarget: 'slow-pathway', lesion: '',
-    maneuver: null, maneuverText: '', protocol: null, protocolKind: 'avbcl', protocolRows: [], protocolSummary: '',
+    maneuver: null, maneuverText: '',
     prog: null, progRows: [], progSummary: null, cont: null, gains: {}, gainCh: 'all', caliperCh: null, drugs: noDrugs(), coach: [], bolus: null };
   let heart = createLiveHeart(state.caseId);
   let simNow = 0, lastWall = null, raf = 0, lastTrim = 0, drawn = null;
@@ -166,16 +167,9 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const manButtons = ['his-pvc', 'v-od', 'a-od'].map((id) => { const b = el('button', 'ep-pace-retry', { type: 'button', 'data-ep-live-maneuver': id }); manActions.append(b); return b; });
   const manResult = el('p', 'ep-pace-result', { 'aria-live': 'polite', 'data-ep-live-maneuver-result': '' });
   manBox.append(manTitle, manActions, manResult);
-  // Automated protocols.
-  const protoBox = el('section', 'ep-pace ep-live-protocols');
-  const protoTitle = el('h4', 'ep-pace-title');
-  const protoSel = el('select', '', { 'data-ep-live-protocol': '' });
-  const protoBtn = el('button', 'ep-pace-deliver', { type: 'button', 'data-ep-live-protocol-run': '' });
-  const protoRows = el('ol', 'ep-live-protocol-rows', { 'data-ep-live-protocol-rows': '' });
-  const protoSummary = el('p', 'ep-pace-result', { 'aria-live': 'polite', 'data-ep-live-protocol-summary': '' });
-  const protoActions = el('div', 'ep-pace-actions');
-  protoActions.append(protoSel, protoBtn);
-  protoBox.append(protoTitle, protoActions, protoRows, protoSummary);
+  // Automated protocols (ep-live-protocols.js).
+  const protocols = createProtocolBox(doc, { el, option: (v, txt) => option(v, txt), text: T, heart: () => heart, now: () => simNow, site: () => siteSel.value,
+    drugs: () => state.drugs, wake: () => { if (!state.running) freeze(false); } });
   // Induced VT: 12-lead snapshot, V1 terminal name and comparison with the clinical VT (ep-live-vt12.js, Handbook 7.3).
   const vt12 = createVt12Box(doc, { lang: L, text: () => T().vt12, read: () => ({ vtActive: heart.status().vtActive, rr: liveIntervals(heart.events(simNow - 2500, simNow)).rr }) });
   // Workstation layout: the monitor fills the screen; case, stimulator, maneuvers, protocols and RF sit in the console beside it.
@@ -184,7 +178,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const circuitView = createFlutterView(doc, { text: () => ({ ...T().circuit, sites: T().sites }) });
   monitor.append(bar, tools, canvas, ladderCanvas, readout, info);
   const deck = el('aside', 'ep-live-console');
-  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, stimBox, drugBox, manBox, protoBox, vt12.element, ablBox);
+  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, stimBox, drugBox, manBox, protocols.element, vt12.element, ablBox);
   root.append(monitor, deck);
 
   const spanMs = () => {
@@ -197,7 +191,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     state.caseId = LIVE_CASES[id] ? id : 'normal';
     heart = createLiveHeart(state.caseId);
     simNow = 0; lastTrim = 0; state.back = 0; state.caliper = noCaliper(); state.caliperCh = null; state.status = '';
-    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', protocol: null, protocolRows: [], protocolSummary: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null, vtPace: null }); vt12.reset();
+    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null, vtPace: null }); vt12.reset(); protocols.reset();
     advance(2500);   // open on a few sinus beats
     if (!state.running) state.frozenAt = simNow;
     render();
@@ -210,7 +204,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     if (state.pauseAt != null && simNow >= state.pauseAt) { state.pauseAt = null; freeze(true); }
     if (simNow - lastTrim > 5000) { heart.trim(simNow - KEEP_MS); lastTrim = simNow; }
     tickManeuver();
-    tickProtocol();
+    protocols.tick();
     tickProgrammed();
     topUpContinuous();
     tickBolus();
@@ -305,46 +299,6 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     if (!ring?.verdict) return;
     state.coach = addNotes(state.coach, [{ key: 'entrainCriteria', site: ring.site, pcl: ring.pcl, met: ring.criteria.met, concealed: ring.criteria.concealed }]);
     renderDrugs();
-  }
-
-  // ---- Protocols ----
-  function startProtocol() {
-    if (!state.running) freeze(false);
-    const site = state.protocolKind === 'vt' ? 'rv' : siteSel.value === 'rv' ? 'hra' : siteSel.value;   // VT induction: RV apex
-    const steps = planProtocol(state.protocolKind, { start: simNow + 500, site });
-    state.protocol = { kind: state.protocolKind, steps, index: 0 };
-    state.protocolRows = [];
-    state.protocolSummary = T().protocolRunning;
-    // A continuous plan (incremental pacing) goes out as one train; the others step by step.
-    heart.stimulate(steps[0].continuous ? steps.flatMap((s) => s.stims) : steps[0].stims);
-    renderProtocol();
-  }
-  function finishProtocol() {
-    const pr = state.protocol;
-    if (!pr) return;
-    const t = T();
-    // CSNRT subtracts the sinus cycle the heart runs at now (a drug changes it), not the case table value.
-    const summary = summarizeProtocol(pr.kind, state.protocolRows, { sinusCl: heart.param('sinusCl'), drugs: state.drugs });
-    state.protocolSummary = pr.kind === 'vt' ? t.sumVt(summary) : pr.kind === 'avbcl' ? t.sumAvbcl(summary)
-      : pr.kind === 'erp' ? t.sumErp(gradeRefractory(summary, { drive: ERP_PROTOCOL_S1, drugs: state.drugs })) : t.sumSnrt(summary);
-    state.protocol = null;
-    renderProtocol();
-  }
-  function tickProtocol() {
-    const pr = state.protocol;
-    if (!pr || simNow < pr.steps[pr.index].end) return;
-    const step = pr.steps[pr.index];
-    const row = analyzeStep(pr.kind, heart.events(step.stims[0].t - 3000, simNow), step);
-    state.protocolRows.push(row);
-    pr.index++;
-    // An induced tachycardia ends the extrastimulus protocol; the first AV nodal
-    // block (Wenckebach) ends incremental pacing, whose train is cut there.
-    const blocked = pr.kind === 'avbcl' && row.block;
-    if (blocked) heart.stopPacing();
-    const next = pr.kind === 'vt' && nextVtStep(step, row);   // adaptive VT induction: none after VT or the sixth stage
-    if (next) pr.steps.push(placeDrive(next, driveStart(heart.events(simNow - 3000, simNow), simNow, 'rv', next.drive)));
-    if (blocked || (pr.kind === 'erp' && row.sustained) || pr.index >= pr.steps.length) finishProtocol();
-    else { if (!step.continuous) heart.stimulate(pr.steps[pr.index].stims); renderProtocol(); }
   }
 
   // ---- Programmed extrastimuli (decremental) and continuous pacing ----
@@ -522,8 +476,6 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   }));
   bolusBtn.addEventListener('click', giveBolus);
   manButtons.forEach((b, i) => b.addEventListener('click', () => startManeuver(['his-pvc', 'v-od', 'a-od'][i])));
-  protoSel.addEventListener('change', () => { state.protocolKind = protoSel.value; state.protocolRows = []; state.protocolSummary = ''; renderProtocol(); });
-  protoBtn.addEventListener('click', () => { if (state.protocol) { heart.stopPacing(); finishProtocol(); } else startProtocol(); });
   rateSel.addEventListener('change', () => { state.rate = Number(rateSel.value) || 1; });
   rfBtn.addEventListener('click', () => {
     if (state.rfOn) {
@@ -650,21 +602,6 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     manResult.textContent = state.maneuverText;
   }
 
-  function renderProtocol() {
-    const t = T();
-    protoTitle.textContent = t.protocols;
-    protoSel.replaceChildren(...['avbcl', 'erp', 'snrt', 'vt'].map((id) => option(id, t.protocolKinds[id])));
-    protoSel.value = state.protocolKind;
-    protoSel.disabled = Boolean(state.protocol);
-    protoBtn.textContent = state.protocol ? t.protocolStop : t.protocolStart;
-    protoBtn.setAttribute('aria-pressed', String(Boolean(state.protocol)));
-    const kind = state.protocol?.kind ?? state.protocolKind;
-    const fmt = { avbcl: t.rowAvbcl, erp: t.rowErp, vt: t.rowVt }[kind] || t.rowSnrt;
-    protoRows.replaceChildren(...state.protocolRows.map((r) => { const li = el('li'); li.textContent = fmt(r); return li; }));
-    protoRows.hidden = !state.protocolRows.length;
-    protoSummary.textContent = state.protocolSummary;
-  }
-
   function renderProgrammed() {
     const t = T();
     progBtn.textContent = state.prog ? t.progStop : t.progStart;
@@ -706,7 +643,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     renderQuiz(); vt12.render();
     renderAblation();
     renderManeuver();
-    renderProtocol();
+    protocols.render();
     renderProgrammed();
     renderDrugs();
     rateSel.replaceChildren(...RATES.map((v) => option(String(v), v === 0.25 ? '¼×' : v === 0.5 ? '½×' : `${v}×`)));
@@ -795,7 +732,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     },
     maneuverText: () => state.maneuverText,
     vt12: () => vt12.state(), setClinicalVt: (id) => vt12.setClinical(id),
-    protocol: () => ({ running: Boolean(state.protocol), rows: state.protocolRows.slice(), summary: state.protocolSummary }),
+    protocol: () => protocols.state(),
     circuit: () => circuitView.state(),
     replayCircuit: () => circuitView.replayNow(),
     circuitDemo: (cmd, t) => circuitView.demo(cmd, t),

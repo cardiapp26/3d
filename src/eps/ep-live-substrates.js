@@ -75,12 +75,27 @@ export const CTI_ENTRAINED = Object.freeze(Object.fromEntries(Object.entries(ORI
 // or retrograde activation ends it. The shorter ERP decides capture by the stimulator, which is what an ERP
 // measurement reads; spontaneous, conducted and reentrant wavefronts keep the case's ERP, so the designed
 // arrhythmia timings do not change (a teaching simplification). k, ref and the steady rule are teaching values:
-// the handbook gives no slope. AV nodal and His-Purkinje refractoriness stay drive independent here.
+// the handbook gives no slope. AV nodal and His-Purkinje refractoriness stay drive independent here, except the
+// retrograde fast pathway under a paced ventricular drive (RETRO_DRIVE).
 export const RESTITUTION = Object.freeze({ k: 0.15, ref: 600, steady: 3, tolerance: 10 });
 /** Atrial or ventricular ERP at a drive cycle (RESTITUTION): shorter only for a drive under the reference cycle. */
 export const restitutionErp = (erp, drive) => {
   const { k, ref } = RESTITUTION;
   return drive != null && drive < ref ? Math.round(erp * (1 + (k * (drive - ref)) / ref)) : erp;
+};
+// Handbook 2.4A (Tracing 2.4a-iv, p. 35): the refractoriness of the retrograde conduction system can vary markedly
+// with the basic cycle length (the same patient conducted an RV S2 of 260 ms back to the atria at drive 600 and
+// blocked at 360 ms at drive 500). Here the retrograde fast pathway ERP lengthens under a steady paced ventricular
+// drive shorter than ref (the RESTITUTION steady rule): retroErp x (1 + k x (ref - drive) / ref), the opposite of
+// muscle. Only the readiness gate uses it (the HA decrement keeps the case's ERP), so incremental ventricular
+// pacing lengthens the HA and then blocks without a classic Wenckebach run (Handbook 2.7B, Tracing 2.7b: 1:1 at 320,
+// VA WCL 300), and the VA WCL of the normal case falls at 330 ms, above its single-extrastimulus retrograde ERP
+// (300 ms at drive 600). k is a teaching value: the handbook gives no slope; every drive 600 value is unchanged.
+export const RETRO_DRIVE = Object.freeze({ k: 0.27, ref: 600 });
+/** Retrograde fast pathway ERP under a paced ventricular drive (RETRO_DRIVE): longer only for a drive under ref. */
+export const retroDriveErp = (erp, drive) => {
+  const { k, ref } = RETRO_DRIVE;
+  return drive != null && drive < ref ? Math.round(erp * (1 + (k * (ref - drive)) / ref)) : erp;
 };
 export const NO_CYCLE = Object.freeze({ cl: null, count: 0, drive: null });
 /**
@@ -265,6 +280,12 @@ export const LIVE_CASES = Object.freeze({
   // node later and finds it recovered (narrow QRS, S2 260: H1H2 351), and a shorter one still blocks in the node.
   // Teaching values chosen to give the handbook's pair; the handbook gives no ERP or AV nodal numbers.
   'gap-lbb': { ...BASE, fp: fp({ ah: 80, dec: 130.5, tau: 28, erp: 250 }), bundles: { rbbErp: 300, lbbErp: 340 } },
+  // His-Purkinje disease (Handbook 2.8 and 2.7A, p. 51): a long HV (70 ms, normal 35-55 ms, ch. 9 p. 236) and both
+  // bundle branches with a long ERP (450 ms at a 500 ms cycle, BUNDLES), so incremental atrial pacing meets block
+  // below the His (an H without a V, HV block, 2:1) at about 440 ms, long before the AV node's own Wenckebach point:
+  // rate-dependent infra-His block, which is abnormal. Sinus rhythm conducts 1:1. Teaching values; the handbook
+  // names the reading (AH block in the node, HV block below it), not the numbers.
+  'hps-disease': { ...BASE, hv: 70, bundles: { rbbErp: 450, lbbErp: 450 } },
   // Sinus node dysfunction: slower sinus rate and a long recovery after overdrive pacing.
   'sinus-node-disease': { ...BASE, sinusCl: 1000, snSuppression: 1600 }
 });

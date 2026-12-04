@@ -2,18 +2,20 @@
 // conduction model: His-refractory PVC, ventricular overdrive paced until the
 // atrium is entrained (V-A-V / V-A-A-V, PPI - TCL, SA - VA), atrial
 // entrainment of flutter by site, VT entrainment and antitachycardia pacing,
-// AV block cycle length, programmed extrastimuli and SNRT. Read from events.
+// AV block cycle length and level, VA block cycle length, programmed extrastimuli and SNRT. Read from events.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createLiveHeart, planTrain, PVT } from '../../src/eps/ep-live-model.js';
+import { createLiveHeart, planTrain, PVT, RETRO_DRIVE, retroDriveErp } from '../../src/eps/ep-live-model.js';
+import { LIVE_CASES } from '../../src/eps/ep-live-substrates.js';
+import { PROTOCOL_KINDS, protocolSite, protocolSummaryText, createProtocolBox } from '../../src/eps/ep-live-protocols.js';
 import {
   tclBefore, tclWobble, hisPvcTime, analyzeHisPvc, overdriveStart, planOverdrive, atriumEntrained, analyzeOverdrive, interpretOverdrive,
   interpretSite, planProtocol, analyzeStep, summarizeProtocol, atrialCycle, AVBCL_PLAN, analyzeVaLinking,
   REFRACTORY_RANGE, SINUS_NODE_RANGE, CSNRT_LIMIT, ERP_DRIVES, gradeRange, gradeRefractory, autonomicState,
-  VT_STAGES, VT_PROTOCOL, nextVtStep, vtSpecificity
+  VT_STAGES, VT_PROTOCOL, nextVtStep, vtSpecificity, VABCL_PLAN, HV_WINDOW, VA_DECREMENT_MS
 } from '../../src/eps/ep-live-maneuvers.js';
 import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, summarizeProgrammed } from '../../src/eps/ep-live-stim.js';
-import { LIVE_TEXT } from '../../src/eps/ep-live-text.js';
+import { LIVE_TEXT, LIVE_CASE_TEXT } from '../../src/eps/ep-live-text.js';
 import { simulate, simMeasures, defaultChoices, SIM_CASES, SIM_SITES, SIM_VOD_VARIANTS, VOD_VARIANT_CASES } from '../../src/eps/ep-maneuver-sim.js';
 import { EP_SIM_TEXT, EP_COMPARE, EP_MANEUVERS, EP_CLIP_TEXT } from '../../src/eps/ep-case-text.js';
 
@@ -136,9 +138,9 @@ assert.equal(interpretSite(dist), 'outside'); assert.ok(dist.ppiTcl > 100);
 }
 
 // Protocols.
-const protocol = (kind, c, drugs = []) => {
+const protocol = (kind, c, drugs = [], opts = {}) => {
   const h = createLiveHeart(c); for (const d of drugs) h.setDrug(d, true);
-  const steps = planProtocol(kind, { start: 2000 });
+  const steps = planProtocol(kind, { start: 2000, ...opts });
   for (const s of steps) h.stimulate(s.stims);
   h.advanceTo(steps[steps.length - 1].end + 100);
   const ev = h.events(0, 1e9);
@@ -149,15 +151,18 @@ const inc = planProtocol('avbcl', { start: 2000 });
 assert.deepEqual([inc[0].cl, inc[1].cl, AVBCL_PLAN.step], [560, 550, 10]);
 assert.ok(inc.every((s) => s.continuous && Math.abs(s.stims.length * s.cl - AVBCL_PLAN.stepMs) <= s.cl), 'about 3 s per step');
 assert.equal(inc[1].stims[0].t - inc[0].stims.at(-1).t, 550, 'the next step follows at its own cycle, without a pause');
-// Normal node: AH lengthens smoothly, PR never exceeds PP, Wenckebach.
-assert.deepEqual(protocol('avbcl', 'normal'), { avbcl: 290, jump: null, prOverPp: null, prAh: null, maxAh: 185 });
+// Normal node: AH lengthens smoothly, PR never exceeds PP; 1:1 down to the 300 ms floor (Handbook 2.8), Wenckebach
+// in the node (AH block) at 290 ms when the protocol goes on below it (floor 250).
+const below = { floor: 250 };
+assert.deepEqual(protocol('avbcl', 'normal'), { avbcl: null, level: null, jump: null, prOverPp: null, prAh: null, maxAh: 185, hv: 45, floor: 300 });
+assert.deepEqual(protocol('avbcl', 'normal', [], below), { avbcl: 290, level: 'AH', jump: null, prOverPp: null, prAh: null, maxAh: 185, hv: 45, floor: 250 });
 // Dual AV nodal physiology (typical AVNRT substrate): AH jump, then PR > PP with 1:1 conduction.
-const incAvnrt = protocol('avbcl', 'avnrt-typical');
+const incAvnrt = protocol('avbcl', 'avnrt-typical', [], below);
 assert.equal(incAvnrt.jump, 370, 'AH jump during incremental pacing');
 assert.equal(incAvnrt.prOverPp, 350, 'PR exceeds the pacing cycle');
 assert.ok(incAvnrt.prAh > 180 && incAvnrt.avbcl < incAvnrt.prOverPp, `slow pathway AH > 180 ms, block later ${JSON.stringify(incAvnrt)}`);
 // PR > PP without a jump (decremental fast pathway only) is reported without the dual pathway reading.
-const incOrt = protocol('avbcl', 'ort-left');
+const incOrt = protocol('avbcl', 'ort-left', [], below);
 assert.equal(incOrt.jump, null); assert.ok(incOrt.prOverPp != null, 'PR > PP can occur without a jump');
 // Handbook ch. 2: AV nodal ERP read as the His-catheter A1A2; atrial capture latency only touches the step just above
 // the AERP, so at the nodal ERP it equals S2.
@@ -445,5 +450,133 @@ const vtProtocol = (c, drugs = []) => {
   }
 }
 
+// ---- F42, incremental pacing (Handbook 2.7A-B, 2.8 and 2.4A, pp. 35-36, 47-51; gaps CH2-10, CH2-15): the 300 ms floor,
+// the level of rate-dependent AV block (AH in the node, HV below the His in His-Purkinje disease), incremental ventricular
+// pacing with the VA WCL, VH and HA, the site of retrograde block, fixed eccentric VA over a pathway, no VA at any cycle,
+// the drive-dependent retrograde fast pathway ERP behind the VA WCL, bilingual rows and summaries, the protocol box. ----
+{
+const run = (kind, c, opts = {}) => {
+  const h = createLiveHeart(c);
+  const steps = planProtocol(kind, { start: 2000, ...opts });
+  for (const s of steps) h.stimulate(s.stims);
+  h.advanceTo(steps[steps.length - 1].end + 100);
+  const ev = h.events(0, 1e9), rows = steps.map((s) => analyzeStep(kind, ev, s));
+  return { rows, sum: summarizeProtocol(kind, rows, { sinusCl: h.param('sinusCl') }) };
+};
+// Rows up to the first block, as the panel reads them (it cuts the train there).
+const upToBlock = (rows) => { const i = rows.findIndex((r) => r.block); return i >= 0 ? rows.slice(0, i + 1) : rows; };
+
+// ---- Plans: from 560 ms in 10 ms steps down to 300 ms (Handbook 2.8: pacing usually not faster), a lower floor on request ----
+assert.deepEqual({ ...AVBCL_PLAN }, { start: 560, step: 10, floor: 300, stepMs: 3000 });
+assert.equal(VABCL_PLAN, AVBCL_PLAN, 'the same steps from the RV apex');
+const va = planProtocol('vabcl', { start: 2000, site: 'hra' }), av = planProtocol('avbcl', { start: 2000 });
+assert.deepEqual([va[0].cl, va.at(-1).cl, av.at(-1).cl, planProtocol('avbcl', { start: 0, floor: 250 }).at(-1).cl], [560, 300, 300, 250]);
+assert.ok(va.every((s) => s.continuous && s.stims.every((x) => x.site === 'rv')), 'incremental ventricular pacing from the RV apex');
+assert.ok(av.every((s) => s.stims.every((x) => x.site === 'hra')));
+assert.deepEqual([protocolSite('vabcl', 'hra'), protocolSite('vt', 'cs-prox'), protocolSite('avbcl', 'rv'), protocolSite('erp', 'cs-dist')], ['rv', 'rv', 'hra', 'cs-dist']);
+assert.deepEqual(PROTOCOL_KINDS, ['avbcl', 'vabcl', 'erp', 'snrt', 'vt']);
+assert.ok(HV_WINDOW > LIVE_CASES['hps-disease'].hv && VA_DECREMENT_MS > 0);
+
+// ---- Drive-dependent retrograde fast pathway ERP (Handbook 2.4A, Tracing 2.4a-iv): longer only under a drive below 600 ----
+assert.ok(Object.isFrozen(RETRO_DRIVE));
+assert.deepEqual([retroDriveErp(300, 600), retroDriveErp(300, 800), retroDriveErp(300, null), retroDriveErp(300, 400), retroDriveErp(300, 340)], [300, 300, 300, 327, 335]);
+// RV S2 at drive 600 still conducts back at 310 (retrograde ERP 300 unchanged); at drive 400 the same S2 blocks.
+const rvS2 = (s1, s2) => {
+  const h = createLiveHeart('normal'); h.advanceTo(2500);
+  const tr = planTrain({ site: 'rv', start: 2700, s1, n: 8, extras: [s2] }); h.stimulate(tr); h.advanceTo(tr.at(-1).t + 1200);
+  return h.events(0, 1e9)['his-d'].some((e) => e.type === 'A' && e.origin === 'avn-fast' && e.t > tr.at(-1).t && e.t < tr.at(-1).t + 400);
+};
+assert.deepEqual([rvS2(600, 320), rvS2(400, 320)], [true, false], 'retrograde refractoriness lengthens at the faster drive');
+
+// ---- Incremental ventricular pacing (Handbook 2.7B) ----
+// Normal: VA WCL 330 ms (the plan's 300-350), block in the node (retrograde His without A), HA lengthens, VH does not.
+const normal = run('vabcl', 'normal');
+assert.ok(normal.sum.vabcl >= 300 && normal.sum.vabcl <= 350, `VA WCL ${normal.sum.vabcl} within 300-350`);
+assert.equal(normal.sum.vabcl, 330);
+assert.equal(normal.sum.level, 'node');
+assert.equal(normal.sum.decremental, true);
+assert.ok(normal.sum.haLast - normal.sum.haFirst >= 30 && normal.sum.vhLast === normal.sum.vhFirst, `delay in the HA ${JSON.stringify(normal.sum)}`);
+assert.equal(normal.sum.sequence, 'concentric');
+const blockRow = upToBlock(normal.rows).at(-1);
+assert.ok(blockRow.block && blockRow.conducted > 0 && blockRow.conducted < blockRow.captured, 'intermittent VA block at the VA WCL');
+assert.ok(upToBlock(normal.rows).slice(0, -1).every((r) => !r.block && r.conducted === r.captured), '1:1 above it');
+// No retrograde conduction: no VA at any cycle, the protocol stops at the first step.
+const vaBlock = run('vabcl', 'va-block');
+assert.equal(vaBlock.sum.noVa, true); assert.equal(vaBlock.sum.vabcl, null);
+assert.equal(upToBlock(vaBlock.rows).length, 1, 'block from the first step');
+// Left lateral pathway: fixed eccentric VA down to the floor.
+const ortLeft = run('vabcl', 'ort-left');
+assert.deepEqual([ortLeft.sum.vabcl, ortLeft.sum.decremental, ortLeft.sum.vaDelta, ortLeft.sum.sequence], [null, false, 0, 'eccentric']);
+// Concealed pathway with brisk nodal VA: concentric at slow rates, eccentric once the node decrements (Handbook 5.2C).
+const nodal = run('vabcl', 'ort-left-nodal');
+assert.deepEqual([nodal.sum.sequenceFirst, nodal.sum.sequence], ['concentric', 'eccentric']);
+
+// ---- Incremental atrial pacing: the level of rate-dependent block (Handbook 2.8) ----
+const hps = run('avbcl', 'hps-disease');
+assert.deepEqual([hps.sum.avbcl, hps.sum.level, hps.sum.hv], [440, 'HV', 70], `HV block ${JSON.stringify(hps.sum)}`);
+const hvRow = upToBlock(hps.rows).at(-1);
+assert.ok(hvRow.blocked >= 2 && hvRow.blocked < hvRow.captured, 'infra-His block 2:1, not every beat');
+assert.ok(hps.sum.maxAh < 150, 'long before the AV node is near its Wenckebach point');
+const nodalBlock = run('avbcl', 'normal', { floor: 250 });
+assert.deepEqual([nodalBlock.sum.avbcl, nodalBlock.sum.level], [290, 'AH'], 'the normal node blocks in the node (AH block) below 300 ms');
+// Sinus rhythm in the His-Purkinje disease case: 1:1 with a long HV.
+{
+  const h = createLiveHeart('hps-disease'); h.advanceTo(6000);
+  const ev = h.events(0, 6000);
+  assert.equal(ev['his-d'].filter((e) => e.type === 'H').length, ev['ecg-ii'].filter((e) => e.type === 'V').length, '1:1 in sinus rhythm');
+}
+
+// ---- Bilingual rows and summaries ----
+for (const lang of ['tr', 'en']) {
+  const t = LIVE_TEXT[lang];
+  assert.ok(t.protocolKinds.vabcl && /300/.test(t.protocolKinds.avbcl));
+  assert.ok(LIVE_CASE_TEXT['hps-disease'][lang].name && /HV/.test(LIVE_CASE_TEXT['hps-disease'][lang].hints.join(' ')));
+  const vaText = protocolSummaryText(t, 'vabcl', normal.sum, {});
+  assert.match(vaText, lang === 'tr' ? /VA blok siklusu \(VA WCL\): 330 ms; retrograd His var, A yok: blok düğümde.*Trase 2\.7b.*gecikme HA'da.*konsantrik/ : /VA block cycle length \(VA WCL\): 330 ms; a retrograde His but no A: block in the node.*Tracing 2\.7b.*the delay is in the HA.*concentric/);
+  assert.match(t.sumVabcl(vaBlock.sum), lang === 'tr' ? /Hiçbir siklusta VA iletim yok.*normal kabul edilir/ : /No VA conduction at any cycle.*considered normal/);
+  assert.match(t.sumVabcl(ortLeft.sum), lang === 'tr' ? /300 ms'ye kadar 1:1 VA.*VA sabit.*aksesuar yol.*eksantrik/i : /1:1 VA conduction down to 300 ms.*Fixed VA.*accessory pathway.*eccentric/i);
+  assert.match(t.sumVabcl(nodal.sum), /konsantrik → eksantrik|concentric → eccentric/);
+  assert.match(t.sumVabcl({ ...normal.sum, level: 'hps' }), lang === 'tr' ? /retrograd His de yok: blok His-Purkinje/ : /no retrograde His either: block in the His-Purkinje system/);
+  assert.match(t.sumAvbcl(hps.sum), lang === 'tr' ? /440 ms'de HV blok.*His'in altında.*anormaldir.*HV 70 ms: uzun/ : /HV block at 440 ms.*below the His.*abnormal.*HV 70 ms: long/);
+  assert.match(t.sumAvbcl(nodalBlock.sum), lang === 'tr' ? /AV blok siklusu \(AV WCL\): 290 ms; AH blok/ : /AV block cycle length \(AV WCL\): 290 ms; AH block/);
+  assert.match(t.sumAvbcl(run('avbcl', 'normal').sum), lang === 'tr' ? /300 ms'ye kadar 1:1 AV iletim/ : /1:1 AV conduction down to 300 ms/);
+  assert.match(t.rowAvbcl(hvRow), lang === 'tr' ? /^S1 440: HV blok \(H var, QRS yok: His altında\), \d\/\d atım$/ : /^S1 440: HV block \(an H without a QRS: below the His\), \d\/\d beats$/);
+  assert.match(t.rowVabcl(upToBlock(normal.rows)[3]), /^RV 530: 1:1 VA \d+ \(VH 70 \+ HA \d+\), (konsantrik|concentric)$/);
+  assert.match(t.rowVabcl(blockRow), lang === 'tr' ? /^RV 330: VA blok, \d\/9 atım \(retrograd His var, A yok/ : /^RV 330: VA block, \d\/9 beats \(a retrograde His but no A/);
+}
+
+// ---- Protocol box: incremental ventricular pacing runs from the RV apex and stops at the first VA block ----
+{
+  const nodes = [];
+  const node = (tag) => {
+    const n = { tag, children: [], attributes: {}, listeners: {}, textContent: '', hidden: false, disabled: false, value: '' };
+    n.setAttribute = (k, v) => { n.attributes[k] = v; }; n.append = (...c) => n.children.push(...c); n.replaceChildren = (...c) => { n.children = c; };
+    n.addEventListener = (k, f) => { n.listeners[k] = f; }; nodes.push(n); return n;
+  };
+  const doc = { createElement: node };
+  const el = (tag, cls, attrs = {}) => { const n = node(tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
+  const heart = createLiveHeart('normal'); let now = 2500; heart.advanceTo(now);
+  const box = createProtocolBox(doc, { el, option: (v, txt) => { const o = node('option'); o.value = v; o.textContent = txt; return o; }, text: () => LIVE_TEXT.en,
+    heart: () => heart, now: () => now, site: () => 'hra', drugs: () => ({}), wake: () => {} });
+  box.render();
+  const sel = nodes.find((n) => n.attributes['data-ep-live-protocol'] === '');
+  assert.deepEqual(sel.children.map((o) => o.value), PROTOCOL_KINDS);
+  sel.value = 'vabcl'; sel.listeners.change();
+  nodes.find((n) => n.attributes['data-ep-live-protocol-run'] === '').listeners.click();
+  while (box.state().running && now < 200000) { now += 100; heart.advanceTo(now); box.tick(); }
+  const st = box.state();
+  assert.equal(st.running, false);
+  assert.match(st.summary, /VA WCL\): 330 ms/);
+  assert.equal(st.rows.at(-1).cl, 330, 'stopped at the first VA block');
+  now += 3000; heart.advanceTo(now);
+  const vAfter = heart.events(now - 2000, now).rv.filter((e) => e.type === 'V' && e.origin === 'rv');
+  assert.equal(vAfter.length, 0, 'train cut at the block');
+}
+
+}
+
 assert.ok(!readFileSync(new URL('../../src/eps/ep-live-maneuvers.js', import.meta.url), 'utf8').includes('\u2014'), 'no em dash');
-console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text), RV rows with VH and HA columns and the VA jump site (dual pathway vs His-Purkinje), Delta HA only after V-A-V, V overdrive dissociation (A-A = TCL during pacing, AVRT excluded; AVNRT lower common pathway variant), VT induction protocol (6 stages, stops at the inducing stage in scar VT, not inducible in a normal heart; polymorphic run after triple extrastimuli is not VT; specificity grades)');
+for (const f of ['ep-live-protocols.js', 'ep-live-text.js', 'ep-live-substrates.js']) {
+  assert.ok(!readFileSync(new URL(`../../src/eps/${f}`, import.meta.url), 'utf8').includes(String.fromCharCode(0x2014)), `no em dash in ${f}`);
+}
+console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text), RV rows with VH and HA columns and the VA jump site (dual pathway vs His-Purkinje), Delta HA only after V-A-V, V overdrive dissociation (A-A = TCL during pacing, AVRT excluded; AVNRT lower common pathway variant), VT induction protocol (6 stages, stops at the inducing stage in scar VT, not inducible in a normal heart; polymorphic run after triple extrastimuli is not VT; specificity grades); F42 incremental pacing: 300 ms floor, VA WCL 330 (300-350) with HA delay and nodal block, retrograde ERP longer at a faster drive, no VA / fixed eccentric VA / concentric to eccentric, HV block 2:1 at 440 ms in His-Purkinje disease, AH block in the normal node, protocol box');
