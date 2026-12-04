@@ -41,8 +41,8 @@ import { ORIGINS, LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS,
 import { idioVtInducible, idioVtDrugStop, triggeredVtTerminated } from './ep-live-vt-idiopathic.js';
 import { stimFate } from './ep-live-output.js';   // stimulator output and inhibited pacing (Handbook 1.4A)
 import { prng, defaultSeed, AF_SEED_SALT, afOffsets, afSiteStarts, afSiteBeat, afEpisode } from './ep-live-af.js';   // AF per catheter, incidental AF (Handbook 3.6, 1.2A)
-import { SP_RF, residualSp, rfPlan, rfJunctionalCl, avjNodeFactor, avjStage, stopAvj } from './ep-live-rf.js';   // RF responses: slow pathway (8.3C), AV junction (8.2A)
-export { SP_RF, AVJ_RF } from './ep-live-rf.js';
+import { SP_RF, CRYO, residualSp, rfPlan, rfJunctionalCl, avjNodeFactor, avjStage, stopAvj, createRfHolds } from './ep-live-rf.js';   // RF responses: slow pathway (8.3C), AV junction (8.2A), injury and cryo (8.1B, 8.8A)
+export { SP_RF, AVJ_RF, AP_RF, CRYO, ENERGIES, CRYO_TARGETS, rfEnding } from './ep-live-rf.js';
 export { LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, RESTITUTION, LATENCY, BUNDLES, RETRO_DRIVE, restitutionErp, captureLatency, bundleErp, retroDriveErp };
 export { readBolus } from './ep-live-bolus.js';
 export { liveIntervals } from './ep-live-intervals.js';   // interval readout, its own module
@@ -168,8 +168,10 @@ export function createLiveHeart(caseId = 'normal', { seed = null } = {}) {
   const runs = { a: { lastT: -1e9, count: 0 }, v: { lastT: -1e9, count: 0 } };
   const beats = [];
   const lesions = [];
-  let rf = null;   // { target, token, effect, staged }
+  let rf = null;   // { target, token, effect, staged, energy, kind, blockAt }
   let avj = null;  // staged AV junction RF: { start, stop } (ep-live-rf.js)
+  const holds = createRfHolds(p, applyDrugs);   // reversible effects by target: RF injury, cryo (ep-live-rf.js)
+  const rewarmAfter = (done, t) => { const h = done && done.effect === undefined && holds.entry(done.target); if (h && h.energy !== 'rf') schedule(t + CRYO.rewarmMs, 'rf-rewarm', { target: done.target, token: h.token }); };
   let now = 0;
   let lastAtrium = null;
   let pacedRun = 0;
@@ -686,7 +688,9 @@ export function createLiveHeart(caseId = 'normal', { seed = null } = {}) {
       if (fire) { last.his = t; record('his-d', ev('H', t, 0.7, 4)); record('his-p', ev('H', t, 0.3, 4)); hisToVentricle(t); avnRetro(t); }
       schedule((fire || !rf.staged ? t : last.his) + cl, 'junctional', d);   // a staged focus is reset by a conducted His
     },
-    'rf-lesion': (t, d) => { if (rf && rf.token === d.token) rf.effect = lesion(rf.target); }
+    'rf-lesion': (t, d) => { if (rf && rf.token === d.token) { holds.release(rf.target); rf.effect = lesion(rf.target); } },
+    'rf-effect': (t, d) => { if (rf?.token === d.token && holds.take(rf.target, d.token, rf.energy)) rf.blockAt = t; },
+    'rf-rewarm': (t, d) => { if (holds.entry(d.target)?.token === d.token && rf?.target !== d.target) holds.release(d.target); }
   };
 
   // Permanent AF (af.permanent) runs from the start and returns recurMs after a shock.
@@ -719,25 +723,28 @@ export function createLiveHeart(caseId = 'normal', { seed = null } = {}) {
       active.flutter = active.af = active.vt = false;
       if (p.at?.mech !== 'automatic') active.at = false;
       atWarm = 0; snWarm = 0;
-      rf = null; avj = stopAvj(avj, t);
+      rewarmAfter(rf, t); rf = null; avj = stopAvj(avj, t);
       if (p.af?.permanent) schedule(t + p.af.recurMs, 'af-recur');
       record('ecg-i', ev('DC', t, 1.2, 3)); record('ecg-ii', ev('DC', t, 1.6, 3)); record('ecg-v1', ev('DC', t, -1.4, 3));
       schedule(t + 900, 'sinus');
       if (active.at) schedule(t + p.at.cl + 300, 'at-fire');
       if (p.jet) schedule(t + p.jet.cl + 300, 'jet-fire');
     },
-    /** Start RF at a target; the lesion completes after its plan's continuous RF time (RF_LESION_MS, or AVJ_RF.blockAt staged). */
-    rfStart(target, t) {
-      if (!ABLATION_TARGETS.includes(target)) return null;
-      const plan = rfPlan(target, p);
-      rf = { target, token: t, effect: undefined, staged: plan.staged };
+    /** Start RF or cryo (energy of ENERGIES) at a target; its plan (ep-live-rf.js rfPlan) times the reversible effect and the lesion. */
+    rfStart(target, t, energy = 'rf') {
+      const plan = ABLATION_TARGETS.includes(target) ? rfPlan(target, p, energy, holds.entry(target)) : null;
+      if (!plan) return null;
+      rf = { target, token: t, effect: undefined, staged: plan.staged, energy, kind: plan.kind, blockAt: null };
       avj = plan.staged ? Object.freeze({ start: t, stop: null }) : stopAvj(avj, t);
-      schedule(t + plan.lesionMs, 'rf-lesion', { token: t });
+      if (plan.lesionMs != null) schedule(t + plan.lesionMs, 'rf-lesion', { token: t });
+      if (plan.effectAt != null) schedule(t + plan.effectAt, 'rf-effect', { token: t });
       if (plan.junctionalAt != null) schedule(t + plan.junctionalAt, 'junctional', { token: t });
       return rf.token;
     },
-    /** Stop RF (at t, default the model time); a staged application stopped early fades (AVJ_RF.recoverMs). */
-    rfStop(t = now) { const done = rf; rf = null; avj = done?.staged && done.effect === undefined ? stopAvj(avj, t) : avj; return done; },
+    /** Stop RF (at t, default the model time); a staged application stopped early fades (AVJ_RF.recoverMs), a cryo effect rewarms (CRYO.rewarmMs). */
+    rfStop(t = now) { const done = rf; rf = null; avj = done?.staged && done.effect === undefined ? stopAvj(avj, t) : avj; rewarmAfter(done, t); return done; },
+    /** The 30-minute observation (Handbook 8.1B): every reversible effect not under an application recovers; returns those targets. */
+    observe() { const back = holds.targets().filter((k) => rf?.target !== k); back.forEach(holds.release); return back; },
     /** Give (on) or stop a drug of DRUGS; effective from the next activation. */
     setDrug(name, on) {
       if (!(name in drugs)) return false;
@@ -784,7 +791,7 @@ export function createLiveHeart(caseId = 'normal', { seed = null } = {}) {
     /** Running rhythms and remaining substrate elements. */
     status: () => ({
       avBlock: p.avBlock,
-      sp: Boolean(p.sp), spModified: Boolean(p.sp?.modified), ap: Boolean(p.ap), at: Boolean(p.at), flutter: Boolean(p.flutter), vt: Boolean(p.vt), jet: Boolean(p.jet),
+      held: holds.targets(), sp: Boolean(p.sp), spModified: Boolean(p.sp?.modified), ap: Boolean(p.ap), at: Boolean(p.at), flutter: Boolean(p.flutter), vt: Boolean(p.vt), jet: Boolean(p.jet),
       atActive: active.at, atAccelerated: active.at && atFast, flutterActive: active.flutter, afActive: active.af, afSustained: active.af && afEndAt == null, vtActive: active.vt, vtAccelerated: active.vt && vtFast, ctiBlock: Boolean(p.ctiBlock)
     })
   };

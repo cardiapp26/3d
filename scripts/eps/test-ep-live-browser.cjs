@@ -852,6 +852,41 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.live.status().avBlock), true, 'sustained RF: complete AV block');
     assert.match(await page.locator('[data-ep-live-lesion]').textContent(), /tam AV blok/);
     assert.equal(await page.locator('[data-ep-live-rf]').getAttribute('aria-pressed'), 'false', 'RF ends on the lesion');
+    // F59 (Handbook 8.1B, 8.5D, 8.8A): RF at the left lateral pathway during ORT ends it on a V; stopped after 4 s the
+    // pathway is only injured and conducts again after "Wait 30 min"; cryomapping the compact node blocks reversibly.
+    await page.evaluate(() => { window.epsLab.live.setCase('ort-left'); });
+    await page.locator('[data-ep-live-stim=site]').selectOption('rv');
+    await stimSet({ s1: 600, n: 8, s2: 250, s3: 0, s4: 0 });
+    await page.locator('[data-ep-live-action=pace]').click();
+    await page.evaluate(() => window.epsLab.live.advance(7000));
+    assert.ok((await page.evaluate(() => window.epsLab.live.intervals())).rr < 400, 'ORT induced');
+    await page.locator('[data-ep-live-energy]').selectOption('rf');
+    await page.locator('[data-ep-live-target]').selectOption('left-lateral');
+    await page.locator('[data-ep-live-rf]').click();
+    assert.match(await page.locator('[data-ep-live-lesion]').textContent(), /birkaç saniye içinde.*en az 30 s/);
+    await page.evaluate(() => window.epsLab.live.advance(4000));
+    assert.match(await page.locator('[data-ep-live-lesion]').textContent(), /Yol bloğu RF başladıktan 1 s sonra/);
+    assert.match(await page.locator('[data-ep-live-rf-end]').textContent(), /son olay V/);
+    await page.locator('[data-ep-live-rf]').click();
+    assert.match(await page.locator('[data-ep-live-lesion]').textContent(), /30 dk bekleyip/);
+    assert.equal(await page.evaluate(() => window.epsLab.live.status().ap), false, 'injured pathway blocked');
+    await page.locator('[data-ep-live-wait]').click();
+    assert.match(await page.locator('[data-ep-live-lesion]').textContent(), /30 dk sonra iletim geri döndü: Sol lateral/);
+    assert.equal(await page.evaluate(() => window.epsLab.live.status().ap), true, 'conduction back after the wait');
+    await page.locator('[data-ep-live-energy]').selectOption('cryo-map');
+    assert.equal(await page.locator('[data-ep-live-target] option[value=cti]').evaluate((n) => n.disabled), true, 'no cryo at the CTI');
+    assert.equal(await page.locator('[data-ep-live-rf]').textContent(), 'Kriyo başlat');
+    await page.locator('[data-ep-live-target]').selectOption('compact-node');
+    await page.locator('[data-ep-live-rf]').click();
+    await page.evaluate(() => window.epsLab.live.advance(5000));
+    assert.equal(await page.evaluate(() => window.epsLab.live.status().avBlock), true, 'AV block during cryomapping');
+    assert.match(await page.locator('[data-ep-live-lesion]').textContent(), /Kriyo etkisi 3 s'de: AV blok/);
+    await page.locator('[data-ep-live-rf]').click();
+    await page.evaluate(() => window.epsLab.live.advance(3000));
+    assert.equal(await page.evaluate(() => window.epsLab.live.status().avBlock), false, 'AV conduction back after rewarming');
+    assert.match(await page.locator('[data-ep-live-lesion]').textContent(), /geri dönüşlü/);
+    await page.locator('[data-ep-live-energy]').selectOption('rf');
+    await page.locator('[data-ep-live-stim=site]').selectOption('hra');
     await stimSet({ s1: 600, n: 8, s2: 370, s3: 0, s4: 0 });
     await page.locator('[data-ep-section=svt]').click();
     assert.match(await page.locator('[data-svt-sinus] h4').textContent(), /Sinüs bölgesi taşikardileri \(el kitabı 3\.1/);
@@ -889,7 +924,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.panel.afmap.getState().erp), 1, 'scenario change resets the levers');
 
     assert.deepEqual(errors, []);
-    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, AF map ERP lever (x 1.6 ends AF, x 0.8 keeps it), LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, crista functional block only during flutter, atypical perimitral flutter off the RA ring, EN, locked on a hidden case, sinus origin); incremental pacing to 300 ms, VA WCL 330 ms (node), HV block at 440 ms in His-Purkinje disease; SNRT series 800-350 with TRT and not measurable without overdrive, SACT 75 ms; guided minimum protocol (order feedback, six steps, results sheet filled, VA absent after step 3 in the VA block case); F50 stimulator output (no capture below threshold, threshold test 0.8 mA at the HRA, 2x threshold), sensed S2, RV step-up VERP, inhibited continuous pacing, long-short preset; F51 sinus tachycardia (overdrive suppresses, adenosine AV block with P waves on, never terminated) and the SVT tab sinus region card');
+    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, AF map ERP lever (x 1.6 ends AF, x 0.8 keeps it), LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, crista functional block only during flutter, atypical perimitral flutter off the RA ring, EN, locked on a hidden case, sinus origin); incremental pacing to 300 ms, VA WCL 330 ms (node), HV block at 440 ms in His-Purkinje disease; SNRT series 800-350 with TRT and not measurable without overdrive, SACT 75 ms; guided minimum protocol (order feedback, six steps, results sheet filled, VA absent after step 3 in the VA block case); F50 stimulator output (no capture below threshold, threshold test 0.8 mA at the HRA, 2x threshold), sensed S2, RV step-up VERP, inhibited continuous pacing, long-short preset; F51 sinus tachycardia (overdrive suppresses, adenosine AV block with P waves on, never terminated) and the SVT tab sinus region card; F59 RF during ORT ends on a V, injured pathway back after the 30-minute wait, reversible cryomapping AV block');
   } finally {
     await browser.close();
   }

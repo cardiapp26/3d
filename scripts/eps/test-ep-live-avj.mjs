@@ -93,8 +93,8 @@ const T0 = 20000;
     assert.ok(!h.status().avBlock && h.avjStage() === null && h.rf().staged === false, `${target}: no AV block`);
     assert.equal(rfPlan(target, LIVE_CASES[ID]).lesionMs, RF_LESION_MS);
   }
-  assert.deepEqual(rfPlan('compact-node', LIVE_CASES.normal), { lesionMs: RF_LESION_MS, junctionalAt: null, staged: false });
-  assert.deepEqual(rfPlan('slow-pathway', LIVE_CASES['avnrt-typical']), { lesionMs: RF_LESION_MS, junctionalAt: 900, staged: false });
+  assert.deepEqual(rfPlan('compact-node', LIVE_CASES.normal), { kind: 'lesion', lesionMs: RF_LESION_MS, effectAt: null, junctionalAt: null, staged: false });
+  assert.deepEqual(rfPlan('slow-pathway', LIVE_CASES['avnrt-typical']), { kind: 'lesion', lesionMs: RF_LESION_MS, effectAt: null, junctionalAt: 900, staged: false });
   const n = createLiveHeart('normal'); n.advanceTo(2000); n.rfStart('compact-node', 2000); n.advanceTo(2000 + RF_LESION_MS + 1);
   assert.ok(n.status().avBlock && n.avjStage() === null, 'normal case: block after RF_LESION_MS, unstaged');
   assert.equal(rfJunctionalCl({ staged: false, token: 0 }, 99999), 620, 'slow pathway junctional cycle unchanged');

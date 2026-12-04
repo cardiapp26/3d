@@ -8,14 +8,14 @@
  * per-channel gain, pacing artifacts that saturate the paced bipole, interval
  * readout and calipers with a time and peak-to-peak reading, isoproterenol and
  * atropine with a coach commenting on each run (ep-live-coach.js), an adenosine bolus read
- * when its AV nodal block wears off (readBolus: last event, retrograde route, pre-excitation), RF ablation at a chosen catheter-tip target, and a
+ * when its AV nodal block wears off (readBolus: last event, retrograde route, pre-excitation), RF or cryo ablation at a chosen catheter-tip target (ep-live-ablation-ui.js), and a
  * hidden-case diagnosis quiz with expert hints. The strip is drawn by
  * drawEgm on the visible window.
  */
 import { drawEgm, timeAtX, channelAtY } from './ep-egm.js';
 import { withStimArtifacts } from './ep-waveform.js';
 import { EP_CHANNELS } from './ep-cases.js';
-import { LIVE_CASES, LIVE_CHANNELS, LIVE_SITES, ABLATION_TARGETS, DRUGS, RF_LESION_MS, createLiveHeart, planTrain, liveIntervals, readBolus } from './ep-live-model.js';
+import { LIVE_CASES, LIVE_CHANNELS, LIVE_SITES, DRUGS, RF_LESION_MS, createLiveHeart, planTrain, liveIntervals, readBolus } from './ep-live-model.js';
 import { notesAfterRun, noteForDrug, addNotes } from './ep-live-coach.js';
 import { LIVE_TEXT, LIVE_CASE_TEXT } from './ep-live-text.js';
 import {
@@ -33,6 +33,7 @@ import { stripLinks, shiftLinks } from './ep-strip-links.js';
 import { createFlutterView } from './ep-flutter-view.js';
 import { entrainmentAt } from './ep-flutter-circuit.js';
 import { createVt12Box } from './ep-live-vt12.js';
+import { createAblationBox } from './ep-live-ablation-ui.js';
 
 const PX_PER_MM = 3.78;            // CSS pixels per millimetre (96 dpi)
 const STOP_CHECK_MS = 3000, INDUCED_RR_MS = 520;   // a rate above about 115/min 3 s after pacing stopped
@@ -60,7 +61,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const T = () => LIVE_TEXT[L()];
   const caseText = (id) => LIVE_CASE_TEXT[id][L()];
   const state = { caseId: 'avnrt-typical', active: false, running: true, speed: 25, rate: 1, back: 0, frozenAt: null, pauseAt: null, caliperOn: false, caliper: noCaliper(), status: '', waves: readFlag('waves'), ladder: readFlag('ladder'), links: readFlag('links'), circuit: false,
-    hidden: false, quizOpen: false, answer: null, showHints: false, rfOn: false, rfTarget: 'slow-pathway', lesion: '',
+    hidden: false, quizOpen: false, answer: null, showHints: false,
     maneuver: null, maneuverText: '',
     prog: null, progRows: [], progSummary: null, cont: null, gains: {}, gainCh: 'all', caliperCh: null, drugs: noDrugs(), coach: [], bolus: null };
   let heart = createLiveHeart(state.caseId);
@@ -157,14 +158,8 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const coachList = el('ul', 'ep-live-hints ep-live-coach', { 'data-ep-live-coach': '', 'aria-live': 'polite' });
   const coachEmpty = el('p', 'ep-pace-note');
   drugBox.append(drugTitle, drugActions, coachList, coachEmpty);
-  // RF ablation console.
-  const ablBox = el('section', 'ep-pace ep-live-ablation');
-  const ablTitle = el('h4', 'ep-pace-title');
-  const targetSel = el('select', '', { 'data-ep-live-target': '' });
-  const targetField = field('target', targetSel);
-  const rfBtn = el('button', 'ep-pace-deliver ep-live-rf', { type: 'button', 'data-ep-live-rf': '' });
-  const ablStatus = el('p', 'ep-pace-result', { 'aria-live': 'polite', 'data-ep-live-lesion': '' });
-  ablBox.append(ablTitle, targetField, rfBtn, ablStatus);
+  // Ablation console: target, RF or cryo, the 30-minute observation (ep-live-ablation-ui.js, Handbook 8.1B, 8.5D, 8.8A).
+  const ablation = createAblationBox(doc, { el, option: (v, txt) => option(v, txt), text: T, lang: L, heart: () => heart, now: () => simNow, wake: () => { if (!state.running) freeze(false); } });
   // Maneuvers during tachycardia.
   const manBox = el('section', 'ep-pace ep-live-maneuvers');
   const manTitle = el('h4', 'ep-pace-title');
@@ -185,7 +180,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const circuitView = createFlutterView(doc, { text: () => ({ ...T().circuit, sites: T().sites }) });
   monitor.append(bar, tools, canvas, ladderCanvas, readout, info);
   const deck = el('aside', 'ep-live-console');
-  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, stimBox, drugBox, manBox, protocols.element, guide.element, vt12.element, ablBox);
+  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, stimBox, drugBox, manBox, protocols.element, guide.element, vt12.element, ablation.element);
   root.append(monitor, deck);
 
   const spanMs = () => {
@@ -198,7 +193,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     state.caseId = LIVE_CASES[id] ? id : 'normal';
     heart = createLiveHeart(state.caseId);
     simNow = 0; lastTrim = 0; state.back = 0; state.caliper = noCaliper(); state.caliperCh = null; state.status = '';
-    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, rfOn: false, lesion: '', maneuver: null, maneuverText: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null, vtPace: null }); vt12.reset(); protocols.reset(); guide.reset(); output.reset();
+    Object.assign(state, { hidden, quizOpen: false, answer: null, showHints: false, maneuver: null, maneuverText: '', prog: null, progRows: [], progSummary: null, cont: null, drugs: noDrugs(), coach: [], bolus: null, vtPace: null }); vt12.reset(); protocols.reset(); guide.reset(); output.reset(); ablation.reset();
     advance(2500);   // open on a few sinus beats
     if (!state.running) state.frozenAt = simNow;
     render();
@@ -216,14 +211,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     tickProgrammed();
     topUpContinuous();
     tickBolus();
-    // A completed lesion ends the RF application and reports its effect.
-    const rf = heart.rf();
-    if (state.rfOn && rf && rf.effect !== undefined) {
-      heart.rfStop();
-      state.rfOn = false;
-      state.lesion = T().effects[rf.effect || 'none'];
-      renderAblation();
-    }
+    ablation.tick();   // a completed lesion ends the application and reports its effect
   }
 
   // ---- Adenosine bolus: given now, read by the coach once its AV nodal block has worn off ----
@@ -485,7 +473,6 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     state.showHints = true;
     render();
   });
-  targetSel.addEventListener('change', () => { state.rfTarget = targetSel.value; });
   drugBtns.forEach((b, i) => b.addEventListener('click', () => {
     const id = DRUG_IDS[i], on = !state.drugs[id];
     heart.setDrug(id, on);
@@ -496,19 +483,6 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   bolusBtn.addEventListener('click', giveBolus);
   manButtons.forEach((b, i) => b.addEventListener('click', () => startManeuver(['his-pvc', 'v-od', 'a-od'][i])));
   rateSel.addEventListener('change', () => { state.rate = Number(rateSel.value) || 1; });
-  rfBtn.addEventListener('click', () => {
-    if (state.rfOn) {
-      heart.rfStop();
-      state.rfOn = false;
-      state.lesion = L() === 'en' ? 'RF stopped before a lesion formed.' : 'RF lezyon oluşmadan durduruldu.';
-    } else {
-      if (!state.running) freeze(false);
-      heart.rfStart(state.rfTarget, simNow);
-      state.rfOn = true;
-      state.lesion = T().rfRunning(T().targets[state.rfTarget], Boolean(heart.rf()?.staged));
-    }
-    renderAblation();
-  });
   canvas.addEventListener('click', (event) => {
     if (!drawn) return;
     const rect = canvas.getBoundingClientRect();
@@ -644,16 +618,6 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     coachEmpty.textContent = state.coach.length ? '' : t.coachEmpty;
   }
 
-  function renderAblation() {
-    const t = T();
-    ablTitle.textContent = t.ablation;
-    targetSel.replaceChildren(...ABLATION_TARGETS.map((id) => option(id, t.targets[id])));
-    targetSel.value = state.rfTarget;
-    rfBtn.textContent = state.rfOn ? t.rfOff : t.rfOn;
-    rfBtn.setAttribute('aria-pressed', String(state.rfOn));
-    ablStatus.textContent = state.lesion;
-  }
-
   function render() {
     const t = T(), lang = L();
     caseName.textContent = t.caseLabel;
@@ -661,7 +625,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     caseSelect.replaceChildren(...(state.hidden ? [option('hidden', t.hidden)] : []), ...Object.keys(LIVE_CASES).map((id) => option(id, caseText(id).name)));
     caseSelect.value = state.hidden ? 'hidden' : state.caseId;
     renderQuiz(); vt12.render();
-    renderAblation();
+    ablation.render();
     renderManeuver();
     protocols.render();
     guide.render();
@@ -761,7 +725,8 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     coach: () => ({ drugs: { ...state.drugs }, notes: state.coach.map((n) => ({ ...n })), sinusCl: heart.param('sinusCl'), bolus: state.bolus }),
     programmed: () => ({ running: Boolean(state.prog), rows: markJumps(state.progRows), summary: state.progSummary, continuous: state.cont ? { ...state.cont } : null }),
     output: () => output.state(),
-    getState: () => ({ caseId: state.caseId, hidden: state.hidden, answer: state.answer, running: state.running, speed: state.speed, now: simNow, rfOn: state.rfOn, caliper: state.caliperOn ? { ...state.caliper, ch: state.caliperCh, amp: caliperAmp() } : null, waves: state.waves, ladder: state.ladder, links: state.links,
+    ablation: () => ablation.state(),
+    getState: () => ({ caseId: state.caseId, hidden: state.hidden, answer: state.answer, running: state.running, speed: state.speed, now: simNow, rfOn: ablation.state().rfOn, caliper: state.caliperOn ? { ...state.caliper, ch: state.caliperCh, amp: caliperAmp() } : null, waves: state.waves, ladder: state.ladder, links: state.links,
       back: state.back, gains: { ...state.gains }, gainCh: state.gainCh }),
     status: () => heart.status(),
     intervals: () => liveIntervals(heart.events(viewEnd() - 2500, viewEnd())),
