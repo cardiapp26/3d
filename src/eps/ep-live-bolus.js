@@ -22,9 +22,23 @@ function tachyBefore(vs, win) {
   return rr.length >= 2 && rr.every((x) => x < BOLUS_TACHY_RR) ? rr[rr.length - 1] : null;
 }
 
+/**
+ * A sinus tachycardia before the bolus (Handbook 3.1A): every A of the last 3 s sinus, conducted 1:1 to narrow QRS.
+ * It is not AV node dependent: the sinus P waves go on through the block, never 'terminated'.
+ */
+function sinusBefore(events, win, vs) {
+  const inPre = (e) => e.t >= win.start - 3000 && e.t < win.start;
+  const as = (events['his-d'] || []).filter((e) => e.type === 'A' && inPre(e)), pre = vs.filter(inPre);
+  return as.length >= 2 && as.every((e) => e.origin === 'sinus') && pre.every((v) => v.origin === 'his') && Math.abs(as.length - pre.length) <= 1;
+}
+
 /** Tachycardia through the bolus: went on with more A than V in the block, or stopped (and on which event). */
 function readTachy(events, win, vs, tcl) {
   const inBlock = (e) => e.t >= win.from && e.t < win.to;
+  if (sinusBefore(events, win, vs)) {
+    const aBlock = (events['his-d'] || []).filter((e) => e.type === 'A' && e.origin === 'sinus' && inBlock(e)).length;
+    return { kind: 'sinus', tcl: Math.round(tcl), aBlock, vBlock: vs.filter(inBlock).length };
+  }
   const aBlock = (events['his-d'] || []).filter((e) => isTachyA(e) && inBlock(e)).length;
   const vBlock = vs.filter(inBlock).length;
   if (aBlock >= 2 && aBlock > vBlock) return { kind: 'continues', tcl: Math.round(tcl), aBlock, vBlock };
@@ -39,7 +53,8 @@ function readTachy(events, win, vs, tcl) {
 /**
  * What an adenosine bolus showed (Handbook 5.1B, 5.2C, 6.2), read from the events from at least
  * 3 s before its start to its end: 'terminated' (last: the last visible tachycardia event, 'A' or
- * 'V'), 'continues' (the tachycardia went on through AV nodal block), 'retro' (retrograde origin of
+ * 'V'), 'continues' (the tachycardia went on through AV nodal block), 'sinus' (a sinus tachycardia: the
+ * sinus P waves went on through the block, aBlock / vBlock), 'retro' (retrograde origin of
  * the paced ventricular beats before and during the block, null: VA block), 'preexcitation' (delta
  * degree and H-delta before and at the largest delta in the block) or 'av-block' (longest RR).
  */

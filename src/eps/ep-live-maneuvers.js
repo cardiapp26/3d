@@ -53,6 +53,9 @@ export const PVC_TCL_WOBBLE = 10;
 // Handbook 6.4D: during V overdrive an atrium whose A-A stays within this of its own cycle (and
 // differs from the pacing cycle by more) runs on dissociated from the paced ventricle.
 export const AA_DISSOCIATION_MS = 15;
+// Sinus A-A within this of the tachycardia cycle before an overdrive train: a sinus tachycardia (teaching tolerance; a drug
+// ramp moves the sinus cycle up to about 30 ms a beat).
+export const SINUS_TCL_MS = 60;
 
 const of = (events, ch, type) => (events[ch] || []).filter((e) => e.type === type);
 const tOf = (events, ch, type) => of(events, ch, type).map((e) => e.t);
@@ -60,6 +63,13 @@ const after = (list, t) => list.find((x) => x > t);
 const before = (list, t) => [...list].reverse().find((x) => x < t);
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
 const cycles = (list) => list.slice(1).map((x, i) => x - list[i]);
+// Handbook 3.1A: conducted sinus beats after t (a sinus tachycardia, as on isoproterenol) are not a run a step induced. The
+// run's A's are those from 300 ms before its first conducted QRS (the paced beat's own retrograde A comes before them),
+// sinus or paced.
+function sinusRun(events, from, to) {
+  const vs = of(events, 'rv', 'V').filter((e) => e.t > from && e.t < to && e.origin !== 'rv');
+  return vs.length > 0 && vs.every((e) => e.origin === 'his') && of(events, 'his-d', 'A').filter((e) => e.t > vs[0].t - 300 && e.t < to).every((e) => e.origin === 'sinus' || PACE_CHANNEL[e.origin]);
+}
 
 /** Tachycardia cycle length before t: median V-V of the last four beats (RV channel). */
 export function tclBefore(events, t) {
@@ -167,8 +177,12 @@ export function analyzeOverdrive(events, stims, { correctAh = true } = {}) {
   // (judged on the pacing chamber: atrial cycles for an atrial site).
   const track = ventricular ? vAfter : tOf(events, ch, 'A').filter((x) => x > lastStim + 30);
   const resumed = tcl != null && cycles(track.slice(0, 5)).slice(1).filter((c) => Math.abs(c - tcl) <= 40).length >= 2;
-  const terminated = tcl != null && !resumed;
-  const out = { site, tcl, pacedCl, ppi, ppiTcl: ppi != null && tcl != null ? ppi - tcl : null, captured, entrained, terminated, response: null, saVa: null,
+  // Handbook 3.1A: overdrive pacing suppresses a sinus tachycardia but does not terminate it. Sinus: the last three HRA
+  // activations before the train were sinus beats at about the tachycardia cycle (not those of a dissociated rhythm).
+  const preA = of(events, 'hra', 'A').filter((e) => e.t < first).slice(-3);
+  const sinus = tcl != null && preA.length === 3 && preA.every((e) => e.origin === 'sinus') && cycles(preA.map((e) => e.t)).every((c) => Math.abs(c - tcl) <= SINUS_TCL_MS);
+  const terminated = tcl != null && !resumed && !sinus;
+  const out = { site, tcl, pacedCl, ppi, ppiTcl: ppi != null && tcl != null ? ppi - tcl : null, captured, entrained, terminated, sinus, response: null, saVa: null,
     ahTachy: null, ahReturn: null, ahProlongation: null, cppiTcl: null,
     ...(ventricular ? atrialDissociation(hraA, first, lastStim, pacedCl, { captured, entrained, terminated }) : { aaTachy: null, aaPaced: null, dissociated: false }),
     ...(ventricular ? { vvTachy: null, vvPaced: null, atriaDissociated: false } : ventricularDissociation(vs, first, lastStim, pacedCl, tcl, { captured, entrained, terminated })) };
@@ -433,7 +447,7 @@ export function analyzeStep(kind, events, step) {
     // H1H2: the AV node's output interval (Handbook ch. 2); its shortest value is the AV nodal FRP.
     const h1 = hisOf(s1), h1h2 = h != null && h1 ? Math.round(h - h1.t) : null;
     const vs = tOf(events, 'rv', 'V').filter((v) => v > s2.t && v < step.end);
-    const sustained = vs.length >= 4 && cycles(vs).slice(-3).every((c) => c < 500);
+    const sustained = vs.length >= 4 && cycles(vs).slice(-3).every((c) => c < 500) && !sinusRun(events, s2.t, step.end);
     return { s2: step.s2, a1a2, h1h2, capture: cap, ah, ahS1: conducted(s1), echo, echoSequence: echo ? csSequence(events, h) : null, sustained };
   }
   if (kind === 'vt') {
@@ -686,6 +700,8 @@ export function analyzeVaLinking(events, stims, { tolerance = VA_LINK_MS } = {})
   const firstStim = stims[0].t, lastStim = stims[stims.length - 1].t;
   const as = tOf(events, 'hra', 'A'), vs = tOf(events, 'rv', 'V');
   const aTachy = before(as, firstStim);
+  // A sinus A is not a tachycardia return through a fixed retrograde route: no linking test (Handbook 3.1A).
+  if ((events.hra || []).find((e) => e.type === 'A' && e.t === aTachy)?.origin === 'sinus') return null;
   const vTachy = aTachy != null ? before(vs, aTachy) : null;
   const captured = (a) => stims.some((s) => a - s.t >= 0 && a - s.t <= 60);
   const aReturn = as.find((a) => a > lastStim && !captured(a));

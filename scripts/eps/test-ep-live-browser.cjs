@@ -808,6 +808,25 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await stimSet({ s1: 600, n: 8, s2: 370, s3: 0, limit: 200 });
     await freezeLive(true);
 
+    // F51 (Handbook 3.1A): on sinus tachycardia atrial overdrive suppresses, adenosine blocks the node, nothing says "terminated".
+    await page.evaluate(() => { window.epsLab.live.setCase('sinus-tachycardia'); window.epsLab.live.advance(4000); });
+    assert.match(await page.locator('[data-ep-live-case] option[value=sinus-tachycardia]').textContent(), /Sinüs taşikardisi/);
+    assert.ok(await page.locator('[data-ep-live-case] option[value=sinus-node-reentry]').count(), 'case sinus-node-reentry');
+    await page.locator('[data-ep-live-stim=site]').selectOption('hra');
+    await page.locator('[data-ep-live-maneuver=a-od]').click();
+    await page.evaluate(() => window.epsLab.live.advance(9000));
+    const stAod = await page.locator('[data-ep-live-maneuver-result]').textContent();
+    assert.match(stAod, /sinüs taşikardisi\): overdrive sinüs düğümünü baskıladı/);
+    assert.doesNotMatch(stAod, /(?<!\p{L})sonlandı(?!\p{L})/u, 'never "terminated" on sinus tachycardia');
+    await page.locator('[data-ep-live-bolus]').click();
+    await page.evaluate(() => window.epsLab.live.advance(12500));
+    const stBolus = await page.locator('[data-ep-live-coach] li').first().textContent();
+    assert.match(stBolus, /^Adenozin AV düğümde geçici blok yaptı.*sinüs P dalgaları/);
+    assert.doesNotMatch(stBolus, /(?<!\p{L})sonlandırdı(?!\p{L})/u);
+    await page.locator('[data-ep-section=svt]').click();
+    assert.match(await page.locator('[data-svt-sinus] h4').textContent(), /Sinüs bölgesi taşikardileri \(el kitabı 3\.1/);
+    assert.equal(await page.locator('[data-svt-sinus] li').count(), 4, 'SVT tab: sinus region card');
+
     // AF mapping: Space plays and pauses the activation / phase map (a focused button is not pressed); no playback on the DF map.
     await page.locator('[data-ep-section=afmap]').click();
     await page.waitForFunction(() => window.epsLab.panel.afmap.getState().active);
@@ -823,7 +842,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.panel.afmap.getState().playing), false, 'DF map: nothing to play');
 
     assert.deepEqual(errors, []);
-    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, crista functional block only during flutter, atypical perimitral flutter off the RA ring, EN, locked on a hidden case, sinus origin); incremental pacing to 300 ms, VA WCL 330 ms (node), HV block at 440 ms in His-Purkinje disease; SNRT series 800-350 with TRT and not measurable without overdrive, SACT 75 ms; guided minimum protocol (order feedback, six steps, results sheet filled, VA absent after step 3 in the VA block case); F50 stimulator output (no capture below threshold, threshold test 0.8 mA at the HRA, 2x threshold), sensed S2, RV step-up VERP, inhibited continuous pacing, long-short preset');
+    console.log('PASS ep-live-browser: full-screen workstation, Space freeze, wave names on/off (live, frozen, lessons, remembered), ladder on the channels, ladder diagram on/off, TR/EN switch, sweeping monitor, S2-induced AVNRT, freeze + review + calipers, cardioversion, hidden case quiz and hints, flutter + CTI RF, His-refractory PVC, V overdrive verdict, AVBCL protocol, incremental pacing with AH jump and PR > PP, VT induction protocol (scar VT stops at stage 2, normal heart not inducible with a polymorphic run that is not VT; induced VT 12-lead snapshot with the V1 terminal name, clinical vs nonclinical classification against the clinical VT record, none without VT), auto-decrement S2 from a CS bipole (ERPs) and in AVNRT (jump, echo, induction), RV decrement in dual retrograde pathways (VH and HA columns, HA jump, CS 9-10, V\' echo, coach), RV decrement with a concealed left pathway (concentric, eccentric, late concentric rows and coach), initiating AH in the coach, continuous pacing with live S1 change and heart rate, per-channel gain, saturating pacing artifact and caliper amplitude, page-by-page review, drugs (isoproterenol) with the coach on an echo-only AVNRT, adenosine bolus in WPW read by the coach, Space play / pause on the AF map, LAO flutter ring (circuit with coloured lead II in the console, slow replay, CTI entrainment with concealed fusion, entrainment criteria named by the readout and the coach (concealed at the CTI, criterion 1 from the HRA), isthmus line and block check, clockwise flutter, crista functional block only during flutter, atypical perimitral flutter off the RA ring, EN, locked on a hidden case, sinus origin); incremental pacing to 300 ms, VA WCL 330 ms (node), HV block at 440 ms in His-Purkinje disease; SNRT series 800-350 with TRT and not measurable without overdrive, SACT 75 ms; guided minimum protocol (order feedback, six steps, results sheet filled, VA absent after step 3 in the VA block case); F50 stimulator output (no capture below threshold, threshold test 0.8 mA at the HRA, 2x threshold), sensed S2, RV step-up VERP, inhibited continuous pacing, long-short preset; F51 sinus tachycardia (overdrive suppresses, adenosine AV block with P waves on, never terminated) and the SVT tab sinus region card');
   } finally {
     await browser.close();
   }

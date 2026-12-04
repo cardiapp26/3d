@@ -15,7 +15,8 @@
  * (Handbook 3.2A-B): micro-reentry starts and stops with extrastimuli and is
  * entrained, triggered activity starts with a burst, is not entrained and a
  * second burst accelerates it, an automatic focus fires only on isoproterenol,
- * is suppressed by overdrive and resumes after a shock. Captured RV stimuli
+ * is suppressed by overdrive and resumes after a shock; sinus node reentry follows the micro-reentry rules
+ * from the sinus node region and a sinus tachycardia speeds up and slows gradually (3.1A-C). Captured RV stimuli
  * during VT end it (pace-termination) or, when
  * aggressive, accelerate it (Handbook 7.3D). Three closely coupled RV extrastimuli set off a non-sustained
  * polymorphic run (nonspecific, not VT induction; Handbook 7.2B).
@@ -41,6 +42,7 @@ import { idioVtInducible, idioVtDrugStop, triggeredVtTerminated } from './ep-liv
 import { stimFate } from './ep-live-output.js';   // stimulator output and inhibited pacing (Handbook 1.4A)
 export { LIVE_CASES, LIVE_SITES, ABLATION_TARGETS, RF_LESION_MS, DRUGS, BOLUS, RESTITUTION, LATENCY, BUNDLES, RETRO_DRIVE, restitutionErp, captureLatency, bundleErp, retroDriveErp };
 export { readBolus } from './ep-live-bolus.js';
+export { liveIntervals } from './ep-live-intervals.js';   // interval readout, its own module
 const DRUG_FIELDS = [...new Set(Object.values(DRUGS).flatMap((d) => Object.keys(d)))];
 export const LIVE_CHANNELS = Object.freeze(['ecg-i', 'ecg-ii', 'ecg-v1', 'hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'abl-d', 'rv']);
 // Handbook 7.2A: a closely coupled RV extrastimulus (within RVR_WINDOW of the ventricular ERP)
@@ -224,7 +226,7 @@ export function createLiveHeart(caseId = 'normal') {
     const o = originOf(origin);
     if (!p.ctiBlock || !o) return o;
     if (origin === 'cti') return CTI_BLOCK.fromLateral;
-    if (origin === 'sinus' || origin === 'hra' || origin === 'af') return o;   // the lateral wall is reached from above anyway
+    if (origin === 'sinus' || origin === 'sn-reentry' || origin === 'hra' || origin === 'af') return o;   // the lateral wall is reached from above anyway
     return { ...o, 'abl-d': Math.max(o['abl-d'] ?? 0, o.hra + CTI_BLOCK.lateralDelay) };
   }
 
@@ -254,15 +256,19 @@ export function createLiveHeart(caseId = 'normal') {
     return true;
   }
 
+  // Handbook 3.1A: a case with sinusRamp (sinus tachycardia) has a gradual onset and offset: on each discharge its sinus cycle
+  // moves that share of the way to the value the drugs set (p.sinusCl); without it the cycle follows the drugs at once.
+  let snCl = p.sinusCl;
+  const sinusNow = () => { if (p.sinusRamp) snCl = Math.abs(p.sinusCl - snCl) < 5 ? p.sinusCl : Math.round(snCl + (p.sinusCl - snCl) * p.sinusRamp); return p.sinusRamp ? snCl : p.sinusCl; };
   // The sinus cycle; the first ones after overdrive suppression stay long, by a warm-up halving each beat (TRT).
-  const sinusCycle = () => { const cl = p.sinusCl + snWarm; snWarm = snWarm >= 20 ? Math.round(snWarm / 2) : 0; return cl; };
+  const sinusCycle = () => { const cl = sinusNow() + snWarm; snWarm = snWarm >= 20 ? Math.round(snWarm / 2) : 0; return cl; };
   // SINUS_NODE: the wave reaches the node SACT after the HRA; after a paced run it recovers late (suppression at the drive: SNRT).
   function resetSinus(atHra) {
     const arrive = atHra + sact(), next = queue.find((q) => q.kind === 'sinus'); unschedule('sinus');
     if (next && next.t - sact() <= arrive) { schedule(next.t + sinusCycle(), 'sinus'); return; }   // fired first: collision, next on time
     const supp = pacedRun >= OVERDRIVE_RUN ? Math.round(p.snSuppression * suppressionWeight(cycle.atrium.drive)) : 0;
     if (pacedRun >= SINUS_NODE.warmRun) snWarm = Math.round(supp * SINUS_NODE.warm);
-    schedule(arrive + p.sinusCl + sact() + supp, 'sinus');
+    schedule(arrive + (p.sinusRamp ? snCl : p.sinusCl) + sact() + supp, 'sinus');
   }
 
   function avnAnte(t) {
@@ -501,7 +507,7 @@ export function createLiveHeart(caseId = 'normal') {
       for (const key of ['at', 'flutter', 'af']) {
         const s = p[key];
         if (!s || active[key]) continue;
-        s.count = coupling <= s.triggerCl ? (s.count || 1) + 1 : 1;
+        s.count = coupling <= s.triggerCl && coupling >= (s.minCl ?? 0) ? (s.count || 1) + 1 : 1;   // minCl: sinus node reentry window
         if (s.count >= s.triggerCount) {
           active[key] = true;
           if (key === 'at') { atFast = false; atBurst = -Infinity; atWarm = 0; schedule(t + s.cl, 'at-fire'); }
@@ -614,7 +620,7 @@ export function createLiveHeart(caseId = 'normal') {
     else if (target === 'left-lateral' && p.ap?.insertion === 'ap') { p.ap = null; effect = 'ap'; }
     else if (target === 'posteroseptal' && p.ap?.insertion === 'aps') { p.ap = null; effect = 'ap'; }
     else if (target === 'cti') { p.ctiBlock = true; if (p.flutter && p.flutter.ctiDependent !== false) { p.flutter = null; active.flutter = false; effect = 'cti'; } }
-    else if (target === 'la-focus' && p.at) { p.at = null; active.at = false; effect = 'focus'; }
+    else if (target === 'la-focus' && p.at?.origin === 'la-focus') { p.at = null; active.at = false; effect = 'focus'; }
     else if (target === 'vt-isthmus' && p.vt) { p.vt = null; active.vt = false; effect = 'isthmus'; }
     lesions.push({ target, effect, t: now });
     return effect;
@@ -776,33 +782,5 @@ export function createLiveHeart(caseId = 'normal') {
       sp: Boolean(p.sp), spModified: Boolean(p.sp?.modified), ap: Boolean(p.ap), at: Boolean(p.at), flutter: Boolean(p.flutter), vt: Boolean(p.vt), jet: Boolean(p.jet),
       atActive: active.at, atAccelerated: active.at && atFast, flutterActive: active.flutter, afActive: active.af, vtActive: active.vt, vtAccelerated: active.vt && vtFast, ctiBlock: Boolean(p.ctiBlock)
     })
-  };
-}
-
-/** Intervals of the latest complete beat, read from the events (ms; null when not present). */
-export function liveIntervals(events) {
-  const of = (ch, type) => (events[ch] || []).filter((e) => e.type === type);
-  const times = (ch, type) => of(ch, type).map((e) => e.t);
-  const lastPair = (list) => (list.length >= 2 ? Math.round(list[list.length - 1] - list[list.length - 2]) : null);
-  const hisA = times('his-d', 'A'), hisV = times('his-d', 'V'), rvV = times('rv', 'V');
-  const lastV = hisV[hisV.length - 1];
-  // A retrograde His (after its own V) is never the H of an HV.
-  const hEvent = of('his-d', 'H').filter((h) => !h.retro && lastV != null && h.t <= lastV && lastV - h.t < 150).pop();
-  const hBefore = hEvent?.t;
-  // A His that no atrial wavefront brought down (junctional escape or junctional beat: no aj) has no AH.
-  const conducted = hEvent?.aj != null;
-  const aBefore = conducted ? hisA.filter((a) => a <= hBefore && hBefore - a < 450).pop() : undefined;
-  const prevV = hisV[hisV.length - 2];
-  // A sinus or paced A after a V is dissociated from it (AV block, VT), never its VA.
-  const notAntegrade = (e) => e.origin !== 'sinus' && !LIVE_SITES.includes(e.origin);
-  const aAfterPrev = of('his-d', 'A').filter(notAntegrade).map((e) => e.t)
-    .filter((a) => prevV != null && a > prevV && (lastV == null || a < lastV)).shift();
-  return {
-    pp: lastPair(times('hra', 'A')),
-    rr: lastPair(rvV),
-    ah: aBefore != null ? Math.round(hBefore - aBefore) : null,
-    hv: hBefore != null ? Math.round(lastV - hBefore) : null,
-    // VA only for an A that follows the V closely enough to be its retrograde (or tachycardia) A.
-    va: aAfterPrev != null && lastV != null && aAfterPrev - prevV < 0.7 * (lastV - prevV) ? Math.round(aAfterPrev - prevV) : null
   };
 }

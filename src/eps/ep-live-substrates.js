@@ -7,8 +7,12 @@
 // Atrial activation sequences: channel A times after the origin fires;
 // avj: arrival at the AV junction; ap / aps: arrival at the left lateral /
 // posteroseptal pathway insertion; p: surface P onset, pAmp: its polarity.
+const SINUS_SEQUENCE = Object.freeze({ hra: 0, 'his-p': 32, 'his-d': 35, 'cs-910': 45, 'cs-78': 55, 'cs-56': 63, 'cs-34': 72, 'cs-12': 80, 'abl-d': 62, avj: 35, ap: 75, aps: 40, p: 0, pAmp: 0.22 });
 export const ORIGINS = Object.freeze({
-  sinus: { hra: 0, 'his-p': 32, 'his-d': 35, 'cs-910': 45, 'cs-78': 55, 'cs-56': 63, 'cs-34': 72, 'cs-12': 80, 'abl-d': 62, avj: 35, ap: 75, aps: 40, p: 0, pAmp: 0.22 },
+  sinus: SINUS_SEQUENCE,
+  // Sinus node reentry (Handbook 3.1C, Tracing 3.1): earliest A in the sinus node region, so the P wave and the atrial
+  // activation sequence are those of sinus rhythm.
+  'sn-reentry': SINUS_SEQUENCE,
   hra: { hra: 2, 'his-p': 34, 'his-d': 37, 'cs-910': 47, 'cs-78': 57, 'cs-56': 65, 'cs-34': 74, 'cs-12': 82, 'abl-d': 64, avj: 37, ap: 77, aps: 42, p: 4, pAmp: 0.22 },
   'cs-prox': { 'cs-910': 2, 'cs-78': 12, 'his-d': 18, 'his-p': 20, 'cs-56': 22, 'cs-34': 32, 'cs-12': 42, hra: 55, 'abl-d': 12, avj: 15, ap: 40, aps: 5, p: 6, pAmp: -0.14 },
   'cs-dist': { 'cs-12': 2, 'cs-34': 12, 'cs-56': 22, 'cs-78': 32, 'cs-910': 42, 'his-d': 55, 'his-p': 57, hra: 80, 'abl-d': 52, avj: 55, ap: 5, aps: 45, p: 10, pAmp: 0.12 },
@@ -305,7 +309,18 @@ export const LIVE_CASES = Object.freeze({
   // names the reading (AH block in the node, HV block below it), not the numbers.
   'hps-disease': { ...BASE, hv: 70, bundles: { rbbErp: 450, lbbErp: 450 } },
   // Sinus node dysfunction: slower sinus rate and a long recovery after overdrive pacing.
-  'sinus-node-disease': { ...BASE, sinusCl: 1000, snSuppression: 1600 }
+  'sinus-node-disease': { ...BASE, sinusCl: 1000, snSuppression: 1600 },
+  // Sinus tachycardia, physiological or inappropriate (Handbook 3.1A-B): the sinus node itself at 500 ms (120/min, over
+  // 100/min) at rest. sinusRamp: a drug moves the cycle a fifth of the way each beat (gradual onset and offset, isoproterenol
+  // about 350 ms); pacing neither starts nor ends it (no trigger) and overdrive only suppresses it (a late first return, the
+  // same cycle after it). The rate, the ramp and the factors are teaching values; the handbook gives no numbers.
+  'sinus-tachycardia': { ...BASE, sinusCl: 500, sinusRamp: 0.2 },
+  // Sinus node reentry (Handbook 3.1C, Tracing 3.1: TCL 450 ms, terminated by burst atrial pacing): micro-reentry in the
+  // sinus node region on the focal AT rules (ep-live-model.js paceAt). An atrial extrastimulus coupled 280-340 ms
+  // (minCl-triggerCl) induces it abruptly; one coupled at most termCl to the last A, or a burst, ends it abruptly and
+  // sinus rhythm resumes with the same P and A sequence. The window, termCl and ppiExtra are teaching values (the
+  // handbook gives the two cycles only; its sinus cycle was 600 ms, the case keeps 800).
+  'sinus-node-reentry': { ...BASE, at: { mech: 'reentry', cl: 450, origin: 'sn-reentry', triggerCl: 340, minCl: 280, triggerCount: 2, termCl: 340, ppiExtra: { hra: 10, 'cs-prox': 40, 'cs-dist': 70, cti: 60 } } }
 });
 
 /**

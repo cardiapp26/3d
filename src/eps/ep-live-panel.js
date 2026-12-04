@@ -44,7 +44,7 @@ const GAINS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];   // display gain steps per ch
 const CHANNEL_LABEL = Object.fromEntries(EP_CHANNELS.map((ch) => [ch.id, ch.label]));
 const DRUG_IDS = Object.keys(DRUGS), noDrugs = () => Object.fromEntries(DRUG_IDS.map((d) => [d, false]));
 const BOLUS_READ_MS = 1500;   // the bolus is read this long after its effect is over
-const BOLUS_NOTE = { terminated: 'bolusEnded', continues: 'bolusGoesOn', retro: 'bolusRetro', preexcitation: 'bolusPre', 'av-block': 'bolusAvBlock' };
+const BOLUS_NOTE = { terminated: 'bolusEnded', continues: 'bolusGoesOn', sinus: 'bolusSinus', retro: 'bolusRetro', preexcitation: 'bolusPre', 'av-block': 'bolusAvBlock' };
 // Animation frame helpers that also load outside a browser (unit tests).
 const nextFrame = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : 0);
 const cancelFrame = (id) => { if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id); };
@@ -286,6 +286,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
       const va = m.kind === 'a-od' && r && r.captured && !r.terminated && !r.atriaDissociated && !heart.status().flutterActive ? analyzeVaLinking(ev, delivered) : null;
       let verdict;
       if (!r || !r.captured) verdict = t.verdict.notCaptured;
+      else if (r.sinus) verdict = t.verdict.sinusSuppressed;   // Handbook 3.1A: suppressed, not terminated
       else if (r.terminated) verdict = t.verdict.terminated;
       else if (m.kind === 'v-od' && (r.entrained || r.dissociated)) verdict = t.verdict[interpretOverdrive(r) || 'indeterminate'];
       else if (m.kind === 'v-od') verdict = `${t.verdict.notEntrained} ${t.verdict[interpretSite(r)] || ''}`;
@@ -297,7 +298,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
       }
       const line = r ? `${t.overdrive(r)}${va && va.deltaVa != null ? ` · ${t.vaLink(va)}` : ''}` : '';
       state.maneuverText = line ? `${line}. ${verdict}` : verdict;
-      if (m.kind === 'a-od' && r?.captured && !r.terminated) noteEntrainment();
+      if (m.kind === 'a-od' && r?.captured && !r.terminated && !r.sinus) noteEntrainment();
     }
     state.maneuver = null;
     renderManeuver();
@@ -537,7 +538,8 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     const vtRead = state.vtPace && analyzeVtPacing(heart.events(state.vtPace[0].t - 3000, simNow), state.vtPace); state.vtPace = null;
     if (vtRead) { state.status = T().vtPace(vtRead); render(); return; }
     const iv = liveIntervals(heart.events(simNow - 2500, simNow)), rr = iv.rr ?? iv.pp;
-    if (rr != null && rr < INDUCED_RR_MS) { state.status = T().stoppedRhythm(Math.round(60000 / rr)); render(); }
+    const sinus = (heart.events(simNow - 2500, simNow).hra || []).filter((e) => e.type === 'A').at(-1)?.origin === 'sinus';   // a sinus tachycardia (Handbook 3.1A)
+    if (rr != null && rr < INDUCED_RR_MS) { state.status = T()[sinus ? 'stoppedSinus' : 'stoppedRhythm'](Math.round(60000 / rr)); render(); }
   }
 
   // The calipers in window time, with the time and amplitude reading drawn in the shaded box.

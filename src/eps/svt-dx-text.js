@@ -142,6 +142,15 @@ export const SVT_DX_TEXT = {
         }
       }
     },
+    sinusRegion: {
+      title: 'Sinüs bölgesi taşikardileri (el kitabı 3.1, s. 55-56)',
+      items: [
+        'P dalgası ve atriyal aktivasyon dizisi üçünde de sinüs ritmininkiyle aynıdır (HRA en erken, yukarıdan aşağı): ayrım yalnız davranıştan gelir.',
+        'Fizyolojik sinüs taşikardisi: EP laboratuvarında bile patolojik sinüs bölgesi aritmilerinden çok daha sık. Paroksismal değil, kademeli başlar ve biter; otonom tonus (hipovolemi, hipoksi, ağrı, anksiyete) ve ilaçlarla değişir. Pacing ile başlamaz; overdrive pacing baskılar ama sonlandırmaz.',
+        'Uygunsuz (kronik) sinüs taşikardisi: hız (>100/dk) sürekli ve görünür nedeni yok, en çok genç kadınlarda; ya da efor ve strese abartılı yanıt (dinlenmede normal, merdiven çıkarken hızla ~140/dk). Bunun dışında fizyolojik sinüs taşikardisinden ayrılamaz. Tedavi gerekiyorsa genelde beta bloker; ilaca dirençli inatçı semptomlarda nadiren sinüs düğümünün kateterle modifikasyonu.',
+        'Sinüs nodu reentrisi: paroksismal, ani başlar ve biter. EFÇ\'de atriyal ekstrastimuluslarla başlar ve sonlanır, en erken atriyal aktivasyon sinüs düğümü bölgesindedir (Trase 3.1: burst pacing 450 ms\'lik taşikardiyi bitirir, aynı P ve A dizisiyle sinüs döner). Çoğu kez laboratuvarda rastlantısal bulgu; klinik sorunsa antiaritmik ilaç.'
+      ]
+    },
     source: 'Derleme: Kardiyopedi SVT ders serisi. Öğretim aracıdır, hasta karar aracı değildir.'
   },
   en: {
@@ -281,6 +290,15 @@ export const SVT_DX_TEXT = {
           qrs: { label: 'With a QRS', why: 'Does not separate. When AT with 1:1 conduction stops, the last beat is usually conducted, so the last event is a V (Handbook 6.2D); but AVRT with block in the accessory pathway and AVNRT with block in the retrograde nodal limb also, less often, end with a V (6.2C).' }
         }
       }
+    },
+    sinusRegion: {
+      title: 'Tachycardias of the sinus node region (Handbook 3.1, pp. 55-56)',
+      items: [
+        'The P wave and the atrial activation sequence are those of sinus rhythm in all three (HRA earliest, high to low): only their behaviour separates them.',
+        'Physiological sinus tachycardia: far more common, even in the EP laboratory, than any pathological sinus region arrhythmia. Not paroxysmal: onset and offset are gradual; the rate follows autonomic tone (hypovolemia, hypoxia, pain, anxiety) and drugs. Not initiated by pacing; overdrive pacing suppresses but does not end it.',
+        'Inappropriate (chronic) sinus tachycardia: the rate (>100/min) is continuous with no apparent cause, young women most often; or an exaggerated response to exercise or stress (normal at rest, rising quickly to ~140/min on climbing stairs). Otherwise indistinguishable from physiological sinus tachycardia. Treatment, if needed at all, is generally a beta-blocker; catheter modification of the sinus node is occasionally performed for intractable, drug-refractory symptoms.',
+        'Sinus node reentry: paroxysmal, with abrupt onset and offset. At EP study atrial extrastimuli initiate and stop it, and the earliest atrial activation is in the sinus node region (Tracing 3.1: burst pacing stops a 450 ms tachycardia and sinus rhythm resumes with the same P and A sequence). Frequently an incidental finding in the laboratory; antiarrhythmic drugs when it is a clinical problem.'
+      ]
     },
     source: 'Compiled from the Kardiyopedi SVT lecture series. A teaching tool, not a patient decision aid.'
   }

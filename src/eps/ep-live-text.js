@@ -14,6 +14,7 @@ import { VT_VA_TEXT, VT_VA_CASE_TEXT } from './ep-live-text-vt.js';
 // Idiopathic VT cases: RVOT VT (triggered, Handbook 7.4B) and fascicular VT (verapamil-sensitive, 7.4C).
 import { IDIO_VT_TEXT, IDIO_VT_CASE_TEXT } from './ep-live-text-idiopathic.js';
 import { STIM_OUT_TEXT } from './ep-live-text-stim.js';   // stimulator output, threshold, sensed S2, modes (Handbook 1.4A, 2.7C)
+import { SINUS_TEXT, SINUS_CASE_TEXT } from './ep-live-text-sinus.js';   // sinus region cases and readouts (Handbook 3.1A-C)
 
 // Shortening of the atrial and ventricular ERP at S1 400 against 600 (RESTITUTION), in per cent.
 const SHORTER_AT_400 = Math.round((RESTITUTION.k * (RESTITUTION.ref - 400) / RESTITUTION.ref) * 100);
@@ -388,7 +389,7 @@ export const LIVE_TEXT = {
     caliperRead: (c) => (c.a == null ? 'Kaliper: ilk çizgi için şeride tıklayın.' : c.b == null ? 'Kaliper: ikinci çizgi için tıklayın.'
       : `Kaliper: ${Math.abs(c.b - c.a)} ms${c.b !== c.a ? ` · ${Math.round(60000 / Math.abs(c.b - c.a))} /dk` : ''} (yeni ölçüm için tekrar tıklayın)`),
     coach: {
-      entrainCriteria: (n) => ENTRAIN_COACH.tr(n),
+      entrainCriteria: (n) => ENTRAIN_COACH.tr(n), ...SINUS_TEXT.tr.coach,
       syncS1: (n) => `İlk dizi yakalamadı: S1 ${n.s1} ms sinüs siklusuna (${n.sinusCl} ms) çok yakın. S1'i sinüs siklusunun en az 40 ms altına indirin.`,
       induced: (n) => `${n.label} ${n.coupling} ms ile taşikardi başladı. VA aralığı ve CS dizilimine bakın; His-refrakter PVC ve V overdrive ile mekanizmayı ayırın.${deltaText('tr', n.delta, n.label)}${onsetText('tr', n.onset, n.label)}`,
       inducedOnDrug: (n) => `İlaç altında ${n.label} ${n.coupling} ms ile taşikardi başladı: bazalde indüklenmeyen substrat ilaçla ortaya çıktı. Ablasyon sonrası da ilaç altında indüksiyon denenmeli.${deltaText('tr', n.delta, n.label)}${onsetText('tr', n.onset, n.label)}`,
@@ -470,7 +471,7 @@ export const LIVE_TEXT = {
       terminated: 'Taşikardi pacing ile sonlandı: yanıt yorumlanamaz.', notCaptured: 'Uyarılar yakalamadı.',
       inCircuit: 'PPI−TCL ≤ 30 ms: pacing yeri devrenin içinde.', outside: 'PPI−TCL > 30 ms: pacing yeri devrenin dışında (taşikardi reentran ise; entrain edilmeyen fokal AT\'de PPI devreye uzaklığı göstermez).',
       vaLinked: 'ΔVA < 10 ms (VA bağlı): AVNRT veya ORT lehine (AT\'de ilk dönüş VA pacing yerine göre değişir).',
-      vaUnlinked: 'ΔVA ≥ 10 ms (VA bağımsız): atriyal taşikardi lehine (retrograd VA sabit bir iletim yoluna bağlı değil).', ...VT_VA_TEXT.tr.verdict
+      vaUnlinked: 'ΔVA ≥ 10 ms (VA bağımsız): atriyal taşikardi lehine (retrograd VA sabit bir iletim yoluna bağlı değil).', ...VT_VA_TEXT.tr.verdict, ...SINUS_TEXT.tr.verdict
     },
     protocols: 'Protokoller', protocolStart: 'Protokolü başlat', protocolStop: 'Protokolü durdur',
     protocolKinds: { avbcl: 'İnkremental atriyal pacing (560 ms\'den 10\'ar ms 300\'e: AV WCL, blok düzeyi AH/HV)', vabcl: 'İnkremental ventriküler pacing (RV, 560 ms\'den 10\'ar ms 300\'e: VA WCL)', erp: 'Programlı atriyal ekstrastimulus (ERP)', snrt: SN_TEXT.tr.kindSnrt, sact: SN_TEXT.tr.kindSact, vt: VT_PROTO.tr.kind },
@@ -487,7 +488,7 @@ export const LIVE_TEXT = {
     sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'ölçülmedi'} ms${x.jump ? ` · AH sıçraması S2 ${x.jump}` : ''}${x.echo ? ` · echo S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.tr[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · taşikardi S2 ${x.induced} (protokol durdu)` : ''}`, refractoryNote('tr', x)),
     sumSnrt: (x) => `${SN_TEXT.tr.sumSnrt(x)} ${NORMS.tr.caveat}`, sumSact: (x) => `${SN_TEXT.tr.sumSact(x)} ${NORMS.tr.caveat}`,
     protocolRunning: 'Protokol sürüyor; oynatma hızını artırabilirsiniz.', vt12: VT12.tr, guide: GUIDE_TEXT.tr, out: STIM_OUT_TEXT.tr,
-    delivered: (txt) => `Verildi: ${txt}`, rampTag: (step) => `, rampa −${step} ms/aralık`, vtPace: VT_PACE.tr, shocked: 'Senkronize DC şok verildi.', stopped: 'Uyarı durduruldu.', stoppedRhythm: (bpm) => `Uyarı durdu ama ritim sürüyor (~${bpm}/dk): pacing ile başlayan taşikardi kendi kendine devam eder. Sonlandırmak için hızlı pacing (burst, ATP) ya da kardiyoversiyon uygulayın.`,
+    delivered: (txt) => `Verildi: ${txt}`, rampTag: (step) => `, rampa −${step} ms/aralık`, vtPace: VT_PACE.tr, stoppedSinus: SINUS_TEXT.tr.stoppedSinus, shocked: 'Senkronize DC şok verildi.', stopped: 'Uyarı durduruldu.', stoppedRhythm: (bpm) => `Uyarı durdu ama ritim sürüyor (~${bpm}/dk): pacing ile başlayan taşikardi kendi kendine devam eder. Sonlandırmak için hızlı pacing (burst, ATP) ya da kardiyoversiyon uygulayın.`,
     circuitBtn: 'Halka (LAO)', circuitHint: 'Sağ atriyumu LAO açısından, triküspit halkaya karşıdan gösterir: flutter devresi ve DII aynı renklerle.',
     circuit: {
       title: 'Sağ atriyum, LAO: triküspit halka',
@@ -535,7 +536,7 @@ export const LIVE_TEXT = {
     caliperRead: (c) => (c.a == null ? 'Calipers: click the strip for the first line.' : c.b == null ? 'Calipers: click for the second line.'
       : `Calipers: ${Math.abs(c.b - c.a)} ms${c.b !== c.a ? ` · ${Math.round(60000 / Math.abs(c.b - c.a))} bpm` : ''} (click again to measure anew)`),
     coach: {
-      entrainCriteria: (n) => ENTRAIN_COACH.en(n),
+      entrainCriteria: (n) => ENTRAIN_COACH.en(n), ...SINUS_TEXT.en.coach,
       syncS1: (n) => `The first drive did not capture: S1 ${n.s1} ms is too close to the sinus cycle (${n.sinusCl} ms). Pace at least 40 ms below the sinus cycle.`,
       induced: (n) => `${n.label} ${n.coupling} ms induced a tachycardia. Read the VA interval and the CS sequence; separate the mechanisms with a His-refractory PVC and V overdrive.${deltaText('en', n.delta, n.label)}${onsetText('en', n.onset, n.label)}`,
       inducedOnDrug: (n) => `On the drug, ${n.label} ${n.coupling} ms induced a tachycardia: a substrate not inducible at baseline came out. After ablation, test inducibility on the drug too.${deltaText('en', n.delta, n.label)}${onsetText('en', n.onset, n.label)}`,
@@ -616,7 +617,7 @@ export const LIVE_TEXT = {
       terminated: 'Pacing ended the tachycardia: response not interpretable.', notCaptured: 'The stimuli did not capture.',
       inCircuit: 'PPI−TCL ≤ 30 ms: the pacing site is in the circuit.', outside: 'PPI−TCL > 30 ms: the pacing site is outside the circuit (if the tachycardia is reentrant; in a focal AT that does not entrain the PPI does not show a distance to a circuit).',
       vaLinked: 'ΔVA < 10 ms (VA linked): favors AVNRT or ORT (in AT the first return VA varies with the pacing site).',
-      vaUnlinked: 'ΔVA ≥ 10 ms (VA unlinked): favors atrial tachycardia (the return VA is not fixed to a retrograde pathway).', ...VT_VA_TEXT.en.verdict
+      vaUnlinked: 'ΔVA ≥ 10 ms (VA unlinked): favors atrial tachycardia (the return VA is not fixed to a retrograde pathway).', ...VT_VA_TEXT.en.verdict, ...SINUS_TEXT.en.verdict
     },
     protocols: 'Protocols', protocolStart: 'Start protocol', protocolStop: 'Stop protocol',
     protocolKinds: { avbcl: 'Incremental atrial pacing (from 560 ms in 10 ms steps to 300: AV WCL, block level AH/HV)', vabcl: 'Incremental ventricular pacing (RV, from 560 ms in 10 ms steps to 300: VA WCL)', erp: 'Programmed atrial extrastimuli (ERP)', snrt: SN_TEXT.en.kindSnrt, sact: SN_TEXT.en.kindSact, vt: VT_PROTO.en.kind },
@@ -633,7 +634,7 @@ export const LIVE_TEXT = {
     sumErp: (x) => withNote(`AERP ${x.aerp ?? '< 200'} ms · AV nodal ERP ${x.avnErp != null ? `S2 ${x.avnErpS2} / A1A2 (His) ${x.avnErp}` : 'not reached'} ms${x.jump ? ` · AH jump at S2 ${x.jump}` : ''}${x.echo ? ` · echo at S2 ${x.echo}${x.echoSequence ? ` (${ECHO_SEQUENCE.en[x.echoSequence]})` : ''}` : ''}${x.induced ? ` · tachycardia at S2 ${x.induced} (protocol stopped)` : ''}`, refractoryNote('en', x)),
     sumSnrt: (x) => `${SN_TEXT.en.sumSnrt(x)} ${NORMS.en.caveat}`, sumSact: (x) => `${SN_TEXT.en.sumSact(x)} ${NORMS.en.caveat}`,
     protocolRunning: 'Protocol running; you can raise the playback speed.', vt12: VT12.en, guide: GUIDE_TEXT.en, out: STIM_OUT_TEXT.en,
-    delivered: (txt) => `Delivered: ${txt}`, rampTag: (step) => `, ramp −${step} ms per interval`, vtPace: VT_PACE.en, shocked: 'Synchronized DC shock delivered.', stopped: 'Pacing stopped.', stoppedRhythm: (bpm) => `Pacing stopped but the rhythm continues (~${bpm}/min): a tachycardia started by pacing runs on by itself. Terminate it with rapid pacing (burst, ATP) or cardioversion.`,
+    delivered: (txt) => `Delivered: ${txt}`, rampTag: (step) => `, ramp −${step} ms per interval`, vtPace: VT_PACE.en, stoppedSinus: SINUS_TEXT.en.stoppedSinus, shocked: 'Synchronized DC shock delivered.', stopped: 'Pacing stopped.', stoppedRhythm: (bpm) => `Pacing stopped but the rhythm continues (~${bpm}/min): a tachycardia started by pacing runs on by itself. Terminate it with rapid pacing (burst, ATP) or cardioversion.`,
     circuitBtn: 'Ring (LAO)', circuitHint: 'Shows the right atrium in LAO, en face on the tricuspid annulus: the flutter circuit and lead II in the same colours.',
     circuit: {
       title: 'Right atrium, LAO: tricuspid annulus',
@@ -788,14 +789,11 @@ export const LIVE_CASE_TEXT = {
     tr: { name: 'His-Purkinje hastalığı (His altı blok)', hints: ['Sinüs ritminde 1:1 iletim, AH normal, HV uzun (70 ms; beklenen 35-55 ms): yavaş iletim His-Purkinje sisteminde (el kitabı 2.8, temel aralıklar).', 'İnkremental atriyal pacing protokolü: AH yalnız biraz uzar; ~440 ms\'de H gelir ama QRS gelmez (HV blok, 2:1), AV düğümün kendi Wenckebach noktasından çok önce. Blok düzeyini His kateteri gösterir: A var H yok ise düğümde (AH blok), H var QRS yok ise His altında (HV blok).', 'İnkremental pacingde hıza bağlı His altı blok anormaldir; olağan bulgu AV düğümde Wenckebach\'tır.', 'Retrograd iletim normaldir: inkremental ventriküler pacingde VA WCL ~330 ms. Dal ERP\'leri (500 ms siklusta 450 ms) ve HV öğretim değeridir; el kitabı yalnız okuma kuralını verir.'] },
     en: { name: 'His-Purkinje disease (infra-His block)', hints: ['1:1 conduction in sinus rhythm with a normal AH and a long HV (70 ms; expected 35-55 ms): slow conduction in the His-Purkinje system (Handbook 2.8, basic intervals).', 'Incremental atrial pacing protocol: the AH lengthens only a little; at ~440 ms an H comes without a QRS (HV block, 2:1), long before the AV node\'s own Wenckebach point. The His catheter shows the level: an A without an H is block in the node (AH block), an H without a QRS block below the His (HV block).', 'Rate-dependent block below the His during incremental pacing is abnormal; the usual finding is Wenckebach in the AV node.', 'Retrograde conduction is normal: incremental ventricular pacing gives a VA WCL of ~330 ms. The bundle branch ERPs (450 ms at a 500 ms cycle) and the HV are teaching values; the handbook gives only the reading rule.'] }
   },
-  'sinus-node-disease': {
-    tr: { name: 'Sinüs düğümü disfonksiyonu', hints: ['Sinüs hızı yavaş (siklus 1000 ms); AV iletim normal.', 'SNRT protokolü (HRA 800-350 ms, 30\'ar atım): her siklustan sonra ilk sinüs atımı geç gelir; en uzun değerler 500 ms\'de, ardından gelen sikluslar da uzun kalır (TRT > 5 s).', 'Düzeltilmiş SNRT (SNRT − sinüs siklusu) > 550 ms anormaldir; burada belirgin uzun.', 'SACT protokolü normal (~75 ms): bu vakada bozulan sinüs düğümünün kendi toparlanmasıdır, düğümle atriyum arasındaki iletim değil.', 'Hiçbir protokol taşikardi başlatmaz.'] },
-    en: { name: 'Sinus node dysfunction', hints: ['Slow sinus rate (cycle 1000 ms); normal AV conduction.', 'SNRT protocol (HRA 800-350 ms, 30 beats each): after each cycle the first sinus beat comes late; the longest values come at 500 ms and the cycles after it stay long too (TRT > 5 s).', 'A corrected SNRT (SNRT − sinus cycle) > 550 ms is abnormal; here clearly prolonged.', 'The SACT protocol is normal (~75 ms): what fails in this case is the sinus node\'s own recovery, not conduction between the node and the atrium.', 'No protocol induces a tachycardia.'] }
-  },
   'vt-scar': {
     tr: { name: 'Skar ilişkili monomorfik VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) ile başlar: geniş QRS, siklus ~380 ms. VT indüksiyon protokolü 2. aşamada (600 ms sürüş, S2S3) sürekli monomorfik VT ile durur: özgül bulgu.', 'AV dissosiyasyon: sinüs A\'ları VT\'den bağımsız; arada dar capture atımları.', 'His V\'den sonra (retrograd) ya da hiç görülmez.', 'Kardiyoversiyon sonlandırır; ablasyon hedefi skar istmusudur.', 'RV apeksten entrainment: PPI−TCL > 30 ms (devre dışı).', 'Pace ile sonlandırma (el kitabı 7.3D): RV apeksten Burst (S1 sayısı 8) önce TCL\'den biraz hızlı, TCL − 20 = 360 ms; sonra her denemede 10 ms daha kısa (burst merdiveni). 360-330 ms VT\'yi sonlandırmaz, ≤ 320 ms (TCL − 60) sonlandırır. Uygun zamanlanmış iki ekstrauyarı da sonlandırır: kolay sonlanma geniş uyarılabilir aralıklı makro-reentriyi düşündürür. Rampa düğmesi (S1 ilk aralık, her aralık dekrement kadar kısa) ICD rampasıdır.', 'Agresif pacing VT\'yi sonlandırmak yerine hızlandırabilir: TCL\'nin %70\'inden kısa (≤ 265 ms) iki yakalama VT\'yi 280 ms siklusa hızlandırır; bu modelde onu artık pacing sonlandırmaz, kardiyoversiyon gerekir. Sonuçlar ICD seçimi ve ATP programlaması için yol gösterir. Eşikler öğretim değeridir, el kitabı sayı vermez (Trase 7.3d: 360 ms VT, sekiz atımlık 280 ms burst ile sonlanır).', 'VT sürerken 12 kanal kaydedin: V1 terminali pozitif (RBBB morfolojisi), superior aks, QRS > 140 ms. Klinik VT kaydıyla 12 derivasyonun hepsinde karşılaştırıp klinik ya da klinik dışı diye sınıflayın (el kitabı 7.3B).'] },
     en: { name: 'Scar-related monomorphic VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) induces it: wide QRS, cycle ~380 ms. The VT induction protocol stops at stage 2 (600 ms drive, S2S3) with a sustained monomorphic VT: a specific finding.', 'AV dissociation: sinus A waves independent of the VT; occasional narrow capture beats.', 'The His appears after the V (retrograde) or not at all.', 'Cardioversion ends it; the ablation target is the scar isthmus.', 'Entrainment from the RV apex: PPI−TCL > 30 ms (outside the circuit).', 'Pace-termination (Handbook 7.3D): from the RV apex give a Burst (S1 count 8) a little faster than the VT first, TCL − 20 = 360 ms, then 10 ms shorter on each attempt (burst ladder). 360-330 ms does not end the VT, ≤ 320 ms (TCL − 60) does. Two well-timed extrastimuli end it too: easy termination suggests macro-reentry with a large excitable gap. The Ramp button (S1 the first interval, each interval shorter by the decrement) is the ICD ramp.', 'Aggressive pacing may accelerate rather than terminate the VT: two captures shorter than 70% of the TCL (≤ 265 ms) speed it up to a 280 ms cycle, which pacing no longer ends in this model (cardioversion). The results help select and program ICD therapy (ATP). The thresholds are teaching values; the handbook gives none (Tracing 7.3d: a 360 ms VT ended by an eight-beat 280 ms burst).', 'Record 12 leads while the VT runs: V1 ends positive (RBBB morphology), superior axis, QRS > 140 ms. Compare with the clinical VT on record in all 12 leads and classify it as clinical or nonclinical (Handbook 7.3B).'] }
   },
   ...VT_VA_CASE_TEXT,
-  ...IDIO_VT_CASE_TEXT
+  ...IDIO_VT_CASE_TEXT,
+  ...SINUS_CASE_TEXT
 };

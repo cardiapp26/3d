@@ -28,6 +28,9 @@ export function createSvtDxPanel(doc, { getLang = () => 'tr', onPractice = null 
   const heading = el('h3', 'amap-title');
   const intro = el('p', 'amap-note');
   const nomenclature = el('p', 'amap-note', { 'data-svt-nomenclature': '' });
+  // Handbook 3.1A-C: the three sinus region tachycardias, told apart by behaviour only.
+  const sinusCard = el('section', 'basics-card svt-sinus', { 'data-svt-sinus': '' }), sinusTitle = el('h4', 'ep-pace-title'), sinusList = el('ul', 'ep-live-hints');
+  sinusCard.append(sinusTitle, sinusList);
   const source = el('p', 'amap-source');
   const layout = el('div', 'svt-layout');
   const findings = el('div', 'svt-findings');
@@ -39,7 +42,7 @@ export function createSvtDxPanel(doc, { getLang = () => 'tr', onPractice = null 
   const practice = el('button', 'amap-toggle svt-practice', { type: 'button', 'data-svt-practice': '' });
   practice.hidden = typeof onPractice !== 'function';
   practice.addEventListener('click', () => onPractice?.());
-  root.append(heading, intro, nomenclature, practice, recordings.element, atGuide.element, layout, source);
+  root.append(heading, intro, nomenclature, practice, recordings.element, atGuide.element, layout, sinusCard, source);
 
   // Findings: one card per group, grouped under their step.
   const stepHeads = new Map();
@@ -92,7 +95,9 @@ export function createSvtDxPanel(doc, { getLang = () => 'tr', onPractice = null 
   function render() {
     recordings.render();
     const t = T();
-    heading.textContent = t.heading; intro.textContent = t.intro; nomenclature.textContent = t.nomenclature; source.textContent = t.source; practice.textContent = t.practice;
+    heading.textContent = t.heading; intro.textContent = t.intro; nomenclature.textContent = t.nomenclature;
+    sinusTitle.textContent = t.sinusRegion.title;
+    sinusList.replaceChildren(...t.sinusRegion.items.map((x) => { const li = el('li'); li.textContent = x; return li; })); source.textContent = t.source; practice.textContent = t.practice;
     candTitle.textContent = t.candidates; reasonsTitle.textContent = t.reasons; reset.textContent = t.reset;
     atGuide.render();
     for (const [step, head] of stepHeads) head.textContent = t.steps[step];

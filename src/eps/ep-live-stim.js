@@ -138,7 +138,10 @@ function sustainedAfter(events, t, end) {
   if (vs.length < 4) return false;
   const cl = vs.slice(1).map((v, i) => v - vs[i]);
   if (!cl.slice(-3).every((c) => c < SUSTAINED_CL)) return false;
-  const sinusOnly = vEvents.every((e) => e.origin === 'his') && of(events, 'his-d', 'A').filter(inRun).every((e) => e.origin === 'sinus');
+  // The extrastimulus' own paced V (late by its latency) and the retrograde A it sends up the node come before the run:
+  // the run's A's are those from 300 ms before its first conducted QRS (a sinus A precedes its QRS by far less), sinus or paced.
+  const run = vEvents.filter((e) => e.origin !== 'rv');
+  const sinusOnly = run.length > 0 && run.every((e) => e.origin === 'his') && of(events, 'his-d', 'A').filter((e) => inRun(e) && e.t > run[0].t - 300).every((e) => e.origin === 'sinus' || SITE_CHANNEL[e.origin]);
   return !sinusOnly;
 }
 
