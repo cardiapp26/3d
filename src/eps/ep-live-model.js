@@ -12,7 +12,9 @@
  * pathways they reach. Focal AT, CTI flutter, AF and scar VT start after
  * rapid capture (substrates.js triggers) and run until cardioversion (focal
  * AT is automatic and resumes after a shock) or an RF lesion removes their
- * substrate. Block in the compact node leaves a narrow junctional escape
+ * substrate. Junctional ectopic tachycardia (JET) is an automatic focus
+ * that fires the His on its own cycle and is not reset by pacing. Block in
+ * the compact node leaves a narrow junctional escape
  * from the His bundle; without a nodal lesion the backup is a wide
  * ventricular escape. Isoproterenol and atropine (DRUGS) rescale the case's
  * timings while given; an adenosine bolus (BOLUS) blocks the AV node for a
@@ -180,6 +182,9 @@ export function createLiveHeart(caseId = 'normal') {
 
   function avnAnte(t) {
     if (p.avBlock) return;
+    // JET: the focus keeps discharging into the node, so atrial waves do not reach the His and the
+    // H-H stays the focus cycle (AV dissociation). A teaching simplification of concealment.
+    if (p.jet) return;
     const fpReady = ready('fp', t, nodeErp(p.fp.erp, t));
     const spReady = p.sp && ready('spTop', t, nodeErp(p.sp.erp, t));
     let ah, path;
@@ -247,14 +252,16 @@ export function createLiveHeart(caseId = 'normal') {
     else if (limbRetroReady(hr)) limbRetro(hr);
   }
 
-  // Junctional escape below a compact-node lesion: the His fires, a narrow QRS
-  // follows after the HV, and the block above it lets nothing back to the atria.
-  function junctionalEscape(t) {
+  // Junctional beat: the His fires, a narrow QRS follows after the HV. Below a compact-node
+  // lesion (escape) the block above lets nothing back to the atria; a JET focus conducts
+  // retrogradely whenever the node has recovered, so intermittently (Handbook 6.4E).
+  function junctionalBeat(t) {
     if (!ready('his', t, p.hpsErp)) return;
     last.his = t;
     record('his-d', ev('H', t, 0.7, 4, { aj: null, path: null }));
     record('his-p', ev('H', t, 0.3, 4, { aj: null, path: null }));
     schedule(t + p.hv, 'ventricle', { origin: 'his', h: t });
+    avnRetro(t);
   }
 
   // Surface QRS per origin; lead I: positive for a narrow or RV apical (left bundle branch block like)
@@ -452,10 +459,13 @@ export function createLiveHeart(caseId = 'normal') {
     },
     escape: (t, d) => {
       if (last.v !== d.token) return;
-      if (p.blockLevel === 'node') junctionalEscape(t);
+      if (p.blockLevel === 'node') junctionalBeat(t);
       else ventricle(t, { origin: 'escape' });
     },
     'at-fire': (t) => { if (!active.at || !p.at) return; activateAtrium(t, p.at.origin); schedule(t + p.at.cl, 'at-fire'); },
+    // JET focus: entrance block, so paced or retrograde waves neither reset nor stop it; a discharge
+    // that finds the His refractory is simply lost and the cycle goes on.
+    'jet-fire': (t) => { if (!p.jet) return; junctionalBeat(t); schedule(t + p.jet.cl, 'jet-fire'); },
     'flutter-fire': (t) => { if (!active.flutter || !p.flutter) return; activateAtrium(t, 'flutter', { force: true, offsets: flutterOffsets() }); schedule(t + p.flutter.tcl, 'flutter-fire'); },
     'flutter-rejoin': (t) => {
       if (!active.flutter || !p.flutter) return;
@@ -475,6 +485,7 @@ export function createLiveHeart(caseId = 'normal') {
   };
 
   schedule(200, 'sinus');
+  if (p.jet) schedule(200 + p.jet.cl, 'jet-fire');
 
   return {
     caseId: id,
@@ -502,6 +513,7 @@ export function createLiveHeart(caseId = 'normal') {
       record('ecg-i', ev('DC', t, 1.2, 3)); record('ecg-ii', ev('DC', t, 1.6, 3)); record('ecg-v1', ev('DC', t, -1.4, 3));
       schedule(t + 900, 'sinus');
       if (active.at) schedule(t + p.at.cl + 300, 'at-fire');
+      if (p.jet) schedule(t + p.jet.cl + 300, 'jet-fire');
     },
     /** Start RF at a target; the lesion completes after RF_LESION_MS of continuous RF. */
     rfStart(target, t) {
@@ -544,7 +556,7 @@ export function createLiveHeart(caseId = 'normal') {
     /** Running rhythms and remaining substrate elements. */
     status: () => ({
       avBlock: p.avBlock,
-      sp: Boolean(p.sp), ap: Boolean(p.ap), at: Boolean(p.at), flutter: Boolean(p.flutter), vt: Boolean(p.vt),
+      sp: Boolean(p.sp), ap: Boolean(p.ap), at: Boolean(p.at), flutter: Boolean(p.flutter), vt: Boolean(p.vt), jet: Boolean(p.jet),
       atActive: active.at, flutterActive: active.flutter, afActive: active.af, vtActive: active.vt, ctiBlock: Boolean(p.ctiBlock)
     })
   };

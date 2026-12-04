@@ -67,7 +67,7 @@ export const CTI_ENTRAINED = Object.freeze(Object.fromEntries(Object.entries(ORI
 const BASE = {
   sinusCl: 800, aErp: 220, vErp: 240, hpsErp: 260, hv: 45, escapeCl: 1700, junctionalCl: 1500, snSuppression: 250,
   fp: { ah: 75, dec: 110, tau: 110, erp: 300, retro: 75, retroDec: 70, retroTau: 60, retroErp: 300 },
-  sp: null, ap: null, at: null, flutter: null, vt: null, af: null
+  sp: null, ap: null, at: null, flutter: null, vt: null, af: null, jet: null
 };
 const fp = (over) => ({ ...BASE.fp, ...over });
 
@@ -150,6 +150,13 @@ export const LIVE_CASES = Object.freeze({
   // bundle, so the retrograde His comes rbbDetour ms later (VH jump) and the HA does not lengthen
   // (it shortens a little: the node had longer to recover). Teaching values (80-100 ms detour).
   'retro-infrahis': { ...BASE, rbbRetroErp: 340, rbbDetour: 90 },
+  // Junctional ectopic tachycardia (Handbook 6.4E): an automatic focus in the AV node fires the His
+  // every jet.cl ms from the start, narrow QRS with a normal HV; pacing neither resets nor stops it. The
+  // retrograde fast pathway recovers for every third discharge only (retroErp above twice the cycle),
+  // so the atria are reached intermittently and sinus beats come in between: V > A, A-A irregular,
+  // H-H fixed. Catecholamines potentiate it (DRUGS.iso 'jet.cl': faster focus, the sinus node takes
+  // the atria and the VA conduction becomes rarer). Teaching values: the handbook gives no rate.
+  jet: { ...BASE, fp: fp({ retroErp: 850 }), jet: { cl: 400 } },
   // Sinus node dysfunction: slower sinus rate and a long recovery after overdrive pacing.
   'sinus-node-disease': { ...BASE, sinusCl: 1000, snSuppression: 1600 }
 });
@@ -158,11 +165,12 @@ export const LIVE_CASES = Object.freeze({
  * Drugs of the live laboratory: factors on the case parameters (a value is the
  * case's own times the factors of every drug given). Isoproterenol speeds the
  * sinus node and shortens atrial, AV nodal (antegrade and retrograde), His,
- * ventricular and accessory pathway refractoriness; atropine removes vagal tone:
+ * ventricular and accessory pathway refractoriness and speeds automatic foci (AT,
+ * JET); atropine removes vagal tone:
  * the sinus node and the AV node only. Designed teaching factors.
  */
 export const DRUGS = Object.freeze({
-  iso: Object.freeze({ sinusCl: 0.7, aErp: 0.9, vErp: 0.9, hpsErp: 0.92, 'fp.ah': 0.75, 'fp.erp': 0.8, 'fp.retroErp': 0.65, 'sp.ah': 0.85, 'sp.erp': 0.8, 'sp.retroErp': 0.8, 'ap.erp': 0.85, 'ap.retroErp': 0.85, 'at.cl': 0.85 }),
+  iso: Object.freeze({ sinusCl: 0.7, aErp: 0.9, vErp: 0.9, hpsErp: 0.92, 'fp.ah': 0.75, 'fp.erp': 0.8, 'fp.retroErp': 0.65, 'sp.ah': 0.85, 'sp.erp': 0.8, 'sp.retroErp': 0.8, 'ap.erp': 0.85, 'ap.retroErp': 0.85, 'at.cl': 0.85, 'jet.cl': 0.85 }),
   atropine: Object.freeze({ sinusCl: 0.75, 'fp.ah': 0.85, 'fp.erp': 0.85, 'fp.retroErp': 0.75, 'sp.erp': 0.9, 'sp.retroErp': 0.85 })
 });
 

@@ -22,8 +22,8 @@ const assert = require('node:assert/strict');
       assert.equal(await page.locator('[data-svt-recordings]').getAttribute('data-recording'), id);
       assert.ok(await page.locator('[data-svt-strip]').evaluate((c) => c.width > 0 && c.height > 0));
       assert.ok(await page.locator('[data-svt-ladder]').evaluate((c) => c.width > 0 && c.height > 0));
-      // Eight listed SVT candidates (sinus tachycardia included); fascicular VT stays outside and hidden.
-      assert.equal(await page.locator('[data-svt-mechanism][data-status=possible]').count(), 8);
+      // Nine listed SVT candidates (sinus tachycardia and JET included); fascicular VT stays outside and hidden.
+      assert.equal(await page.locator('[data-svt-mechanism][data-status=possible]').count(), 9);
       assert.equal(await page.locator('[data-svt-mechanism=fascVt]').isHidden(), true);
       assert.ok((await page.locator('[data-svt-interpretation]').textContent()).length > 20);
     }
@@ -112,6 +112,13 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('[data-svt-mechanism="avnrtTyp"]').getAttribute('data-status'), 'excluded', 'onset without AH jump excludes AVNRT');
     assert.equal(await page.locator('[data-svt-mechanism="at"]').getAttribute('data-status'), 'favored', 'onset without AH jump favors AT');
     await page.locator('[data-svt-option="onset:noAhJump"]').click();
+    // Handbook 6.4C-E (phase F26): V > A brings JET forward and reports no conflict.
+    await page.locator('[data-svt-option="av:vMoreA"]').click();
+    assert.equal(await page.locator('[data-svt-mechanism="jet"]').getAttribute('data-status'), 'favored', 'V > A favors JET');
+    assert.equal(await page.locator('[data-svt-mechanism="avnrtTyp"]').getAttribute('data-status'), 'possible', 'V > A keeps AVNRT possible (extremely rare)');
+    assert.equal(await page.locator('[data-svt-mechanism="avrt"]').getAttribute('data-status'), 'excluded', 'V > A excludes AVRT');
+    assert.doesNotMatch(await page.locator('[data-svt-verdict]').textContent(), /çelişiyor|contradict/, 'no conflict verdict');
+    await page.locator('[data-svt-option="av:vMoreA"]').click();
     // Handbook 6.5 (phase F23): a slight VA rise with bundle branch block still favors AVRT and removes AVNRT.
     await page.locator('[data-svt-option="bbb:vaSlight"]').click();
     assert.equal(await page.locator('[data-svt-mechanism="avrt"]').getAttribute('data-status'), 'favored', 'slight VA rise favors AVRT');

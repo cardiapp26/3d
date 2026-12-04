@@ -372,6 +372,14 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('[data-ep-live-coach] li').first().textContent(), /preeksitasyon derecesi %70 iken blokta %100.*H görülmedi.*5\.1B/);
     assert.ok((await page.evaluate(() => window.epsLab.live.intervals())).hv != null, 'H back after the window');
     assert.ok(await page.locator('[data-ep-live-case] option[value=ort-left-nodal]').count(), 'case ort-left-nodal');
+    // Handbook 6.4E (F26): JET runs from the start, a narrow QRS at a fixed RR with a normal HV and no AH.
+    assert.ok(await page.locator('[data-ep-live-case] option[value=jet]').count(), 'case jet');
+    await page.evaluate(() => window.epsLab.live.setCase('jet'));
+    await page.evaluate(() => { window.epsLab.live.advance(6000); });
+    const jetIv = await page.evaluate(() => window.epsLab.live.intervals());
+    assert.equal(jetIv.rr, 400, 'JET: fixed cycle');
+    assert.equal(jetIv.hv, 45, 'JET: normal HV');
+    assert.equal(jetIv.ah, null, 'JET: no AH');
     // Handbook 5.4 (F19): in the manifest posteroseptal case an auto-decremented HRA S2 loses the delta at 290 and starts ORT on that beat.
     await page.evaluate(() => window.epsLab.live.setCase('ort-manifest-ps'));
     await page.locator('[data-ep-live-stim=site]').selectOption('hra');

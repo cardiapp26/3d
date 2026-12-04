@@ -12,7 +12,7 @@ export const SVT_DX_TEXT = {
     reset: 'Sıfırla',
     candidates: 'Aday mekanizmalar',
     reasons: 'Neden elendi / öne çıktı',
-    noReasons: 'Henüz bulgu seçilmedi: listedeki sekiz mekanizmanın hepsi açık.',
+    noReasons: 'Henüz bulgu seçilmedi: listedeki dokuz mekanizmanın hepsi açık.',
     status: { possible: 'olası', favored: 'öne çıktı', excluded: 'elendi', outside: 'liste dışı' },
     nomenclature: 'Adlandırma (kitap Bl.3): yatak başında atriyal siklus yaklaşık 250-500 ms (120-240/dk) ise AT, 220 ms\'nin altındaysa (270/dk üstü) flutter denir. Bu bir hız geleneğidir, mekanizma değil: antiaritmik ilaç tipik flutter\'ı aynı devreyle 250 ms\'nin üstüne yavaşlatabilir. Mekanizmaya göre dört grup vardır: sinüs bölgesi kaynaklı, fokal AT (otomatik, tetiklenmiş, mikro-reentran), makroreentri ("flutter") ve AF. SVT ventrikül dışı her taşikardidir; "paroksismal atriyal taşikardi" terimi kullanılmaz. Dar QRS\'te önce VT dışlanır: nadiren fasiküler veya septal VT SVT gibi görünebilir.',
     conflict: 'Seçilen bulgular listedeki her mekanizmayı eliyor: bulgular birbiriyle çelişiyor ya da ritim bu listenin dışında (örneğin nodoventriküler taşikardi).',
@@ -28,6 +28,7 @@ export const SVT_DX_TEXT = {
       sinusTach: { name: 'Sinüs taşikardisi', note: 'aktivasyon HRA\'da başlar, yukarıdan aşağı; kademeli başlar ve biter' },
       snrt: { name: 'Sinüs nodu reentran taşikardisi', note: 'P sinüs P\'siyle aynı; ani başlar ve biter, hız genelde ~180' },
       flutter: { name: 'Atriyal flutter', note: 'testere dişi dalgalar' },
+      jet: { name: 'Kavşak ektopik taşikardisi (JET)', note: 'AV düğümde otomatik odak; pacing etkilemez, atriyuma aralıklı iletir ya da hiç (V ≥ A); erişkinde nadir, yavaş yol RF\'sindeki junctional ritimle neredeyse aynı (tipik AVNRT olgusu, Tedavi: RF sırasında junctional ritim)' },
       fascVt: { name: 'Fasiküler VT (liste dışı)', note: 'nispeten dar QRS (yaklaşık 110-140 ms), RBBB ve sol aks; His V\'den sonra veya HV kısa; 1:1 VA olabilir' }
     },
     groups: {
@@ -36,8 +37,8 @@ export const SVT_DX_TEXT = {
         hint: 'AVRT için her atriyal vurunun ventrikülü izlemesi gerekir.',
         options: {
           oneToOne: { label: 'Birebir (1:1)', why: 'Hepsine izin verir.' },
-          aMoreV: { label: 'A > V (AV blok, taşikardi sürüyor)', why: 'AVRT olamaz: ventrikül devrenin zorunlu parçasıdır, ventriküle iletilemeyen atriyal vuru devreyi kırar. AVNRT düğümün altında (His-Purkinje) 2:1 blokla sürebilir: her H\'yi bir A izler, ama her ikinci H\'den sonra V yoktur. Yüzeyde dar, aşağıdan yukarı P dalgaları QRS\'lerin tam ortasındadır; P şekli 2:1 flutter\'dan ayırır (el kitabı 6.4C). 2:1 iletili AT veya flutter\'da blok genellikle AV düğümdedir: iletilmeyen A\'dan sonra H gelmez.' },
-          vMoreA: { label: 'V > A', why: 'AVRT ve atriyal ritimler olamaz. Kural olarak atriyum taşikardiden ayrışabiliyorsa (dissosiye) tanı ne AVNRT ne AVRT\'dir; üst ortak yol bloğuyla süren AVNRT çok nadirdir. Kavşak ektopik taşikardisi (JET), nodoventriküler devreler ve seyrek olarak çift antegrat yol ile 1:2 iletim de düşünülür.' }
+          aMoreV: { label: 'A > V (AV blok, taşikardi sürüyor)', why: 'AVRT olamaz: ventrikül devrenin zorunlu parçasıdır, ventriküle iletilemeyen atriyal vuru devreyi kırar. AVNRT düğümün altında (His-Purkinje) 2:1 blokla sürebilir: her H\'yi bir A izler, ama her ikinci H\'den sonra V yoktur. Yüzeyde dar, aşağıdan yukarı P dalgaları QRS\'lerin tam ortasındadır; P şekli 2:1 flutter\'dan ayırır (el kitabı 6.4C). 2:1 iletili AT veya flutter\'da blok genellikle AV düğümdedir: iletilmeyen A\'dan sonra H gelmez. Kavşak odağı atriyumu en fazla birebir aktive eder: JET de elenir (el kitabı 6.4E).' },
+          vMoreA: { label: 'V > A', why: 'AVRT ve atriyal ritimler olamaz. Kural olarak atriyum taşikardiden ayrışabiliyorsa (dissosiye) tanı ne AVNRT ne AVRT\'dir; üst ortak yol bloğuyla süren AVNRT bildirilmiştir ama çok nadirdir (el kitabı 6.4C), olası kalır. Kavşak ektopik taşikardisi (JET, His demeti taşikardisi) öne çıkar: AV düğümdeki otomatik odak His-Purkinje sistemini yukarıdan uyarır, atriyal ve ventriküler pacing onu etkilemez, atriyuma aralıklı iletir ya da hiç iletmez. Klasik olarak doğumsal kalp cerrahisinden hemen sonra görülür ve katekolaminlerle artar; erişkinde nadirdir, ama yavaş yol ablasyonu sırasındaki kavşak ritmi neredeyse aynı görünür (el kitabı 6.4E). Nodoventriküler devreler ve seyrek olarak çift antegrat yol ile 1:2 iletim de düşünülür.' }
         }
       },
       pseudo: {
@@ -87,16 +88,16 @@ export const SVT_DX_TEXT = {
         options: {
           negInferior: { label: 'İnferiorda (II, III, aVF) negatif, retrograd', why: 'SNRT elenir. AVNRT, AVRT ya da alt atriyum kökenli AT kalır.' },
           differs: { label: 'Sinüs P\'sinden farklı', why: 'SNRT elenir; retrograd P (AVNRT/AVRT) veya ektopik atriyal odak (AT) kalır.' },
-          sinusLike: { label: 'Sinüs P\'siyle aynı, hız genelde ~180', why: 'SNRT düşündürür; retrograd P olsaydı inferiorda negatif olurdu.' }
+          sinusLike: { label: 'Sinüs P\'siyle aynı, hız genelde ~180', why: 'SNRT düşündürür; retrograd P (AVNRT, AVRT, JET) olsaydı inferiorda negatif olurdu.' }
         }
       },
       activation: {
         title: 'Atriyal aktivasyon yönü (EFÇ)',
         hint: 'AVNRT ve AVRT atriyumu aşağıdan yukarı, retrograd aktive eder.',
         options: {
-          superiorInferior: { label: 'Yukarıdan aşağıya', why: 'AVNRT ve AVRT\'de aktivasyon retrograttır (aşağıdan yukarı); bunlar elenir. AT, sinüs taşikardisi veya SNRT kalır.' },
+          superiorInferior: { label: 'Yukarıdan aşağıya', why: 'AVNRT, AVRT ve kavşak taşikardisinde aktivasyon retrograttır (aşağıdan yukarı); bunlar elenir. AT, sinüs taşikardisi veya SNRT kalır.' },
           concentric: { label: 'Konsantrik (His veya CS ağzı en erken)', why: 'Düğüme yakın AT, AVNRT, septal AVRT ve kavşak taşikardisi ile uyumlu. HRA\'da başlayan sinüs mekanizmaları ve flutter elenir.' },
-          eccentric: { label: 'Eksantrik (CS distal veya orta en erken)', why: 'Dar QRS\'te yalnız AT veya serbest duvar yolu üzerinden AVRT kalır; AVNRT ve sinüs mekanizmaları elenir.' }
+          eccentric: { label: 'Eksantrik (CS distal veya orta en erken)', why: 'Dar QRS\'te yalnız AT veya serbest duvar yolu üzerinden AVRT kalır; AVNRT, kavşak taşikardisi ve sinüs mekanizmaları elenir.' }
         }
       },
       his: {
@@ -111,15 +112,15 @@ export const SVT_DX_TEXT = {
         title: 'AA sabit, RP/PR değişken (EFÇ)',
         hint: 'Atriyal siklus uzunluğu sabit kalırken sürelerin döngüden döngüye değişmesi.',
         options: {
-          aaConstRpVariable: { label: 'AA sabit, RP değişken', why: 'Zorunlu VA ilişkisi kalkar: AVNRT ve AVRT elenir. Değişken bloklu AT, flutter veya SNRT kalabilir.' }
+          aaConstRpVariable: { label: 'AA sabit, RP değişken', why: 'Zorunlu VA ilişkisi kalkar: AVNRT ve AVRT elenir. Değişken bloklu AT, flutter veya SNRT kalabilir; atriyum kendi hızında ayrışmış (dissosiye) sürüyorsa kavşak taşikardisi (JET) de kalır.' }
         }
       },
       bbb: {
         title: 'Dal bloğunda VA süresi (EFÇ)',
         hint: 'Taşikardi sırasında gelişen dal bloğunda VA ve siklus uzunluğuna bakın.',
         options: {
-          vaPlus30: { label: 'VA ≥ 35 ms uzadı', why: 'Dal bloğu VA\'yı veya siklus uzunluğunu uzatıyorsa o dal devrenin parçasıdır: blok olan tarafta serbest duvar aksesuar yol vardır (Coumel; Kerr eşiği ≥ 35 ms). El kitabına göre sol veya sağ serbest duvar yolunda aynı taraf dal bloğu VA\'yı 50 ms veya daha fazla uzatabilir (el kitabı 6.5C). AVNRT ve atriyal ritimler elenir. VA en erken ventrikül aktivasyonundan, yani QRS başlangıcından ölçülür; LBBB\'de CS\'deki lokal V geç geldiği için lokal VA yanıltır (6.5B). Siklus her zaman uzamaz: AV düğüm AH\'yi kısaltarak dengeleyebilir.' },
-          vaSlight: { label: 'VA uzadı ama < 35 ms', why: 'QRS başlangıcından ölçülen ve tekrarlanan bir VA uzaması küçük de olsa o dalı ve aynı taraftaki yolu devreye koyar (el kitabı 6.5): AVNRT ve atriyal ritimler elenir. Hafif uzama klasik olarak septal yolu düşündürür: anteroseptal yolda RBBB ile, posteroseptal yolda LBBB ile görülür (el kitabı 6.5C). Eşik bir kılavuzdur, kural değildir: el kitabının sol lateral örneğinde LBBB VA\'yı yalnız 20 ms uzatmıştır (100\'den 120 ms\'ye, Trase 6.5b); yeri eksantrik atriyal dizi gösterir. Siklus uzamayabilir, çünkü AH kısalarak dengeleyebilir.' },
+          vaPlus30: { label: 'VA ≥ 35 ms uzadı', why: 'Dal bloğu VA\'yı veya siklus uzunluğunu uzatıyorsa o dal devrenin parçasıdır: blok olan tarafta serbest duvar aksesuar yol vardır (Coumel; Kerr eşiği ≥ 35 ms). El kitabına göre sol veya sağ serbest duvar yolunda aynı taraf dal bloğu VA\'yı 50 ms veya daha fazla uzatabilir (el kitabı 6.5C). AVNRT, kavşak taşikardisi ve atriyal ritimler elenir. VA en erken ventrikül aktivasyonundan, yani QRS başlangıcından ölçülür; LBBB\'de CS\'deki lokal V geç geldiği için lokal VA yanıltır (6.5B). Siklus her zaman uzamaz: AV düğüm AH\'yi kısaltarak dengeleyebilir.' },
+          vaSlight: { label: 'VA uzadı ama < 35 ms', why: 'QRS başlangıcından ölçülen ve tekrarlanan bir VA uzaması küçük de olsa o dalı ve aynı taraftaki yolu devreye koyar (el kitabı 6.5): AVNRT, kavşak taşikardisi ve atriyal ritimler elenir. Hafif uzama klasik olarak septal yolu düşündürür: anteroseptal yolda RBBB ile, posteroseptal yolda LBBB ile görülür (el kitabı 6.5C). Eşik bir kılavuzdur, kural değildir: el kitabının sol lateral örneğinde LBBB VA\'yı yalnız 20 ms uzatmıştır (100\'den 120 ms\'ye, Trase 6.5b); yeri eksantrik atriyal dizi gösterir. Siklus uzamayabilir, çünkü AH kısalarak dengeleyebilir.' },
           noChange: { label: 'VA değişmedi', why: 'Elemez: AVNRT, septal ya da karşı taraf yolu olabilir. Sol serbest duvar yolunda RBBB VA\'yı ve siklusu değiştirmez; sağ taraflı yolu kullanan AVRT ise yalnız RBBB\'den etkilenir (el kitabı 6.5C).' }
         }
       },
@@ -129,7 +130,7 @@ export const SVT_DX_TEXT = {
         options: {
           ahJump: { label: 'Kritik AH uzamasıyla (sıçrama)', why: 'Tipik AVNRT başlamak için kritik bir AH uzaması ister: hızlı yol bloke olur, ileti yavaş yoldan iner (el kitabı 6.1A). AVNRT lehine; tek başına eleme yapmaz, çünkü AVRT de çoğu zaman belirgin AH uzamasıyla başlar.' },
           apBlock: { label: 'Bir vuru aksesuar yolda bloke olur (delta kaybolur), taşikardi başlar', why: 'AVRT tipik olarak bir vuru (sinüs, ektopik veya atriyal ekstrastimulus) aksesuar yolda bloke olup AV düğümden ventriküle inince ve yoldan atriyuma geri dönünce başlar; manifest yolda o vuruda preeksitasyon kaybolur (el kitabı 6.1B). AVRT lehine.' },
-          noAhJump: { label: 'Belirgin AH uzaması yok; ilk P\' ve atriyal dizi sinüsten farklı', why: 'AT başlangıcında AH biraz uzayabilir, ama bu yalnız artan atriyal hıza bağlı ikincil bir olaydır; ilk P\' sinüs P\'sinden farklıdır ve intrakardiyak atriyal dizi de buna uygun değişir (el kitabı 6.1C). AVNRT ve AVRT neredeyse her zaman belirgin AH uzamasıyla başladığından çok olası değildir: elenir. P\' sinüs P\'sinden farklı olduğu için sinüs mekanizmaları da elenir; AT öne çıkar.' }
+          noAhJump: { label: 'Belirgin AH uzaması yok; ilk P\' ve atriyal dizi sinüsten farklı', why: 'AT başlangıcında AH biraz uzayabilir, ama bu yalnız artan atriyal hıza bağlı ikincil bir olaydır; ilk P\' sinüs P\'sinden farklıdır ve intrakardiyak atriyal dizi de buna uygun değişir (el kitabı 6.1C). AVNRT ve AVRT neredeyse her zaman belirgin AH uzamasıyla başladığından çok olası değildir: elenir. P\' sinüs P\'sinden farklı olduğu için sinüs mekanizmaları da elenir; AT öne çıkar. AH ile iletilen ilk P\' atriyal bir başlangıçtır; kavşak odağının vurularında atriyumdan gelen AH yoktur (A varsa V\'den sonra gelir): JET de elenir.' }
         }
       },
       ending: {
@@ -151,7 +152,7 @@ export const SVT_DX_TEXT = {
     reset: 'Reset',
     candidates: 'Candidate mechanisms',
     reasons: 'Why excluded / favored',
-    noReasons: 'No finding picked yet: all eight listed mechanisms are open.',
+    noReasons: 'No finding picked yet: all nine listed mechanisms are open.',
     status: { possible: 'possible', favored: 'favored', excluded: 'excluded', outside: 'outside the list' },
     nomenclature: 'Naming (handbook ch. 3): at the bedside an atrial cycle length of about 250-500 ms (120-240/min) is called AT and one under 220 ms (over 270/min) flutter. This is a rate convention, not a mechanism: an antiarrhythmic drug can slow typical flutter beyond 250 ms with the same circuit. By mechanism there are four groups: sinus region, focal AT (automatic, triggered, micro-reentrant), macroreentry ("flutter") and AF. SVT means any tachycardia that is not ventricular; "paroxysmal atrial tachycardia" is avoided. In a narrow QRS tachycardia VT is excluded first: rarely a fascicular or septal VT looks like SVT.',
     conflict: 'The findings picked exclude every mechanism in the list: they contradict each other, or the rhythm is outside this list (for example nodoventricular tachycardia).',
@@ -167,6 +168,7 @@ export const SVT_DX_TEXT = {
       sinusTach: { name: 'Sinus tachycardia', note: 'activation starts in the HRA, high to low; gradual onset and offset' },
       snrt: { name: 'Sinus node reentrant tachycardia', note: 'P wave as the sinus P; abrupt onset and offset, rate usually ~180' },
       flutter: { name: 'Atrial flutter', note: 'saw-tooth waves' },
+      jet: { name: 'Junctional ectopic tachycardia (JET)', note: 'automatic focus in the AV node; unaffected by pacing, conducts to the atria intermittently or not at all (V ≥ A); rare in adults, virtually identical to the junctional rhythm of slow pathway RF (typical AVNRT case, Treatment: Junctional rhythm during RF)' },
       fascVt: { name: 'Fascicular VT (outside the list)', note: 'relatively narrow QRS (about 110-140 ms), RBBB with left axis; His after the V or a short HV; 1:1 VA possible' }
     },
     groups: {
@@ -175,8 +177,8 @@ export const SVT_DX_TEXT = {
         hint: 'AVRT needs every atrial beat to be followed by a ventricular one.',
         options: {
           oneToOne: { label: 'One to one (1:1)', why: 'Allows all of them.' },
-          aMoreV: { label: 'A > V (AV block, tachycardia goes on)', why: 'Not AVRT: the ventricle is an obligatory part of the circuit; an atrial beat failing to reach the ventricle breaks the circuit. AVNRT can go on with 2:1 block below the node (His-Purkinje): every H is followed by an A, but every second H has no V. On the surface narrow low-to-high P waves sit midway between the QRS complexes; the P shape separates it from 2:1 flutter (Handbook 6.4C). In AT or flutter with 2:1 conduction the block is usually in the AV node: the blocked A is not followed by an H.' },
-          vMoreA: { label: 'V > A', why: 'Not AVRT and not an atrial rhythm. As a rule, if the atria can be dissociated from the tachycardia the diagnosis is neither AVNRT nor AVRT; AVNRT continuing with upper common pathway block is very rare. Also consider junctional ectopic tachycardia (JET), nodoventricular circuits and, rarely, dual antegrade pathways with 1:2 conduction.' }
+          aMoreV: { label: 'A > V (AV block, tachycardia goes on)', why: 'Not AVRT: the ventricle is an obligatory part of the circuit; an atrial beat failing to reach the ventricle breaks the circuit. AVNRT can go on with 2:1 block below the node (His-Purkinje): every H is followed by an A, but every second H has no V. On the surface narrow low-to-high P waves sit midway between the QRS complexes; the P shape separates it from 2:1 flutter (Handbook 6.4C). In AT or flutter with 2:1 conduction the block is usually in the AV node: the blocked A is not followed by an H. A junctional focus activates the atria one to one at most: JET goes too (Handbook 6.4E).' },
+          vMoreA: { label: 'V > A', why: 'Not AVRT and not an atrial rhythm. As a rule, if the atria can be dissociated from the tachycardia the diagnosis is neither AVNRT nor AVRT; AVNRT continuing with upper common pathway block has been reported but is extremely rare (Handbook 6.4C), so it stays possible. Junctional ectopic tachycardia (JET, His bundle tachycardia) comes forward: an automatic focus in the AV node excites the His-Purkinje system from above, atrial and ventricular pacing leave it unaffected, and it conducts to the atria intermittently or not at all. It is classically seen early after surgery for congenital heart disease and is potentiated by catecholamines; rare in adults, but the junctional rhythm during slow pathway ablation looks virtually identical (Handbook 6.4E). Also consider nodoventricular circuits and, rarely, dual antegrade pathways with 1:2 conduction.' }
         }
       },
       pseudo: {
@@ -226,16 +228,16 @@ export const SVT_DX_TEXT = {
         options: {
           negInferior: { label: 'Negative in the inferior leads (II, III, aVF), retrograde', why: 'SNRT goes. AVNRT, AVRT or low atrial AT remain.' },
           differs: { label: 'Different from the sinus P', why: 'SNRT goes; could be retrograde P (AVNRT/AVRT) or an ectopic atrial focus (AT).' },
-          sinusLike: { label: 'Same as the sinus P, rate usually ~180', why: 'Suggests SNRT; a retrograde P would be negative inferiorly.' }
+          sinusLike: { label: 'Same as the sinus P, rate usually ~180', why: 'Suggests SNRT; a retrograde P (AVNRT, AVRT, JET) would be negative inferiorly.' }
         }
       },
       activation: {
         title: 'Direction of atrial activation (EP study)',
         hint: 'AVNRT and AVRT activate the atrium retrogradely, from below upward.',
         options: {
-          superiorInferior: { label: 'From above downward', why: 'Atrial activation is retrograde in AVNRT and AVRT, so they are excluded; AT, sinus tachycardia or SNRT remain.' },
+          superiorInferior: { label: 'From above downward', why: 'Atrial activation is retrograde in AVNRT, AVRT and junctional tachycardia, so they are excluded; AT, sinus tachycardia or SNRT remain.' },
           concentric: { label: 'Concentric (His or CS ostium earliest)', why: 'Fits AT near the node, AVNRT, septal AVRT and junctional tachycardia. Sinus mechanisms starting in the HRA and flutter are excluded.' },
-          eccentric: { label: 'Eccentric (distal or mid CS earliest)', why: 'In a narrow QRS tachycardia only AT or AVRT over a free wall pathway remain; AVNRT and sinus mechanisms are excluded.' }
+          eccentric: { label: 'Eccentric (distal or mid CS earliest)', why: 'In a narrow QRS tachycardia only AT or AVRT over a free wall pathway remain; AVNRT, junctional tachycardia and sinus mechanisms are excluded.' }
         }
       },
       his: {
@@ -250,15 +252,15 @@ export const SVT_DX_TEXT = {
         title: 'AA constant, RP/PR variable (EP study)',
         hint: 'The atrial cycle length holds while the intervals change from cycle to cycle.',
         options: {
-          aaConstRpVariable: { label: 'AA constant, RP variable', why: 'Fixed VA relationship is absent: AVNRT and AVRT are excluded. AT, flutter with variable block, or SNRT remain.' }
+          aaConstRpVariable: { label: 'AA constant, RP variable', why: 'Fixed VA relationship is absent: AVNRT and AVRT are excluded. AT, flutter with variable block, or SNRT remain; if the atria run dissociated at their own rate, junctional tachycardia (JET) remains too.' }
         }
       },
       bbb: {
         title: 'VA during bundle branch block (EP study)',
         hint: 'Watch VA and the cycle length when a bundle branch block appears in tachycardia.',
         options: {
-          vaPlus30: { label: 'VA lengthens by ≥ 35 ms with BBB', why: 'If bundle branch block lengthens the VA or the cycle length, that bundle is part of the circuit: a free-wall accessory pathway on the blocked side (Coumel; Kerr threshold ≥ 35 ms). The handbook says ipsilateral bundle branch block may lengthen the VA by 50 ms or more with a left or right free wall pathway (Handbook 6.5C). AVNRT and atrial rhythms go. Measure the VA from the earliest ventricular activation, the QRS onset; during LBBB the local CS V comes late and the local VA misleads (6.5B). The cycle length does not always rise: the AV node can compensate by shortening the AH.' },
-          vaSlight: { label: 'VA lengthens, but by < 35 ms', why: 'A reproducible VA increase measured from the QRS onset, small as it is, still puts that bundle and an ipsilateral pathway in the circuit (Handbook 6.5): AVNRT and atrial rhythms go. A slight increase classically points to a septal pathway: anteroseptal with RBBB, posteroseptal with LBBB (Handbook 6.5C). The threshold is a guide, not a rule: in the handbook\'s left lateral example LBBB lengthened the VA by only 20 ms (100 to 120 ms, Tracing 6.5b); the eccentric atrial sequence locates the pathway. The cycle length may not rise, as the AH can shorten in compensation.' },
+          vaPlus30: { label: 'VA lengthens by ≥ 35 ms with BBB', why: 'If bundle branch block lengthens the VA or the cycle length, that bundle is part of the circuit: a free-wall accessory pathway on the blocked side (Coumel; Kerr threshold ≥ 35 ms). The handbook says ipsilateral bundle branch block may lengthen the VA by 50 ms or more with a left or right free wall pathway (Handbook 6.5C). AVNRT, junctional tachycardia and atrial rhythms go. Measure the VA from the earliest ventricular activation, the QRS onset; during LBBB the local CS V comes late and the local VA misleads (6.5B). The cycle length does not always rise: the AV node can compensate by shortening the AH.' },
+          vaSlight: { label: 'VA lengthens, but by < 35 ms', why: 'A reproducible VA increase measured from the QRS onset, small as it is, still puts that bundle and an ipsilateral pathway in the circuit (Handbook 6.5): AVNRT, junctional tachycardia and atrial rhythms go. A slight increase classically points to a septal pathway: anteroseptal with RBBB, posteroseptal with LBBB (Handbook 6.5C). The threshold is a guide, not a rule: in the handbook\'s left lateral example LBBB lengthened the VA by only 20 ms (100 to 120 ms, Tracing 6.5b); the eccentric atrial sequence locates the pathway. The cycle length may not rise, as the AH can shorten in compensation.' },
           noChange: { label: 'VA unchanged', why: 'Excludes nothing: AVNRT, a septal or a contralateral pathway. RBBB does not change the VA or the cycle length with a left free wall pathway; AVRT over a right-sided pathway is affected only by RBBB (Handbook 6.5C).' }
         }
       },
@@ -268,7 +270,7 @@ export const SVT_DX_TEXT = {
         options: {
           ahJump: { label: 'With a critical AH prolongation (jump)', why: 'Typical AVNRT needs a critical AH prolongation to start: the fast pathway blocks and conduction proceeds over the slow pathway (Handbook 6.1A). Favors AVNRT; it excludes nothing on its own, because AVRT also usually starts with an obvious AH prolongation.' },
           apBlock: { label: 'A beat blocks in the accessory pathway (delta lost), tachycardia starts', why: 'AVRT typically starts when a beat (sinus, ectopic or atrial extrastimulus) blocks in the accessory pathway, conducts to the ventricle over the AV node and returns to the atria over the pathway; with a manifest pathway that beat loses its pre-excitation (Handbook 6.1B). Favors AVRT.' },
-          noAhJump: { label: 'No obvious AH prolongation; first P\' and atrial sequence differ from sinus', why: 'At the onset of AT the AH may lengthen a little, but only as a secondary effect of the faster atrial rate; the first P\' differs from the sinus P, with a matching change in the intracardiac atrial sequence (Handbook 6.1C). AVNRT and AVRT almost always start with an obvious AH prolongation, so they are very unlikely: they go. A P\' unlike the sinus P also removes the sinus mechanisms; AT comes forward.' }
+          noAhJump: { label: 'No obvious AH prolongation; first P\' and atrial sequence differ from sinus', why: 'At the onset of AT the AH may lengthen a little, but only as a secondary effect of the faster atrial rate; the first P\' differs from the sinus P, with a matching change in the intracardiac atrial sequence (Handbook 6.1C). AVNRT and AVRT almost always start with an obvious AH prolongation, so they are very unlikely: they go. A P\' unlike the sinus P also removes the sinus mechanisms; AT comes forward. A first P\' conducted with an AH is an atrial onset; junctional focus beats have no AH from the atrium (any A follows the V): JET goes too.' }
         }
       },
       ending: {

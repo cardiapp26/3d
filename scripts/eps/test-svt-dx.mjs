@@ -12,6 +12,8 @@ import { DX_DEFS, LAST_EVENT_CALIPER } from '../../src/eps/ep-cases-dx.js';
 import { selectableChannels } from '../../src/eps/ep-egm.js';
 import { buildLadder, inferLadderEvents } from '../../src/eps/ep-ladder.js';
 import { stripLinks } from '../../src/eps/ep-strip-links.js';
+import { createLiveHeart, planTrain, LIVE_CASES } from '../../src/eps/ep-live-model.js';
+import { LIVE_CASE_TEXT } from '../../src/eps/ep-live-text.js';
 
 for (const [id, tr, en] of SVT_EXAMPLES) {
   const recording = svtExampleRecording(id);
@@ -52,7 +54,7 @@ assert.equal(evaluate({}).conflict, false);
 assert.deepEqual(left({ activation: 'superiorInferior' }), ['at', 'flutter', 'sinusTach', 'snrt'].sort(), 'superior to inferior: excludes AVNRT and AVRT');
 assert.ok(!left({ av: 'aMoreV' }).includes('avrt') && !left({ av: 'aMoreV' }).includes('avrtSlow'), 'A > V excludes AVRT');
 assert.ok(left({ av: 'aMoreV' }).includes('avnrtTyp'), 'blocked AVNRT stays possible');
-assert.deepEqual(left({ aaPr: 'aaConstRpVariable' }), ['at', 'flutter', 'sinusTach', 'snrt'].sort(), 'AA constant with variable RP: excludes AVNRT and AVRT');
+assert.deepEqual(left({ aaPr: 'aaConstRpVariable' }), ['at', 'flutter', 'jet', 'sinusTach', 'snrt'].sort(), 'AA constant with variable RP: excludes AVNRT and AVRT, a junctional focus survives dissociated atria');
 assert.deepEqual(left({ bbb: 'vaPlus30' }), ['avrt', 'avrtSlow'], 'VA +30 ms with bundle branch block: accessory pathway');
 assert.equal(status({ bbb: 'vaPlus30' }, 'avrt'), 'favored');
 assert.deepEqual(left({ bbb: 'noChange' }), [...LISTED].sort(), 'no change excludes nothing');
@@ -76,8 +78,8 @@ assert.deepEqual(left({ ending: 'qrs' }), [...LISTED].sort(), 'ending with a QRS
 
 // RP against PR.
 const short = left({ rp: 'short' }), long = left({ rp: 'long' });
-assert.deepEqual(short, ['at', 'avnrtTyp', 'avrt', 'flutter', 'sinusTach', 'snrt'].sort());
-assert.deepEqual(long, ['at', 'avnrtAtyp', 'avrtSlow', 'flutter', 'sinusTach', 'snrt'].sort());
+assert.deepEqual(short, ['at', 'avnrtTyp', 'avrt', 'flutter', 'jet', 'sinusTach', 'snrt'].sort());
+assert.deepEqual(long, ['at', 'avnrtAtyp', 'avrtSlow', 'flutter', 'jet', 'sinusTach', 'snrt'].sort());
 assert.ok(!short.includes('avnrtAtyp') && !long.includes('avnrtTyp'));
 
 // VA interval.
@@ -86,7 +88,7 @@ assert.ok(left({ va: 'lt70' }).includes('avnrtTyp') && left({ va: 'lt70' }).incl
 assert.ok(!left({ va: 'gt70' }).includes('avnrtTyp') && left({ va: 'gt70' }).includes('avrt'));
 
 // Carotid massage or adenosine.
-assert.deepEqual(left({ adeno: 'terminatesP' }), ['avnrtAtyp', 'avnrtTyp', 'avrt', 'avrtSlow'].sort(), 'ending with a P excludes atrial rhythms');
+assert.deepEqual(left({ adeno: 'terminatesP' }), ['avnrtAtyp', 'avnrtTyp', 'avrt', 'avrtSlow', 'jet'].sort(), 'ending with a P excludes atrial rhythms');
 assert.deepEqual(left({ adeno: 'terminatesQRS' }), [...LISTED].sort());
 assert.ok(!left({ adeno: 'blockPersists' }).includes('avrt'));
 const waves = GROUPS.find((g) => g.id === 'waves');
@@ -109,7 +111,7 @@ for (const lang of ['tr', 'en']) {
 // Handbook ch. 9 (Fig 9c): eccentric narrow leaves only AT and AVRT; concentric keeps AVNRT and septal AVRT;
 // sinus tachycardia is a candidate (HRA first, high to low).
 assert.deepEqual(left({ activation: 'eccentric' }), ['at', 'avrt', 'avrtSlow'], 'eccentric: only AT and AVRT');
-assert.deepEqual(left({ activation: 'concentric' }), ['at', 'avnrtAtyp', 'avnrtTyp', 'avrt', 'avrtSlow'], 'concentric: AT, AVNRT, septal AVRT');
+assert.deepEqual(left({ activation: 'concentric' }), ['at', 'avnrtAtyp', 'avnrtTyp', 'avrt', 'avrtSlow', 'jet'], 'concentric: AT, AVNRT, septal AVRT, junctional tachycardia');
 assert.ok(left({ activation: 'superiorInferior' }).includes('sinusTach'), 'sinus tachycardia stays with high-to-low activation');
 assert.ok(LISTED.includes('sinusTach') && !LISTED.includes('fascVt'));
 // Handbook ch. 9 (p. 234-235): fascicular VT is outside the list until the His finding brings it in.
@@ -125,6 +127,79 @@ for (const lang of ['tr', 'en']) {
   assert.match(SVT_DX_TEXT[lang].nomenclature, /250-500 ms/);
   assert.match(SVT_DX_TEXT[lang].nomenclature, /220 ms/);
   assert.match(JSON.stringify(EP_CLIP_TEXT), lang === 'tr' ? /dar QRS ayırıcı tanısına/ : /narrow QRS differential/);
+}
+
+// Handbook 6.4C-E and ch. 9 (p. 234-235), phase F26: junctional ectopic tachycardia is the fourth narrow QRS
+// mechanism. V > A brings JET forward without a conflict; AVNRT with upper common pathway block stays
+// possible (extremely rare), never favored; AVRT and the atrial rhythms go.
+assert.ok(LISTED.includes('jet') && !OUTSIDE.includes('jet'));
+{
+  const v = evaluate({ av: 'vMoreA' });
+  assert.equal(v.conflict, false, 'V > A: no conflict');
+  assert.equal(status({ av: 'vMoreA' }, 'jet'), 'favored', 'V > A: JET favored');
+  assert.deepEqual(v.mechanisms.filter((m) => m.status === 'favored').map((m) => m.id), ['jet'], 'JET is the only favored mechanism');
+  assert.equal(status({ av: 'vMoreA' }, 'avnrtTyp'), 'possible', 'AVNRT with upper common pathway block: possible, not favored');
+  assert.deepEqual(left({ av: 'vMoreA' }), ['avnrtAtyp', 'avnrtTyp', 'jet']);
+  assert.equal(evaluate({ av: 'vMoreA', activation: 'concentric', his: 'hvSinus', aaPr: 'aaConstRpVariable' }).single, 'jet', 'V > A, concentric, normal HV, dissociated atria: JET alone');
+}
+assert.ok(!left({ av: 'aMoreV' }).includes('jet'), 'A > V: a junctional focus drives the atria one to one at most');
+for (const sel of [{ activation: 'superiorInferior' }, { activation: 'eccentric' }, { bbb: 'vaPlus30' }, { bbb: 'vaSlight' }, { pwave: 'sinusLike' }, { onset: 'noAhJump' }, { his: 'hvShort' }]) {
+  assert.ok(!left(sel).includes('jet'), `${JSON.stringify(sel)} excludes JET`);
+}
+for (const lang of ['tr', 'en']) {
+  const t = SVT_DX_TEXT[lang];
+  const why = t.groups.av.options.vMoreA.why;
+  assert.match(why, /JET/);
+  assert.match(why, /6\.4E/, `${lang}: V > A cites the JET section`);
+  assert.match(why, /6\.4C/, `${lang}: V > A cites the dissociation rule`);
+  assert.match(why, lang === 'tr' ? /çok nadirdir/ : /extremely rare/, `${lang}: AVNRT with dissociated atria is extremely rare`);
+  assert.match(t.mechanisms.jet.note, lang === 'tr' ? /junctional ritim/ : /junctional rhythm/, `${lang}: JET note points to the RF junctional clip`);
+  assert.ok(EP_CLIP_TEXT['junctional-rf'][lang].title.length && t.mechanisms.jet.note.includes(EP_CLIP_TEXT['junctional-rf'][lang].title), `${lang}: the pointer names the RF clip title`);
+  assert.match(t.noReasons, lang === 'tr' ? /dokuz/ : /nine/);
+}
+assert.equal(LISTED.length, 9);
+
+// Live JET substrate (ep-live-substrates.js 'jet'): an automatic His-region focus with a fixed H-H that
+// neither atrial nor ventricular pacing resets; intermittent retrograde A with sinus beats between (V > A).
+{
+  const hisH = (h, a, b) => h.events(a, b)['his-d'].filter((e) => e.type === 'H' && !e.retro).map((e) => e.t);
+  const run = (setup = () => {}, until = 9000) => { const h = createLiveHeart('jet'); setup(h); h.advanceTo(until); return h; };
+  const base = run();
+  const cl = LIVE_CASES.jet.jet.cl;
+  const H = hisH(base, 2000, 9000);
+  assert.ok(H.length >= 15 && H.every((t, i) => !i || Math.abs(t - H[i - 1] - cl) < 1e-6), 'H-H fixed at the focus cycle');
+  const ev = base.events(2000, 9000);
+  const atria = ev['his-d'].filter((e) => e.type === 'A');
+  const vs = ev.rv.filter((e) => e.type === 'V');
+  assert.ok(vs.length > atria.length + 3, 'V > A');
+  assert.ok(atria.some((e) => e.origin === 'avn-fast') && atria.some((e) => e.origin === 'sinus'), 'intermittent retrograde A with sinus beats between: VA dissociation');
+  const beats = base.beats().filter((b) => b.v > 2000);
+  assert.ok(beats.every((b) => b.origin === 'his' && b.h != null && Math.round(b.v - b.h) === LIVE_CASES.jet.hv && b.aJunction == null), 'narrow QRS, H before every V with a normal HV, no AH');
+  const aa = atria.map((e) => e.t).map((t, i, a) => (i ? Math.round(t - a[i - 1]) : null)).slice(1);
+  assert.ok(new Set(aa).size > 1, 'A-A irregular while H-H is fixed: H independent of the A');
+  // Atrial pacing captures the atria and leaves the H rhythm alone; ventricular pacing does not reset the focus.
+  for (const site of ['hra', 'rv']) {
+    const paced = run((h) => h.stimulate(planTrain({ site, start: 3010, s1: 300, n: 8 })));
+    assert.deepEqual(hisH(paced, 6000, 9000), hisH(base, 6000, 9000), `${site} pacing: the focus keeps its phase`);
+    if (site === 'hra') {
+      assert.deepEqual(hisH(paced, 3000, 6000), hisH(base, 3000, 6000), 'HRA pacing: H-H unchanged during pacing');
+      assert.ok(paced.events(3000, 5500).hra.filter((e) => e.type === 'A').length >= 8, 'HRA pacing captures the atria');
+    }
+  }
+  // Catecholamine sensitive: isoproterenol speeds the focus.
+  const iso = run((h) => h.setDrug('iso', true));
+  const Hi = hisH(iso, 3000, 9000);
+  assert.ok(Hi[1] - Hi[0] < cl - 30 && Hi.every((t, i) => !i || Math.abs(t - Hi[i - 1] - (Hi[1] - Hi[0])) < 1e-6), 'isoproterenol: faster, still fixed H-H');
+  // Adenosine: nodal block removes the retrograde A only; the tachycardia goes on.
+  const ad = run((h) => { h.advanceTo(3000); h.giveBolus('adenosine', 3000); }, 14000);
+  const b = ad.bolus();
+  const inBlock = ad.events(b.from, b.to);
+  assert.ok(inBlock['his-d'].filter((e) => e.type === 'H').length >= 10 && !inBlock['his-d'].some((e) => e.type === 'A' && e.origin === 'avn-fast'), 'adenosine: VA block, JET continues');
+  assert.equal(ad.status().jet, true);
+  for (const lang of ['tr', 'en']) {
+    const t = LIVE_CASE_TEXT.jet[lang];
+    assert.ok(t.name.includes('JET') && t.hints.some((x) => /6\.4E/.test(x)) && t.hints.some((x) => /6\.4C/.test(x)), `${lang}: live JET text cites the handbook`);
+  }
 }
 
 // P wave morphology.
@@ -271,4 +346,4 @@ calBtn.listeners.click();
 assert.equal(calBtn.attributes['aria-pressed'], 'false');
 panel.setActive(false);
 assert.equal(panel.element.hidden, true);
-console.log('PASS svt-dx: model rules, onset group, slight VA rise with bundle branch block, onset and termination strips with last-event calipers, bundle branch block and 2:1 strips, text coverage, panel, worked-recording calipers and inspect');
+console.log('PASS svt-dx: model rules, JET with V > A and the live JET substrate, onset group, slight VA rise with bundle branch block, onset and termination strips with last-event calipers, bundle branch block and 2:1 strips, text coverage, panel, worked-recording calipers and inspect');

@@ -5,7 +5,7 @@
 // carotid massage or adenosine, and the P wave morphology. Nothing here is
 // a patient-level decision aid: it teaches which finding closes which door.
 
-export const MECHANISMS = Object.freeze(['avnrtTyp', 'avnrtAtyp', 'avrt', 'avrtSlow', 'at', 'sinusTach', 'snrt', 'flutter', 'fascVt']);
+export const MECHANISMS = Object.freeze(['avnrtTyp', 'avnrtAtyp', 'avrt', 'avrtSlow', 'at', 'sinusTach', 'snrt', 'flutter', 'jet', 'fascVt']);
 /**
  * Outside the SVT list (handbook ch. 9, p. 234-235): a rare VT that mimics
  * SVT. It joins the candidates only when a finding favors it (His absent,
@@ -20,6 +20,10 @@ const AVRT = ['avrt', 'avrtSlow'];
 const SINUS = ['sinusTach', 'snrt'];
 const ATRIAL = ['at', ...SINUS, 'flutter'];
 const without = (list, keep) => list.filter((id) => !keep.includes(id));
+// Junctional ectopic tachycardia (Handbook 6.4E, ch. 9 p. 234-235): an automatic focus in the AV
+// node excites the His-Purkinje system from above; it conducts to the atria intermittently or not at
+// all (so never A > V) and activates them concentrically, retrogradely.
+const JET = ['jet'];
 
 /**
  * Finding groups, in reading order. `step` is the stage of the work-up:
@@ -29,8 +33,10 @@ const without = (list, keep) => list.filter((id) => !keep.includes(id));
 export const GROUPS = Object.freeze([
   { id: 'av', step: 'ecg', options: {
     oneToOne: {},
-    aMoreV: { excludes: AVRT },
-    vMoreA: { excludes: [...AVRT, ...ATRIAL] }
+    aMoreV: { excludes: [...AVRT, ...JET] },
+    // Handbook 6.4C-E: as a rule atria dissociated from the tachycardia mean neither AVNRT nor AVRT
+    // (AVNRT with upper common pathway block is extremely rare, so it stays possible, not favored).
+    vMoreA: { excludes: [...AVRT, ...ATRIAL], favors: JET }
   } },
   { id: 'pseudo', step: 'ecg', options: {
     present: { favors: ['avnrtTyp'] },
@@ -58,19 +64,20 @@ export const GROUPS = Object.freeze([
   { id: 'pwave', step: 'drug', options: {
     negInferior: { excludes: SINUS },
     differs: { excludes: SINUS, favors: ['at'] },
-    sinusLike: { excludes: [...AVNRT, ...AVRT], favors: SINUS }
+    sinusLike: { excludes: [...AVNRT, ...AVRT, ...JET], favors: SINUS }
   } },
   { id: 'activation', step: 'ep', options: {
-    superiorInferior: { excludes: [...AVNRT, ...AVRT] },
+    superiorInferior: { excludes: [...AVNRT, ...AVRT, ...JET] },
     // Handbook ch. 9 (Fig 9c): concentric narrow = AT near the node, AVNRT, septal AVRT;
-    // eccentric narrow = AT or AVRT only. Sinus mechanisms start high in the HRA.
+    // eccentric narrow = AT or AVRT only; junctional tachycardia is concentric. Sinus mechanisms start high in the HRA.
     concentric: { excludes: [...SINUS, 'flutter'] },
-    eccentric: { excludes: [...AVNRT, ...SINUS, 'flutter'] }
+    eccentric: { excludes: [...AVNRT, ...SINUS, 'flutter', ...JET] }
   } },
   { id: 'his', step: 'ep', options: {
     hvSinus: {},
     hvShort: { excludes: LISTED, favors: OUTSIDE }
   } },
+  // A junctional focus survives atria running on their own (dissociated): JET stays (Handbook 6.4E).
   { id: 'aaPr', step: 'ep', options: {
     aaConstRpVariable: { excludes: [...AVNRT, ...AVRT] }
   } },
@@ -79,19 +86,20 @@ export const GROUPS = Object.freeze([
   // usually rise by 50 ms or more (Kerr: 35 ms); a slight rise points to a septal pathway
   // (anteroseptal with RBBB, posteroseptal with LBBB), but it still proves participation.
   { id: 'bbb', step: 'ep', options: {
-    vaPlus30: { excludes: [...AVNRT, ...ATRIAL], favors: AVRT },
-    vaSlight: { excludes: [...AVNRT, ...ATRIAL], favors: AVRT },
+    vaPlus30: { excludes: [...AVNRT, ...ATRIAL, ...JET], favors: AVRT },
+    vaSlight: { excludes: [...AVNRT, ...ATRIAL, ...JET], favors: AVRT },
     noChange: {}
   } },
   // Handbook 6.1 (Tracings 6.1a-c): the mode of onset is often the most important clue.
   // Typical AVNRT needs a critical AH prolongation (fast pathway block, slow pathway
   // conduction); AVRT starts when a beat blocks in the pathway and returns over it; AT
   // starts with a trivial, rate-related AH increase and a first P' unlike the sinus P.
-  // Onset without obvious AH prolongation makes AVNRT and AVRT very unlikely.
+  // Onset without obvious AH prolongation makes AVNRT and AVRT very unlikely. A first P' conducted
+  // with an AH is an atrial onset; junctional focus beats have no AH (teaching inference from 6.4E).
   { id: 'onset', step: 'ep', options: {
     ahJump: { favors: ['avnrtTyp'] },
     apBlock: { favors: AVRT },
-    noAhJump: { excludes: [...AVNRT, ...AVRT, ...SINUS], favors: ['at'] }
+    noAhJump: { excludes: [...AVNRT, ...AVRT, ...SINUS, ...JET], favors: ['at'] }
   } },
   // Handbook 6.2: AV node-dependent tachycardias usually end with an A (nodal block);
   // AT with 1:1 conduction usually ends with a conducted V. A V last does not separate:
