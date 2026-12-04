@@ -13,7 +13,8 @@ const assert = require('node:assert/strict');
     assert.deepEqual(await page.locator('[data-svt-example-item]').evaluateAll((nodes) => nodes.map((n) => n.dataset.svtExampleItem)), examples);
     assert.equal(await page.locator('[data-svt-example]').isVisible(), false);
     assert.equal(await page.locator('[data-svt-example-item][aria-pressed=true]').count(), 1);
-    assert.equal(examples.length, 46);
+    assert.equal(examples.length, 47);
+    assert.ok(examples.includes('ap-decremental-av'), 'rate-dependent atrioventricular pathway (Handbook Tracing 5.8) in the worked recordings');
     assert.ok(examples.includes('ap-concealed-compare'), 'concealed versus manifest pathway in the worked recordings');
     assert.ok(examples.includes('ap-lm-antidromic'), 'antidromic AVRT in the worked recordings');
     for (const id of examples) {
@@ -26,6 +27,9 @@ const assert = require('node:assert/strict');
       assert.equal(await page.locator('[data-svt-mechanism=fascVt]').isHidden(), true);
       assert.ok((await page.locator('[data-svt-interpretation]').textContent()).length > 20);
     }
+    // Handbook 5.8A-B: the rate-dependent pathway strip carries the nomenclature and the Mahaim eponym note.
+    await page.locator('[data-svt-example-item="ap-decremental-av"]').click();
+    assert.match(await page.locator('[data-svt-interpretation]').textContent(), /fasikülo-ventriküler|fasciculoventricular/);
     // Follow the impulse: steps of the mechanism, a step moves the strip cursor, play moves both.
     await page.locator('[data-svt-example-item="avnrt-typ-svt"]').click();
     const impulse = page.locator('[data-svt-recordings] [data-impulse-view]');
@@ -152,6 +156,6 @@ const assert = require('node:assert/strict');
     assert.match(await page.locator('[data-ep-pvi-energy]').textContent(), /geri dönüşümsüz elektroporasyon/);
     await page.locator('[data-ep-section=svt]').click();
     assert.deepEqual(errors, []);
-    console.log('PASS EPS recordings browser: 46 examples, V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, PA/AH/HV, SNRT/cSNRT, PPI/cPPI, localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text');
+    console.log('PASS EPS recordings browser: 47 examples, V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, PA/AH/HV, SNRT/cSNRT, PPI/cPPI, localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text');
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

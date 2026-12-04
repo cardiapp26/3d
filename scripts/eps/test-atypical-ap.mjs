@@ -37,7 +37,29 @@ const ladder = buildLadder(inferLadderEvents(mahaim.events, { mechanism: mahaim.
 assert.ok(ladder.links.some((l) => (l.kind || l.type) === 'ap'), 'ladder: down the pathway');
 assert.ok(!ladder.links.some((l) => (l.kind || l.type) === 'ap-retro'), 'ladder: not up a pathway (antegrade only)');
 
-// 2. Supernormal conduction (Ho figs 22-1, 22-2): the premature beat conducts narrow, HV unchanged.
+// 2. Rate-dependent atrioventricular pathway (Handbook 5.8B, Tracing 5.8): S2 lengthens the AH by 30 ms and the
+// S-delta by 13 ms, so the QRS is more preexcited; the His extrasystole has no delta; the pathway ectopic has its
+// RV apical EGM 20 ms after the QRS onset. The text names the five connection types and the Mahaim eponym critique.
+const dec = atypicalPhenomenaRecording('ap-decremental-av');
+const dM = atypicalPhenomenaMeasurements(dec);
+assert.deepEqual([dM.S1S1, dM.S1S2, dM.A1H1, dM.A2H2, dM['S1-delta'], dM['S2-delta']], [600, 300, 63, 93, 142, 155], 'Tracing 5.8 numbers');
+assert.equal(dM['ΔAH'], 30);
+assert.equal(dM['ΔS-delta'], 13);
+assert.ok(dM['ΔS-delta'] < dM['ΔAH'], 'the pathway slows less than the node');
+assert.equal(dM['QRS-RV (ektopik)'], 20, 'RV apex 20 ms after the QRS onset: atrioventricular insertion');
+const deltas = dec.events['ecg-ii'].filter((e) => e.type === 'delta');
+assert.equal(deltas.length, 4, 'delta on the two S1, the S2 and the pathway ectopic; none on the His extrasystole');
+assert.ok(deltas[2].amp > deltas[1].amp && deltas[3].amp > deltas[2].amp, 'preexcitation grows from S1 to S2 to the ectopic');
+const hisExtra = dec.events['his-d'].filter((e) => e.type === 'H')[3];
+assert.ok(!deltas.some((d) => d.t > hisExtra.t && d.t < hisExtra.t + 80), 'His extrasystole: not preexcited');
+const decLadder = buildLadder(inferLadderEvents(dec.events, { mechanism: dec.mechanism }), { until: dec.windowMs });
+assert.ok(decLadder.links.some((l) => (l.kind || l.type) === 'ap'), 'ladder: down the pathway');
+const decText = ATYPICAL_PHENOMENA_TEXT['ap-decremental-av'];
+for (const [lang, terms] of [['en', [/atriofascicular/, /atrio-His/, /nodoventricular/, /fasciculoventricular/, /Mahaim/, /anatomical/]], ['tr', [/atriyofasiküler/, /atriyo-His/, /nodoventriküler/, /fasikülo-ventriküler/, /Mahaim/, /anatomik/]]]) {
+  for (const term of terms) assert.match(decText[lang], term, `${lang}: ${term}`);
+}
+
+// 3. Supernormal conduction (Ho figs 22-1, 22-2): the premature beat conducts narrow, HV unchanged.
 const sn = atypicalPhenomenaRecording('ep-supernormality');
 const snM = atypicalPhenomenaMeasurements(sn);
 assert.equal(snM['P-P (Sinüs)'], 800);

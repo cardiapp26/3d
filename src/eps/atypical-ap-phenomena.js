@@ -3,7 +3,9 @@
  * after Ho RT, Electrophysiology of Arrhythmias, 2nd ed. 2019 (fig 11-20
  * antidromic atriofascicular reentry, fig 12-22 Mahaim potential and
  * ablation, figs 22-1 and 22-2 supernormality in the right bundle) and
- * Sternick EB et al. (Mahaim fibres).
+ * Sternick EB et al. (Mahaim fibres); the rate-dependent atrioventricular
+ * pathway strip and the nomenclature follow the Handbook of Cardiac
+ * Electrophysiology ch. 5 (5.8A-B, Tracing 5.8).
  * Synthetic teaching timelines on a millisecond scale; fiducial events stand
  * for measured onsets and electrograms.
  */
@@ -14,6 +16,7 @@ export const ATYPICAL_PHENOMENA_SOURCE = 'https://doi.org/10.15420/aer.2022.12';
 
 export const ATYPICAL_PHENOMENA_EXAMPLES = Object.freeze([
   ['ap-mahaim', 'Atipik AP: Mahaim (atriyofasiküler) yol ve M potansiyeli', 'Atypical AP: Mahaim (atriofascicular) pathway and M potential'],
+  ['ap-decremental-av', 'Atipik AP: hıza bağımlı atriyoventriküler yol (el kitabı Trase 5.8)', 'Atypical AP: rate-dependent atrioventricular pathway (Handbook Tracing 5.8)'],
   ['ep-supernormality', 'Sıradışı fenomen: süpernormal iletim', 'Unusual phenomenon: supernormal conduction']
 ].map(Object.freeze));
 
@@ -48,7 +51,48 @@ const mahaimBeat = (v) => {
 };
 
 // ---------------------------------------------------------------------------
-// 2. Supernormal conduction (Ho 2019 figs 22-1 and 22-2)
+// 2. Rate-dependent (decremental) right atrioventricular pathway, after Handbook Tracing 5.8.
+// HRA drive S1S1 600 ms (AH 63, S-delta 142: subtle preexcitation), S2 300 ms (AH 93, S-delta 155:
+// the pathway slows less than the node, so preexcitation grows), a His extrasystole (narrow, no delta:
+// the non-preexcited reference), then an ectopic beat from the pathway itself: fully preexcited,
+// horizontal axis, RV apical EGM 20 ms after the QRS onset (atrioventricular rather than
+// atriofascicular insertion), conducted up the node to the atria after a retrograde His.
+// Handbook numbers; the other timings are teaching values.
+// ---------------------------------------------------------------------------
+const CH_DECREMENTAL = ['ecg-ii', 'ecg-v1', 'hra', 'his-p', 'his-d', 'rv'];
+const decrementalPaced = (s, ah, sDelta) => {
+  const h = s + 40 + ah;
+  const vN = h + 45;
+  const d = s + sDelta;                     // delta onset: the pathway's ventricular activation
+  const pre = Math.max(0, Math.min(1, (vN - d) / 120));
+  const peak = Math.min(vN, d + 45);
+  return {
+    'ecg-ii': [mono('P', s + 15, 0.22, 10), mono('delta', d, 0.1 + 0.2 * pre, 7), ev('V', peak, 0.9 - 0.4 * pre, pre >= 0.5 ? 14 : 9)],
+    'ecg-v1': [mono('delta', d, -(0.1 + 0.15 * pre), 7), ev('V', peak, -0.5 - 0.3 * pre, pre >= 0.5 ? 14 : 9)],
+    hra: [ev('S', s, 0.5, 2), ev('A', s + 5, 0.8), far('V', d + 10, 0.22)],
+    'his-p': [ev('A', s + 38, 0.6), ev('H', h, 0.35, 4), ev('V', Math.min(vN, d + 30), 0.7, 6)],
+    'his-d': [ev('A', s + 40, 0.35), ev('H', h, 0.75, 4), ev('V', Math.min(vN, d + 30), 0.9)],
+    rv: [ev('V', Math.min(vN - 5, d + 20), 0.9)]
+  };
+};
+const hisExtrasystole = (h) => merge(surfaceBeat(h + 45), {
+  hra: [far('V', h + 55, 0.22)],
+  'his-p': [ev('H', h, 0.35, 4), ev('V', h + 45, 0.7, 6)],
+  'his-d': [ev('H', h, 0.75, 4), ev('V', h + 45, 0.9)],
+  rv: [ev('V', h + 40, 0.9)]
+});
+const pathwayEctopic = (q) => ({
+  // Fully preexcited, horizontal axis: low positive II, deep negative V1.
+  'ecg-ii': [mono('delta', q, 0.25, 7), ev('V', q + 45, 0.35, 14)],
+  'ecg-v1': [mono('delta', q, -0.25, 7), ev('V', q + 45, -0.85, 14)],
+  rv: [ev('V', q + 20, 0.9)],
+  'his-d': [ev('V', q + 30, 0.9), ev('H', q + 60, 0.45, 4), ev('A', q + 120, 0.35)],
+  'his-p': [ev('V', q + 30, 0.7, 6), ev('H', q + 60, 0.3, 4), ev('A', q + 118, 0.6)],
+  hra: [far('V', q + 15, 0.22), ev('A', q + 145, 0.8)]
+});
+
+// ---------------------------------------------------------------------------
+// 3. Supernormal conduction (Ho 2019 figs 22-1 and 22-2)
 // Baseline rhythm: sinus with Right Bundle Branch Block (RBBB, wide QRS = 140 ms).
 // P-P = 800 ms.
 // At t = 1180 ms, a critically timed PAC (coupling interval = 380 ms) arrives
@@ -110,6 +154,36 @@ recordings['ap-mahaim'] = {
   derivedMeasurements: []
 };
 
+recordings['ap-decremental-av'] = {
+  id: 'ap-decremental-av', mechanism: 'ap-decremental-av', windowMs: 2400, channels: CH_DECREMENTAL,
+  events: merge(
+    decrementalPaced(150, 63, 142),
+    decrementalPaced(750, 63, 142),
+    decrementalPaced(1050, 93, 155),
+    hisExtrasystole(1550),
+    pathwayEctopic(2000)
+  ),
+  markers: [
+    { t: 150, label: { tr: 'HRA S1S1 600 ms: hafif preeksitasyon', en: 'HRA S1S1 600 ms: subtle preexcitation' } },
+    { t: 1050, label: { tr: 'S2 300 ms: AH ve S-delta uzar, preeksitasyon artar', en: 'S2 300 ms: AH and S-delta lengthen, more preexcitation' } },
+    { t: 1550, label: { tr: 'His ekstrasistolü: preeksite olmayan referans', en: 'His extrasystole: non-preexcited reference' } },
+    { t: 2000, label: { tr: 'Yol ektopisi: tam preeksite, RV apeks QRS\'ten 20 ms sonra', en: 'Pathway ectopic: fully preexcited, RV apex 20 ms after the QRS' } }
+  ],
+  calipers: [
+    cal('S1S1', ref('hra', 'S', 0), ref('hra', 'S', 1), 'hra'),
+    cal('S1S2', ref('hra', 'S', 1), ref('hra', 'S', 2), 'hra'),
+    cal('A1H1', ref('his-d', 'A', 1), ref('his-d', 'H', 1), 'his-d'),
+    cal('A2H2', ref('his-d', 'A', 2), ref('his-d', 'H', 2), 'his-d'),
+    cal('S1-delta', ref('hra', 'S', 1), ref('ecg-ii', 'delta', 1), 'ecg-ii'),
+    cal('S2-delta', ref('hra', 'S', 2), ref('ecg-ii', 'delta', 2), 'ecg-ii'),
+    cal('QRS-RV (ektopik)', ref('ecg-ii', 'delta', 3), ref('rv', 'V', 4), 'rv')
+  ],
+  derivedMeasurements: [
+    { label: 'ΔAH', subtract: ['A2H2', 'A1H1'] },
+    { label: 'ΔS-delta', subtract: ['S2-delta', 'S1-delta'] }
+  ]
+};
+
 recordings['ep-supernormality'] = {
   id: 'ep-supernormality', mechanism: 'sinus', windowMs: 2600, channels: CH_SVT,
   events: merge(
@@ -148,6 +222,11 @@ export const ATYPICAL_PHENOMENA_TEXT = Object.freeze({
   'ap-mahaim': {
     tr: 'Mahaim (atriyofasiküler) yol ve M potansiyeli (Ho 2019, Şekil 11-20 ve 12-22; Sternick): Atriyofasiküler yol çoğunlukla lateral triküspit anulustan çıkar, sağ dalın distaline ya da yakınına girer; yalnız antegrad ve dekremental iletir. Sinüs ritminde preeksitasyon çok az ya da hiç olmayabilir, atriyal pacing ile ortaya çıkar. Antidromik taşikardide uyarı yoldan sağ dala iner (LBBB morfolojisi), sağ dal, His ve AV düğümden geri çıkar: His V başlangıcından sonra gelir (burada V-H 15 ms), atriyal aktivasyon konsantriktir. Ablasyon kateteri lateral triküspit anulusta, atriyal giriş yerinde, A ile V arasında keskin bir Mahaim potansiyeli (M, His benzeri potansiyel) kaydeder (burada M-V 40 ms). Ablasyon genellikle bu atriyal giriş yerinde yapılır.',
     en: 'Mahaim (atriofascicular) pathway and M potential (Ho 2019, figs 11-20 and 12-22; Sternick): an atriofascicular pathway usually arises from the lateral tricuspid annulus and inserts into or near the distal right bundle; it conducts only antegradely and decrementally. Pre-excitation in sinus rhythm may be minimal or absent and appears with atrial pacing. In antidromic tachycardia the impulse descends the pathway into the right bundle (LBBB morphology) and returns up the right bundle, His and AV node: the His follows the V onset (here V-H 15 ms) and atrial activation is concentric. At the lateral tricuspid annulus, the atrial insertion, the ablation catheter records a sharp Mahaim potential (M, a His-like potential) between the A and the V (here M-V 40 ms). Ablation usually targets this atrial insertion.',
+    source: ATYPICAL_PHENOMENA_SOURCE
+  },
+  'ap-decremental-av': {
+    tr: 'Hıza bağımlı atriyoventriküler yol (el kitabı 5.8A-B, Trase 5.8): HRA sürüşünde (S1S1 600 ms) QRS hafif preeksitedir; His ekstrasistolü preeksite olmayan referanstır. S2 300 ms ile AH 63\'ten 93 ms\'ye uzar (düğüm gecikmesi); S-delta da yoldaki hafif gecikmeyle 142\'den 155 ms\'ye uzar, ama düğümden az, bu yüzden QRS daha preeksite olur. Son atım yolun kendisinden çıkan bir ektopidir: tam preeksitedir, aksı sol değil yataydır, RV apeks EGM QRS başlangıcından yaklaşık 20 ms sonradır ve atriyumlara düğümden geri iletilir (öncesinde olası retrograd His). Bu bulgular atriyofasiküler değil atriyoventriküler bağlantıyı düşündürür: atriyofasiküler yol RV apeksi yakınında sağ dala girer, preeksite QRS sol akslı LBBB\'ye benzer ve en erken aktivasyon RV apekstedir; hıza bağımlı atriyoventriküler yol anulusa girer, QRS yola göre değişir ve RV apeks görece geç aktive olur. Adlandırma: yolların çok büyük kısmı atriyoventrikülerdir; nadir tipler atriyofasiküler (bunların en sık görüleni), atriyo-His (AV düğüm ve His\'i atlar), nodoventriküler (AV düğümden ventrikül miyokardına) ve son derece nadir fasikülo-ventrikülerdir (dal sisteminden miyokardın bir bölümünü erken aktive eder). Hıza bağımlı preeksitasyon yapan bağlantılara sık "Mahaim lifi" denir, ama eponim yerine anatomik ad tercih edilir: Mahaim bu fizyolojiyi nodoventriküler bağlantıya bağlamıştı; ablasyon döneminde nedenin genellikle düğümden uzakta atriyumdan çıkan bir yol (atriyofasiküler ya da atriyoventriküler) olduğu anlaşıldı.',
+    en: 'Rate-dependent atrioventricular pathway (Handbook 5.8A-B, Tracing 5.8): during the HRA drive (S1S1 600 ms) the QRS is subtly preexcited; the His extrasystole is the non-preexcited reference. With S2 at 300 ms the AH lengthens from 63 to 93 ms (nodal delay); the S-delta also lengthens, from 142 to 155 ms, with slight delay in the pathway, but less than in the node, so the QRS becomes more preexcited. The last beat is an ectopic arising from the pathway itself: fully preexcited, with a horizontal rather than left axis, the RV apical EGM about 20 ms after the QRS onset, conducted up the node to the atria (possibly preceded by a retrograde His). These features suggest an atrioventricular rather than atriofascicular connection: an atriofascicular pathway inserts into the right bundle near the RV apex, its preexcited QRS resembles LBBB with a left axis and the earliest activation is at the RV apex; a rate-dependent atrioventricular pathway inserts at the annulus, the QRS depends on its location and the RV apex is activated relatively late. Nomenclature: the overwhelming majority of pathways are atrioventricular; the unusual variants are atriofascicular (the most frequent of them), atrio-His (bypassing the AV node and the His bundle), nodoventricular (from the AV node to the ventricular myocardium) and the exceptionally rare fasciculoventricular (from the bundle branches, activating part of the ventricle early). Connections with rate-dependent preexcitation are often called "Mahaim fibers", but an anatomical description is preferred to the eponym: Mahaim ascribed the physiology to a nodoventricular connection, and catheter ablation showed the cause is usually a pathway arising in the atrium well away from the node (atriofascicular or atrioventricular).',
     source: ATYPICAL_PHENOMENA_SOURCE
   },
   'ep-supernormality': {

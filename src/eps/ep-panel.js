@@ -843,7 +843,9 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     result.dataset.result = recording?.result || '';
     // The anatomical zone (and the schematic zone) stays hidden while the diagnosis is neutral.
     const taskZone = () => (taskPanel.isAnswered() ? EP_CASES.find((c) => c.id === state.sim.caseId)?.pathwayZone || null : null);
-    const zoneId = task ? taskZone() : origin || state.origin || pharma || ap ? null : revealed ? currentCase()?.pathwayZone : null;
+    // A pacing-laboratory comparison substrate names its own zone, once the route question is answered.
+    const variantZone = state.sim?.lab === 'pacing' && state.sim.choices.variant !== state.sim.caseId ? pacingPanel.getScene()?.zone ?? null : undefined;
+    const zoneId = variantZone !== undefined ? variantZone : task ? taskZone() : origin || state.origin || pharma || ap ? null : revealed ? currentCase()?.pathwayZone : null;
     const zoneText = zoneId && EP_ZONE_TEXT[zoneId];
     zoneLine.textContent = zoneText ? `${lang === 'en' ? 'Zone' : 'Zon'}: ${pick(zoneText, lang).name}. ${pick(zoneText, lang).risk}` : '';
     zoneLine.hidden = !zoneLine.textContent;

@@ -1,13 +1,13 @@
 import {
   PACE_SITES, PACE_MODES, PACE_COUNTS, PACE_RANGE, PACE_ANSWERS, PACING_CASES,
-  defaultPacing, normalizePacing, deliverPacing, pacingMeasures, gradePacingAnswer, compareExtrastimuli, pacingScene
+  pacingVariants, defaultPacing, normalizePacing, deliverPacing, pacingMeasures, gradePacingAnswer, compareExtrastimuli, pacingScene
 } from './ep-pacing-lab.js';
 import { PACE_TEXT } from './ep-pacing-text.js';
 import { EP_CHANNELS } from './ep-cases.js';
 
 /*
- * Controls of the atrial pacing laboratory (ep-pacing-lab.js): protocol,
- * pacing site, S1 cycle length and count, S2 interval. "Deliver" builds the
+ * Controls of the atrial pacing laboratory (ep-pacing-lab.js): substrate
+ * (a pathway case also offers comparison substrates), protocol, pacing site, S1 cycle length and count, S2 interval. "Deliver" builds the
  * recording and hands it to the signal panel; the previous delivery is kept
  * for the extrastimulus comparison (AH jump). The route question opens once a
  * test beat captured; answering grades it, lists the observed evidence and
@@ -44,7 +44,8 @@ export function createPacingPanel(doc, { getLang, onRecording, onAnswer }) {
     label.append(name, input);
     return { label, name, input };
   };
-  const mode = field('mode'), site = field('site'), count = field('count');
+  const variant = field('variant'), mode = field('mode'), site = field('site'), count = field('count');
+  const variantNote = el('p', 'ep-pace-note', { 'data-ep-pace-variant-note': '' });
   const s1 = field('s1', 'input'), s2 = field('s2', 'input');
   s1.input.type = 'range';
   s2.input.type = 'range';
@@ -83,9 +84,10 @@ export function createPacingPanel(doc, { getLang, onRecording, onAnswer }) {
   const sceneNote = el('p', 'ep-pace-note');
   quiz.append(question, questionNote, answerRow, grade, evidenceTitle, evidence, cannotTitle, cannot, sceneNote);
   const limits = el('p', 'ep-pace-note ep-pace-limits');
-  root.append(heading, intro, mode.label, site.label, s1.label, count.label, s2.label, actions, feedback, result, reason, compare, quiz, limits);
+  root.append(heading, intro, variant.label, variantNote, mode.label, site.label, s1.label, count.label, s2.label, actions, feedback, result, reason, compare, quiz, limits);
 
   const update = (patch) => { choices = normalizePacing({ ...choices, ...patch }); render(); };
+  variant.input.addEventListener('change', () => update({ variant: variant.input.value }));
   mode.input.addEventListener('change', () => update({ mode: mode.input.value }));
   site.input.addEventListener('change', () => update({ site: site.input.value }));
   count.input.addEventListener('change', () => update({ count: Number(count.input.value) }));
@@ -99,7 +101,7 @@ export function createPacingPanel(doc, { getLang, onRecording, onAnswer }) {
     onRecording(last);
   });
   reset.addEventListener('click', () => {
-    choices = defaultPacing(caseId);
+    choices = { ...defaultPacing(caseId), variant: choices.variant };
     last = previous = answer = null;
     render();
     onRecording(null);
@@ -116,6 +118,12 @@ export function createPacingPanel(doc, { getLang, onRecording, onAnswer }) {
   function renderControls(t) {
     heading.textContent = t.heading;
     intro.textContent = t.intro;
+    const variants = pacingVariants(caseId);
+    variant.label.hidden = variantNote.hidden = variants.length < 2;
+    variant.name.textContent = t.variant;
+    options(variant.input, variants.map((v) => [v, t.variants[v] || v]));
+    variant.input.value = choices.variant;
+    variantNote.textContent = variants.length < 2 ? '' : t.variantNotes[choices.variant] || '';
     mode.name.textContent = t.mode;
     options(mode.input, PACE_MODES.map((m) => [m, t.modes[m]]));
     mode.input.value = choices.mode;
@@ -158,7 +166,8 @@ export function createPacingPanel(doc, { getLang, onRecording, onAnswer }) {
     const d = compareExtrastimuli(previous, last);
     if (d) {
       const ah = (r) => pacingMeasures(r)['AH (S2)'];
-      compare.textContent = t.compare({ s2: previous.choices.s2, ah: ah(previous) }, { s2: last.choices.s2, ah: ah(last) }, d) + (d.dS2 === -10 ? (d.jump ? t.jump : t.noJump) : ` ${t.compareHint}`);
+      compare.textContent = t.compare({ s2: previous.choices.s2, ah: ah(previous) }, { s2: last.choices.s2, ah: ah(last) }, d)
+        + (d.dSdelta != null ? t.compareSdelta(d.dSdelta) : '') + (d.dS2 === -10 ? (d.jump ? t.jump : t.noJump) : ` ${t.compareHint}`);
       compare.dataset.jump = String(d.jump);
     } else if (last.choices.mode === 'extra' && last.test.route) {
       compare.textContent = t.compareHint;

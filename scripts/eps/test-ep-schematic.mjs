@@ -41,6 +41,13 @@ const anti = schematicShapes({ circuit: 'antidromic' }).find((s) => s.kind === '
 const pairs = (d) => { const n = numbers(d); const out = []; for (let i = 0; i < n.length; i += 2) out.push(`${n[i]},${n[i + 1]}`); return out; };
 assert.deepEqual(pairs(anti.d), pairs(ortho.d).reverse(), 'antidromic runs the loop the other way');
 
+// A pacing-laboratory pathway outside the left free wall is drawn on its own zone (ap@<zone>); unknown zones are ignored.
+const rightAp = schematicShapes({ paths: ['ap@right-lateral'] }).find((s) => s.kind === 'path');
+assert.ok(rightAp && rightAp.id === 'ap' && inView(rightAp.d), 'right lateral pathway route');
+assert.notEqual(rightAp.d, schematicShapes({ paths: ['ap'] }).find((s) => s.kind === 'path').d, 'not on the mitral annulus');
+assert.equal(schematicShapes({ paths: ['ap@nowhere'] }).length, base.length);
+assert.match(schematicLegend({ paths: ['ap@inferior-paraseptal'] }, 'en'), /Accessory pathway/);
+
 // Arc helper: the ends lie on the ring.
 const [x0, y0] = numbers(arcPath(TA, 0, 90));
 assert.ok(Math.abs(x0 - (TA.cx + TA.r)) < 0.11 && Math.abs(y0 - TA.cy) < 0.11);

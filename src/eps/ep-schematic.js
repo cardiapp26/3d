@@ -81,6 +81,9 @@ export function schematicShapes({ zone = null, halo = false, circuit = null, pat
   for (const p of paths) {
     if (p === 'avn') shapes.push({ kind: 'path', id: 'avn', d: line(point(TA, 35, 4), HIS, [150, 120]) });
     if (p === 'ap') shapes.push({ kind: 'path', id: 'ap', d: arcPath(MA, -20, 20, -4) });
+    // A pathway outside the left free wall (pacing laboratory substrates): drawn on its zone, 'ap@<zone>'.
+    const apZone = p.startsWith('ap@') ? p.slice(3) : null;
+    if (apZone && ZONE_SHAPES[apZone]) shapes.push({ kind: 'path', id: 'ap', d: ZONE_SHAPES[apZone]() });
   }
   if (origin && ORIGIN_POINTS[origin]) {
     const [x, y] = ORIGIN_POINTS[origin];
@@ -114,7 +117,7 @@ export function schematicLegend(options = {}, lang = 'tr') {
   if (options.zone && EP_ZONE_TEXT[options.zone]) parts.push(EP_ZONE_TEXT[options.zone][L].name);
   if (options.halo) parts.push(OVERLAY_TEXT[L].halo);
   if (options.circuit) parts.push(OVERLAY_TEXT[L][options.circuit]);
-  for (const p of options.paths || []) if (OVERLAY_TEXT[L][p]) parts.push(OVERLAY_TEXT[L][p]);
+  for (const p of options.paths || []) { const key = p.startsWith('ap@') ? 'ap' : p; if (OVERLAY_TEXT[L][key]) parts.push(OVERLAY_TEXT[L][key]); }
   if (options.origin) parts.push(OVERLAY_TEXT[L].origin);
   return parts.join(' · ');
 }

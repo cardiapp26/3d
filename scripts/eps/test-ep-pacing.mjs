@@ -6,8 +6,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  PACING_CASES, PACE_SITES, PACE_MODES, PACE_COUNTS, PACE_ANSWERS, ATRIAL_ERP,
-  deliverPacing, pacingMeasures, gradePacingAnswer, compareExtrastimuli, pacingScene, pacingKey, normalizePacing
+  PACING_CASES, VARIANT_SUBSTRATES, PACE_SITES, PACE_MODES, PACE_COUNTS, PACE_ANSWERS, ATRIAL_ERP,
+  pacingVariants, deliverPacing, pacingMeasures, gradePacingAnswer, compareExtrastimuli, pacingScene, pacingKey, normalizePacing
 } from '../../src/eps/ep-pacing-lab.js';
 import { PACE_TEXT } from '../../src/eps/ep-pacing-text.js';
 import { EP_MANEUVERS } from '../../src/eps/ep-case-text.js';
@@ -19,12 +19,13 @@ const first = (r, ch, type) => (r.events[ch] || []).filter((e) => e.type === typ
 
 // Grid: every case, protocol, site, drive and interval gives a frozen, measurable recording inside its window.
 let count = 0;
-for (const caseId of Object.keys(PACING_CASES)) {
+for (const [caseId, variant] of Object.keys(PACING_CASES).flatMap((id) => pacingVariants(id).map((v) => [id, v]))) {
   assert.ok(EP_CASES.some((c) => c.id === caseId), `${caseId}: a catalog case`);
+  assert.ok(variant === caseId || VARIANT_SUBSTRATES[variant], `${variant}: a substrate`);
   for (const site of PACE_SITES) for (const s1 of [300, 400, 500, 600, 700]) {
     for (const n of PACE_COUNTS) {
-      const choices = [{ caseId, mode: 'incremental', site, s1, count: n }];
-      for (let s2 = 180; s2 <= Math.min(500, s1); s2 += 20) choices.push({ caseId, mode: 'extra', site, s1, count: n, s2 });
+      const choices = [{ caseId, variant, mode: 'incremental', site, s1, count: n }];
+      for (let s2 = 180; s2 <= Math.min(500, s1); s2 += 20) choices.push({ caseId, variant, mode: 'extra', site, s1, count: n, s2 });
       for (const c of choices) {
         const r = deliverPacing(c);
         count++;
@@ -33,6 +34,7 @@ for (const caseId of Object.keys(PACING_CASES)) {
         for (const cal of r.calipers) assert.ok(resolveRef(r, cal.a) && resolveRef(r, cal.b), `${pacingKey(c)}: ${cal.label} resolves`);
         assert.ok(Object.isFrozen(r) && Object.isFrozen(r.events), 'frozen recording');
         assert.ok(EP_MANEUVERS[r.maneuver], `${r.maneuver}: maneuver card`);
+        assert.ok(Object.keys(r.events).every((ch) => r.channels.includes(ch)), `${pacingKey(c)}: events only on shown channels`);
         for (const lang of ['tr', 'en']) assert.ok(PACE_TEXT[lang].reasons[r.reason], `${r.reason}: ${lang} reason`);
         assert.ok(r.test.answer === null || PACE_ANSWERS.includes(r.test.answer));
         // No capture: never a route answer and never a diagnostic result.
@@ -149,7 +151,7 @@ assert.equal(apErp.test.answer, 'avn');
 assert.equal(first(apErp, 'ecg-ii', 'delta').length, 2, 'delta on the two S1 beats, not on S2');
 assert.equal(m(apErp)['HV (S2)'], 45);
 assert.equal(apErp.test.echoFirst, 'cs-12', 'eccentric echo, CS 1-2 earliest');
-assert.deepEqual(pacingScene(apErp), { paths: ['avn'], circuit: 'orthodromic' });
+assert.deepEqual(pacingScene(apErp), { paths: ['avn'], circuit: 'orthodromic', zone: 'left-free-wall' });
 assert.deepEqual(pacingScene(csDist).paths, ['avn', 'ap']);
 
 // Row 11: concealed pathway. Never a delta; a long AH brings an eccentric echo; the answer is the node.
@@ -161,6 +163,89 @@ assert.equal(concealed.test.answer, 'avn');
 assert.equal(deliverPacing({ caseId: 'ap-left-lateral', s2: 400 }).reason, 'concealed');
 assert.equal(pacingScene(deliverPacing({ caseId: 'ap-inf-paraseptal', s2: 340 })).circuit, null, 'the left free wall circuit is not drawn for a septal pathway');
 
+// Handbook 5.1A, 5.5 (F18 acceptance): latent left lateral pathway. Same substrate, S1 600: no delta from the HRA
+// (drive and S2), a delta from CS 1-2; a premature S2 from the HRA unmasks it by nodal delay. Concealed never shows one.
+const latent = (site, s2, extra = {}) => deliverPacing({ caseId: 'ap-left-manifest', variant: 'ap-left-latent', site, s1: 600, count: 6, s2, ...extra });
+assert.deepEqual(pacingVariants('ap-left-lateral'), ['ap-left-lateral', 'ap-left-latent'], 'latent offered beside the concealed case');
+assert.ok(pacingVariants('ap-left-manifest').includes('ap-left-latent'));
+assert.deepEqual(pacingVariants('focal-at'), ['focal-at']);
+assert.equal(normalizePacing({ caseId: 'focal-at', variant: 'ap-left-latent' }).variant, 'focal-at', 'a substrate not offered for the case falls back');
+const latentHra = latent('hra', 500);
+const latentCs = latent('cs-dist', 500);
+assert.equal(first(latentHra, 'ecg-ii', 'delta').length, 0, 'latent: no delta from the HRA at S1 600');
+assert.equal(first(deliverPacing({ caseId: 'ap-left-lateral', variant: 'ap-left-latent', mode: 'incremental', site: 'hra', s1: 600, count: 8 }), 'ecg-ii', 'delta').length, 0, 'latent: no delta through an HRA train at 600');
+assert.equal(latentHra.reason, 'latent');
+assert.equal(latentHra.test.answer, 'avn');
+assert.equal(latentHra.feedback.preexcitation, false);
+assert.equal(first(latentCs, 'ecg-ii', 'delta').length, 3, 'latent: a delta on every beat from CS 1-2');
+assert.equal(latentCs.test.answer, 'fusion');
+assert.ok(m(latentCs)['S-delta (S1)'] < m(latent('cs-prox', 500))['S-delta (S1)'], 'shorter stimulus-to-delta nearer the pathway');
+const latentPremature = latent('hra', 350);
+assert.ok(latentPremature.test.preexcitation > 0 && first(latentPremature, 'ecg-ii', 'delta').length === 1, 'nodal delay of a premature S2 unmasks the pathway');
+for (const site of ['hra', 'cs-prox', 'cs-dist']) assert.equal(first(deliverPacing({ caseId: 'ap-left-lateral', site, s1: 600, s2: 500 }), 'ecg-ii', 'delta').length, 0, `concealed: no delta from ${site}`);
+
+// Handbook 5.5: differential atrial pacing. Right-sided and septal pathways are overt from the HRA; the shortest
+// S-delta is at the Halo bipole at the right free wall insertion, the proximal CS for the posteroseptal pathway,
+// the distal CS for the left one. Halo channels are shown for annular pacing or a right-sided substrate only.
+const sDeltaBySite = (variant) => Object.fromEntries(PACE_SITES.map((site) => [site, m(deliverPacing({ caseId: 'ap-left-manifest', variant, site, s1: 600, s2: 500 }))['S-delta (S1)']]));
+const shortest = (bySite) => Object.entries(bySite).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+for (const [variant, site] of [['ap-right-free-wall', 'halo-56'], ['ap-posteroseptal', 'cs-prox'], ['ap-left-manifest', 'cs-dist']]) {
+  const bySite = sDeltaBySite(variant);
+  assert.equal(shortest(bySite), site, `${variant}: shortest S-delta at ${site} ${JSON.stringify(bySite)}`);
+  assert.equal(Object.values(bySite).filter((v) => v === bySite[site]).length, 1, `${variant}: a single shortest site`);
+}
+for (const variant of ['ap-right-free-wall', 'ap-posteroseptal']) {
+  const r = deliverPacing({ caseId: 'ap-left-manifest', variant, site: 'hra', s1: 600, s2: 500 });
+  assert.ok(r.test.preexcitation > 0.5 && first(r, 'ecg-ii', 'delta').length === 3, `${variant}: overt from the HRA`);
+}
+assert.ok(deliverPacing({ caseId: 'ap-left-manifest', site: 'hra', s2: 500 }).test.preexcitation < deliverPacing({ caseId: 'ap-left-manifest', variant: 'ap-right-free-wall', site: 'hra', s2: 500 }).test.preexcitation, 'a left pathway is less preexcited from the HRA');
+const rfw = deliverPacing({ caseId: 'ap-left-manifest', variant: 'ap-right-free-wall', site: 'halo-56', s2: 500 });
+assert.equal(rfw.test.answer, 'ap');
+assert.ok(rfw.channels.includes('halo-56') && first(rfw, 'halo-56', 'S').length === 3, 'stimulus drawn on the Halo bipole');
+assert.ok(first(rfw, 'ecg-v1', 'delta').every((e) => e.amp < 0), 'right free wall: negative delta in V1');
+assert.ok(first(csDist, 'ecg-v1', 'delta').every((e) => e.amp > 0), 'left free wall: positive delta in V1');
+assert.ok(!hra.channels.includes('halo-56'), 'no Halo channels for a left substrate paced from the HRA');
+assert.deepEqual(pacingScene(rfw), { paths: ['avn', 'ap@right-lateral'], circuit: null, zone: 'right-lateral' }, 'pathway drawn on its own zone');
+assert.equal(pacingScene(deliverPacing({ caseId: 'ap-left-manifest', variant: 'ap-posteroseptal', site: 'cs-prox', s2: 500 })).zone, 'inferior-paraseptal');
+
+// Handbook 5.8B, Tracing 5.8: rate-dependent pathways. From the HRA, S1S1 600 and S2 300 give AH 63 -> 93 ms
+// (about +30) and S-delta 142 -> 155 ms (about +13): preexcitation grows. The RV apex against the delta onset
+// separates the atrioventricular (about +20 ms) from the atriofascicular insertion (RV apex earliest).
+for (const variant of ['ap-av-decremental', 'ap-atriofascicular']) {
+  const r = deliverPacing({ caseId: 'ap-left-manifest', variant, site: 'hra', s1: 600, count: 6, s2: 300 });
+  const v = m(r);
+  assert.equal(v['AH (S2)'] - v['AH (S1)'], 30, `${variant}: delta AH ${v['AH (S1)']} -> ${v['AH (S2)']}`);
+  assert.equal(v['S-delta (S2)'] - v['S-delta (S1)'], 13, `${variant}: delta S-delta ${v['S-delta (S1)']} -> ${v['S-delta (S2)']}`);
+  assert.equal(r.reason, 'decremental');
+  const drive = deliverPacing({ caseId: 'ap-left-manifest', variant, site: 'hra', s1: 600, count: 6, s2: 600 });
+  assert.ok(r.test.preexcitation > drive.test.preexcitation, `${variant}: more preexcitation after S2`);
+  assert.equal(r.test.echo, null, `${variant}: antegrade only, no echo over the pathway`);
+}
+const avd = m(deliverPacing({ caseId: 'ap-left-manifest', variant: 'ap-av-decremental', site: 'hra', s1: 600, count: 6, s2: 300 }));
+assert.deepEqual([avd['AH (S1)'], avd['AH (S2)'], avd['S-delta (S1)'], avd['S-delta (S2)']], [63, 93, 142, 155], 'Tracing 5.8 numbers from the HRA');
+const rvAt = (variant, site) => m(deliverPacing({ caseId: 'ap-left-manifest', variant, site, s1: 600, s2: 300 }))['delta-RV (S2)'];
+assert.equal(rvAt('ap-av-decremental', 'halo-56'), 20, 'atrioventricular insertion: RV apex about 20 ms after the delta');
+for (const site of ['hra', 'halo-910', 'halo-56']) assert.ok(rvAt('ap-atriofascicular', site) <= 0, `atriofascicular: RV apex at or before the delta (${site})`);
+assert.equal(m(csDist)['delta-RV (S2)'], undefined, 'RV criterion only for the rate-dependent substrates');
+// A non-decremental pathway keeps its S-delta at S2 300; the comparison reports the S-delta change between deliveries.
+const flatS = m(deliverPacing({ caseId: 'ap-left-manifest', variant: 'ap-right-free-wall', site: 'hra', s2: 300 }));
+assert.equal(flatS['S-delta (S2)'], flatS['S-delta (S1)']);
+const dec = (s2) => deliverPacing({ caseId: 'ap-left-manifest', variant: 'ap-av-decremental', site: 'hra', s1: 600, s2 });
+assert.ok(compareExtrastimuli(dec(320), dec(310)).dSdelta > 0, 'decremental: S-delta rises between deliveries');
+assert.equal(compareExtrastimuli(dec(320), deliverPacing({ caseId: 'ap-left-manifest', site: 'hra', s1: 600, s2: 310 })), null, 'different substrate: not comparable');
+assert.equal(compareExtrastimuli(fast, slow).dSdelta, null, 'no S-delta without preexcitation');
+
+// TR/EN text for every substrate, site and reason added here.
+for (const lang of ['tr', 'en']) {
+  for (const site of PACE_SITES) assert.ok(PACE_TEXT[lang].sites[site], `${site} ${lang}`);
+  for (const id of new Set(Object.keys(PACING_CASES).flatMap(pacingVariants))) {
+    if (pacingVariants(id).length > 1 || VARIANT_SUBSTRATES[id]) assert.ok(PACE_TEXT[lang].variants[id] && PACE_TEXT[lang].variantNotes[id], `${id} ${lang}`);
+  }
+  assert.match(PACE_TEXT[lang].variantNotes['ap-left-latent'], /latent/i);
+  assert.match(PACE_TEXT[lang].cannot.noDelta, /concealed/);
+  assert.match(PACE_TEXT[lang].cannot.noDelta, /latent/);
+}
+
 // Every answer has TR/EN labels and "cannot tell" notes; text and code carry no em dash.
 for (const lang of ['tr', 'en']) for (const a of PACE_ANSWERS) {
   assert.ok(PACE_TEXT[lang].answers[a] && PACE_TEXT[lang].cannot[a], `${a} ${lang}`);
@@ -169,4 +254,4 @@ for (const lang of ['tr', 'en']) for (const mode of PACE_MODES) assert.ok(PACE_T
 for (const file of ['../../src/eps/ep-pacing-lab.js', '../../src/eps/ep-pacing-text.js', '../../src/eps/ep-pacing-panel.js', '../../research/EP_ATRIYAL_PACING_KAYNAK_STORYBOARD.md']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log(`PASS ep-pacing: ${count} protocols, storyboard rows 1-11 from events, AH jump comparison, capture/no-capture, Wenckebach, preexcitation by site and prematurity, pathway refractoriness, concentric/eccentric echo, schematic routes`);
+console.log(`PASS ep-pacing: ${count} protocols, storyboard rows 1-11 from events, latent vs concealed, differential atrial and annular pacing, rate-dependent pathways (Tracing 5.8), AH jump comparison, capture/no-capture, Wenckebach, preexcitation by site and prematurity, pathway refractoriness, concentric/eccentric echo, schematic routes`);

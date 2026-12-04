@@ -115,6 +115,39 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('.egm-canvas').isHidden(), true, 'no strip before a delivery');
     await page.locator('[data-ep-pace-action=deliver]').click();
     assert.equal(await page.locator('.egm-canvas').isVisible(), true, 'strip after the delivery');
+    // Handbook 5.1A, 5.5 (phase F18): comparison substrates. Latent left lateral: no delta from the HRA at S1 600,
+    // a delta from CS 1-2; a right free wall pathway paced at Halo 5-6 is drawn on the right annulus with its own zone.
+    assert.equal(await page.locator('[data-ep-pace-control=variant]').isVisible(), true, 'substrate choice for a pathway case');
+    await pace('variant', 'ap-left-latent');
+    assert.match(await page.locator('[data-ep-pace-variant-note]').textContent(), /[Ll]atent/);
+    await pace('mode', 'extra');
+    await pace('site', 'hra');
+    await pace('s1', 600);
+    await pace('s2', 500);
+    await page.locator('[data-ep-pace-action=deliver]').click();
+    const latentHra = await page.evaluate(() => window.epsLab.panel.getRecording());
+    assert.equal(latentHra.choices.variant, 'ap-left-latent');
+    assert.equal(latentHra.events['ecg-ii'].filter((e) => e.type === 'delta').length, 0, 'latent: no delta from the HRA');
+    assert.equal(latentHra.reason, 'latent');
+    await pace('site', 'cs-dist');
+    await page.locator('[data-ep-pace-action=deliver]').click();
+    const latentCs = await page.evaluate(() => window.epsLab.panel.getRecording());
+    assert.equal(latentCs.events['ecg-ii'].filter((e) => e.type === 'delta').length, 3, 'latent: a delta from CS 1-2');
+    await pace('variant', 'ap-right-free-wall');
+    await pace('site', 'halo-56');
+    await page.locator('[data-ep-pace-action=deliver]').click();
+    assert.ok((await page.evaluate(() => window.epsLab.panel.getRecording().channels)).includes('halo-56'), 'Halo channels on the strip');
+    assert.deepEqual(await page.evaluate(() => window.epsLab.panel.schematic.getOptions().zone), null, 'substrate zone hidden before the answer');
+    await page.locator('[data-ep-pace-answer=ap]').click();
+    assert.equal(await page.locator('[data-ep-pace] .ep-pace-grade').getAttribute('data-grade'), 'correct');
+    const rfwScene = await page.evaluate(() => window.epsLab.panel.schematic.getOptions());
+    assert.equal(rfwScene.zone, 'right-lateral', 'the substrate names its own zone');
+    assert.deepEqual(rfwScene.paths, ['avn', 'ap@right-lateral']);
+    assert.equal(await page.evaluate(() => Boolean(document.querySelector('.ep-schematic [data-shape=ap]'))), true, 'right-sided pathway route drawn');
+    await page.locator('[data-ep-pace-action=reset]').click();
+    assert.equal(await page.locator('[data-ep-pace-control=variant]').inputValue(), 'ap-right-free-wall', 'reset keeps the substrate');
+    await page.locator('[data-ep-case]').selectOption('focal-at');
+    assert.equal(await page.locator('[data-ep-pace-control=variant]').isHidden(), true, 'no substrate choice without a pathway');
 
     // Narrow QRS task (EasyECG report phase B): hidden case, neutral title and zone until the answer,
     // each delivered maneuver classified in the ledger from its events.
