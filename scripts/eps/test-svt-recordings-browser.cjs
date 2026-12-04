@@ -1,5 +1,18 @@
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '/Users/yh/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const assert = require('node:assert/strict');
+// Reading order (phase F35): answer the open step, trying the options in order until it is accepted.
+async function walkReading(scope) {
+  for (let guard = 0; guard < 12; guard++) {
+    if (await scope.locator('[data-reading-done]').isVisible()) return;
+    const values = (await scope.locator('[data-reading-answer] option').evaluateAll((o) => o.map((x) => x.value))).filter(Boolean);
+    for (const v of values) {
+      await scope.locator('[data-reading-answer]').selectOption(v);
+      await scope.locator('[data-reading-check]').click();
+      if ((await scope.locator('[data-reading-feedback]').getAttribute('data-grade')) === 'correct') break;
+    }
+  }
+  throw new Error('reading order not completed');
+}
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });
   try {
@@ -107,6 +120,37 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('[data-svt-localization-source]').isVisible(), true);
     await page.locator('[data-svt-example-item="avnrt-typ-svt"]').click();
     assert.match(await page.locator('[data-svt-measures]').textContent(), /TCL 360 ms.*VA 30 ms/);
+    // Reading order (Handbook 9.1, phase F35): seven steps, only the open one can be answered, a wrong answer
+    // gets the reason and keeps the step, the interpretation stays hidden until the last step, then the
+    // transitions are named.
+    const rec = page.locator('[data-svt-recordings]');
+    await page.locator('[data-svt-example-item="avnrt-typ-hispvc"]').click();
+    assert.equal(await rec.locator('[data-reading-stepper]').isHidden(), true, 'reading order off by default');
+    await page.locator('[data-svt-reading]').click();
+    assert.equal(await page.locator('[data-svt-reading]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await rec.locator('[data-reading-stepper]').isVisible(), true);
+    assert.equal(await rec.locator('[data-reading-step]').count(), 7);
+    assert.equal(await rec.locator('[data-reading-step][data-state=locked]').count(), 6, 'only the surface ECG step is open');
+    assert.equal(await page.locator('[data-svt-interpretation]').isHidden(), true, 'interpretation hidden while reading');
+    assert.equal(await rec.locator('[data-impulse-view]').isHidden(), true, 'impulse steps hidden while reading');
+    await rec.locator('[data-reading-answer]').selectOption('wide');
+    await rec.locator('[data-reading-check]').click();
+    assert.equal(await rec.locator('[data-reading-feedback]').getAttribute('data-grade'), 'incorrect');
+    assert.match(await rec.locator('[data-reading-feedback]').textContent(), /Geniş QRS için.*QRS dar/, 'wrong answer gets the reason');
+    assert.equal(await rec.locator('[data-reading-step][data-state=locked]').count(), 6, 'a wrong answer opens nothing');
+    assert.deepEqual(await rec.locator('[data-reading-answer] option').evaluateAll((o) => o.map((x) => x.value)), ['', 'narrow', 'wide', 'preexcited'], 'only the open step is offered');
+    await walkReading(rec);
+    assert.equal(await rec.locator('[data-reading-step][data-state=done]').count(), 7);
+    assert.match(await rec.locator('[data-reading-feedback]').textContent(), /vuru 3.*vuru 4/, 'the transitions are named');
+    assert.equal(await page.locator('[data-svt-interpretation]').isVisible(), true, 'interpretation after the reading');
+    assert.equal(await rec.locator('[data-impulse-view]').isVisible(), true, 'impulse steps after the reading');
+    // A new example starts the reading again.
+    await page.locator('[data-svt-example-item="ap-ll-svt"]').click();
+    assert.equal(await rec.locator('[data-reading-step][data-state=current]').getAttribute('data-reading-step'), 'surface');
+    assert.equal(await page.locator('[data-svt-interpretation]').isHidden(), true);
+    await page.locator('[data-svt-reading]').click();
+    assert.equal(await page.locator('[data-svt-interpretation]').isVisible(), true, 'reading off: interpretation back');
+    await page.locator('[data-svt-example-item="avnrt-typ-svt"]').click();
     // Handbook 6.1 (phase F21): the onset group; no AH prolongation with a different first P' leaves AT and flutter.
     await page.locator('[data-svt-option="onset:noAhJump"]').click();
     assert.equal(await page.locator('[data-svt-mechanism="avnrtTyp"]').getAttribute('data-status'), 'excluded', 'onset without AH jump excludes AVNRT');
@@ -173,6 +217,6 @@ const assert = require('node:assert/strict');
     assert.match(await page.locator('[data-ep-pvi-energy]').textContent(), /geri dönüşümsüz elektroporasyon/);
     await page.locator('[data-ep-section=svt]').click();
     assert.deepEqual(errors, []);
-    console.log('PASS EPS recordings browser: 47 examples, V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, PA/AH/HV, SNRT/cSNRT, PPI/cPPI, localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text');
+    console.log('PASS EPS recordings browser: 47 examples, reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, PA/AH/HV, SNRT/cSNRT, PPI/cPPI, localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text');
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

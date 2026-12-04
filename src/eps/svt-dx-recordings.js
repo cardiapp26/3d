@@ -13,6 +13,8 @@ import { AT_EXAMPLES, AT_SOURCE, AT_RECORDING_TEXT, atRecording } from './at-mar
 import { CONCEALED_EXAMPLE, CONCEALED_SOURCE, CONCEALED_TEXT, concealedRecording } from './ap-concealed-recording.js';
 import { WCT_EXAMPLES, WCT_SOURCE, WCT_TEXT, wctRecording, wctMeasurements } from './wct-entrain-recordings.js';
 import { ATYPICAL_PHENOMENA_EXAMPLES, ATYPICAL_PHENOMENA_SOURCE, ATYPICAL_PHENOMENA_TEXT, atypicalPhenomenaRecording, atypicalPhenomenaMeasurements } from './atypical-ap-phenomena.js';
+import { createReadingStepper } from './ep-task-panel.js';
+import { READING_TEXT } from './ep-task-text.js';
 
 export const svtExampleRecording = (id) => epRecording(id) || avrtLocalizationRecording(id) || vExtraRecording(id) || standardEpsRecording(id) || ectorRecording(id) || apAblationRecording(id) || atRecording(id) || concealedRecording(id) || wctRecording(id) || atypicalPhenomenaRecording(id);
 
@@ -85,6 +87,20 @@ export function createSvtRecordings(doc, getLang) {
     render();
   });
   controls.append(caliperBtn);
+  // Reading order (Handbook 9.1): the interpretation stays hidden until the seven steps are answered, and
+  // the transitions are marked on the strip once the last step is.
+  let readingOn = false;
+  const readingBtn = el('button', 'amap-toggle', 'data-svt-reading');
+  readingBtn.type = 'button';
+  const reading = createReadingStepper(doc, { getLang, onChange: () => render() });
+  readingBtn.addEventListener('click', () => {
+    readingOn = !readingOn;
+    if (readingOn) reading.setRecording(data().recording);
+    render();
+  });
+  controls.append(readingBtn);
+  // While the reading is open the interpretation, its source, the impulse steps and the strip title would give the answer away.
+  const answerHidden = () => readingOn && !reading.isDone();
   // The heart that follows the impulse shares the strip cursor: its playback moves the cursor, a click on the strip moves the heart.
   const impulse = createImpulseView(doc, { getLang, onTime: (ms) => { if (caliperOn) return; cursorMs = ms; draw(); showInspect(); } });
   let impulseFor = null;
@@ -118,13 +134,15 @@ export function createSvtRecordings(doc, getLang) {
   const main = el('div', 'svt-recording-main');
   const layout = el('div', 'svt-recording-layout');
   label.append(labelText, select); scroll.append(strip, ladderCanvas);
-  main.append(label, controls, impulse.element, scroll, inspect, readout, interpretation, stages, legend, source, note);
+  main.append(label, controls, reading.element, impulse.element, scroll, inspect, readout, interpretation, stages, legend, source, note);
   layout.append(list, main);
   root.append(title, layout);
   select.value = id;
   function choose(next) {
     if (!SVT_EXAMPLES.some((example) => example[0] === next)) return;
-    id = next; select.value = next; caliper = noCaliper(); cursorMs = null; render();
+    id = next; select.value = next; caliper = noCaliper(); cursorMs = null;
+    if (readingOn) reading.setRecording(data().recording);
+    render();
   }
   select.addEventListener('change', () => choose(select.value));
   const cache = new Map();
@@ -183,13 +201,27 @@ export function createSvtRecordings(doc, getLang) {
     }
     render();
   });
+  // The transitions of a completed reading as dashed strip markers (Handbook 9.1: watch the transitions).
+  const withTransitions = (recording) => {
+    const changes = readingOn ? reading.transitions() : [];
+    if (!changes.length) return recording;
+    const name = (c, lang) => `${READING_TEXT[lang].transition} ${c.beat}`;
+    // A stimulus marker just before the beat takes the transition into its label instead of a second, overlapping tag.
+    const near = (m) => changes.filter((c) => c.t - m.t >= 0 && c.t - m.t <= 80);
+    const markers = recording.markers.map((m) => (near(m).length
+      ? { ...m, label: Object.fromEntries(['tr', 'en'].map((lang) => [lang, [typeof m.label === 'string' ? m.label : m.label[lang], ...near(m).map((c) => name(c, lang))].join(' · ')])) }
+      : m));
+    const merged = new Set(recording.markers.flatMap(near));
+    return { ...recording, markers: [...markers, ...changes.filter((c) => !merged.has(c)).map((c) => ({ t: c.t, label: { tr: name(c, 'tr'), en: name(c, 'en') } }))] };
+  };
   function draw() {
     if (!active) return;
-    const { recording, ladder, links, channels } = data();
+    const { ladder, links, channels } = data();
+    const recording = withTransitions(data().recording);
     strip.style && (strip.style.height = `${Math.max(480, channels.length * 48 + 34)}px`);
     const axis = drawEgm(strip, recording, { lang: getLang(), channels, waves: flags.waves,
       cursorMs: caliperOn ? null : cursorMs, caliper: caliperOn ? caliper : null,
-      title: options[SVT_EXAMPLES.findIndex((e) => e[0] === id)].textContent,
+      title: answerHidden() ? READING_TEXT[getLang() === 'en' ? 'en' : 'tr'].heading : options[SVT_EXAMPLES.findIndex((e) => e[0] === id)].textContent,
       links: flags.links ? links : null, linkStyles: LADDER_STYLE });
     lastAxis = axis || lastAxis;
     ladderCanvas.hidden = !flags.ladder;
@@ -214,10 +246,15 @@ export function createSvtRecordings(doc, getLang) {
     });
     caliperBtn.textContent = en ? 'Calipers' : 'Kaliper';
     caliperBtn.setAttribute('aria-pressed', String(caliperOn));
+    readingBtn.textContent = READING_TEXT[en ? 'en' : 'tr'].toggle;
+    readingBtn.setAttribute('aria-pressed', String(readingOn));
+    reading.element.hidden = !readingOn;
+    if (readingOn) reading.render();
+    const hideAnswer = answerHidden();
     const { recording, ladder, channels, mechanism, pathwayZone } = data();
     showInspect();
-    impulse.element.hidden = !flags.impulse;
-    if (!flags.impulse) impulse.pause();
+    impulse.element.hidden = !flags.impulse || hideAnswer;
+    if (!flags.impulse || hideAnswer) impulse.pause();
     if (impulseFor !== id) { impulseFor = id; impulse.show({ recording, ladder, mechanism, pathwayZone }); } else impulse.render();
     root.setAttribute('data-recording', id);
     strip.setAttribute('aria-label', `${options[SVT_EXAMPLES.findIndex((e) => e[0] === id)].textContent}: ${channels.join(', ')}`);
@@ -239,7 +276,9 @@ export function createSvtRecordings(doc, getLang) {
     interpretation.textContent = vExtra?.notes[en ? 1 : 0] || concealed || at || ap || ector?.description || standard?.[en ? 'en' : 'tr'] || wct?.[en ? 'en' : 'tr'] || atypical?.[en ? 'en' : 'tr'] || (localization
       ? `${localization.notes[en ? 1 : 0]} ${en ? 'Illustrative catheter positions and timings; exact localization requires mapping and maneuvers.' : 'Kateter konumları ve süreler örnek amaçlıdır; kesin lokalizasyon haritalama ve manevra gerektirir.'}`
       : text?.evidence || text?.text || text?.neutral || '');
-    source.hidden = !localization && !standard && !ector && !ap && !at && !concealed && !wct && !atypical;
+    source.hidden = hideAnswer || (!localization && !standard && !ector && !ap && !at && !concealed && !wct && !atypical);
+    interpretation.hidden = hideAnswer;
+    if (hideAnswer) legend.hidden = stages.hidden = true;
     source.setAttribute('href', concealed ? CONCEALED_SOURCE : at ? AT_SOURCE : ap ? AP_ABLATION_SOURCE : ector ? ECTOR_SOURCE : standard ? standard.source : wct ? WCT_SOURCE : atypical ? ATYPICAL_PHENOMENA_SOURCE : AVRT_LOCALIZATION_SOURCE);
     source.textContent = concealed ? 'Brugada et al. 2019 ESC SVT guidelines, doi:10.1093/eurheartj/ehz467' : at ? 'Markowitz et al. 2019, doi:10.15420/aer.2019.17.2' : ap ? 'Prystowsky & Padanilam 2025, doi:10.1016/j.hrthm.2025.02.023' : ector ? 'Ector et al. 2020, Figure 3, p. 4 (doi:10.1093/ehjcr/ytaa129)' : standard ? (en ? 'Source: EPS measurement' : 'Kaynak: EPS ölçümü') : wct ? 'Ho RT 2019 / Stevenson WG 1993, doi:10.1161/01.cir.88.4.1647' : atypical ? 'Sternick EB 2022 / Ho RT 2019, doi:10.15420/aer.2022.12' : (en ? 'Source: retrograde atrial activation and pathway localization' : 'Kaynak: retrograd atriyal aktivasyon ve yol lokalizasyonu');
     note.textContent = en

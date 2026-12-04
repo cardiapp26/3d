@@ -7,6 +7,19 @@
  */
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '/Users/yh/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const assert = require('node:assert/strict');
+// Reading order (phase F35): answer the open step, trying the options in order until it is accepted.
+async function walkReading(scope) {
+  for (let guard = 0; guard < 12; guard++) {
+    if (await scope.locator('[data-reading-done]').isVisible()) return;
+    const values = (await scope.locator('[data-reading-answer] option').evaluateAll((o) => o.map((x) => x.value))).filter(Boolean);
+    for (const v of values) {
+      await scope.locator('[data-reading-answer]').selectOption(v);
+      await scope.locator('[data-reading-check]').click();
+      if ((await scope.locator('[data-reading-feedback]').getAttribute('data-grade')) === 'correct') break;
+    }
+  }
+  throw new Error('reading order not completed');
+}
 // The EPS page of Cardia: EPS_URL, else APP_URL + /eps.
 const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost:5173/').replace(/\/$/, '')}/eps`).replace(/\/$/, '');
 
@@ -169,10 +182,18 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-task-sim] [data-ep-task-sim-control=maneuver]').selectOption('v-overdrive');
     await page.locator('[data-ep-task-sim] [data-ep-task-sim-action=deliver]').click();
     const aavCells = await page.locator('[data-ep-task-ledger] tr:last-child td[data-state]').evaluateAll((tds) => tds.map((td) => td.dataset.state));
-    assert.deepEqual(aavCells, ['against', 'against', 'against', 'against', 'supports'], 'A-A-V after overdrive supports the CS ostium AT');
+    assert.deepEqual(aavCells, ['against', 'against', 'against', 'against', 'supports', 'against'], 'A-A-V after overdrive supports the CS ostium AT');
+    // Reading order (Handbook 9.1, phase F35): the mechanism answer stays locked until the seven steps are done.
+    const task = page.locator('[data-ep-task]');
+    assert.equal(await page.locator('[data-ep-task-answer]').isDisabled(), true, 'answer locked before the reading order');
+    assert.equal(await page.locator('[data-ep-task-answer-locked]').isVisible(), true);
+    assert.equal(await task.locator('[data-reading-step][data-state=locked]').count(), 6);
+    await walkReading(task);
+    assert.equal(await page.locator('[data-ep-task-answer]').isDisabled(), false, 'answer open after the reading order');
+    assert.equal(await page.evaluate(() => window.epsLab.panel.task.readingDone()), true);
     await page.locator('[data-ep-task-answer]').selectOption('focal-at');
     await page.locator('[data-ep-task-action=answer]').click();
-    assert.equal(await page.locator('[data-ep-task] .ep-pace-grade').getAttribute('data-grade'), 'correct');
+    assert.equal(await page.locator('[data-ep-task-verdict]').getAttribute('data-grade'), 'correct');
     assert.match(await page.locator('[data-ep-task]').textContent(), /CS ağzı/, 'the reveal names the CS ostium AT');
     await page.evaluate(() => window.epsLab.panel.task.start('pjrt'));
     assert.match(await page.locator('.egm-title').textContent(), /^Görev \d+: Taşikardi kaydı$/, 'neutral task title');
@@ -184,10 +205,12 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await taskSim.locator('[data-ep-task-sim-action=deliver]').click();
     assert.match(await page.locator('.egm-title').textContent(), /His-refrakter PVC$/);
     const cells = await page.locator('[data-ep-task-ledger] tr:last-child td[data-state]').evaluateAll((tds) => tds.map((td) => td.dataset.state));
-    assert.deepEqual(cells, ['against', 'against', 'neutral', 'supports', 'neutral'], 'A delayed by a His-refractory PVC supports PJRT');
+    assert.deepEqual(cells, ['against', 'against', 'neutral', 'supports', 'neutral', 'against'], 'A delayed by a His-refractory PVC supports PJRT');
+    assert.equal(await task.locator('[data-reading-step][data-state=current]').getAttribute('data-reading-step'), 'surface', 'a new task starts the reading again');
+    await walkReading(task);
     await page.locator('[data-ep-task-answer]').selectOption('pjrt');
     await page.locator('[data-ep-task-action=answer]').click();
-    assert.equal(await page.locator('[data-ep-task] .ep-pace-grade').getAttribute('data-grade'), 'correct');
+    assert.equal(await page.locator('[data-ep-task-verdict]').getAttribute('data-grade'), 'correct');
     assert.equal(await page.evaluate(() => window.epsLab.panel.schematic.getOptions().zone), 'inferior-paraseptal', 'zone revealed after the answer');
     assert.equal(await taskSim.isHidden(), true, 'no maneuvers after the answer');
     assert.equal(await page.evaluate(() => window.epsLab.panel.task.getEvidence().length), 2, 'evidence closed with the answer');
@@ -384,7 +407,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('[data-pvi-dot="rspv:0"]').getAttribute('aria-pressed'), 'true');
     assert.match(await page.locator('[data-ep-pvi]').textContent(), /Şemada/);
     assert.deepEqual(errors, []);
-    console.log('PASS ep-labs-browser: atropine/Isuprel examples, atrial pacing laboratory with schematic routes after the answer, narrow QRS task, PAC/PVC source region and 12 leads, phase D cases, PVI on the 2D lesion map (mouse, keyboard, entrance block, sinus, reset)');
+    console.log('PASS ep-labs-browser: atropine/Isuprel examples, atrial pacing laboratory with schematic routes after the answer, narrow QRS task (six mechanisms, reading order locks the answer), PAC/PVC source region and 12 leads, phase D cases, PVI on the 2D lesion map (mouse, keyboard, entrance block, sinus, reset)');
   } finally {
     await browser.close();
   }

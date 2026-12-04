@@ -6,10 +6,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   TASK_CASES, MECHANISMS, TASK_ANSWER, EVIDENCE_STATES, SEPTAL_VA,
-  taskOrder, taskBaseline, taskView, classifyEvidence, gradeTask
+  taskOrder, taskBaseline, taskView, classifyEvidence, gradeTask,
+  READING_STEPS, READING_OPTIONS, HV_NORMAL, readingOrder, readingStart, readingDone, readingAnswer
 } from '../../src/eps/ep-task.js';
-import { SIM_CASES, SIM_SITES, SIM_PARAHIS_OUTPUTS, HIS_PVC_RANGE, simulate } from '../../src/eps/ep-maneuver-sim.js';
-import { TASK_TEXT } from '../../src/eps/ep-task-text.js';
+import { SIM_CASES, SIM_SITES, SIM_PARAHIS_OUTPUTS, HIS_PVC_RANGE, PVC_SCAN, PVC_SCAN_SITES, VOD_VARIANT_CASES, simulate } from '../../src/eps/ep-maneuver-sim.js';
+import { TASK_TEXT, READING_TEXT } from '../../src/eps/ep-task-text.js';
+import { SVT_EXAMPLES, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
 import { EP_SIM_TEXT, EP_TEXT, EP_CASE_TEXT, EP_CLIP_TEXT, EP_COMPARE } from '../../src/eps/ep-case-text.js';
 import { resolveRef, measure, epRecording, epClips, EP_CASES, CS_OSTIUM_COMPARISON } from '../../src/eps/ep-cases.js';
 import { CL_VARIATION_PAIR, cycleLengthVariation } from '../../src/eps/ep-cases-dx.js';
@@ -53,6 +55,10 @@ for (const caseId of TASK_CASES) {
   for (let timing = HIS_PVC_RANGE.min; timing <= HIS_PVC_RANGE.max; timing += 5) grid.push({ maneuver: 'his-pvc', timing });
   for (const site of SIM_SITES) for (let pcl = tcl - 120; pcl <= tcl + 40; pcl += 10) grid.push({ maneuver: 'v-overdrive', site, pcl });
   for (const output of SIM_PARAHIS_OUTPUTS) grid.push({ maneuver: 'para-his', output });
+  // Phase F35: the maneuvers the ledger used to record as neutral are classified too.
+  grid.push({ maneuver: 'diff-v-pace' });
+  for (const site of PVC_SCAN_SITES) for (let prem = PVC_SCAN.minPrem; prem <= PVC_SCAN.maxPrem; prem += PVC_SCAN.step) grid.push({ maneuver: 'pvc-scan', site, coupling: tcl - prem });
+  if (VOD_VARIANT_CASES.includes(caseId)) for (const pcl of [tcl - 60, tcl - 40, tcl - 20]) grid.push({ maneuver: 'v-overdrive', variant: 'lcp-block', pcl });
   for (const choice of grid) {
     const r = simulate({ caseId, ...choice });
     const e = classifyEvidence(r);
@@ -205,13 +211,127 @@ assert.equal(gradeTask('focal-at', 'avrt').grade, 'incorrect');
   }
 }
 
+// Phase F35 (WP31, ep-task part): junctional tachycardia joins the task's mechanisms (Handbook 6.4E, 9.2).
+// It activates the atria retrogradely and concentrically, so an eccentric or a high-to-low baseline argues
+// against it; a His-refractory PVC that moves the A or an A-A-V response argues against it as well. The
+// task's hidden cases all conduct 1:1, so no valid evidence supports it.
+{
+  assert.equal(MECHANISMS.at(-1), 'jet');
+  assert.equal(classifyEvidence(taskBaseline('ap-left-lateral')).states.jet, 'against', 'eccentric: not junctional');
+  assert.equal(classifyEvidence(taskBaseline('focal-at')).states.jet, 'against', 'high to low: not junctional');
+  for (const c of ['avnrt-typical', 'avnrt-atypical', 'pjrt', 'ap-parahisian']) assert.equal(classifyEvidence(taskBaseline(c)).states.jet, 'neutral', `${c}: concentric keeps JET`);
+  assert.equal(ev('ap-left-lateral', { maneuver: 'his-pvc', timing: 15 }).states.jet, 'against');
+  assert.equal(ev('focal-at', { maneuver: 'v-overdrive', pcl: 370 }).states.jet, 'against', 'A-A-V');
+  assert.equal(ev('avnrt-typical', { maneuver: 'v-overdrive', pcl: 330 }).states.jet, 'neutral', 'V-A-V does not separate JET');
+  assert.equal(gradeTask('avnrt-typical', 'jet').grade, 'incorrect');
+  for (const lang of ['tr', 'en']) {
+    assert.match(TASK_TEXT[lang].mechanisms.jet, /JET/);
+    assert.match(TASK_TEXT[lang].intro, lang === 'tr' ? /altı/ : /six/);
+    assert.match(TASK_TEXT[lang].notes.septalEarliest, lang === 'tr' ? /kavşak/ : /junctional/);
+  }
+  // Differential pacing (Handbook 5.6), the PVC scan (6.6C) and lower common pathway dissociation (6.4D).
+  assert.deepEqual([ev('avnrt-typical', { maneuver: 'diff-v-pace' }).states.avrt, ev('avnrt-typical', { maneuver: 'diff-v-pace' }).states.pjrt], ['against', 'against'], 'nodal response argues against a pathway');
+  assert.deepEqual([ev('ap-inf-paraseptal', { maneuver: 'diff-v-pace' }).states.avrt, ev('ap-inf-paraseptal', { maneuver: 'diff-v-pace' }).states['avnrt-typical']], ['supports', 'neutral'], 'base S-A shorter: septal pathway, bystander possible');
+  assert.equal(ev('ap-left-lateral', { maneuver: 'diff-v-pace' }).states.avrt, 'supports', 'LV accentuation');
+  assert.equal(ev('pjrt', { maneuver: 'diff-v-pace' }).states.pjrt, 'supports');
+  const lcp = ev('avnrt-typical', { maneuver: 'v-overdrive', variant: 'lcp-block', pcl: 320 });
+  assert.deepEqual([lcp.notes[0], lcp.states.avrt, lcp.states.pjrt, lcp.states['avnrt-typical'], lcp.states['focal-at'], lcp.states.jet], ['vDissociated', 'against', 'against', 'neutral', 'neutral', 'neutral'], 'ventricle dissociated: AVRT argued against, AVNRT or AT remain');
+  assert.equal(ev('pjrt', { maneuver: 'pvc-scan', coupling: SIM_CASES.pjrt.tcl - 30 }).states.pjrt, 'supports', 'scan delays the A');
+  const pei = ev('ap-left-lateral', { maneuver: 'pvc-scan', coupling: SIM_CASES['ap-left-lateral'].tcl - 80 });
+  assert.deepEqual([pei.states.avrt, pei.states['avnrt-typical'], pei.states.jet], ['supports', 'against', 'against'], 'His-refractory scan PVC advances the A');
+  const nodal = ev('avnrt-typical', { maneuver: 'pvc-scan', coupling: SIM_CASES['avnrt-typical'].tcl - 130 });
+  assert.ok(Object.values(nodal.states).every((st) => st === 'neutral'), 'PEI above 120 ms reaches AVNRT over the His: neutral');
+  for (const lang of ['tr', 'en']) for (const k of ['diff-v-pace', 'pvc-scan']) assert.ok(TASK_TEXT[lang].kinds[k], `${lang} ${k} ledger name`);
+}
+
+// Phase F35 (WP38, Handbook 9.1): the reading order. Seven steps in the book's order, each answer read from
+// the strip's events; a step opens only after the one before it is right ("Adımlar kilitli"); a wrong answer
+// keeps the step open and gets a reason; every worked strip and every task baseline can be walked through.
+{
+  assert.deepEqual(READING_STEPS, ['surface', 'av', 'atrial', 'ventricular', 'his', 'hypothesis', 'beats']);
+  assert.deepEqual(HV_NORMAL, { min: 35, max: 55 }, 'normal HV of Handbook 9.3');
+  const label = (ch) => ch;
+  const strips = [...SVT_EXAMPLES.map(([id]) => [id, svtExampleRecording(id)]), ...TASK_CASES.map((c) => [`task:${c}`, taskBaseline(c)])];
+  for (const [id, r] of strips) {
+    const order = readingOrder(r);
+    assert.ok(order, `${id}: reading order`);
+    assert.deepEqual(order.steps.map((st) => st.id), READING_STEPS);
+    for (const st of order.steps) {
+      assert.ok(st.accepted.length && st.accepted.every((a) => st.options.includes(a)), `${id} ${st.id}: accepted answers among the options`);
+      for (const lang of ['tr', 'en']) {
+        const t = READING_TEXT[lang];
+        assert.ok(t.steps[st.id] && t.questions[st.id], `${lang} ${st.id}`);
+        assert.ok(t.fact[st.id](order.facts, label, t.options), `${id} ${lang} ${st.id}: fact`);
+        if (st.id !== 'beats') for (const o of st.options) assert.ok(t.options[st.id][o] && t.needs[st.id][o], `${lang} ${st.id} ${o}: label and reason`);
+      }
+    }
+    // Skipping ahead is refused: the hypothesis (or any later step) cannot be answered first.
+    let p = readingStart();
+    for (const later of READING_STEPS.slice(1)) {
+      const q = readingAnswer(order, p, later, order.steps.find((st) => st.id === later).accepted[0]);
+      assert.deepEqual([q.index, q.last.locked, q.last.ok], [0, true, false], `${id}: ${later} locked at the start`);
+    }
+    // Walk: a wrong answer (when the step has one) keeps the step open; the right one opens the next.
+    for (const st of order.steps) {
+      const wrong = st.options.find((o) => !st.accepted.includes(o));
+      if (wrong) {
+        const before = JSON.stringify(p);
+        const q = readingAnswer(order, p, st.id, wrong);
+        assert.deepEqual([q.index, q.last.ok, q.last.locked], [p.index, false, false], `${id} ${st.id}: wrong answer keeps the step`);
+        assert.equal(JSON.stringify(p), before, 'the old progress is not changed');
+      }
+      assert.equal(readingDone(order, p), false, `${id}: not done before ${st.id}`);
+      p = readingAnswer(order, p, st.id, st.accepted[0]);
+      assert.equal(p.last.ok, true);
+    }
+    assert.ok(readingDone(order, p), `${id}: walked through`);
+    assert.equal(Object.isFrozen(p) && Object.isFrozen(order), true);
+  }
+  const facts = (id) => readingOrder(svtExampleRecording(id)).facts;
+  const tf = (c) => readingOrder(taskBaseline(c)).facts;
+  // Task baselines: narrow, 1:1, His before every V with a normal HV; the differential follows the sequence;
+  // the apparent VA is the ledger's septal VA caliper.
+  for (const c of TASK_CASES) {
+    const f = tf(c);
+    assert.deepEqual([f.qrs, f.av.key, f.his.key, f.his.hv, f.transitions.length], ['narrow', 'equal', 'normal', 45, 0], `${c}: narrow 1:1 monotonous`);
+    assert.equal(f.his.va === null || f.his.va === classifyEvidence(taskBaseline(c)).measures['VA (His)'], true, `${c}: VA as the caliper`);
+  }
+  assert.deepEqual(['avnrt-typical', 'ap-left-lateral', 'focal-at', 'pjrt'].map((c) => tf(c).hypothesis), ['concentric', 'eccentric', 'highToLow', 'concentric']);
+  // Book cases: the right lateral pathway (Halo earliest) and the right free wall V extrastimulus (HRA earliest
+  // just after the V) are eccentric, not high to low (Handbook 5.3); sinus and AT read high to low.
+  assert.deepEqual([facts('avrt-right-lateral').atrial.key, facts('vex-right-lateral').atrial.key, facts('vex-right-lateral').atrial.retro], ['eccentric', 'eccentric', true]);
+  assert.deepEqual([facts('eps-baseline').hypothesis, facts('at-svt').hypothesis], ['highToLow', 'highToLow']);
+  assert.deepEqual([facts('flutter-svt').av.key, facts('flutter-svt').hypothesis], ['aMore', 'aMore'], 'flutter: A > V');
+  assert.deepEqual([facts('eps-block-infrahis').his.key, facts('eps-block-infrahis').his.hv], ['long', 85], 'infra-His block: long HV');
+  assert.deepEqual([facts('ap-lm-antidromic').qrs, facts('ap-lm-antidromic').hypothesis, facts('ap-lm-antidromic').his.key], ['preexcited', 'wide', 'none']);
+  assert.deepEqual([facts('avnrt-ah-jump').run.paced, facts('avnrt-ah-jump').hypothesis], [true, 'paced']);
+  assert.deepEqual([facts('ap-ll-svt').atrial.key, facts('ap-ll-svt').hypothesis], ['eccentric', 'eccentric']);
+  // Transitions: the onset and end of pacing and the cycle changes are named; a monotonous strip has none.
+  assert.deepEqual(facts('avnrt-typ-svt').transitions, []);
+  assert.deepEqual(readingOrder(svtExampleRecording('avnrt-typ-svt')).steps.at(-1).accepted, ['none']);
+  const snrt = facts('eps-snrt').transitions;
+  assert.ok(snrt.some((c) => c.kinds.includes('pacingStarts')) && snrt.some((c) => c.kinds.includes('pacingEnds')), 'pacing train start and end');
+  const hispvc = facts('avnrt-typ-hispvc').transitions;
+  assert.deepEqual(hispvc.map((c) => c.beat), [3, 4], 'the PVC beat and the beat after it');
+  // Reasons in both languages for a wrong answer, and the locked notice.
+  for (const lang of ['tr', 'en']) {
+    const t = READING_TEXT[lang];
+    assert.match(t.intro, /9\.1/);
+    assert.ok(t.lockedStep && t.answerLocked && t.done && t.needs.beat(3) && t.needs.beatNone && t.beat(2, 510));
+    assert.match(t.fact.av(tf('avnrt-typical')), /3/);
+    assert.match(t.fact.beats(facts('avnrt-typ-hispvc')), lang === 'tr' ? /vuru 3/ : /beat 3/);
+    assert.match(t.options.hypothesis.concentric, lang === 'tr' ? /kavşak/ : /junctional/, 'junctional tachycardia in the concentric list (Handbook 9.2)');
+    assert.match(t.options.hypothesis.vMore, lang === 'tr' ? /AVRT olamaz/ : /not AVRT/);
+  }
+}
+
 // Seeded order: a permutation of the cases, reproducible.
 assert.deepEqual([...taskOrder(7)].sort(), [...TASK_CASES].sort());
 assert.deepEqual(taskOrder(7), taskOrder(7));
 assert.notDeepEqual(taskOrder(7), taskOrder(8));
 
 for (const lang of ['tr', 'en']) for (const m of MECHANISMS) assert.ok(TASK_TEXT[lang].mechanisms[m] && TASK_TEXT[lang].short[m]);
-for (const file of ['../../src/eps/ep-task.js', '../../src/eps/ep-task-text.js', '../../src/eps/ep-task-panel.js', '../../src/eps/ep-maneuver-sim.js', '../../src/eps/ep-cases-dx.js', '../../src/eps/ep-case-text-dx.js']) {
+for (const file of ['../../src/eps/ep-task.js', '../../src/eps/ep-task-text.js', '../../src/eps/ep-task-panel.js', '../../src/eps/svt-dx-recordings.js', '../../src/eps/ep-maneuver-sim.js', '../../src/eps/ep-cases-dx.js', '../../src/eps/ep-case-text-dx.js']) {
   assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('\u2014'), `${file}: no em dash`);
 }
-console.log(`PASS ep-task: ${TASK_CASES.length} hidden cases (CS ostium AT separated by A-A-V), baseline rules from events, ${n} maneuver deliveries classified (invalid = uninterpretable, true mechanism never argued against), every case solvable, seeded order, HH to AA correlation (AVRT fixed HA vs CS ostium AT 38 ms), five-way CS ostium comparison`);
+console.log(`PASS ep-task: ${TASK_CASES.length} hidden cases (CS ostium AT separated by A-A-V), baseline rules from events, ${n} maneuver deliveries classified (invalid = uninterpretable, true mechanism never argued against), every case solvable, seeded order, HH to AA correlation (AVRT fixed HA vs CS ostium AT 38 ms), five-way CS ostium comparison, JET and the diff pacing / PVC scan / LCP dissociation rows classified, reading order locked and walkable on ${SVT_EXAMPLES.length + TASK_CASES.length} strips`);
