@@ -23,6 +23,25 @@ const SHOTS = process.env.SHOT_DIR || null;
     assert.equal(await panel.isVisible(), true, 'mapping panel in the Koch step');
     assert.equal(await panel.getAttribute('data-zone'), 'target');
 
+    // AV block risk reading (Handbook 8.3B) follows the catheter height: 0.5-1 % at the CS ostium level, rising upward.
+    const riskRead = async () => ({ level: await page.locator('.ksp-risk').getAttribute('data-risk'), text: await page.locator('.ksp-risk').textContent() });
+    const base = await riskRead();
+    assert.equal(base.level, '0');
+    assert.match(base.text, /AV blok riski.*%0,5-1/);
+    assert.match(await page.locator('.ksp-counsel').textContent(), /genç hasta/);
+    await page.locator('.ksp-tip').focus();
+    const seenRisk = [base.text];
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press('ArrowUp');
+      const r = await riskRead();
+      if (r.text !== seenRisk[seenRisk.length - 1]) seenRisk.push(r.text);
+    }
+    assert.equal(seenRisk.length, 5, `risk reading changes at every height band (${seenRisk.length})`);
+    assert.equal((await riskRead()).level, '4');
+    assert.match((await riskRead()).text, /ablasyon yeri değil/);
+    await page.locator('[data-ksp-action=target]').click();
+    assert.equal((await riskRead()).level, '0', 'go to target returns to the low-risk reading');
+
     const tip3d = () => page.evaluate(() => {
       const h = window.heart;
       const tip = h.scene.getObjectByName('Slow pathway catheter tip').position;
@@ -104,6 +123,7 @@ const SHOTS = process.env.SHOT_DIR || null;
     // Language and other steps.
     await page.locator('#lang-btn').click();
     assert.equal(await page.locator('.ksp-zone').textContent(), 'Suitable site');
+    assert.match(await page.locator('.ksp-risk').textContent(), /AV block risk.*0\.5-1 %/);
     await page.locator('#steps [data-step="2"]').click();
     assert.equal(await panel.isVisible(), false, 'PVI step hides the mapping panel');
     await page.locator('#steps [data-step="1"]').click();
@@ -118,6 +138,6 @@ const SHOTS = process.env.SHOT_DIR || null;
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await panel.screenshot({ path: `${SHOTS}/koch-sp-mobile.png` }); }
 
     assert.deepEqual(errors, []);
-    console.log('PASS koch-sp browser: schematic places the 3D tip, His/ventricular/target readings, keyboard, functional layers, fluoro RAO/LAO, language, steps, phone');
+    console.log('PASS koch-sp browser: schematic places the 3D tip, height-based AV block risk reading, His/ventricular/target readings, keyboard, functional layers, fluoro RAO/LAO, language, steps, phone');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1,6 +1,8 @@
 // Pathway zone names and risk notes. Shared by the EPS laboratory (case
 // texts, 2D schematic) and the 3D simulator (ep-zones.js arcs), so the 3D
 // page does not load the case texts.
+// AV block rates in the risk notes: Handbook 1.2A (informed consent) and 8.3B
+// (slow pathway), quoted as historical estimates of the book era.
 
 /** Zone names and risk notes (report section 5 matrix); zones are schematic atlas regions. */
 export const EP_ZONE_TEXT = Object.freeze({
@@ -25,20 +27,20 @@ export const EP_ZONE_TEXT = Object.freeze({
     en: { name: 'Right posterior / inferior (tricuspid annulus)', risk: 'A proximal CS reference does not sample the whole right free wall; the right inferior annulus and the CS ostium must be separated.' }
   },
   'superior-paraseptal': {
-    tr: { name: 'Superior paraseptal / para-Hisian (geleneksel anteroseptal)', risk: 'AV blok riski: ileti sistemi komşuluğu. H sinyalinin yakın/uzak alan ayrımı yapılmalı; RF/kriyo seçenekleri kavramsal karşılaştırılır.' },
-    en: { name: 'Superior paraseptal / para-Hisian (traditional anteroseptal)', risk: 'AV block risk: conduction system neighbourhood. Near versus far field H must be separated; RF and cryo are compared conceptually.' }
+    tr: { name: 'Superior paraseptal / para-Hisian (geleneksel anteroseptal)', risk: 'AV blok riski: ileti sistemi komşuluğu. H sinyalinin yakın/uzak alan ayrımı yapılmalı; RF/kriyo seçenekleri kavramsal karşılaştırılır. Triküspit anulusun septal kesimindeki yolların ablasyonunda AV düğüm hasarı riski %2-3 (el kitabı 1.2A, tarihsel tahmin); onamda ayrıntılı konuşulur.' },
+    en: { name: 'Superior paraseptal / para-Hisian (traditional anteroseptal)', risk: 'AV block risk: conduction system neighbourhood. Near versus far field H must be separated; RF and cryo are compared conceptually. Ablation of pathways along the septal tricuspid annulus carries a 2-3 % risk of AV nodal damage (Handbook 1.2A, historical estimate); it is discussed in detail at consent.' }
   },
   'mid-paraseptal': {
-    tr: { name: 'Orta paraseptal (geleneksel midseptal)', risk: 'AV düğüm çevresi risk alanıdır; görünüm AVNRT ile çakışabilir, katılım manevrası gerekir.' },
-    en: { name: 'Mid paraseptal (traditional midseptal)', risk: 'The AV node neighbourhood is a risk area; the picture can overlap AVNRT and a participation maneuver is needed.' }
+    tr: { name: 'Orta paraseptal (geleneksel midseptal)', risk: 'AV düğüm çevresi risk alanıdır; görünüm AVNRT ile çakışabilir, katılım manevrası gerekir. Triküspit anulusun septal kesimindeki yolların ablasyonunda AV düğüm hasarı riski %2-3 (el kitabı 1.2A, tarihsel tahmin); onamda ayrıntılı konuşulur.' },
+    en: { name: 'Mid paraseptal (traditional midseptal)', risk: 'The AV node neighbourhood is a risk area; the picture can overlap AVNRT and a participation maneuver is needed. Ablation of pathways along the septal tricuspid annulus carries a 2-3 % risk of AV nodal damage (Handbook 1.2A, historical estimate); it is discussed in detail at consent.' }
   },
   'inferior-paraseptal': {
-    tr: { name: 'Inferior paraseptal (geleneksel posteroseptal)', risk: 'CS ağzı, Koch yavaş yol hedefi ve AP aynı yapı değildir. Sağ endokardiyal, sol endokardiyal ve venöz kaynaklar ayrı haritalanır.' },
-    en: { name: 'Inferior paraseptal (traditional posteroseptal)', risk: 'The CS ostium, the Koch slow pathway target and the pathway are not the same structure. Right endocardial, left endocardial and venous sources are mapped separately.' }
+    tr: { name: 'Inferior paraseptal (geleneksel posteroseptal)', risk: 'CS ağzı, Koch yavaş yol hedefi ve AP aynı yapı değildir. Sağ endokardiyal, sol endokardiyal ve venöz kaynaklar ayrı haritalanır. Triküspit anulusun septal kesimindeki yolların ablasyonunda AV düğüm hasarı riski %2-3 (el kitabı 1.2A, tarihsel tahmin); onamda ayrıntılı konuşulur.' },
+    en: { name: 'Inferior paraseptal (traditional posteroseptal)', risk: 'The CS ostium, the Koch slow pathway target and the pathway are not the same structure. Right endocardial, left endocardial and venous sources are mapped separately. Ablation of pathways along the septal tricuspid annulus carries a 2-3 % risk of AV nodal damage (Handbook 1.2A, historical estimate); it is discussed in detail at consent.' }
   },
   'koch-slow-pathway': {
-    tr: { name: 'Koch üçgeni: yavaş yol / septal istmus', risk: 'Kompakt AV düğüm apekstedir; junctional ritim sırasında yeni VA blok enerjiyi durdurma uyarısıdır.' },
-    en: { name: 'Triangle of Koch: slow pathway / septal isthmus', risk: 'The compact AV node sits at the apex; new VA block during junctional rhythm is a warning to stop energy delivery.' }
+    tr: { name: 'Koch üçgeni: yavaş yol / septal istmus', risk: 'Kompakt AV düğüm apekstedir; junctional ritim sırasında yeni VA blok enerjiyi durdurma uyarısıdır. Yavaş yol ablasyonunda kalıcı AV düğüm hasarı riski yaklaşık %1; CS ağzı düzeyinde ya da arkasında %0,5-1, öne (yukarı) gidildikçe artar (el kitabı 1.2A, 8.3B; tarihsel tahmin).' },
+    en: { name: 'Triangle of Koch: slow pathway / septal isthmus', risk: 'The compact AV node sits at the apex; new VA block during junctional rhythm is a warning to stop energy delivery. Slow pathway ablation carries about a 1 % risk of permanent AV nodal damage: 0.5-1 % at or posterior to the CS ostium level, rising with anterior (superior) movement (Handbook 1.2A, 8.3B; historical estimate).' }
   },
   'koch-inferior-extensions': {
     tr: { name: 'Koch bölgesi: inferior nodal uzantılar', risk: 'Atipik AVNRT\'de retrograd yavaş yol bu bölgededir; AV düğüm komşuluğu risk alanıdır.' },

@@ -5,7 +5,7 @@
 import './koch-sp.css';
 import { DEFAULT_SITE, assessSite, clampSite, sitePoint, siteZone } from './koch-sp-model.js';
 import { EGM_BEATS, EGM_CHANNELS, EGM_TIMES, EGM_WINDOW_MS, channelTrace } from './koch-sp-egm.js';
-import { KOCH_SP_TEXT } from './koch-sp-text.js';
+import { KOCH_SP_TEXT, heightLevel } from './koch-sp-text.js';
 import { LAYERS, LANDMARKS, PIVOT, functionalAt, vectorAt, landmarkNear } from './koch-sp-functional.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -117,7 +117,10 @@ export function createKochSpPanel({ mount, getLang = () => 'tr', onSite = () => 
   status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   const zoneBadge = el('strong', 'ksp-zone'), advice = el('p', 'ksp-advice');
   const facts = el('dl', 'ksp-facts');
-  status.append(zoneBadge, facts, advice);
+  // AV block risk by catheter height (Handbook 8.3B); the counselling note is static, outside the live status.
+  const risk = el('p', 'ksp-risk'), riskLabel = el('strong'), riskText = el('span'), counsel = el('p', 'ksp-note ksp-counsel');
+  risk.append(riskLabel, ' ', riskText);
+  status.append(zoneBadge, facts, advice, risk);
   const egmTitle = el('p', 'ksp-egm-title');
   const egm = buildEgm();
   const actions = el('div', 'ksp-actions');
@@ -127,7 +130,6 @@ export function createKochSpPanel({ mount, getLang = () => 'tr', onSite = () => 
   const laoBtn = button('lao', () => onView('koch_lao', true));
   const view3dBtn = button('3d', () => onView(null, false));
   const viewHint = el('p', 'ksp-hint'), note = el('p', 'ksp-note'), source = el('p', 'ksp-source');
-  // Functional layers (Sakamoto 2026): toggles, the reading at the tip and the note of a selected point.
   // Functional layers (Sakamoto 2026): one layer at a time, chosen right under the
   // schematic it draws on, with its colour scale and a one-line reading of what it shows.
   const funcBox = el('div', 'ksp-funcbox'), funcTitle = el('p', 'ksp-func-title'), funcBar = el('div', 'ksp-layerbar');
@@ -149,7 +151,7 @@ export function createKochSpPanel({ mount, getLang = () => 'tr', onSite = () => 
   // Wide panel: schematic beside the reading and the recording (koch-sp.css).
   const figure = el('div', 'ksp-figure'), side = el('div', 'ksp-side');
   figure.append(schematic.root, funcBox, legend);
-  side.append(status, egmTitle, egm.root, actions, viewHint);
+  side.append(status, counsel, egmTitle, egm.root, actions, viewHint);
   const layout = el('div', 'ksp-layout');
   layout.append(figure, side);
   element.append(kicker, title, intro, layout, note, funcNote, source, funcSource);
@@ -160,7 +162,7 @@ export function createKochSpPanel({ mount, getLang = () => 'tr', onSite = () => 
     const [x, y] = toXY(site);
     schematic.tip.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`);
     schematic.catheter.setAttribute('d', `M14,252 Q${(x * 0.35 + 20).toFixed(1)},${(y * 0.25 + 190).toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)}`);
-    const height = text.heightValue[Math.min(4, Math.floor(site.u * 5))];
+    const level = heightLevel(site.u), height = text.heightValue[level];
     schematic.tip.setAttribute('aria-valuetext', `${text.zones[a.zone]}; ${text.height}: ${height}; ${text.ratio} ${a.ratioText}`);
     element.dataset.zone = a.zone;
     zoneBadge.textContent = text.zones[a.zone];
@@ -168,6 +170,8 @@ export function createKochSpPanel({ mount, getLang = () => 'tr', onSite = () => 
     const rows = [[text.ratio, a.ratioText], [text.hisPotential, a.his > 0.08 ? text.present : text.absent], [text.slowPotential, a.slowPotential > 0.35 ? text.present : text.absent], [text.height, height]];
     facts.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', v)]));
     advice.textContent = text.advice[a.zone].replace('{r}', a.ratioText);
+    riskLabel.textContent = `${text.risk.label}:`; riskText.textContent = text.risk.levels[level];
+    risk.dataset.risk = String(level);
     for (const c of EGM_CHANNELS) {
       const d = channelTrace(c.id, a).map((s, i) => `${i ? 'L' : 'M'}${egm.x(s.t).toFixed(1)},${(EGM.top + EGM_CHANNELS.indexOf(c) * EGM.row + EGM.row / 2 - s.y * EGM.gain).toFixed(1)}`).join('');
       egm.traces[c.id].setAttribute('d', d);
@@ -254,7 +258,7 @@ export function createKochSpPanel({ mount, getLang = () => 'tr', onSite = () => 
     egm.root.setAttribute('aria-label', text.egmAria);
     targetBtn.textContent = text.target; raoBtn.textContent = text.rao; laoBtn.textContent = text.lao; view3dBtn.textContent = text.view3d;
     actions.setAttribute('aria-label', text.views);
-    viewHint.textContent = text.viewHint; note.textContent = text.note; source.textContent = text.source;
+    viewHint.textContent = text.viewHint; counsel.textContent = text.risk.counsel; note.textContent = text.note; source.textContent = text.source;
     renderSite();
   }
 

@@ -115,7 +115,7 @@ export const WPW_LOC_TEXT = {
         ],
         superiorSeptal: [
           'Hedef: His komşuluğunda deltadan önce gelen yerel V; His kateteri de aynı erken V\'yi görür, iki kayıt yan yana.',
-          'Kompakt AV düğüm ve His yakın olduğundan AV blok riski artar; enerji kontrollü verilir, kriyoablasyon seçilebilir.',
+          'Karar (tanısal çalışma bitti, yol septalde): RF mi, kriyo mu, yoksa durmak mı? Kompakt AV düğüm ve His yakın; triküspit anulusun septal kesimindeki yollarda AV düğüm hasarı riski %2-3 (el kitabı 1.2A, tarihsel tahmin). Yanıtı işlem öncesi onamda konuşulan risk verir: hasta kabul ettiyse enerji kontrollü verilir ya da kriyo seçilir (orta soğutmanın etkisi geri dönüşlüdür, el kitabı 8.8A); kabul etmediyse düşük riskli bölgedeki bir yol denenir ama AV düğüme yakın olan bırakılır. Onamın genel kısmı: SVT çalışmalarının %10\'una kadarında AF; ölüm, MI ya da inme toplamda %0,5\'e kadar.',
           'Başarıda D2 ve aVF\'deki pozitif delta kaybolur, QRS daralır.',
           'HV normale döner (35–55 ms); AV iletim ablasyon sırasında ve sonrasında izlenir.'
         ],
@@ -294,7 +294,7 @@ export const WPW_LOC_TEXT = {
         ],
         superiorSeptal: [
           'Target: a local V ahead of the delta next to the His bundle; the His catheter records the same early V, the two side by side.',
-          'The compact AV node and His are close, so the AV block risk is higher; energy is given with care and cryoablation may be chosen.',
+          'Decision (diagnostic study done, the pathway is septal): RF, cryo, or stop? The compact AV node and His are close; pathways along the septal tricuspid annulus carry a 2-3 % risk of AV nodal damage (Handbook 1.2A, historical estimate). The answer comes from the risk discussed at consent before the procedure: if the patient accepted it, energy is given with care or cryo is chosen (moderate cooling has reversible effects, Handbook 8.8A); if not, a pathway in a low risk area may be attempted but one near the AV node is left alone. The general part of consent: AF in up to 10 % of SVT studies; death, MI or stroke up to 0.5 % overall.',
           'Success removes the positive delta in II and aVF and narrows the QRS.',
           'HV returns to normal (35–55 ms); AV conduction is watched during and after ablation.'
         ],

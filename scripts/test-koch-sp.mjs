@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DEFAULT_SITE, ZONES, assessSite, clampSite, ratioLabel, sitePoint, siteSignals, siteZone } from '../src/koch-sp-model.js';
 import { EGM_BEATS, EGM_CHANNELS, EGM_TIMES, channelTrace, peakBetween } from '../src/koch-sp-egm.js';
-import { KOCH_SP_TEXT } from '../src/koch-sp-text.js';
+import { KOCH_SP_TEXT, heightLevel } from '../src/koch-sp-text.js';
 import { ENTRANCE, LANDMARKS, LAYERS, PIVOT, functionalAt, landmarkNear, vectorAt } from '../src/koch-sp-functional.js';
 
 // The default site is the slow pathway target: small A, large V, no His.
@@ -94,4 +94,20 @@ for (const lang of ['tr', 'en']) {
   for (const k of ['convergence', 'converging', 'ascending', 'descending', 'bystander']) assert.ok(f.vectorKinds[k], `${lang} vector ${k}`);
   assert.ok(f.source.includes('1398'), `${lang} cites the study`);
 }
-console.log('PASS koch-sp: target site, A:V and His direction rules, all zones, triangle map, recording, functional layers (PF, wave speed, vectors, pivot, landmarks a-e), texts');
+// AV block risk reading (Handbook 1.2A, 8.3B): one reading per height band, it changes with the
+// catheter height; only the CS ostium level carries the 0.5-1 % figure and the default target reads it.
+assert.deepEqual([0, 0.1, 0.19, 0.2, 0.39, 0.5, 0.7, 0.9, 1].map(heightLevel), [0, 0, 0, 1, 1, 2, 3, 4, 4]);
+assert.equal(heightLevel(DEFAULT_SITE.u), 0, 'default target at the CS ostium level band');
+for (const lang of ['tr', 'en']) {
+  const r = KOCH_SP_TEXT[lang].risk, pct = lang === 'tr' ? '%0,5-1' : '0.5-1 %';
+  assert.equal(r.levels.length, KOCH_SP_TEXT[lang].heightValue.length, `${lang}: a risk reading per height band`);
+  const reads = [0.05, 0.3, 0.5, 0.7, 0.9].map(u => r.levels[heightLevel(u)]);
+  assert.equal(new Set(reads).size, 5, `${lang}: the risk reading changes with height`);
+  assert.ok(reads[0].includes(pct) && reads[0].includes('8.3B'), `${lang}: base reading cites 0.5-1 % at the CS ostium level`);
+  assert.ok(reads.slice(2).every(s => !/\d+(?:[.,]\d+)?\s?%|%\d/.test(s)), `${lang}: no invented numbers above the low band`);
+  assert.ok(/AV/.test(reads[4]) && r.label && /1\.2A/.test(r.counsel) && /8\.3B/.test(r.counsel), `${lang}: label, apex warning, sourced counselling`);
+  assert.ok(/1\.2A/.test(KOCH_SP_TEXT[lang].source), `${lang}: source line cites the Handbook rates`);
+}
+assert.match(KOCH_SP_TEXT.tr.risk.counsel, /tarihsel/);
+assert.match(KOCH_SP_TEXT.en.risk.counsel, /historical/);
+console.log('PASS koch-sp: target site, A:V and His direction rules, all zones, triangle map, recording, functional layers (PF, wave speed, vectors, pivot, landmarks a-e), texts, height-based AV block risk reading');

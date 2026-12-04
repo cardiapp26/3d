@@ -1,4 +1,12 @@
 // Texts of the slow pathway mapping panel (koch-sp-panel.js). {r} = A:V ratio.
+
+/** Height band 0..4 (base, low, mid, high, apex) of a site height u (0 = CS ostium level, 1 = apex). */
+export const heightLevel = u => Math.min(4, Math.max(0, Math.floor(u * 5)));
+
+// AV block risk by height band (risk.levels). Handbook 8.3B gives a number only for
+// ablation at or posterior to the CS ostium level (about 0.5-1.0 % permanent pacing)
+// and says the risk rises progressively with anterior (superior) movement; the upper
+// bands are therefore qualitative. Handbook 1.2A: slow pathway ablation around 1 %.
 export const KOCH_SP_TEXT = Object.freeze({
   tr: {
     title: 'Yavaş yol haritalama',
@@ -17,6 +25,17 @@ export const KOCH_SP_TEXT = Object.freeze({
     absent: 'yok',
     height: 'Yükseklik',
     heightValue: ['taban', 'alt', 'orta', 'üst', 'apeks'],
+    risk: {
+      label: 'AV blok riski (kalıcı pacing)',
+      levels: [
+        'Yaklaşık %0,5-1: CS ağzı düzeyinde ya da daha arkada (aşağıda) ablasyon. Haritalama ve ablasyon buradan başlar (el kitabı 8.3B).',
+        'CS ağzının biraz önü ve üstü: tipik başarılı yavaş yol yeri; risk %0,5-1\'in üzerine çıkmaya başlar. Kitap bu düzey için ayrı sayı vermez.',
+        'Orta yükseklik: kompakt AV düğüme yaklaşılıyor; risk her yukarı adımda artar. Alt düzeyde başarı yoksa kademeli çıkılır.',
+        'Üst: kompakt AV düğüm ve hızlı yol girişi komşuluğu; risk belirgin yüksektir.',
+        'Apeks: en yüksek düzey; ablasyon yeri değildir (kompakt AV düğüm ve His).'
+      ],
+      counsel: 'Riski işlemden önce hastayla konuşun: agresif yaklaşım başarıyı artırır ama düğüm hasarı riskini de artırır. %0,5\'lik pacing riski bile birçok genç hasta için kabul edilemez; ağır semptomlu yaşlı bir hasta için küçük bir sorun olabilir. Oranlar el kitabının (Bl. 1.2A ve 8.3B) tarihsel tahminleridir; güncel seriler ve teknikle değişebilir.'
+    },
     zones: {
       target: 'Uygun bölge',
       atrial: 'Fazla atriyal',
@@ -67,7 +86,7 @@ export const KOCH_SP_TEXT = Object.freeze({
       source: 'Sakamoto Y ve ark. Heart Rhythm O2 2026;7:1398-1399, doi:10.1016/j.hroo.2026.03.030.'
     },
     note: 'Öğretim modeli: sinyaller konuma göre kurgulanmıştır, hasta kaydı değildir. Tek başına konum kuralı değildir; gerçek ablasyonda floroskopi, sinyaller ve RF sırasında kavşak ritmi birlikte değerlendirilir.',
-    source: 'Kaynak: Kardiyopedi AVNRT ablasyonu dersi; Jackman ve ark. N Engl J Med 1992; Haïssaguerre ve ark. Circulation 1992; Koch üçgeni şeması Mayo 2009 çiziminden uyarlanarak yeniden çizildi.'
+    source: 'Kaynak: Kardiyopedi AVNRT ablasyonu dersi; Jackman ve ark. N Engl J Med 1992; Haïssaguerre ve ark. Circulation 1992; Koch üçgeni şeması Mayo 2009 çiziminden uyarlanarak yeniden çizildi. AV blok oranları: Handbook of cardiac electrophysiology, Bl. 1.2A ve 8.3B.'
   },
   en: {
     title: 'Slow pathway mapping',
@@ -86,6 +105,17 @@ export const KOCH_SP_TEXT = Object.freeze({
     absent: 'absent',
     height: 'Height',
     heightValue: ['base', 'low', 'mid', 'high', 'apex'],
+    risk: {
+      label: 'AV block risk (permanent pacing)',
+      levels: [
+        'About 0.5-1 %: ablation at or posterior (inferior) to the level of the CS ostium. Mapping and ablation start here (Handbook 8.3B).',
+        'Slightly anterior and superior to the CS ostium: the typical successful slow pathway site; the risk starts to rise above 0.5-1 %. The book gives no separate number for this level.',
+        'Mid height: approaching the compact AV node; the risk rises with every step up. Move up step by step only if the lower level fails.',
+        'High: next to the compact AV node and the fast pathway input; the risk is clearly high.',
+        'Apex: the highest level; not an ablation site (compact AV node and His).'
+      ],
+      counsel: 'Discuss the risk with the patient before the procedure: a more aggressive approach raises the chance of success but also the risk of damage to the node. Even a 0.5 % pacing risk is unacceptable to many young patients, while an older patient with severe symptoms may find it a minor issue. The rates are historical estimates from the Handbook (ch. 1.2A and 8.3B); current series and technique may differ.'
+    },
     zones: {
       target: 'Suitable site',
       atrial: 'Too atrial',
@@ -136,6 +166,6 @@ export const KOCH_SP_TEXT = Object.freeze({
       source: 'Sakamoto Y et al. Heart Rhythm O2 2026;7:1398-1399, doi:10.1016/j.hroo.2026.03.030.'
     },
     note: 'Teaching model: signals are constructed from the position, not a patient recording. Not a localization rule on its own; real ablation weighs fluoroscopy, signals and junctional rhythm during RF together.',
-    source: 'Source: Kardiyopedi AVNRT ablation lecture; Jackman et al. N Engl J Med 1992; Haïssaguerre et al. Circulation 1992; the Koch triangle schematic is redrawn after the Mayo 2009 illustration.'
+    source: 'Source: Kardiyopedi AVNRT ablation lecture; Jackman et al. N Engl J Med 1992; Haïssaguerre et al. Circulation 1992; the Koch triangle schematic is redrawn after the Mayo 2009 illustration. AV block rates: Handbook of cardiac electrophysiology, ch. 1.2A and 8.3B.'
   }
 });

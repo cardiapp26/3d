@@ -288,6 +288,12 @@ for (const c of EP_CASES) {
 assert.ok(Object.keys(EP_ZONE_TEXT).length >= 13, 'zone matrix covered (report section 5)');
 assert.match(EP_ZONE_TEXT['cs-mcv'].tr.risk, /Koroner/, 'CS/MCV carries the coronary risk note');
 assert.match(EP_ZONE_TEXT['superior-paraseptal'].tr.risk, /AV blok/, 'para-Hisian carries the AV block risk');
+// Consent rates (Handbook 1.2A, 8.3B): septal annulus 2-3 %, slow pathway about 1 % (0.5-1 % at the CS ostium level), sourced and dated.
+for (const [zone, tr, en] of [['superior-paraseptal', '%2-3', '2-3 %'], ['mid-paraseptal', '%2-3', '2-3 %'], ['inferior-paraseptal', '%2-3', '2-3 %'], ['koch-slow-pathway', '%0,5-1', '0.5-1 %']]) {
+  const z = EP_ZONE_TEXT[zone];
+  assert.ok(z.tr.risk.includes(tr) && /el kitabı 1\.2A/.test(z.tr.risk) && /tarihsel tahmin/.test(z.tr.risk), `${zone} tr: rate, source, dated`);
+  assert.ok(z.en.risk.includes(en) && /Handbook 1\.2A/.test(z.en.risk) && /historical estimate/.test(z.en.risk), `${zone} en: rate, source, dated`);
+}
 
 // Section 15, focal AT: full channel sequences, the activation map finds the
 // focus, a non-diagnostic overdrive, and the annotated comparison card.

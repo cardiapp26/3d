@@ -95,6 +95,10 @@ for (const lang of ['tr', 'en']) {
   for (const id of PHASES) assert.ok(t.cs.phases[id], `${lang} phase ${id}`);
   for (const id of CS_CHANNELS) assert.ok(t.cs.channels[id], `${lang} channel ${id}`);
   for (const group of ['left', 'posteroseptal', 'superiorSeptal', 'right']) assert.equal(t.abl.steps[group].length, 4, `${group} ablation steps`);
+  // Septal pathway decision prompt (Handbook 1.2A): RF, cryo or stop, decided by the consented 2-3 % AV nodal risk.
+  const decide = t.abl.steps.superiorSeptal[1];
+  assert.ok(/RF/.test(decide) && /(kriyo|cryo)/.test(decide) && /(durmak|stop)/.test(decide), `${lang} septal decision offers RF, cryo or stop`);
+  assert.ok(decide.includes(lang === 'tr' ? '%2-3' : '2-3 %') && /1\.2A/.test(decide) && /(tarihsel|historical)/.test(decide), `${lang} septal decision cites the dated risk`);
   assert.ok(t.risk.short && t.risk.long);
   assert.equal(t.basics.bullets.length, 4, `${lang} basics bullets`);
   assert.ok(t.basics.bullets.some((b) => /10–12–2/.test(b)), `${lang} 10-12-2 fibrous rule`);
