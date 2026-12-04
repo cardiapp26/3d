@@ -1,6 +1,7 @@
 /*
- * Text of the handbook strips in ep-cases-dx.js, Turkish and English, keyed
- * by the same recording ids, plus the maneuver cards those strips introduce.
+ * Text of the handbook strips in ep-cases-dx.js (and of the handbook strips
+ * added to the advanced cases in ep-cases-advanced.js, phase F30), Turkish and
+ * English, keyed by the same recording ids, plus the maneuver cards those strips introduce.
  * ep-case-text.js merges DX_CLIP_TEXT into EP_CLIP_TEXT and DX_MANEUVERS into
  * EP_MANEUVERS. Same rules as ep-case-text.js: diagnosis strips carry a
  * neutral text and a separate evidence text; numbers quote the strip's
@@ -241,6 +242,67 @@ export const DX_CLIP_TEXT = Object.freeze({
       neutral: 'A regular narrow QRS tachycardia. On the His channel mark what follows each H (A, V); measure the H-H, V-V and A-A intervals, the HV and the HA (calipers). On the surface count the P waves and find where they sit relative to the QRS complexes.',
       evidence: 'Every H is followed by an A (HA 75 ms on every beat; concentric retrograde sequence, earliest A in the His region), but every second H has no V: the block is below the node, in the His-Purkinje system (Handbook 6.4C, Tracing 6.4c). H-H = A-A = the tachycardia cycle length (360 ms), and the V-V is twice that (720 ms); on the conducted beats the HV is normal (45 ms). The ventricles are not part of the circuit, so the tachycardia can carry on with 2:1 block: typical AVNRT. AVRT uses the ventricle obligatorily and stops on a beat that fails to reach the ventricle. There are more P waves than QRS complexes: narrow P waves with a low-to-high axis sit midway between the QRS complexes, alternating with P waves buried in the QRS. The P morphology shows that this is not typical atrial flutter with 2:1 conduction: flutter has saw-tooth F waves with no isoelectric baseline between them, while here the P is narrow with an isoelectric baseline between the waves. In AT or flutter with 2:1 conduction the block is usually in the AV node and the blocked A is not followed by an H; here the blocked beat has its H too. As a rule, if the atria can be dissociated from the tachycardia the diagnosis is neither AVNRT nor AVRT; atrial dissociation has been reported in AVNRT but is extremely rare, whereas 2:1 block below the node is occasionally seen. Its svt-dx finding, One-to-one relation between P and QRS: "A > V (AV block, tachycardia goes on)". The TCL is a teaching value.'
     }
+  },
+  // Bundle branch reentry (Handbook 7.4D, phase F30): induction by critical His-Purkinje delay and an RV
+  // apical extrastimulus during the VT (HV constant, VH variable), on the bbr-vt case.
+  'bbr-induction': {
+    tr: { btn: 'İndüksiyon',
+      title: 'Dal bloğu reentrisinin indüksiyonu: S2 sonrası kritik VH gecikmesi',
+      neutral: 'RV\'den S1 600 ms sürüş ve S2 300 ms; ardından geniş QRS\'li bir taşikardi başlar. Sürüş vurularında ve S2\'de His\'in V\'ye göre yerini (VH), sonraki vurularda H ile V arasındaki ilişkiyi (HV) ve TCL\'yi kendiniz ölçün.',
+      evidence: 'Sürüş vurularında retrograd His paced V\'nin içinde gömülüdür (VH 40 ms). S2 sonrası VH 230 ms\'ye uzar ve His V\'den sonra görünür (el kitabı Trase 7.4d-ii, yıldızlı His): uyarı sağ dalda retrograd bloğa uğrar, septumu geçer ve sol daldan yavaşça His\'e çıkar. Bu kritik His-Purkinje gecikmesi sağ dalın toparlanmasına zaman tanır; uyarı sağ daldan yeniden iner ve sonraki her His bir sonraki V ile sabit ilişkidedir (HV 95 ms, TCL 320 ms): dal bloğu reentrisi başlamıştır. İndüksiyonun His-Purkinje sistemindeki kritik gecikmeye bağlı olması altı tanı ölçütünden biridir (el kitabı 7.4D). VH sıçraması tek başına reentri demek değildir: aynı retrograd sağ dal bloğu taşikardi olmadan da görülür (AVNRT olgusundaki V ekstrastimulus şeridi); tanıyı sonraki sabit H-V ilişkisi koyar. El kitabı trasesi aralık vermez; S1, S2 ve VH öğretim değeridir.'
+    },
+    en: { btn: 'Induction',
+      title: 'Induction of bundle branch reentry: critical VH delay after S2',
+      neutral: 'RV drive S1 600 ms and S2 300 ms; a wide QRS tachycardia then starts. Measure the position of the His relative to the V (VH) on the drive beats and after S2, the relation between H and V on the beats that follow (HV) and the TCL yourself.',
+      evidence: 'On the drive beats the retrograde His is buried in the paced V (VH 40 ms). After S2 the VH lengthens to 230 ms and the His appears after the V (Handbook Tracing 7.4d-ii, the starred His): the impulse blocks retrogradely in the right bundle, crosses the septum and climbs the left bundle slowly to the His. This critical His-Purkinje delay gives the right bundle time to recover; the impulse comes down the right bundle again, and each His then has a fixed relationship to the following V (HV 95 ms, TCL 320 ms): bundle branch reentry has started. Induction that depends on a critical delay in the His-Purkinje system is one of the six diagnostic criteria (Handbook 7.4D). A VH jump alone is not reentry: the same retrograde right bundle block occurs without tachycardia (the V extrastimulus strip of the AVNRT case); the fixed H-V relationship that follows makes the diagnosis. The handbook tracing gives no intervals; S1, S2 and the VH are teaching values.'
+    }
+  },
+  'bbr-perturb': {
+    tr: { btn: 'RV ekstrastimulus',
+      title: 'VT sırasında RV apeks ekstrastimulusu: HV sabit, VH değişken',
+      neutral: 'Aynı geniş QRS taşikardi sürerken RV apeksten tek bir ekstrastimulus (S) verilir. Uyarıdan önce ve sonra HV ve VH aralıklarını, uyarının yakaladığı V\'den (V*) sonraki His\'e kadar olan aralığı (V*H) ve H-H aralığını kendiniz ölçün: hangisi sabit kalıyor, hangisi değişiyor?',
+      evidence: 'Uyarı ventrikülü öne alır (V*) ve taşikardiyi hafifçe öne çeker (H-H 285 ms, TCL 320 ms). HV uyarıdan önce ve sonra 95 ms\'dir (sağ dal üzerinden ileti); değişkenlik VH\'dedir (ventrikül miyokardı ve sol dal): V*H 245 ms, diğer VH aralıkları 225 ms (el kitabı Trase 7.4d-iii; o trasede HV 130-140 ms, VH 220-225 ms). V*\'den önceki H iletilmez, çünkü sağ dal dalga cephesi paced V ile çarpışır; o H ile V* arası HV değildir. Her V\'yi sabit HV\'li bir His\'in önlemesi ve V-V değişimlerinin H-H değişimlerince öngörülmesi tanı ölçütleridir: His ventrikülü sürer. Miyokardiyal VT\'de ilişki terstir: görünen His V\'yi pasif olarak izler ve V-V değişimi H-H\'yi sürükler. V*H değeri öğretim değeridir.'
+    },
+    en: { btn: 'RV extrastimulus',
+      title: 'RV apical extrastimulus during the VT: constant HV, variable VH',
+      neutral: 'While the same wide QRS tachycardia runs, a single extrastimulus (S) is delivered at the RV apex. Measure the HV and VH before and after the stimulus, the interval from the captured V (V*) to the next His (V*H) and the H-H yourself: which stays constant and which changes?',
+      evidence: 'The stimulus advances the ventricle (V*) and slightly advances the tachycardia (H-H 285 ms, TCL 320 ms). The HV is 95 ms before and after the stimulus (conduction over the right bundle); the variability is in the VH (ventricular myocardium and left bundle): V*H 245 ms against VH 225 ms elsewhere (Handbook Tracing 7.4d-iii; that tracing reads HV 130-140 ms and VH 220-225 ms). The H before V* does not conduct, because its right bundle wavefront collides with the paced V; the interval from that H to V* is not an HV. A His with a stable HV before every V and V-V changes predicted by H-H changes are diagnostic criteria: the His drives the ventricle. In myocardial VT the relation is reversed: a visible His follows the V passively and the V-V change drives the H-H. The V*H is a teaching value.'
+    }
+  },
+  // Idiopathic left ventricular tachycardia (Handbook 7.4C, phase F30), on the fascicular-vt case.
+  'fvt-va21': {
+    tr: { btn: '2:1 VA',
+      title: 'Fasiküler VT: 2:1 retrograd VA iletimi',
+      neutral: 'Görece dar, geniş QRS taşikardi, TCL 340 ms. Atriyal ve ventriküler olayları sayın; A-A, V-V ve VA aralıklarını kendiniz ölçün ve yüzeyde her ikinci T dalgasına bakın.',
+      evidence: 'Her ikinci V\'yi konsantrik bir retrograd A izler (His bölgesinde VA 160 ms, A-A 680 ms = 2 x TCL): 2:1 retrograd VA iletimi. Retrograd P dalgaları her ikinci T dalgasını bozar (el kitabı Trase 7.4c). V\'nin A\'dan fazla olması atriyumun taşikardiyi sürmediğini gösterir; AV dissosiyasyonu gibi VT lehinedir. Atriyum her vuruda aktive olmadığı için devrenin parçası değildir. QRS sağ dal bloğuna benzer ve aks süperiyordur; LV septumundaki P1 ve P2 taşikardi şeridindeki gibidir. VA süresi öğretim değeridir.'
+    },
+    en: { btn: '2:1 VA',
+      title: 'Fascicular VT: 2:1 retrograde VA conduction',
+      neutral: 'A relatively narrow wide QRS tachycardia, TCL 340 ms. Count the atrial and ventricular events; measure the A-A, V-V and VA yourself and look at every other T wave on the surface.',
+      evidence: 'Every other V is followed by a concentric retrograde A (VA 160 ms in the His region, A-A 680 ms = 2 x TCL): 2:1 retrograde VA conduction. The retrograde P waves distort every other T wave (Handbook Tracing 7.4c). More V than A shows that the atrium does not drive the tachycardia; like AV dissociation, it favors VT. As the atrium is not activated on every beat, it is not part of the circuit. The QRS resembles RBBB with a superior axis; P1 and P2 on the LV septum are as on the tachycardia strip. The VA is a teaching value.'
+    }
+  },
+  'fvt-verapamil': {
+    tr: { btn: 'Verapamil',
+      title: 'Verapamil: siklus ve P1 → QRS uzar, VT sonlanır',
+      neutral: 'Aynı taşikardide işaretli anda damar içi verapamil verilir. Ardışık siklusları (TCL), LVS bazal kanalda P1 ile QRS arasını ve son V\'den sonra ne geldiğini kendiniz ölçün.',
+      evidence: 'Verapamil sonrası siklus 340 ms\'den 385 ms\'ye uzar ve uzama diastolik P1 ile QRS arasındadır (P1 → QRS 95 ms\'den 140 ms\'ye); P2 ile QRS arası değişmez. Ardından VT sonlanır ve sinüs ritmi normal iletiyle döner (HV 45 ms, LVS kanallarında antegrad Purkinje potansiyeli). İdiyopatik sol ventrikül taşikardisini (eski adıyla fasiküler VT) verapamil duyarlılığı tanımlar; indüksiyonu izoproterenol, atropin veya damar içi kalsiyum klorür bolusu kolaylaştırabilir. Mekanizmanın eskiden tetiklenmiş aktivite olduğu düşünülürdü; bugün LV septumu boyunca yavaş iletili "diastolik" bir segmenti olan reentri olarak görülür (el kitabı 7.4C). El kitabı yalnız duyarlılığı belirtir: sonlanmadan önceki yavaşlama adımları ve yavaşlamanın diastolik segmentte gösterilmesi öğretim örneğidir.'
+    },
+    en: { btn: 'Verapamil',
+      title: 'Verapamil: the cycle and P1 → QRS lengthen, the VT stops',
+      neutral: 'Intravenous verapamil is given at the marked moment during the same tachycardia. Measure the successive cycles (TCL), the interval from P1 to the QRS on the basal LVS channel and what follows the last V yourself.',
+      evidence: 'After verapamil the cycle lengthens from 340 to 385 ms and the lengthening lies between the diastolic P1 and the QRS (P1 → QRS from 95 to 140 ms); P2 to QRS does not change. The VT then stops and sinus rhythm returns with normal conduction (HV 45 ms, antegrade Purkinje potential on the LVS channels). Idiopathic left ventricular tachycardia (formerly "fascicular VT") is defined by its sensitivity to verapamil; induction may be facilitated by isoproterenol, atropine or an intravenous bolus of calcium chloride. The mechanism was once thought to be triggered activity; it now appears to be reentry with a slowly conducting "diastolic" segment along the LV septum (Handbook 7.4C). The handbook states only the sensitivity: the slowing steps before termination and their placement in the diastolic segment are a teaching illustration.'
+    }
+  },
+  'fvt-targets': {
+    tr: { btn: 'Çıkış / giriş',
+      title: 'Ablasyon hedefi: çıkış (P2) mı, giriş tarafı (P1) mı?',
+      text: 'VT sırasında iki hedef karşılaştırılır (el kitabı 7.4C). Çıkış noktası septumun posteroapikal kısmındadır: ventrikül buradan aktive olur ve erken lokal V\'yi keskin bir fasiküler potansiyel önceler (LVS apikal kanalda P2 → QRS 25 ms, P2 → lokal V 30 ms). Geleneksel ablasyon bu noktayı aktivasyon ve/veya pace haritalamasıyla bulur. Alternatif ve muhtemelen daha başarılı strateji, devrenin diastolik segmentinin girişine yakın, septumun yukarısındaki diastolik potansiyelleri hedeflemektir (LVS bazal kanalda P1 → QRS 95 ms). Bu olguda ablasyon P1 bölgesine yapılmıştır (RF sonrası sinüs şeridi). Ekokardiyografide sol ventrikül işlevi normaldir ve sıklıkla bir LV moderatör bant (yalancı tendon) görülür. Aralıklar öğretim değeridir.'
+    },
+    en: { btn: 'Exit / entrance',
+      title: 'Ablation target: the exit (P2) or the entrance side (P1)?',
+      text: 'Two targets are compared during the VT (Handbook 7.4C). The exit point lies in the posteroapical septum: the ventricle is activated from there, and the early local V is preceded by a sharp fascicular potential (P2 → QRS 25 ms, P2 → local V 30 ms on the apical LVS channel). Traditional ablation finds this point by activation and/or pace mapping. An alternative, and possibly more successful, strategy targets diastolic potentials nearer the entrance to the diastolic segment of the circuit, high in the septum (P1 → QRS 95 ms on the basal LVS channel). In this case the ablation was at the P1 site (post-RF sinus strip). Echocardiography shows normal LV function, and an LV moderator band (false tendon) is frequently seen. The intervals are teaching values.'
+    }
   }
 });
 
@@ -273,5 +335,28 @@ const CS_OSTIUM_CARD = Object.freeze({
   ] }
 });
 
+/** The six diagnostic criteria of bundle branch reentry (Handbook 7.4D) and the strip of the bbr-vt case that shows each. */
+const BBR_CRITERIA_CARD = Object.freeze({
+  tr: { title: 'Dal bloğu reentrisi: altı tanı ölçütü (el kitabı 7.4D)', head: ['Ölçüt', 'Bu olgudaki şerit'], rows: [
+    ['Taşikardide tipik LBBB veya RBBB biçimi', 'Taşikardi: LBBB biçimi, sinüs LBBB QRS\'ine neredeyse özdeş; ters formda RBBB'],
+    ['Her V\'yi sabit HV\'li bir His aktivasyonu önceler', 'Taşikardi (HV 95 ms); RV ekstrastimulus (HV sabit, VH değişken)'],
+    ['V-V değişimlerini H-H değişimleri önceler ve öngörür', 'H-H / V-V salınımı'],
+    ['İndüksiyon His-Purkinje sistemindeki kritik gecikmeye bağlıdır', 'İndüksiyon (S2 sonrası VH 230 ms)'],
+    ['Taşikardi His-Purkinje sisteminde blokla sonlanır', 'Taşikardi şeridinin sonu (son V\'den sonra H yok)'],
+    ['Sağ dal ablasyonu taşikardiyi ortadan kaldırır', 'RB ablasyonu sonrası (Tedavi sekmesi)']
+  ] },
+  en: { title: 'Bundle branch reentry: six diagnostic criteria (Handbook 7.4D)', head: ['Criterion', 'Strip in this case'], rows: [
+    ['Typical LBBB or RBBB morphology during tachycardia', 'Tachycardia: LBBB shape, virtually identical to the sinus LBBB QRS; RBBB in the reverse form'],
+    ['Each V is preceded by His activation with a stable HV', 'Tachycardia (HV 95 ms); RV extrastimulus (HV constant, VH variable)'],
+    ['V-V variations are preceded and predicted by H-H variations', 'H-H / V-V wobble'],
+    ['Induction depends on a critical delay in the His-Purkinje system', 'Induction (VH 230 ms after S2)'],
+    ['The tachycardia is terminated by block in the His-Purkinje system', 'End of the tachycardia strip (no H after the last V)'],
+    ['The tachycardia is abolished by right bundle ablation', 'After RB ablation (Treatment tab)']
+  ] }
+});
+
 /** Comparison cards of the handbook strips, by recording id (ep-case-text.js merges them into EP_COMPARE). */
-export const DX_COMPARE = Object.freeze(Object.fromEntries(['at-csos', 'ap-ips-svt', 'pjrt-svt'].map((id) => [id, CS_OSTIUM_CARD])));
+export const DX_COMPARE = Object.freeze({
+  ...Object.fromEntries(['at-csos', 'ap-ips-svt', 'pjrt-svt'].map((id) => [id, CS_OSTIUM_CARD])),
+  ...Object.fromEntries(['bbr-vt', 'bbr-hh-vv', 'bbr-induction', 'bbr-perturb'].map((id) => [id, BBR_CRITERIA_CARD]))
+});

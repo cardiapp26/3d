@@ -60,7 +60,7 @@ const expect = {
   'ap-lm-antidromic': { ap: 3, 'retro-fast': 4 },               // antidromic: pathway down, node up
   'avnrt-ah-jump': { fast: 5, slow: 1, hps: 6 },                // one jump on the slow pathway
   'af-preexcited': { ap: 6 },                                   // AF: no retrograde reading of f waves
-  'bbr-vt': { fast: 2, hps: 5 }                                 // His from the bundle branch circuit
+  'bbr-vt': { fast: 3, hps: 6 }                                 // His from the bundle branch circuit, then one conducted sinus beat (F30)
 };
 for (const [id, want] of Object.entries(expect)) assert.deepEqual(clip(id), want, id);
 assert.ok(!clip('flutter-svt')['retro-fast'] && !clip('flutter-svt').slow, 'flutter: atrial origin only');

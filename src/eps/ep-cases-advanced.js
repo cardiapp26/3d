@@ -9,7 +9,7 @@
  * conduction stay separate axes; the schematic marker of the ventricular cases is
  * a schematic region (originRegion), not a mapped circuit.
  */
-import { AH, HV, CH_LEGACY, CH_SVT, ev, far, mono, merge, hisPvcClip, sinusBeat, svtBeat, svtRun } from './ep-beats.js';
+import { AH, HV, CH_LEGACY, CH_SVT, ev, far, mono, merge, hisPvcClip, retroHis, sinusBeat, svtBeat, svtRun } from './ep-beats.js';
 import { ref, cal } from './ep-caliper.js';
 import { createPviState, pviRecording } from './pvi-model.js';
 
@@ -150,13 +150,31 @@ const sinusA = (t0) => ({
 });
 
 // Purkinje sequence of one VT cycle whose QRS onset is v: P1 base to apex in diastole, P2 apex to base presystolic.
-const purkinje = (v) => ({
-  'lv-sep-b': [ev('P1', v - 95, 0.35, 3), ev('P2', v - 12, 0.45, 3)],
-  'lv-sep-a': [ev('P1', v - 70, 0.35, 3), ev('P2', v - 25, 0.5, 3)]
+// `slow` moves P1 earlier: extra delay in the slow diastolic segment between P1 and P2 (fvt-verapamil).
+const purkinje = (v, slow = 0) => ({
+  'lv-sep-b': [ev('P1', v - 95 - slow, 0.35, 3), ev('P2', v - 12, 0.45, 3)],
+  'lv-sep-a': [ev('P1', v - 70 - slow, 0.35, 3), ev('P2', v - 25, 0.5, 3)]
 });
 
-function fvtBeat(v) {
-  return merge(purkinje(v), {
+// Sinus beat with normal conduction: the septal catheters record the antegrade Purkinje potential (base before apex) ahead of the local V.
+function fvtSinus(t0) {
+  const v = t0 + 35 + AH + HV;
+  return merge(without(sinusBeat(t0), ['abl-d']), {
+    'lv-sep-b': [ev('Pk', v - 18, 0.3, 3), ev('V', v + 8, 0.8, 7)],
+    'lv-sep-a': [ev('Pk', v - 10, 0.3, 3), ev('V', v + 3, 0.9, 7)],
+    rv: [ev('V', v + 2, 0.9)]
+  });
+}
+
+// Retrograde A conducted over the node after a VT QRS at v (concentric, earliest at the His; teaching offsets)
+// with a negative retrograde P in lead II that falls on the T wave.
+const retroA = (v) => ({
+  'his-p': [ev('A', v + 158, 0.6)], 'his-d': [ev('A', v + 160, 0.35)], 'cs-910': [ev('A', v + 168, 0.8)],
+  hra: [ev('A', v + 185, 0.9)], 'cs-12': [ev('A', v + 195, 0.7)], 'ecg-ii': [mono('P', v + 165, -0.2, 10)]
+});
+
+function fvtBeat(v, slow = 0) {
+  return merge(purkinje(v, slow), {
     'ecg-ii': [ev('V', v, -0.8, 12)], 'ecg-v1': [ev('V', v, 0.75, 12)],
     'lv-sep-a': [ev('V', v + 5, 0.9, 7)], 'lv-sep-b': [ev('V', v + 15, 0.8, 7)],
     'his-p': [far('V', v + 12, 0.5, 10), ev('H', v + QRS_H_FVT, 0.3, 4)], 'his-d': [far('V', v + 12, 0.6, 10), ev('H', v + QRS_H_FVT, 0.6, 4)],
@@ -166,7 +184,7 @@ function fvtBeat(v) {
 
 define({
   id: 'fvt-vt', caseId: 'fascicular-vt', section: 'diagnosis', windowMs: 1800, channels: CH_FVT,
-  events: merge(...[200, 540, 880, 1220, 1560].map(fvtBeat), sinusA(120), sinusA(1000)),
+  events: merge(...[200, 540, 880, 1220, 1560].map((v) => fvtBeat(v)), sinusA(120), sinusA(1000)),
   calipers: [
     cal('TCL', ref('lv-sep-a', 'V', 1), ref('lv-sep-a', 'V', 2)),
     cal('P1 → QRS', ref('lv-sep-b', 'P1', 1), ref('ecg-ii', 'V', 1), 'lv-sep-b'),
@@ -176,6 +194,41 @@ define({
   ],
   teachingNumbers: { TCL: TCL_FVT, 'P1 → QRS': 95, 'QRS → H (VT)': QRS_H_FVT, 'A-A (sinüs)': 880 }
 });
+{
+  // Handbook 7.4C, Tracing 7.4c: the same VT with 2:1 retrograde VA conduction; a retrograde P
+  // distorts every other T wave. The VA (160 ms) is a teaching value.
+  const vs = [200, 540, 880, 1220, 1560];
+  define({
+    id: 'fvt-va21', caseId: 'fascicular-vt', section: 'diagnosis', windowMs: 1850, channels: CH_FVT,
+    events: merge(...vs.map((v) => fvtBeat(v)), ...vs.filter((_, i) => i % 2 === 0).map(retroA)),
+    calipers: [
+      cal('TCL', ref('lv-sep-a', 'V', 1), ref('lv-sep-a', 'V', 2)),
+      cal('VA', ref('ecg-ii', 'V', 2), ref('his-d', 'A', 1), 'his-d'),
+      cal('A-A', ref('hra', 'A', 0), ref('hra', 'A', 1), 'hra')
+    ],
+    teachingNumbers: { TCL: TCL_FVT, VA: 160, 'A-A': 2 * TCL_FVT }
+  });
+}
+{
+  // Verapamil sensitivity (Handbook 7.4C): after the marker the cycle and the P1 → QRS interval
+  // lengthen (extra delay in the slow diastolic segment) and the VT stops; sinus conduction follows.
+  // The handbook states only the sensitivity: the slowing steps (0, 0, 20, 45 ms) are teaching values.
+  const slows = [0, 0, 20, 45];
+  const vs = slows.reduce((acc, s, i) => [...acc, i ? acc[i - 1] + TCL_FVT + s : 200], []);
+  define({
+    id: 'fvt-verapamil', caseId: 'fascicular-vt', section: 'diagnosis', windowMs: 2300, channels: CH_FVT,
+    events: merge(...vs.map((v, i) => fvtBeat(v, slows[i])), sinusA(120), sinusA(1000), fvtSinus(1880)),
+    markers: [{ t: 60, label: { tr: 'Verapamil IV', en: 'Verapamil IV' } }],
+    calipers: [
+      cal('TCL (1)', ref('lv-sep-a', 'V', 0), ref('lv-sep-a', 'V', 1)),
+      cal('TCL (3)', ref('lv-sep-a', 'V', 2), ref('lv-sep-a', 'V', 3)),
+      cal('P1 → QRS (1)', ref('lv-sep-b', 'P1', 0), ref('ecg-ii', 'V', 0), 'lv-sep-b'),
+      cal('P1 → QRS (4)', ref('lv-sep-b', 'P1', 3), ref('ecg-ii', 'V', 3), 'lv-sep-b'),
+      cal('HV (sinüs)', ref('his-d', 'H', 4), ref('his-d', 'V', 4))
+    ],
+    teachingNumbers: { 'TCL (1)': TCL_FVT, 'TCL (3)': 385, 'P1 → QRS (1)': 95, 'P1 → QRS (4)': 140, 'HV (sinüs)': HV }
+  });
+}
 {
   // Entrainment from the RV apex at 310 ms. Each stimulus resets the circuit:
   // P1 keeps its base-to-apex order at the paced cycle, the QRS is fused, and
@@ -210,19 +263,31 @@ define({
   });
 }
 {
+  // Two ablation targets during VT (Handbook 7.4C): the exit in the posteroapical septum (LVS apical:
+  // the earliest local V, preceded by the sharp presystolic potential P2) and, nearer the entrance of
+  // the slow diastolic segment high in the septum, the diastolic P1 (LVS basal).
+  const vs = [200, 540, 880];
+  define({
+    id: 'fvt-targets', caseId: 'fascicular-vt', section: 'treatment', windowMs: 1150, channels: CH_FVT,
+    events: merge(...vs.map((v) => fvtBeat(v)), sinusA(120), sinusA(1000)),
+    markers: [
+      { t: vs[1] - 95, label: { tr: 'Giriş tarafı: diastolik P1 (yüksek septum)', en: 'Entrance side: diastolic P1 (high septum)' } },
+      { t: vs[1] - 25, label: { tr: 'Çıkış: P2 + en erken V (posteroapikal)', en: 'Exit: P2 + earliest V (posteroapical)' } }
+    ],
+    calipers: [
+      cal('P2 → QRS (çıkış)', ref('lv-sep-a', 'P2', 1), ref('ecg-ii', 'V', 1), 'lv-sep-a'),
+      cal('P2 → V (çıkış)', ref('lv-sep-a', 'P2', 1), ref('lv-sep-a', 'V', 1)),
+      cal('P1 → QRS (giriş)', ref('lv-sep-b', 'P1', 1), ref('ecg-ii', 'V', 1), 'lv-sep-b')
+    ],
+    teachingNumbers: { 'P2 → QRS (çıkış)': 25, 'P2 → V (çıkış)': 30, 'P1 → QRS (giriş)': 95 }
+  });
+}
+{
   // Sinus rhythm after ablation at the P1 site: the septal catheter records
   // the antegrade Purkinje potential (base before apex) ahead of the local V.
-  const beat = (t0) => {
-    const v = t0 + 35 + AH + HV;
-    return merge(without(sinusBeat(t0), ['abl-d']), {
-      'lv-sep-b': [ev('Pk', v - 18, 0.3, 3), ev('V', v + 8, 0.8, 7)],
-      'lv-sep-a': [ev('Pk', v - 10, 0.3, 3), ev('V', v + 3, 0.9, 7)],
-      rv: [ev('V', v + 2, 0.9)]
-    });
-  };
   define({
     id: 'fvt-post', caseId: 'fascicular-vt', section: 'treatment', windowMs: 1500, channels: CH_FVT,
-    events: merge(beat(100), beat(800)),
+    events: merge(fvtSinus(100), fvtSinus(800)),
     calipers: [
       cal('HV', ref('his-d', 'H', 0), ref('his-d', 'V', 0)),
       cal('Pk → V (LVS)', ref('lv-sep-b', 'Pk', 0), ref('lv-sep-b', 'V', 0))
@@ -237,7 +302,11 @@ define({
 // AV dissociation, a His and a right bundle potential before every V, and
 // H-H changes that precede the V-V changes. After right bundle ablation the
 // sinus QRS shows RBBB and the HV is longer; interfascicular reentry can
-// follow (the treatment pitfall).
+// follow (the treatment pitfall). Handbook 7.4D (phase F30): sinus LBBB with a
+// long PR and a VT QRS virtually identical to it (Tracing 7.4d-i), induction
+// by critical His-Purkinje delay after an RV extrastimulus (7.4d-ii),
+// termination by His-Purkinje block, and an RV apical extrastimulus during VT
+// that keeps the HV and varies the VH (7.4d-iii).
 // ---------------------------------------------------------------------------
 const CH_BBR = ['ecg-ii', 'ecg-v1', 'hra', 'his-p', 'his-d', 'rb', 'cs-910', 'cs-12', 'rv'];
 const AH_BBR = 100;
@@ -246,8 +315,9 @@ function bbrSinus(t0, { hv = 85, rbb = false } = {}) {
   const h = t0 + 35 + AH_BBR;
   const v = h + hv;
   return {
-    'ecg-ii': [mono('P', t0, 0.22, 10), ev('V', v, 0.8, 13)],
-    'ecg-v1': [rbb ? ev('V', v + 10, 0.7, 16) : ev('V', v, -0.5, 13)],
+    // Without RBBB the sinus QRS is the LBBB of the substrate, drawn like the VT QRS of bbrBeat (Tracing 7.4d-i).
+    'ecg-ii': [mono('P', t0, 0.22, 10), rbb ? ev('V', v, 0.8, 13) : ev('V', v, 0.7, 15)],
+    'ecg-v1': [rbb ? ev('V', v + 10, 0.7, 16) : ev('V', v, -0.75, 15)],
     hra: [ev('A', t0, 0.9), far('V', v + 10, 0.22)],
     'his-p': [ev('A', t0 + 33, 0.6), ev('H', h, 0.35, 4), ev('V', v, 0.7, 6)],
     'his-d': [ev('A', t0 + 35, 0.35), ev('H', h, 0.75, 4), ev('V', v, 0.9)],
@@ -270,26 +340,43 @@ function bbrBeat(h, hv = 95) {
   };
 }
 
+// His and right bundle activation of a VT beat whose V is replaced by a paced V* (the RB wave collides with it).
+const bbrHisOnly = (h) => ({ 'his-p': [ev('H', h, 0.35, 4)], 'his-d': [ev('H', h, 0.75, 4)], rb: [ev('RB', h + 30, 0.5, 3)] });
+
+// RV apical paced beat: local RV V 10 ms after the stimulus, wide QRS with a superior axis.
+const bbrPaced = (s) => ({
+  rv: [ev('S', s, 0.5, 2), ev('V', s + 10, 0.9)],
+  'ecg-ii': [ev('V', s + 20, -0.6, 16)], 'ecg-v1': [ev('V', s + 20, -0.7, 16)],
+  rb: [ev('V', s + 25, 0.7, 7)], hra: [far('V', s + 40, 0.2)],
+  'his-p': [far('V', s + 30, 0.5, 10)], 'his-d': [far('V', s + 30, 0.6, 10)],
+  'cs-910': [far('V', s + 40, 0.4, 8)], 'cs-12': [far('V', s + 50, 0.4, 8)]
+});
+
 define({
   id: 'bbr-sinus', caseId: 'bbr-vt', section: 'diagnosis', windowMs: 1500, channels: CH_BBR,
   events: merge(bbrSinus(100), bbrSinus(1000)),
   calipers: [
     cal('AH', ref('his-d', 'A', 0), ref('his-d', 'H', 0)),
     cal('HV', ref('his-d', 'H', 0), ref('his-d', 'V', 0)),
-    cal('H → RB', ref('his-d', 'H', 0), ref('rb', 'RB', 0), 'rb')
+    cal('H → RB', ref('his-d', 'H', 0), ref('rb', 'RB', 0), 'rb'),
+    // PR 220 ms (P to QRS onset): the long PR of the substrate; the handbook gives no number.
+    cal('PR', ref('ecg-ii', 'P', 0), ref('ecg-ii', 'V', 0), 'ecg-ii')
   ],
-  teachingNumbers: { AH: AH_BBR, HV: 85, 'H → RB': 25 }
+  teachingNumbers: { AH: AH_BBR, HV: 85, 'H → RB': 25, PR: 220 }
 });
+// The VT stops with block in the His-Purkinje system (the last V is not followed by an H: retrograde
+// left bundle block) and the next sinus A conducts with the sinus HV, so both HVs sit on one strip (WP3).
 define({
-  id: 'bbr-vt', caseId: 'bbr-vt', section: 'diagnosis', windowMs: 1800, channels: CH_BBR,
-  events: merge(...[250, 570, 890, 1210, 1530].map((h) => bbrBeat(h)), sinusA(120), sinusA(1020)),
+  id: 'bbr-vt', caseId: 'bbr-vt', section: 'diagnosis', windowMs: 2450, channels: CH_BBR,
+  events: merge(...[250, 570, 890, 1210, 1530].map((h) => bbrBeat(h)), sinusA(120), sinusA(1020), bbrSinus(1920)),
   calipers: [
     cal('TCL', ref('rv', 'V', 1), ref('rv', 'V', 2), 'rv'),
     cal('HV (VT)', ref('his-d', 'H', 1), ref('ecg-ii', 'V', 1), 'his-d'),
     cal('H → RB', ref('his-d', 'H', 1), ref('rb', 'RB', 1), 'rb'),
-    cal('A-A (sinüs)', ref('hra', 'A', 0), ref('hra', 'A', 1), 'hra')
+    cal('A-A (sinüs)', ref('hra', 'A', 0), ref('hra', 'A', 1), 'hra'),
+    cal('HV (sinüs)', ref('his-d', 'H', 5), ref('ecg-ii', 'V', 5), 'his-d')
   ],
-  teachingNumbers: { TCL: 320, 'HV (VT)': 95, 'H → RB': 30, 'A-A (sinüs)': 900 }
+  teachingNumbers: { TCL: 320, 'HV (VT)': 95, 'H → RB': 30, 'A-A (sinüs)': 900, 'HV (sinüs)': 85 }
 });
 define({
   id: 'bbr-hh-vv', caseId: 'bbr-vt', section: 'diagnosis', windowMs: 1800, channels: CH_BBR,
@@ -303,6 +390,54 @@ define({
   ],
   teachingNumbers: { 'H-H (1)': 350, 'V-V (1)': 350, 'H-H (2)': 290, 'V-V (2)': 290 }
 });
+{
+  // Induction (Tracing 7.4d-ii): RV drive S1 600 ms with the retrograde His buried in the paced V
+  // (VH 40), S2 300 ms: critical delay in the VH (230) reveals the His after the V, and each His then
+  // has a fixed HV to the next V (bundle branch reentry). The handbook tracing gives no intervals:
+  // S1, S2 and VH are teaching values; the HV and TCL are those of bbr-vt.
+  const s1 = [150, 750, 1350];
+  const s2 = 1650;
+  const hs = [0, 1, 2, 3].map((k) => s2 + 10 + 230 + k * 320);
+  define({
+    id: 'bbr-induction', caseId: 'bbr-vt', section: 'diagnosis', windowMs: 3100, channels: CH_BBR,
+    events: merge(...s1.map((s) => merge(bbrPaced(s), retroHis(s + 10 + 40))), bbrPaced(s2), ...hs.map((h) => bbrBeat(h)),
+      sinusA(400), sinusA(1300), sinusA(2200)),
+    markers: [...s1.map((t) => ({ t, label: { tr: 'S1: 600 ms', en: 'S1: 600 ms' } })), { t: s2, label: { tr: 'S2: 300 ms', en: 'S2: 300 ms' } }],
+    calipers: [
+      cal('S1-S2', ref('rv', 'S', 2), ref('rv', 'S', 3), 'rv'),
+      cal('VH (S1)', ref('rv', 'V', 2), ref('his-d', 'H', 2), 'his-d'),
+      cal('VH (S2)', ref('rv', 'V', 3), ref('his-d', 'H', 3), 'his-d'),
+      cal('HV (1)', ref('his-d', 'H', 3), ref('ecg-ii', 'V', 4), 'his-d'),
+      cal('HV (2)', ref('his-d', 'H', 4), ref('ecg-ii', 'V', 5), 'his-d'),
+      cal('TCL', ref('rv', 'V', 4), ref('rv', 'V', 5), 'rv')
+    ],
+    teachingNumbers: { 'S1-S2': 300, 'VH (S1)': 40, 'VH (S2)': 230, 'HV (1)': 95, 'HV (2)': 95, TCL: 320 }
+  });
+}
+{
+  // Perturbation (Tracing 7.4d-iii): an RV apical extrastimulus during the VT advances the ventricle
+  // (V*) and slightly advances the tachycardia. The HV (right bundle) stays constant; the variability
+  // is in the VH (myocardium and left bundle): V*H differs from the other VH. The handbook tracing reads
+  // HV 130-140 and VH 220-225 ms; here the HV is that of bbr-vt (95) and the VH is 225. V*H (245) is a
+  // teaching value (decremental conduction after a premature V).
+  const hs = [200, 520, 840, 1445, 1765, 2085];
+  const blocked = 1160;
+  const s = 1180;
+  define({
+    id: 'bbr-perturb', caseId: 'bbr-vt', section: 'diagnosis', windowMs: 2350, channels: CH_BBR,
+    events: merge(...hs.map((h) => bbrBeat(h)), bbrHisOnly(blocked), bbrPaced(s), sinusA(120), sinusA(1020), sinusA(1920)),
+    markers: [{ t: s, label: { tr: 'S (RV apeks)', en: 'S (RV apex)' } }],
+    calipers: [
+      cal('HV (önce)', ref('his-d', 'H', 1), ref('ecg-ii', 'V', 1), 'his-d'),
+      cal('VH (önce)', ref('ecg-ii', 'V', 1), ref('his-d', 'H', 2), 'his-d'),
+      cal('V*H', ref('ecg-ii', 'V', 3), ref('his-d', 'H', 4), 'his-d'),
+      cal('HV (sonra)', ref('his-d', 'H', 4), ref('ecg-ii', 'V', 4), 'his-d'),
+      cal('VH (sonra)', ref('ecg-ii', 'V', 4), ref('his-d', 'H', 5), 'his-d'),
+      cal('H-H (V*)', ref('his-d', 'H', 3), ref('his-d', 'H', 4))
+    ],
+    teachingNumbers: { 'HV (önce)': 95, 'VH (önce)': 225, 'V*H': 245, 'HV (sonra)': 95, 'VH (sonra)': 225, 'H-H (V*)': 285 }
+  });
+}
 define({
   id: 'bbr-post', caseId: 'bbr-vt', section: 'treatment', windowMs: 1500, channels: CH_BBR,
   events: merge(bbrSinus(100, { hv: 100, rbb: true }), bbrSinus(1000, { hv: 100, rbb: true })),

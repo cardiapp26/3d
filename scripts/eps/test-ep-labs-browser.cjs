@@ -319,14 +319,34 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-section=diagnosis]').click();
     await page.locator('[data-ep-case]').selectOption('bbr-vt');
     await page.locator('[data-egm-scenario=bbr-vt]').click();
-    assert.match(await page.locator('.ep-measures').textContent(), /HV \(VT\) 95 ms/, 'BBR VT HV measured from events');
+    const bbrMeasures = await page.locator('.ep-measures').textContent();
+    assert.match(bbrMeasures, /HV \(VT\) 95 ms/, 'BBR VT HV measured from events');
+    assert.match(bbrMeasures, /HV \(sinüs\) 85 ms/, 'WP3: sinus HV caliper on the same strip');
     await page.locator('[data-ep-evidence]').click();
     assert.equal(await page.evaluate(() => window.epsLab.panel.schematic.getOptions().zone), 'right-bundle', 'right bundle zone revealed');
+    // Handbook 7.4D (phase F30): six-criteria card, and the RV apical extrastimulus keeps the HV and varies the VH.
+    assert.equal(await page.locator('.ep-compare-card tr').count(), 7, 'BBR six-criteria card');
+    await page.locator('[data-ep-evidence]').click();
+    assert.equal((await page.locator('[data-egm-scenario=bbr-perturb]').textContent()).trim(), 'RV ekstrastimulus');
+    await page.locator('[data-egm-scenario=bbr-perturb]').click();
+    const perturbMeasures = await page.locator('.ep-measures').textContent();
+    assert.match(perturbMeasures, /HV \(önce\) 95 ms/, 'HV before the extrastimulus');
+    assert.match(perturbMeasures, /HV \(sonra\) 95 ms/, 'HV constant after it');
+    assert.match(perturbMeasures, /V\*H 245 ms/, 'V*H differs');
+    assert.match(perturbMeasures, /VH \(önce\) 225 ms/, 'VH elsewhere');
+    await page.locator('[data-egm-scenario=bbr-induction]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /VH \(S2\) 230 ms/, 'induction: critical VH delay');
     await page.locator('[data-ep-section=maneuver]').click();
     await page.locator('[data-ep-case]').selectOption('fascicular-vt');
     await page.locator('[data-egm-scenario=fvt-entrain]').click();
     assert.match(await page.locator('.ep-measures').textContent(), /P1-P1 \(pacing\) 310 ms/, 'entrainment P1 cycle measured');
     assert.match(await page.locator('.ep-card').textContent(), /eksitabl/i, 'entrain-rv card rendered');
+    // Exit against entrance target (Handbook 7.4C) in the Treatment tab.
+    await page.locator('[data-ep-section=treatment]').click();
+    await page.locator('[data-ep-case]').selectOption('fascicular-vt');
+    await page.locator('[data-egm-scenario=fvt-targets]').click();
+    assert.match(await page.locator('.ep-measures').textContent(), /P2 → QRS \(çıkış\) 25 ms/, 'exit P2 caliper');
+    assert.match(await page.locator('.egm-text').textContent(), /moderatör bant/, 'exit/entrance text rendered');
 
     // PVI exercise: the Treatment tab of the AF case activates the 2D lesion map;
     // burning a full ring silences the vein, all four return sinus, reset restores AF.

@@ -644,26 +644,26 @@ export const EP_CLIP_TEXT = Object.freeze({
   },
   'bbr-sinus': {
     tr: {
-      title: 'Sinüs: ileti gecikmesi ve uzun HV',
-      neutral: `Sinüs ritmi. AH, HV ve sağ dal (RB) potansiyelinin zamanını kendiniz ölçün; QRS\'in geniş olduğunu not edin.`,
-      evidence: 'HV 85 ms (uzamış) ve QRS\'te spesifik olmayan ileti gecikmesi: His-Purkinje hastalığı. Bu zemin dal bloğu reentrisinin ön koşuludur; dilate kardiyomiyopatide sıktır (R26). Tek kayıt tanı koymaz.'
+      title: 'Sinüs: sol dal bloğu, uzun PR ve uzun HV',
+      neutral: `Sinüs ritmi. PR, AH, HV ve sağ dal (RB) potansiyelinin zamanını kendiniz ölçün; QRS biçimini not edin ve taşikardi şeridindeki QRS ile karşılaştırın.`,
+      evidence: 'QRS sol dal bloğu (LBBB) biçimindedir, PR uzundur (220 ms) ve HV uzamıştır (85 ms): yaygın His-Purkinje hastalığı. Dal bloğu reentrisi en sık sol ventrikül dilatasyonu ve kısmi ya da tam LBBB ile uzun PR\'si olan hastalarda görülür; reentri için uzun devre yolunda yavaş ileti gerekir (el kitabı 7.4D, R26). Taşikardinin QRS\'i bu sinüs QRS\'ine neredeyse özdeştir (el kitabı Trase 7.4d-i). Tek kayıt tanı koymaz; PR süresi öğretim değeridir.'
     },
     en: {
-      title: 'Sinus: conduction delay and a long HV',
-      neutral: `Sinus rhythm. Measure the AH, the HV and the right bundle (RB) potential timing yourself; note the wide QRS.`,
-      evidence: 'HV 85 ms (prolonged) with a nonspecific intraventricular delay: His-Purkinje disease. This substrate is the precondition of bundle branch reentry and is common in dilated cardiomyopathy (R26). One recording never makes the diagnosis.'
+      title: 'Sinus: left bundle branch block, a long PR and a long HV',
+      neutral: `Sinus rhythm. Measure the PR, the AH, the HV and the right bundle (RB) potential timing yourself; note the QRS shape and compare it with the QRS on the tachycardia strip.`,
+      evidence: 'The QRS has a left bundle branch block (LBBB) shape, the PR is long (220 ms) and the HV prolonged (85 ms): extensive His-Purkinje disease. Bundle branch reentry is most common in patients with LV dilatation and partial or complete LBBB with a long PR; slow conduction around a long circuit path is needed for reentry (Handbook 7.4D, R26). The tachycardia QRS is virtually identical to this sinus QRS (Handbook Tracing 7.4d-i). One recording never makes the diagnosis; the PR is a teaching value.'
     }
   },
   'bbr-vt': {
     tr: {
       title: 'Geniş QRS taşikardi: her V\'den önce H ve RB',
-      neutral: `LBBB tipi geniş QRS taşikardi, TCL 320 ms. Her V\'den önce H ve RB potansiyeli var mı, atriyal dizi bağımsız mı: kendiniz okuyun.`,
-      evidence: 'Her V\'yi H ve ardından RB potansiyeli önceler ve HV vurudan vuruya sabittir; atriyum dissosiyedir. VT sırasındaki HV sinüstekinden kısa, eşit veya uzun olabilir (sıklıkla uzun; burada 95 ms\'ye karşı sinüste 85 ms): His kateterinin dal ayrımına göre yeri ve sağ dal iletim süresi belirler. Bu yüzden "HV sinüs HV\'sine eşit ya da uzunsa aberran SVT" kuralı dal bloğu reentrisinde geçerli değildir. Devre His-Purkinje makroreentrisidir: antegrad sağ dal, retrograd sol dal (R26, R27). Miyokardiyal VT\'de H genellikle V içinde kaybolur; tek kayıt kesinleştirmez.'
+      neutral: `LBBB tipi geniş QRS taşikardi, TCL 320 ms. Her V\'den önce H ve RB potansiyeli var mı, atriyal dizi bağımsız mı, taşikardi nasıl sonlanıyor ve sonraki vurunun HV\'si ne: kendiniz okuyun.`,
+      evidence: 'Her V\'yi H ve ardından RB potansiyeli önceler ve HV vurudan vuruya sabittir; atriyum dissosiyedir. VT sırasındaki HV sinüstekinden kısa, eşit veya uzun olabilir (sıklıkla uzun; burada VT\'de 95 ms\'ye karşı şeridin sonundaki sinüs vurusunda 85 ms, HV (sinüs) kaliperi): His kateterinin dal ayrımına göre yeri ve sağ dal iletim süresi belirler. Bu yüzden "HV sinüs HV\'sine eşit ya da uzunsa aberran SVT" kuralı dal bloğu reentrisinde geçerli değildir. QRS sol dal bloğu biçimindedir çünkü aktivasyon sağ dalın distalinden çıkar; sinüsteki LBBB QRS\'ine neredeyse özdeştir. Bu normalde aberan iletili SVT\'yi düşündürür; VT\'yi dissosiye P dalgaları kanıtlar (el kitabı Trase 7.4d-i). Son V\'yi H izlemez: taşikardi His-Purkinje sisteminde blokla (burada sol dalda retrograd) sonlanır ve ardından gelen sinüs vurusunun QRS\'i taşikardidekiyle aynıdır. Devre His-Purkinje makroreentrisidir: antegrad sağ dal, retrograd sol dal (R26, R27). Ters formda (antegrad sol dal, retrograd sağ dal) QRS RBBB biçimindedir; nadiren sol dal fasikülleri arasında reentri görülür (el kitabı 7.4D). Miyokardiyal VT\'de H genellikle V içinde kaybolur; tek kayıt kesinleştirmez.'
     },
     en: {
       title: 'Wide QRS tachycardia: H and RB before every V',
-      neutral: `An LBBB-type wide QRS tachycardia, TCL 320 ms. Is every V preceded by an H and an RB potential, and is the atrial sequence independent: read it yourself.`,
-      evidence: 'Every V is preceded by an H and then an RB potential, with an HV that is stable beat to beat; the atrium is dissociated. The HV during VT may be shorter than, equal to or longer than sinus (often longer; here 95 ms against 85 ms in sinus), depending on where the His catheter sits relative to the bundle branch split and on right bundle conduction time. So the rule "HV equal to or longer than the sinus HV means aberrant SVT" does not hold in bundle branch reentry. The circuit is His-Purkinje macroreentry: antegrade right bundle, retrograde left bundle (R26, R27). In myocardial VT the H is usually buried in the V; one recording is never final.'
+      neutral: `An LBBB-type wide QRS tachycardia, TCL 320 ms. Is every V preceded by an H and an RB potential, is the atrial sequence independent, how does the tachycardia stop and what is the HV of the next beat: read it yourself.`,
+      evidence: 'Every V is preceded by an H and then an RB potential, with an HV that is stable beat to beat; the atrium is dissociated. The HV during VT may be shorter than, equal to or longer than sinus (often longer; here 95 ms in VT against 85 ms on the sinus beat at the end of the strip, HV (sinüs) caliper), depending on where the His catheter sits relative to the bundle branch split and on right bundle conduction time. So the rule "HV equal to or longer than the sinus HV means aberrant SVT" does not hold in bundle branch reentry. The QRS has an LBBB shape because activation arises from the distal right bundle, and it is virtually identical to the sinus LBBB QRS. This would normally suggest SVT with aberrant conduction; the dissociated P waves prove VT (Handbook Tracing 7.4d-i). No H follows the last V: the tachycardia stops with block in the His-Purkinje system (here retrograde, in the left bundle), and the sinus beat that follows has the same QRS as the tachycardia. The circuit is His-Purkinje macroreentry: antegrade right bundle, retrograde left bundle (R26, R27). The reverse form (antegrade left bundle, retrograde right bundle) has an RBBB shape, and occasionally reentry runs between the divisions of the left bundle (Handbook 7.4D). In myocardial VT the H is usually buried in the V; one recording is never final.'
     }
   },
   'bbr-hh-vv': {
