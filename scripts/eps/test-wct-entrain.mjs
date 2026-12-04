@@ -64,6 +64,39 @@ assert.match(WCT_TEXT['wct-vt-vs-svt'].en, /bundle branch reentry/);
     assert.ok(!/kısadır veya benzerdir|similar to or shorter/.test(text), `bbr-vt ${lang}: no "shorter" claim`);
   }
 }
-for (const id of ['wct-vt-vs-svt', 'scar-vt-entrain']) for (const lang of ['tr', 'en']) assert.ok(!/gizli/i.test(WCT_TEXT[id][lang]), `${id} ${lang}: "concealed", not "gizli"`);
+for (const id of ['wct-vt-vs-svt', 'scar-vt-entrain', 'wct-vt-va-overdrive']) for (const lang of ['tr', 'en']) assert.ok(!/gizli/i.test(WCT_TEXT[id][lang]), `${id} ${lang}: "concealed", not "gizli"`);
 
-console.log(`PASS wct-entrain: ${WCT_EXAMPLES.length} recordings verified with event-derived calipers and ladder`);
+// 3. VT with 1:1 retrograde VA, dissociated by HRA pacing faster than the VT (Handbook 7.3A, Figure 9c).
+{
+  const r = wctRecording('wct-vt-va-overdrive'), m = wctMeasurements(r);
+  assert.equal(r.mechanism, 'vt-scar');
+  assert.deepEqual([m['TCL (VT)'], m['VA (VT)'], m.PCL, m['A-A (pacing)'], m['V-V (pacing)'], m['VA (dönüş)'], m['ΔVA']], [380, 110, 340, 340, 380, 110, 0]);
+  assert.ok(m['V-V − A-A'] > 15, 'atria faster than the ventricles: dissociated');
+  const t = (ch, type) => r.events[ch].filter((e) => e.type === type).map((e) => e.t);
+  const stims = t('hra', 'S'), vs = t('his-d', 'V'), hs = t('his-d', 'H');
+  const hisA = t('his-d', 'A').filter((a) => !stims.some((s) => a - s === 40));   // not a paced capture
+  // V-V constant through the pacing: the VT continues unaffected.
+  assert.ok(vs.every((v, i) => i === 0 || v - vs[i - 1] === m['TCL (VT)']), 'V-V 380 throughout');
+  // Every His is retrograde (after its V): the paced A block in the node, no H before any V.
+  assert.ok(hs.every((h) => vs.some((v) => h - v > 0 && h - v <= 60)), 'His only after the V');
+  // 1:1 VA outside pacing, concentric (His A before distal CS); during pacing every A is a paced capture.
+  const retro = vs.filter((v) => hisA.some((a) => a - v === m['VA (VT)']));
+  assert.ok(retro.length === 5 && retro.every((v) => v < stims[0] || v > stims.at(-1)), 'retrograde A before and after pacing only');
+  for (const v of retro) assert.ok(t('cs-12', 'A').some((a) => a - (v + m['VA (VT)']) === 46), 'concentric retrograde A');
+  assert.ok(stims.every((s) => t('hra', 'A').some((a) => a - s === 5)), 'every stimulus captures the HRA');
+  assert.ok(t('hra', 'A').filter((a) => a > stims[0] && a < stims.at(-1) + 10).length === stims.length, 'no retrograde A during pacing');
+  // The ladder reads the paced A as blocked in the node and the VT A as retrograde over the fast pathway.
+  const ladder = buildLadder(inferLadderEvents(r.events, { mechanism: r.mechanism }), { until: r.windowMs });
+  assert.equal(ladder.links.filter((l) => l.kind === 'block').length, stims.length, 'paced A blocked in the node');
+  assert.equal(ladder.links.filter((l) => l.kind === 'retro-fast').length, retro.length, 'retrograde A over the node');
+  for (const lang of ['tr', 'en']) {
+    const text = WCT_TEXT['wct-vt-va-overdrive'][lang];
+    assert.match(text, lang === 'tr' ? /1:1 VA ise VT'yi dışlamaz/ : /1:1 VA does not exclude VT/);
+    assert.match(text, /7\.3A/); assert.match(text, /9c/);
+    assert.ok(text.includes('340') && text.includes('380') && text.includes('110'), `${lang}: numbers match the strip`);
+    assert.match(WCT_TEXT['wct-vt-va-overdrive'].label[lang], /Handbook of cardiac electrophysiology/);
+  }
+  assert.equal(WCT_TEXT['wct-vt-va-overdrive'].source, null, 'drawn after the handbook: no external link');
+}
+
+console.log(`PASS wct-entrain: ${WCT_EXAMPLES.length} recordings verified with event-derived calipers and ladder; VT with 1:1 VA dissociated by HRA pacing (A-A 340, V-V 380, VA 110 before and after, Handbook 7.3A)`);

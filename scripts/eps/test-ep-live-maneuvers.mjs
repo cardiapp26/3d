@@ -402,6 +402,11 @@ const vtProtocol = (c, drugs = []) => {
   assert.deepEqual(scar.sum.induced, { stage: 2, drive: 600, extras: 2, couplings: [240, 240], cl: 380 });
   assert.equal(scar.rows.filter((r) => r.stage > 1).length, 0, 'no stage after the inducing one');
   assert.equal(scar.sum.specificity.grade, 'specific');
+  // The same VT with 1:1 retrograde VA (F46): the protocol stops at the same stage.
+  {
+    const { stage, drive, extras, cl } = vtProtocol('vt-scar-va').sum.induced;
+    assert.deepEqual({ stage, drive, extras, cl }, { stage: 2, drive: 600, extras: 2, cl: 380 }, 'vt-scar-va: induced at S2S3, drive 600');
+  }
   // Stage 1 ends at refractoriness; S1S2 is then held ERP + hold and S3 starts there.
   const erp = scar.rows.find((r) => r.stage === 0 && !r.capture).coupling;
   assert.deepEqual(scar.steps.find((s) => s.stage === 1).couplings, [erp + VT_PROTOCOL.hold, erp + VT_PROTOCOL.hold]);

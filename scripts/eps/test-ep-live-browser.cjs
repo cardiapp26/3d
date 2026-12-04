@@ -189,6 +189,19 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.evaluate(() => { window.epsLab.live.advance(8000); });
     const aod = await page.locator('[data-ep-live-maneuver-result]').textContent();
     assert.match(aod, /VA\(SVT\) \d+ · VA\(dönüş\) \d+ · ΔVA \d ms.*ΔVA < 10 ms \(VA bağlı\): AVNRT veya ORT lehine/, aod);
+    // F46 (Handbook 7.3A): scar VT with 1:1 VA; atrial overdrive dissociates the atria, the VT runs on: read as VT, no VA linking.
+    await page.locator('[data-ep-live-stim=s3]').fill('260');
+    await runCase('vt-scar-va', 'rv', 280);
+    await page.locator('[data-ep-live-stim=s3]').fill('0');
+    assert.equal(await page.evaluate(() => window.epsLab.live.status().vtActive), true, 'VT with 1:1 VA induced');
+    await page.locator('[data-ep-live-stim=site]').selectOption('hra');
+    await page.locator('[data-ep-live-maneuver=a-od]').click();
+    await page.locator('[data-ep-live-run]').click();
+    await page.evaluate(() => { window.epsLab.live.advance(8000); });
+    const vtAod = await page.locator('[data-ep-live-maneuver-result]').textContent();
+    assert.match(vtAod, /TCL 380 · pacing 360 .*V-V \(pacing sırasında\) 380 · V-V \(taşikardi\) 380 ms\. Atriyumlar dissosiye.*VT tanısını koydurur/, vtAod);
+    assert.ok(!/VA\(dönüş\)|VA bağlı|VA bağımsız|devrenin (içinde|dışında)/.test(vtAod), 'no VA linking or circuit verdict');
+    assert.equal(await page.evaluate(() => window.epsLab.live.status().vtActive), true, 'the VT runs on');
 
     // Protocol: incremental atrial pacing down to the 300 ms floor (Handbook 2.8): the normal node conducts 1:1.
     await page.evaluate(() => window.epsLab.live.setCase('normal'));

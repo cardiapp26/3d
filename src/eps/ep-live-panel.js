@@ -278,12 +278,14 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     } else {
       const delivered = m.stims.filter((x) => x.t <= (m.cut ?? Infinity));
       const r = analyzeOverdrive(ev, delivered);
-      const va = m.kind === 'a-od' && r && r.captured && !r.terminated && !heart.status().flutterActive ? analyzeVaLinking(ev, delivered) : null;
+      // Atria dissociated from the tachycardia (Handbook 7.3A): the VA after pacing is the tachycardia's own, not a linking test.
+      const va = m.kind === 'a-od' && r && r.captured && !r.terminated && !r.atriaDissociated && !heart.status().flutterActive ? analyzeVaLinking(ev, delivered) : null;
       let verdict;
       if (!r || !r.captured) verdict = t.verdict.notCaptured;
       else if (r.terminated) verdict = t.verdict.terminated;
       else if (m.kind === 'v-od' && (r.entrained || r.dissociated)) verdict = t.verdict[interpretOverdrive(r) || 'indeterminate'];
       else if (m.kind === 'v-od') verdict = `${t.verdict.notEntrained} ${t.verdict[interpretSite(r)] || ''}`;
+      else if (r.atriaDissociated) verdict = t.verdict.atriaDissociated;
       else {
         const siteVerdict = t.verdict[interpretSite(r)] || '';
         const vaVerdict = va?.verdict === 'linked' ? t.verdict.vaLinked : va?.verdict === 'unlinked' ? t.verdict.vaUnlinked : '';

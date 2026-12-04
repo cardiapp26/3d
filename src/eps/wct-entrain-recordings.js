@@ -13,7 +13,8 @@ export const WCT_SOURCE = 'https://doi.org/10.1161/01.cir.88.4.1647'; // Stevens
 
 export const WCT_EXAMPLES = Object.freeze([
   ['wct-vt-vs-svt', 'WCT: VT mi aberran SVT mi? (HV aralığı)', 'WCT: VT or aberrant SVT? (HV interval)'],
-  ['scar-vt-entrain', 'Skar VT: concealed entrainment ve istmus', 'Scar VT: concealed entrainment and isthmus']
+  ['scar-vt-entrain', 'Skar VT: concealed entrainment ve istmus', 'Scar VT: concealed entrainment and isthmus'],
+  ['wct-vt-va-overdrive', 'VT, 1:1 VA: atriyal overdrive ile dissosiyasyon', 'VT with 1:1 VA: dissociation by atrial overdrive']
 ].map(Object.freeze));
 
 // ---------------------------------------------------------------------------
@@ -143,6 +144,55 @@ recordings['scar-vt-entrain'] = {
   ]
 };
 
+// ---------------------------------------------------------------------------
+// 3. VT with 1:1 retrograde VA conduction, dissociated by atrial pacing (Handbook 7.3A, p. 159; Figure 9c, VT with VA
+// conduction among the concentric wide QRS tachycardias). VT TCL 380 ms; every QRS is followed by a retrograde His and a
+// concentric A (His A first, HRA last), VA 110 ms from the His-channel V. HRA pacing at 340 ms, faster than the VT,
+// captures the atria high to low; the paced waves block in the AV node, which the retrograde VT waves keep refractory
+// (no H before the V), and the retrograde waves meet refractory atria. A-A 340, V-V 380: the atria are dissociated
+// while the VT continues unaffected, so they are not part of the mechanism. The last paced A falls just before a VT
+// beat, whose retrograde wave meets the atrium refractory; the next VT beat conducts back with the same VA. The VA,
+// the pacing cycle and the last stimulus position are teaching values; the handbook gives no tracing for this.
+// ---------------------------------------------------------------------------
+const VT_VA = 110, VT_TCL = 380, A_PCL = 340;
+const RETRO_A = Object.freeze({ 'his-d': 0, 'his-p': 2, 'cs-910': 10, 'cs-56': 26, 'cs-12': 46, hra: 35 });
+const PACED_A = Object.freeze({ hra: 5, 'his-p': 38, 'his-d': 40, 'cs-910': 50, 'cs-56': 65, 'cs-12': 80 });
+const atrialWave = (t, offsets, amp) => Object.fromEntries(Object.entries(offsets).map(([ch, dt]) => [ch, [ev('A', t + dt, amp[ch] ?? 0.7)]]));
+const A_AMP = { hra: 0.85, 'his-p': 0.6, 'his-d': 0.35 };
+// A VT beat that conducts back to the atria: retrograde His (vtBeat), then the concentric A and an inverted P in II.
+const vtVaBeat = (v) => merge(vtBeat(v), atrialWave(v + VT_VA, RETRO_A, A_AMP), { 'ecg-ii': [mono('P', v + VT_VA + 5, -0.15, 10)] });
+const hraPacedA = (s) => merge(atrialWave(s, PACED_A, A_AMP), { hra: [ev('S', s, 0.5, 2)], 'ecg-ii': [mono('P', s + 10, 0.22, 10)] });
+const VT_V = Array.from({ length: 11 }, (_, k) => 200 + k * VT_TCL);             // 200 ... 4000
+const LAST_PACE = VT_V[8] - 10;                                                 // 3230: just before the VT beat at 3240
+const PACES = Array.from({ length: 6 }, (_, k) => LAST_PACE - (5 - k) * A_PCL);   // 1530 ... 3230
+// 1:1 VA before pacing (an A at least 250 ms before the first stimulus, so it captures) and after the beat at VT_V[8].
+const conductsBack = (v) => v + VT_VA <= PACES[0] - 250 || v > VT_V[8];
+recordings['wct-vt-va-overdrive'] = {
+  id: 'wct-vt-va-overdrive', mechanism: 'vt-scar', windowMs: 4300, channels: CH_SVT,
+  events: merge(
+    ...VT_V.map((v) => (conductsBack(v) ? vtVaBeat(v) : vtBeat(v))),
+    ...PACES.map(hraPacedA)
+  ),
+  markers: [
+    { t: VT_V[0], label: { tr: 'VT, 1:1 VA: her QRS\'ten sonra konsantrik A (His A önce)', en: 'VT with 1:1 VA: a concentric A after every QRS (His A first)' } },
+    { t: PACES[0], label: { tr: 'HRA pacing 340 ms: atriyum yakalanır, V-V 380 ms\'de kalır', en: 'HRA pacing at 340 ms: atria captured, V-V stays at 380 ms' } },
+    { t: VT_V[8], label: { tr: 'Atriyum dissosiye, VT değişmedi: atriyum mekanizmada değil (VT)', en: 'Atria dissociated, VT unchanged: atria not in the mechanism (VT)' } },
+    { t: VT_V[9], label: { tr: 'Pacing bitti: 1:1 VA aynı VA ile geri döner', en: 'Pacing stopped: 1:1 VA returns with the same VA' } }
+  ],
+  calipers: [
+    cal('TCL (VT)', ref('rv', 'V', 0), ref('rv', 'V', 1), 'rv'),
+    cal('VA (VT)', ref('his-d', 'V', 0), ref('his-d', 'A', 0), 'his-d'),
+    cal('PCL', ref('hra', 'S', 0), ref('hra', 'S', 1), 'hra'),
+    cal('A-A (pacing)', ref('hra', 'A', 4), ref('hra', 'A', 5), 'hra'),
+    cal('V-V (pacing)', ref('rv', 'V', 5), ref('rv', 'V', 6), 'rv'),
+    cal('VA (dönüş)', ref('his-d', 'V', 9), ref('his-d', 'A', 9), 'his-d')
+  ],
+  derivedMeasurements: [
+    { label: 'V-V − A-A', subtract: ['V-V (pacing)', 'A-A (pacing)'] },
+    { label: 'ΔVA', subtract: ['VA (dönüş)', 'VA (VT)'] }
+  ]
+};
+
 /** Fresh copy so caliper/recorder callers cannot mutate other examples. */
 export function wctRecording(id) {
   return recordings[id] ? structuredClone({ markers: [], ...recordings[id] }) : null;
@@ -167,5 +217,11 @@ export const WCT_TEXT = Object.freeze({
     tr: 'Skar VT\'de entrainment ve istmus (Ho 2019, Şekil 20-11; Stevenson 1993): Eski infarktüs skarında makroreentran VT (TCL 400 ms). Ablasyon kateteri korunmuş yavaş iletim koridorunda (istmus) diyastol ortasında düşük voltajlı bir potansiyel (MDP) kaydeder; MDP-QRS 145 ms. Taşikardiden biraz hızlı pacing (PCL 370 ms) ile: 1) concealed füzyon: 12 derivasyonda paced QRS VT ile aynıdır; 2) PPI 410 ms, PPI − TCL 10 ms (≤ 30 ms: nokta devrenin içinde); 3) S-QRS 155 ms, MDP-QRS 145 ms: fark 10 ms (≤ 20 ms: bystander değil); 4) S-QRS / TCL = 0,39: central istmus (0,3-0,5; < 0,3 exit, 0,5-0,7 proximal). Bu ölçütleri birlikte karşılayan nokta ablasyon için uygun hedeftir; Ho\'nun örneğinde RF taşikardiyi 9,2 saniyede sonlandırır.',
     en: 'Entrainment and the isthmus in scar VT (Ho 2019, fig 20-11; Stevenson 1993): macroreentrant VT in an old infarct scar (TCL 400 ms). In the protected slow conducting channel (isthmus) the ablation catheter records a low-voltage mid-diastolic potential (MDP); MDP-QRS 145 ms. Pacing slightly faster than the VT (PCL 370 ms) shows: 1) concealed fusion: the paced QRS is identical to the VT in 12 leads; 2) PPI 410 ms, PPI − TCL 10 ms (≤ 30 ms: the site is in the circuit); 3) S-QRS 155 ms against MDP-QRS 145 ms: 10 ms apart (≤ 20 ms: not a bystander); 4) S-QRS / TCL = 0.39: central isthmus (0.3-0.5; < 0.3 exit, 0.5-0.7 proximal). A site meeting these together is a good ablation target; in Ho\'s example RF ends the tachycardia in 9.2 s.',
     source: WCT_SOURCE
+  },
+  'wct-vt-va-overdrive': {
+    tr: 'VT, 1:1 retrograd VA iletimli (el kitabı 7.3A, s. 159; Şekil 9c): Geniş QRS taşikardi (TCL 380 ms). Her QRS\'ten sonra retrograd His ve konsantrik bir A gelir (His A en erken, HRA en son; VA 110 ms): VT AV düğüm üzerinden atriyuma 1:1 geri iletir. VT\'lerin en az üçte ikisinde retrograd iletim yoktur ve VA dissosiyasyon görülür; 1:1 VA ise VT\'yi dışlamaz. Geniş QRS ve konsantrik aktivasyonda ayırıcı tanı aberan SVT, antidromik taşikardi ve VA iletimli VT\'dir. Ventrikülden indüklenme, atipik QRS ve adenozine yanıtsızlık VT\'yi destekler ama kanıtlamaz; kanıt atriyumların mekanizmanın parçası olmadığını göstermektir. Burada HRA\'dan VT\'den hızlı pacing (PCL 340 ms) atriyumu yüksekten aşağı yakalar: A-A 340 ms, V-V ise 380 ms\'de kalır; atriyal uyarılar AV düğümde bloke olur (V\'lerden önce H yok), VT dalgaları refrakter atriyuma çarpar. Atriyumlar dissosiye edildi ve taşikardi etkilenmeden sürdü: tanı VT, nadir istisnalarla. Pacing bitince 1:1 VA aynı VA ile (ΔVA 0) geri döner. 1:1 AV iletimli bir SVT\'de V\'ler pacing siklusunu izlerdi. VA, PCL ve zamanlama öğretim değeridir.',
+    en: 'VT with 1:1 retrograde VA conduction (Handbook 7.3A, p. 159; Figure 9c): a wide QRS tachycardia (TCL 380 ms). Every QRS is followed by a retrograde His and a concentric A (His A earliest, HRA last; VA 110 ms): the VT conducts back to the atria 1:1 over the AV node. In at least two thirds of VTs retrograde conduction is absent and VA dissociation is seen; 1:1 VA does not exclude VT. With a wide QRS and concentric activation the differential is aberrant SVT, antidromic tachycardia and VT with VA conduction. Induction from the ventricle, an atypical QRS and no response to adenosine support VT but are not proof; the proof is showing that the atria are not part of the mechanism. Here HRA pacing faster than the VT (PCL 340 ms) captures the atria high to low: A-A 340 ms while the V-V stays at 380 ms; the atrial stimuli block in the AV node (no H before the V) and the VT waves meet refractory atria. The atria were dissociated while the tachycardia continued unaffected: the diagnosis is VT, with rare exceptions. When pacing stops, 1:1 VA returns with the same VA (delta VA 0). In an SVT with 1:1 AV conduction the V would follow the pacing cycle. The VA, PCL and timing are teaching values.',
+    source: null,
+    label: { tr: 'Kaynak: Handbook of cardiac electrophysiology, 7.3A ve Şekil 9c', en: 'Source: Handbook of cardiac electrophysiology, 7.3A and Figure 9c' }
   }
 });

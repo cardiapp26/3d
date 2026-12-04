@@ -778,3 +778,71 @@ console.log('PASS ep-live: stimulator, sinus, AH jump/AVNRT, atypical AVNRT, slo
   }
   console.log('PASS ep-live F36: slow pathway ablation endpoints (Handbook 8.3C): after the lesion no jump and AV nodal block at a shorter S2 than the pre-ablation jump (fast pathway ERP shortened once); the echo-only case keeps a residual jump without echo or AVNRT on isoproterenol and atropine, a second lesion removes it; the coach reads both and calls the residual jump acceptable once non-inducible on isoproterenol; RF warning strips (8.3B, Tracings 8.3b-ii/iii): non-conducted A, catheter ectopy A before V versus junctional V before A');
 }
+
+// ---- F46: scar VT with 1:1 retrograde VA, dissociated by atrial overdrive (Handbook 7.3A, Figure 9c) ----
+{
+  const { analyzeOverdrive, interpretOverdrive, overdriveStart, planOverdrive, atrialCycle } = await import('../../src/eps/ep-live-maneuvers.js');
+  const { LIVE_TEXT, LIVE_CASE_TEXT } = await import('../../src/eps/ep-live-text.js');
+  const { stemOf } = await import('../../src/eps/ep-live-protocol-guide.js');
+  const vtTrain = planTrain({ site: 'rv', start: 1000, s1: 600, n: 8, extras: [280, 260] });
+  const induce = { 'vt-scar-va': vtTrain, 'vt-scar': vtTrain, 'avnrt-typical': train('hra', 370), 'ort-left': train('rv', 250), 'at-focal': planTrain({ site: 'hra', start: 1000, s1: 300, n: 8 }), 'flutter-cti': planTrain({ site: 'hra', start: 1000, s1: 250, n: 8 }) };
+  // The console's atrial overdrive: TCL - 20 from the pacing site, 12 stimuli coupled to a tachycardia A, read 5 cycles later.
+  const atrialOverdrive = (c, site = 'hra') => {
+    const h = run(c, induce[c], 9000), ev = h.events(0, 9000), acl = atrialCycle(ev, site, 9000);
+    const stims = planOverdrive({ site, start: overdriveStart(ev, 9000, site, acl, 20), tcl: acl, offset: 20, n: 12 });
+    h.stimulate(stims); const end = stims.at(-1).t + 5 * acl + 600; h.advanceTo(end);
+    return { h, stims, end, r: analyzeOverdrive(h.events(3000, end), stims) };
+  };
+  // Same circuit as the scar VT, with retrograde AV nodal conduction: 1:1 concentric VA, sinus overdriven.
+  assert.deepEqual(LIVE_CASES['vt-scar-va'].vt, LIVE_CASES['vt-scar'].vt, 'the same VT');
+  assert.ok(LIVE_CASES['vt-scar-va'].fp.retroErp < LIVE_CASES['vt-scar-va'].vt.cl && LIVE_CASES['vt-scar'].fp.retroErp > LIVE_CASES['vt-scar'].vt.cl);
+  const va = run('vt-scar-va', vtTrain, 12000);
+  assert.ok(va.status().vtActive, 'VT induced by the same RV S2 + S3');
+  const e = va.events(8000, 12000), vtV = va.beats().filter((b) => b.v > 8000 && b.v < 11600);
+  assert.ok(vtV.length >= 9 && vtV.every((b) => b.origin === 'vt'), 'every beat a VT beat');
+  const hisA = (e['his-d'] || []).filter((x) => x.type === 'A');
+  for (const b of vtV) {
+    const a = hisA.find((x) => x.t > b.v && x.t - b.v < 150);
+    assert.ok(a && a.origin === 'avn-fast', `VT beat at ${Math.round(b.v)}: its own retrograde A`);
+    const cs12 = times(e, 'cs-12', 'A').find((t) => t > a.t - 5 && t - a.t < 100);
+    assert.ok(cs12 > a.t, 'concentric: His A before distal CS');
+  }
+  const vaIv = liveIntervals(e);
+  assert.equal(vaIv.pp, vaIv.rr, '1:1: A-A = V-V');
+  assert.ok(vaIv.va >= 80 && vaIv.va <= 130, `VA ${vaIv.va}`);
+  assert.ok(!times(e, 'hra', 'A').some((t) => !hisA.some((a) => Math.abs(a.t + 35 - t) < 5)), 'no sinus A: every HRA A is retrograde');
+  const vh = (e['his-d'] || []).filter((x) => x.type === 'H');
+  assert.ok(vh.length && vh.every((x) => x.retro), 'His after the V (retrograde) only');
+  // HRA (and proximal CS) overdrive at TCL - 20: atria at the pacing cycle, V-V at the VT cycle, VT on after pacing.
+  for (const site of ['hra', 'cs-prox']) {
+    const { h, stims, end, r } = atrialOverdrive('vt-scar-va', site);
+    assert.deepEqual([r.tcl, r.pacedCl, r.vvTachy, r.vvPaced], [380, 360, 380, 380], `${site}: A-A 360, V-V 380`);
+    assert.ok(r.captured && r.entrained && !r.terminated && r.atriaDissociated, `${site}: atria dissociated ${JSON.stringify(r)}`);
+    assert.equal(interpretOverdrive(r), 'atriaDissociated');
+    const ev = h.events(stims[0].t, end);
+    assert.ok(!ev['his-d'].some((x) => x.type === 'H' && !x.retro), `${site}: no antegrade His during pacing (block in the node)`);
+    assert.ok(h.status().vtActive && h.beats().filter((b) => b.v > stims[0].t).every((b) => b.origin === 'vt'), `${site}: the VT ran on unchanged`);
+    const after = liveIntervals(h.events(end - 2000, end));
+    assert.ok(Math.abs(after.va - vaIv.va) <= 2 && after.pp === 380, `${site}: 1:1 VA back with the same VA (${after.va})`);
+  }
+  // Controls: 1:1 SVTs follow the pacing cycle (V-V = PCL), flutter with 2:1 is not 1:1, the VT without VA has no atrial cycle to pace.
+  for (const c of ['avnrt-typical', 'ort-left', 'at-focal', 'flutter-cti']) {
+    const { r } = atrialOverdrive(c);
+    assert.ok(r.captured && !r.atriaDissociated && interpretOverdrive(r) !== 'atriaDissociated', `${c}: atria not dissociated (V-V ${r.vvPaced}, PCL ${r.pacedCl})`);
+  }
+  assert.ok(atrialCycle(run('vt-scar', vtTrain, 9000).events(0, 9000), 'hra', 9000) > 600, 'scar VT without VA: the atrial cycle is sinus');
+  assert.equal(stemOf('vt-scar-va'), 'vt', 'guided protocol: suspected VT, atrium first');
+  // Texts: the case, the verdict and the V-V readout, in both languages.
+  const r = atrialOverdrive('vt-scar-va').r;
+  for (const lang of ['tr', 'en']) {
+    const c = LIVE_CASE_TEXT['vt-scar-va'][lang], hints = c.hints.join(' ');
+    assert.ok(c.name.includes('1:1') && c.hints.length >= 5);
+    assert.match(hints, lang === 'tr' ? /1:1 VA VT'yi dışlamaz/ : /1:1 VA does not exclude VT/);
+    assert.match(hints, lang === 'tr' ? /üçte ikisinde/ : /two thirds/);
+    assert.match(hints, /7\.3A/); assert.match(hints, /9c/); assert.match(hints, /TCL − 20 = 360/);
+    assert.match(LIVE_TEXT[lang].verdict.atriaDissociated, /7\.3A/);
+    assert.match(LIVE_TEXT[lang].overdrive(r), lang === 'tr' ? /V-V \(pacing sırasında\) 380 · V-V \(taşikardi\) 380 ms/ : /V-V \(during pacing\) 380 · V-V \(tachycardia\) 380 ms/);
+    assert.ok(!LIVE_TEXT[lang].overdrive({ ...r, atriaDissociated: false }).includes('V-V'), 'no V-V readout otherwise');
+  }
+  console.log('PASS ep-live F46: scar VT with 1:1 concentric retrograde VA (VA ~100 ms, His A first, sinus overdriven, retrograde His only); atrial overdrive at TCL - 20 from HRA or proximal CS: A-A 360 with V-V 380, no antegrade His, VT unchanged and 1:1 VA back with the same VA (atria dissociated: VT, Handbook 7.3A); 1:1 SVTs and 2:1 flutter not read as dissociated; hints: 1:1 VA does not exclude VT');
+}

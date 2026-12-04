@@ -178,6 +178,8 @@ const fp = (over) => ({ ...BASE.fp, ...over });
 // Pre-excited QRS of a septal pathway: positive in lead I, small negative in V1, unlike the negative
 // lead I and positive V1 of a left lateral one (ep-live-model.js QRS.ap). Teaching shape.
 const PS_QRS = Object.freeze({ lag: 30, sigma: 16, v1: -0.3, i: 0.5 });
+// Scar VT circuit shared by the scar VT cases (cycle, induction, entrainment and pace-termination, Handbook 7.3D below).
+const SCAR_VT = Object.freeze({ cl: 380, triggerCl: 300, ppiExtra: 80, atpCl: 320, atpCaptures: 2, accelRatio: 0.7, accelCaptures: 2, accelCl: 280 });
 export const LIVE_CASES = Object.freeze({
   normal: { ...BASE },
   'avnrt-typical': { ...BASE, fp: fp({ erp: 380, retroErp: 250 }), sp: { ah: 260, dec: 90, tau: 50, erp: 250 } },
@@ -251,7 +253,16 @@ export const LIVE_CASES = Object.freeze({
   // more aggressive pacing (two captures under 70% of the TCL, about 266 ms) accelerates it to 280 ms
   // instead. The handbook gives no thresholds: teaching values, chosen so that its Tracing 7.3d burst
   // (280 ms, 78% of a 360 ms VT) still terminates. The VT keeps its 380 ms cycle of the earlier phases.
-  'vt-scar': { ...BASE, fp: fp({ retroErp: 1000 }), vt: { cl: 380, triggerCl: 300, ppiExtra: 80, atpCl: 320, atpCaptures: 2, accelRatio: 0.7, accelCaptures: 2, accelCl: 280 } },
+  'vt-scar': { ...BASE, fp: fp({ retroErp: 1000 }), vt: { ...SCAR_VT } },
+  // The same scar VT with 1:1 retrograde conduction over the AV node (Handbook 7.3A, p. 159; Figure 9c: VT with VA
+  // conduction in the concentric box): every VT beat goes up the His and the fast pathway, so a concentric A (His A
+  // first) follows each QRS and the sinus node is overdriven. In at least two thirds of VTs VA conduction is absent;
+  // here it is not, so 1:1 VA does not exclude VT. HRA overdrive pacing a little faster than the VT (the console's
+  // atrial overdrive, TCL - 20) captures the atria while the paced waves block in the node, concealed by the
+  // retrograde VT waves: A-A follows the pacing cycle, V-V stays at the VT cycle and the VT runs on unchanged, so the
+  // atria are dissociated and not part of the mechanism (VT, with rare exceptions). The fast pathway's retrograde ERP
+  // (250 ms) is a teaching value; the handbook gives no VA or ERP for it.
+  'vt-scar-va': { ...BASE, fp: fp({ retroErp: 250 }), vt: { ...SCAR_VT } },
   // No retrograde AV nodal conduction (VA block on ventricular pacing); isoproterenol brings it out at long cycles.
   'va-block': { ...BASE, fp: fp({ retroErp: 700 }) },
   // Dual retrograde AV nodal pathways (Handbook 4.3A, Tracing 4.3a): RV extrastimuli go up the fast

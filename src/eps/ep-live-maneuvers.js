@@ -2,7 +2,8 @@
  * Maneuvers and protocols of the live EP laboratory: stimulus plans and
  * their readouts, all computed from the recorded events (ms). His-refractory
  * PVC, overdrive pacing (entrainment: PPI - TCL, SA - VA, V-A-V versus
- * V-A-A-V; a ventricle dissociated from an atrium that keeps its cycle), incremental atrial pacing (AV block cycle length
+ * V-A-A-V; a ventricle dissociated from an atrium that keeps its cycle, atria dissociated from a tachycardia that
+ * keeps its V-V), incremental atrial pacing (AV block cycle length
  * and its level, AH or HV), incremental ventricular pacing (VA block cycle length, VH and HA), programmed
  * atrial extrastimuli (ERPs, AH jump, echo), sinus node recovery time over a series of drive cycles (SNRT, CSNRT,
  * TRT, not measurable when the first return is not sinus), sino-atrial conduction time from single atrial extrastimuli
@@ -169,7 +170,8 @@ export function analyzeOverdrive(events, stims, { correctAh = true } = {}) {
   const terminated = tcl != null && !resumed;
   const out = { site, tcl, pacedCl, ppi, ppiTcl: ppi != null && tcl != null ? ppi - tcl : null, captured, entrained, terminated, response: null, saVa: null,
     ahTachy: null, ahReturn: null, ahProlongation: null, cppiTcl: null,
-    ...(ventricular ? atrialDissociation(hraA, first, lastStim, pacedCl, { captured, entrained, terminated }) : { aaTachy: null, aaPaced: null, dissociated: false }) };
+    ...(ventricular ? atrialDissociation(hraA, first, lastStim, pacedCl, { captured, entrained, terminated }) : { aaTachy: null, aaPaced: null, dissociated: false }),
+    ...(ventricular ? { vvTachy: null, vvPaced: null, atriaDissociated: false } : ventricularDissociation(vs, first, lastStim, pacedCl, tcl, { captured, entrained, terminated })) };
   if (ventricular && entrained && !terminated) {
     // Last entrained A: the last one still at the pacing cycle (with a VA longer than
     // the pacing cycle it falls after the next stimulus time; pseudo-V-A-A-V otherwise).
@@ -234,11 +236,30 @@ function atrialDissociation(hraA, first, lastStim, pacedCl, { captured, entraine
 }
 
 /**
+ * Ventricle during atrial overdrive (Handbook 7.3A): a 1:1 tachycardia (V-V before pacing within AA_DISSOCIATION_MS
+ * of the atrial TCL) whose V-V stays at its own cycle while the atria follow the pacing cycle, and which runs on
+ * after pacing: the atria were dissociated from the tachycardia, so they are not part of its mechanism (VT when the
+ * QRS is wide, with rare exceptions). vvTachy: median V-V before pacing; vvPaced: median V-V after the second stimulus.
+ */
+function ventricularDissociation(vs, first, lastStim, pacedCl, tcl, { captured, entrained, terminated }) {
+  const pre = vs.filter((v) => v < first).slice(-5);
+  const vvTachy = pre.length >= 3 ? Math.round(median(cycles(pre))) : null;
+  const paced = cycles(vs.filter((v) => v > first + (pacedCl || 0) && v <= lastStim));
+  const vvPaced = paced.length >= 2 ? Math.round(median(paced)) : null;
+  const oneToOne = vvTachy != null && tcl != null && Math.abs(vvTachy - tcl) <= AA_DISSOCIATION_MS;
+  const steady = oneToOne && vvPaced != null && paced.every((c) => Math.abs(c - vvTachy) <= AA_DISSOCIATION_MS);
+  const atriaDissociated = Boolean(captured && entrained && !terminated && steady && Math.abs(vvTachy - pacedCl) > AA_DISSOCIATION_MS);
+  return { vvTachy, vvPaced, atriaDissociated };
+}
+
+/**
  * Overdrive interpretation: the teaching rules (AT by V-A-A-V; AVNRT versus AVRT by PPI - TCL and
- * SA - VA). A dissociated ventricle reads 'dissociated': AVRT excluded, AVNRT or AT remain.
+ * SA - VA). A dissociated ventricle reads 'dissociated': AVRT excluded, AVNRT or AT remain. Atria dissociated
+ * during atrial overdrive read 'atriaDissociated': the atria are not part of the mechanism (Handbook 7.3A).
  */
 export function interpretOverdrive(r) {
   if (!r || !r.captured || r.terminated) return null;
+  if (r.atriaDissociated) return 'atriaDissociated';
   if (r.dissociated) return 'dissociated';
   if (!r.entrained) return null;
   if (r.response === 'VAAV') return 'at';

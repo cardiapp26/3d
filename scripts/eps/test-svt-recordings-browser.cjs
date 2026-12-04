@@ -26,7 +26,7 @@ async function walkReading(scope) {
     assert.deepEqual(await page.locator('[data-svt-example-item]').evaluateAll((nodes) => nodes.map((n) => n.dataset.svtExampleItem)), examples);
     assert.equal(await page.locator('[data-svt-example]').isVisible(), false);
     assert.equal(await page.locator('[data-svt-example-item][aria-pressed=true]').count(), 1);
-    assert.equal(examples.length, 49);
+    assert.equal(examples.length, 50);
     assert.ok(examples.includes('ap-decremental-av'), 'rate-dependent atrioventricular pathway (Handbook Tracing 5.8) in the worked recordings');
     assert.ok(examples.includes('ap-concealed-compare'), 'concealed versus manifest pathway in the worked recordings');
     assert.ok(examples.includes('ap-lm-antidromic'), 'antidromic AVRT in the worked recordings');
@@ -43,6 +43,14 @@ async function walkReading(scope) {
     // Handbook 5.8A-B: the rate-dependent pathway strip carries the nomenclature and the Mahaim eponym note.
     await page.locator('[data-svt-example-item="ap-decremental-av"]').click();
     assert.match(await page.locator('[data-svt-interpretation]').textContent(), /fasikülo-ventriküler|fasciculoventricular/);
+    // Handbook 7.3A: VT with 1:1 VA dissociated by HRA pacing, sourced to the handbook (no external link).
+    await page.locator('[data-svt-example-item="wct-vt-va-overdrive"]').click();
+    assert.match(await page.locator('[data-svt-interpretation]').textContent(), /1:1 VA ise VT'yi dışlamaz|1:1 VA does not exclude VT/);
+    const vtVaSource = page.locator('[data-svt-localization-source]');
+    assert.match(await vtVaSource.textContent(), /Handbook of cardiac electrophysiology, 7\.3A/);
+    assert.equal(await vtVaSource.getAttribute('href'), null);
+    await page.locator('[data-svt-example-item="wct-vt-vs-svt"]').click();
+    assert.match(await vtVaSource.getAttribute('href'), /doi\.org/);
     // Follow the impulse: steps of the mechanism, a step moves the strip cursor, play moves both.
     await page.locator('[data-svt-example-item="avnrt-typ-svt"]').click();
     const impulse = page.locator('[data-svt-recordings] [data-impulse-view]');
@@ -262,6 +270,6 @@ async function walkReading(scope) {
     assert.match(page.url(), /#\/svt$/);
     assert.equal(await page.locator('[data-wct]').isHidden(), true);
     assert.deepEqual(errors, []);
-    console.log('PASS EPS recordings browser: 49 examples, reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, SACT (Tracing 2.2b), PPI/cPPI, gap strip pair (Tracing 2.6a), localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text, wide QRS algorithm tab (Fig 9c footnotes)');
+    console.log('PASS EPS recordings browser: 50 examples, reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, SACT (Tracing 2.2b), PPI/cPPI, gap strip pair (Tracing 2.6a), localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text, wide QRS algorithm tab (Fig 9c footnotes)');
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

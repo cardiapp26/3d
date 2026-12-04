@@ -11,7 +11,7 @@ import { ECTOR_EXAMPLE, ECTOR_SOURCE, ECTOR_TEXT, ectorRecording } from './avnrt
 import { AP_ABLATION_EXAMPLES, AP_ABLATION_SOURCE, AP_ABLATION_TEXT, apAblationRecording } from './ap-ablation-recordings.js';
 import { AT_EXAMPLES, AT_SOURCE, AT_RECORDING_TEXT, atRecording } from './at-markowitz-recordings.js';
 import { CONCEALED_EXAMPLE, CONCEALED_SOURCE, CONCEALED_TEXT, concealedRecording } from './ap-concealed-recording.js';
-import { WCT_EXAMPLES, WCT_SOURCE, WCT_TEXT, wctRecording, wctMeasurements } from './wct-entrain-recordings.js';
+import { WCT_EXAMPLES, WCT_TEXT, wctRecording, wctMeasurements } from './wct-entrain-recordings.js';
 import { ATYPICAL_PHENOMENA_EXAMPLES, ATYPICAL_PHENOMENA_SOURCE, ATYPICAL_PHENOMENA_TEXT, atypicalPhenomenaRecording, atypicalPhenomenaMeasurements } from './atypical-ap-phenomena.js';
 import { createReadingStepper } from './ep-task-panel.js';
 import { READING_TEXT } from './ep-task-text.js';
@@ -279,8 +279,10 @@ export function createSvtRecordings(doc, getLang) {
     source.hidden = hideAnswer || (!localization && !standard && !ector && !ap && !at && !concealed && !wct && !atypical);
     interpretation.hidden = hideAnswer;
     if (hideAnswer) legend.hidden = stages.hidden = true;
-    source.setAttribute('href', concealed ? CONCEALED_SOURCE : at ? AT_SOURCE : ap ? AP_ABLATION_SOURCE : ector ? ECTOR_SOURCE : standard ? standard.source : wct ? WCT_SOURCE : atypical ? ATYPICAL_PHENOMENA_SOURCE : AVRT_LOCALIZATION_SOURCE);
-    source.textContent = concealed ? 'Brugada et al. 2019 ESC SVT guidelines, doi:10.1093/eurheartj/ehz467' : at ? 'Markowitz et al. 2019, doi:10.15420/aer.2019.17.2' : ap ? 'Prystowsky & Padanilam 2025, doi:10.1016/j.hrthm.2025.02.023' : ector ? 'Ector et al. 2020, Figure 3, p. 4 (doi:10.1093/ehjcr/ytaa129)' : standard ? (en ? 'Source: EPS measurement' : 'Kaynak: EPS ölçümü') : wct ? 'Ho RT 2019 / Stevenson WG 1993, doi:10.1161/01.cir.88.4.1647' : atypical ? 'Sternick EB 2022 / Ho RT 2019, doi:10.15420/aer.2022.12' : (en ? 'Source: retrograde atrial activation and pathway localization' : 'Kaynak: retrograd atriyal aktivasyon ve yol lokalizasyonu');
+    // A WCT strip drawn after the handbook has no link (source null) and names the book section instead.
+    const href = concealed ? CONCEALED_SOURCE : at ? AT_SOURCE : ap ? AP_ABLATION_SOURCE : ector ? ECTOR_SOURCE : standard ? standard.source : wct ? wct.source : atypical ? ATYPICAL_PHENOMENA_SOURCE : AVRT_LOCALIZATION_SOURCE;
+    if (href) source.setAttribute('href', href); else source.removeAttribute('href');
+    source.textContent = concealed ? 'Brugada et al. 2019 ESC SVT guidelines, doi:10.1093/eurheartj/ehz467' : at ? 'Markowitz et al. 2019, doi:10.15420/aer.2019.17.2' : ap ? 'Prystowsky & Padanilam 2025, doi:10.1016/j.hrthm.2025.02.023' : ector ? 'Ector et al. 2020, Figure 3, p. 4 (doi:10.1093/ehjcr/ytaa129)' : standard ? (en ? 'Source: EPS measurement' : 'Kaynak: EPS ölçümü') : wct ? (wct.label?.[en ? 'en' : 'tr'] ?? 'Ho RT 2019 / Stevenson WG 1993, doi:10.1161/01.cir.88.4.1647') : atypical ? 'Sternick EB 2022 / Ho RT 2019, doi:10.15420/aer.2022.12' : (en ? 'Source: retrograde atrial activation and pathway localization' : 'Kaynak: retrograd atriyal aktivasyon ve yol lokalizasyonu');
     note.textContent = en
       ? 'Synthetic teaching recordings. Normal EPS examples are measurement controls; SVT findings below apply to tachycardia. SNRT here means sinus node recovery time, not sinus node reentrant tachycardia. Example selection does not set findings. Ladder routes illustrate the known example mechanism.'
       : 'Sentetik öğretim kayıtları. Normal EPS örnekleri ölçüm içindir; aşağıdaki SVT bulguları taşikardiye uygulanır. Burada SNRT, sinüs nodu toparlanma süresidir; sinüs nodu reentran taşikardisi değildir. Örnek seçimi bulguları değiştirmez. Ladder yolları örneğin bilinen mekanizmasını gösterir.';

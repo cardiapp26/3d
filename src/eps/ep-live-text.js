@@ -9,6 +9,8 @@ import { RESTITUTION } from './ep-live-substrates.js';
 import { SN_TEXT } from './ep-live-text-sn.js';
 // Guided minimum protocol (Handbook pp. 51-52): its own module, merged into LIVE_TEXT as `guide`.
 import { GUIDE_TEXT } from './ep-live-text-guide.js';
+// Scar VT with 1:1 VA and the atrial overdrive that dissociates the atria (Handbook 7.3A): merged below.
+import { VT_VA_TEXT, VT_VA_CASE_TEXT } from './ep-live-text-vt.js';
 
 // Shortening of the atrial and ventricular ERP at S1 400 against 600 (RESTITUTION), in per cent.
 const SHORTER_AT_400 = Math.round((RESTITUTION.k * (RESTITUTION.ref - 400) / RESTITUTION.ref) * 100);
@@ -455,7 +457,7 @@ export const LIVE_TEXT = {
       'terminated-no-a': () => 'His-refrakter PVC: taşikardi atriyuma ulaşmadan sonlandı. Aksesuar yol devrenin parçası (AVRT).',
       unstable: (_d, r) => `His-refrakter PVC yorumlanamaz: PVC öncesinde TCL vurudan vuruya ${r.wobble} ms oynuyor (≥ 10 ms). A değişimi PVC'ye bağlanamaz; TCL kararlıyken tekrarlayın.`
     },
-    overdrive: (r) => `TCL ${r.tcl} · pacing ${r.pacedCl} · PPI ${r.ppi ?? 'yok'} · PPI−TCL ${r.ppiTcl ?? 'yok'}${r.cppiTcl != null ? ` · AH(SVT) ${r.ahTachy} · AH(return) ${r.ahReturn} · cPPI−TCL ${r.cppiTcl} ms` : ''}${r.saVa != null ? ` · SA−VA ${r.saVa}` : ''}${r.deltaHa != null ? ` · ΔHA ${r.deltaHa > 0 ? `+${r.deltaHa}` : r.deltaHa} ms` : ''}${r.response ? ` · yanıt ${r.response === 'VAAV' ? 'V-A-A-V' : 'V-A-V'}` : ''}${r.dissociated ? ` · A-A (pacing sırasında) ${r.aaPaced} · A-A (taşikardi) ${r.aaTachy} ms` : ''}`,
+    overdrive: (r) => `TCL ${r.tcl} · pacing ${r.pacedCl} · PPI ${r.ppi ?? 'yok'} · PPI−TCL ${r.ppiTcl ?? 'yok'}${r.cppiTcl != null ? ` · AH(SVT) ${r.ahTachy} · AH(return) ${r.ahReturn} · cPPI−TCL ${r.cppiTcl} ms` : ''}${r.saVa != null ? ` · SA−VA ${r.saVa}` : ''}${r.deltaHa != null ? ` · ΔHA ${r.deltaHa > 0 ? `+${r.deltaHa}` : r.deltaHa} ms` : ''}${r.response ? ` · yanıt ${r.response === 'VAAV' ? 'V-A-A-V' : 'V-A-V'}` : ''}${r.dissociated ? ` · A-A (pacing sırasında) ${r.aaPaced} · A-A (taşikardi) ${r.aaTachy} ms` : ''}${VT_VA_TEXT.tr.vv(r)}`,
     vaLink: (v) => `VA(SVT) ${v.vaTachy} · VA(dönüş) ${v.vaReturn} · ΔVA ${v.deltaVa} ms`,
     verdict: {
       avnrt: 'Uzun dönüş aralığı AVNRT lehine olabilir; sol serbest duvar veya yavaş aksesuar yol dışlanmaz. cPPI düzeltmesi ilk dönüş AH ile taşikardi AH farkını çıkarır (110 ms çalışma eşiği).', avrt: 'Kısa dönüş ölçütleri veya cPPI−TCL <110 ms ortodromik AVRT lehine; tek manevra kesin tanı değildir.',
@@ -465,7 +467,7 @@ export const LIVE_TEXT = {
       terminated: 'Taşikardi pacing ile sonlandı: yanıt yorumlanamaz.', notCaptured: 'Uyarılar yakalamadı.',
       inCircuit: 'PPI−TCL ≤ 30 ms: pacing yeri devrenin içinde.', outside: 'PPI−TCL > 30 ms: pacing yeri devrenin dışında (taşikardi reentran ise; entrain edilmeyen fokal AT\'de PPI devreye uzaklığı göstermez).',
       vaLinked: 'ΔVA < 10 ms (VA bağlı): AVNRT veya ORT lehine (AT\'de ilk dönüş VA pacing yerine göre değişir).',
-      vaUnlinked: 'ΔVA ≥ 10 ms (VA bağımsız): atriyal taşikardi lehine (retrograd VA sabit bir iletim yoluna bağlı değil).'
+      vaUnlinked: 'ΔVA ≥ 10 ms (VA bağımsız): atriyal taşikardi lehine (retrograd VA sabit bir iletim yoluna bağlı değil).', ...VT_VA_TEXT.tr.verdict
     },
     protocols: 'Protokoller', protocolStart: 'Protokolü başlat', protocolStop: 'Protokolü durdur',
     protocolKinds: { avbcl: 'İnkremental atriyal pacing (560 ms\'den 10\'ar ms 300\'e: AV WCL, blok düzeyi AH/HV)', vabcl: 'İnkremental ventriküler pacing (RV, 560 ms\'den 10\'ar ms 300\'e: VA WCL)', erp: 'Programlı atriyal ekstrastimulus (ERP)', snrt: SN_TEXT.tr.kindSnrt, sact: SN_TEXT.tr.kindSact, vt: VT_PROTO.tr.kind },
@@ -601,7 +603,7 @@ export const LIVE_TEXT = {
       'terminated-no-a': () => 'His-refractory PVC: the tachycardia ended without reaching the atrium. The accessory pathway is part of the circuit (AVRT).',
       unstable: (_d, r) => `His-refractory PVC uninterpretable: the TCL wobbles ${r.wobble} ms beat to beat before the PVC (≥ 10 ms). An A change cannot be attributed to the PVC; repeat on a stable TCL.`
     },
-    overdrive: (r) => `TCL ${r.tcl} · pacing ${r.pacedCl} · PPI ${r.ppi ?? 'n/a'} · PPI−TCL ${r.ppiTcl ?? 'n/a'}${r.cppiTcl != null ? ` · AH(SVT) ${r.ahTachy} · AH(return) ${r.ahReturn} · cPPI−TCL ${r.cppiTcl} ms` : ''}${r.saVa != null ? ` · SA−VA ${r.saVa}` : ''}${r.deltaHa != null ? ` · ΔHA ${r.deltaHa > 0 ? `+${r.deltaHa}` : r.deltaHa} ms` : ''}${r.response ? ` · response ${r.response === 'VAAV' ? 'V-A-A-V' : 'V-A-V'}` : ''}${r.dissociated ? ` · A-A (during pacing) ${r.aaPaced} · A-A (tachycardia) ${r.aaTachy} ms` : ''}`,
+    overdrive: (r) => `TCL ${r.tcl} · pacing ${r.pacedCl} · PPI ${r.ppi ?? 'n/a'} · PPI−TCL ${r.ppiTcl ?? 'n/a'}${r.cppiTcl != null ? ` · AH(SVT) ${r.ahTachy} · AH(return) ${r.ahReturn} · cPPI−TCL ${r.cppiTcl} ms` : ''}${r.saVa != null ? ` · SA−VA ${r.saVa}` : ''}${r.deltaHa != null ? ` · ΔHA ${r.deltaHa > 0 ? `+${r.deltaHa}` : r.deltaHa} ms` : ''}${r.response ? ` · response ${r.response === 'VAAV' ? 'V-A-A-V' : 'V-A-V'}` : ''}${r.dissociated ? ` · A-A (during pacing) ${r.aaPaced} · A-A (tachycardia) ${r.aaTachy} ms` : ''}${VT_VA_TEXT.en.vv(r)}`,
     vaLink: (v) => `VA(SVT) ${v.vaTachy} · VA(return) ${v.vaReturn} · ΔVA ${v.deltaVa} ms`,
     verdict: {
       avnrt: 'A long return interval can favor AVNRT; left free-wall or slow accessory pathways are not excluded. cPPI subtracts first-return AH minus tachycardia AH (110 ms study threshold).', avrt: 'Short return criteria or cPPI−TCL <110 ms favor orthodromic AVRT; one maneuver is not diagnostic.',
@@ -611,7 +613,7 @@ export const LIVE_TEXT = {
       terminated: 'Pacing ended the tachycardia: response not interpretable.', notCaptured: 'The stimuli did not capture.',
       inCircuit: 'PPI−TCL ≤ 30 ms: the pacing site is in the circuit.', outside: 'PPI−TCL > 30 ms: the pacing site is outside the circuit (if the tachycardia is reentrant; in a focal AT that does not entrain the PPI does not show a distance to a circuit).',
       vaLinked: 'ΔVA < 10 ms (VA linked): favors AVNRT or ORT (in AT the first return VA varies with the pacing site).',
-      vaUnlinked: 'ΔVA ≥ 10 ms (VA unlinked): favors atrial tachycardia (the return VA is not fixed to a retrograde pathway).'
+      vaUnlinked: 'ΔVA ≥ 10 ms (VA unlinked): favors atrial tachycardia (the return VA is not fixed to a retrograde pathway).', ...VT_VA_TEXT.en.verdict
     },
     protocols: 'Protocols', protocolStart: 'Start protocol', protocolStop: 'Stop protocol',
     protocolKinds: { avbcl: 'Incremental atrial pacing (from 560 ms in 10 ms steps to 300: AV WCL, block level AH/HV)', vabcl: 'Incremental ventricular pacing (RV, from 560 ms in 10 ms steps to 300: VA WCL)', erp: 'Programmed atrial extrastimuli (ERP)', snrt: SN_TEXT.en.kindSnrt, sact: SN_TEXT.en.kindSact, vt: VT_PROTO.en.kind },
@@ -790,5 +792,6 @@ export const LIVE_CASE_TEXT = {
   'vt-scar': {
     tr: { name: 'Skar ilişkili monomorfik VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) ile başlar: geniş QRS, siklus ~380 ms. VT indüksiyon protokolü 2. aşamada (600 ms sürüş, S2S3) sürekli monomorfik VT ile durur: özgül bulgu.', 'AV dissosiyasyon: sinüs A\'ları VT\'den bağımsız; arada dar capture atımları.', 'His V\'den sonra (retrograd) ya da hiç görülmez.', 'Kardiyoversiyon sonlandırır; ablasyon hedefi skar istmusudur.', 'RV apeksten entrainment: PPI−TCL > 30 ms (devre dışı).', 'Pace ile sonlandırma (el kitabı 7.3D): RV apeksten Burst (S1 sayısı 8) önce TCL\'den biraz hızlı, TCL − 20 = 360 ms; sonra her denemede 10 ms daha kısa (burst merdiveni). 360-330 ms VT\'yi sonlandırmaz, ≤ 320 ms (TCL − 60) sonlandırır. Uygun zamanlanmış iki ekstrauyarı da sonlandırır: kolay sonlanma geniş uyarılabilir aralıklı makro-reentriyi düşündürür. Rampa düğmesi (S1 ilk aralık, her aralık dekrement kadar kısa) ICD rampasıdır.', 'Agresif pacing VT\'yi sonlandırmak yerine hızlandırabilir: TCL\'nin %70\'inden kısa (≤ 265 ms) iki yakalama VT\'yi 280 ms siklusa hızlandırır; bu modelde onu artık pacing sonlandırmaz, kardiyoversiyon gerekir. Sonuçlar ICD seçimi ve ATP programlaması için yol gösterir. Eşikler öğretim değeridir, el kitabı sayı vermez (Trase 7.3d: 360 ms VT, sekiz atımlık 280 ms burst ile sonlanır).', 'VT sürerken 12 kanal kaydedin: V1 terminali pozitif (RBBB morfolojisi), superior aks, QRS > 140 ms. Klinik VT kaydıyla 12 derivasyonun hepsinde karşılaştırıp klinik ya da klinik dışı diye sınıflayın (el kitabı 7.3B).'] },
     en: { name: 'Scar-related monomorphic VT', hints: ['RV S1 + S2 + S3 (≤ 300 ms) induces it: wide QRS, cycle ~380 ms. The VT induction protocol stops at stage 2 (600 ms drive, S2S3) with a sustained monomorphic VT: a specific finding.', 'AV dissociation: sinus A waves independent of the VT; occasional narrow capture beats.', 'The His appears after the V (retrograde) or not at all.', 'Cardioversion ends it; the ablation target is the scar isthmus.', 'Entrainment from the RV apex: PPI−TCL > 30 ms (outside the circuit).', 'Pace-termination (Handbook 7.3D): from the RV apex give a Burst (S1 count 8) a little faster than the VT first, TCL − 20 = 360 ms, then 10 ms shorter on each attempt (burst ladder). 360-330 ms does not end the VT, ≤ 320 ms (TCL − 60) does. Two well-timed extrastimuli end it too: easy termination suggests macro-reentry with a large excitable gap. The Ramp button (S1 the first interval, each interval shorter by the decrement) is the ICD ramp.', 'Aggressive pacing may accelerate rather than terminate the VT: two captures shorter than 70% of the TCL (≤ 265 ms) speed it up to a 280 ms cycle, which pacing no longer ends in this model (cardioversion). The results help select and program ICD therapy (ATP). The thresholds are teaching values; the handbook gives none (Tracing 7.3d: a 360 ms VT ended by an eight-beat 280 ms burst).', 'Record 12 leads while the VT runs: V1 ends positive (RBBB morphology), superior axis, QRS > 140 ms. Compare with the clinical VT on record in all 12 leads and classify it as clinical or nonclinical (Handbook 7.3B).'] }
-  }
+  },
+  ...VT_VA_CASE_TEXT
 };
