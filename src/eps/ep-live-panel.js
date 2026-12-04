@@ -283,7 +283,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
       let verdict;
       if (!r || !r.captured) verdict = t.verdict.notCaptured;
       else if (r.terminated) verdict = t.verdict.terminated;
-      else if (m.kind === 'v-od' && r.entrained) verdict = t.verdict[interpretOverdrive(r) || 'indeterminate'];
+      else if (m.kind === 'v-od' && (r.entrained || r.dissociated)) verdict = t.verdict[interpretOverdrive(r) || 'indeterminate'];
       else if (m.kind === 'v-od') verdict = `${t.verdict.notEntrained} ${t.verdict[interpretSite(r)] || ''}`;
       else {
         const siteVerdict = t.verdict[interpretSite(r)] || '';

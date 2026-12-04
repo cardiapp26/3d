@@ -108,7 +108,7 @@ export const EP_MANEUVERS = Object.freeze({
       precondition: 'Taşikardi entrain edilmeli ve pacing atımları yakalanmalı; yakalama yoksa hesap yapılmaz.',
       expected: 'Entrainment sonrası V-A-V yanıtı; PPI-TCL ve SA-VA ölçülür.',
       inference: 'Klasik çalışmada PPI-TCL > 115 ms ve SA-VA > 85 ms atipik AVNRT lehineydi; karşılaştırma septal AP-ORT iledir, bütün zonlara kesin eşik değildir.',
-      pitfall: 'Pseudo-A-A-V, decremental yollar ve pacing sonrası AH uzaması hesabı bozar; düzeltilmiş/düzeltilmemiş PPI ayrı adlandırılmalıdır.'
+      pitfall: 'Pseudo-A-A-V, decremental yollar ve pacing sonrası AH uzaması hesabı bozar; düzeltilmiş/düzeltilmemiş PPI ayrı adlandırılmalıdır. Ventrikül pacing siklusunda yakalanır ama atriyum kendi siklusunda sürerse (pacing sırasında A-A = TCL, PCL değil) ve taşikardi değişmeden devam ederse entrainment yoktur ama sonuç atılmaz: ventrikül devrede değildir, AVRT dışlanır; AVNRT (alt ortak yolda çarpışma) veya AT kalır (el kitabı 6.4D).'
     },
     en: {
       name: 'Ventricular overdrive pacing',
@@ -116,7 +116,7 @@ export const EP_MANEUVERS = Object.freeze({
       precondition: 'The tachycardia must be entrained with captured paced beats; without capture nothing is computed.',
       expected: 'A V-A-V response after entrainment; PPI-TCL and SA-VA are measured.',
       inference: 'In the classic study PPI-TCL > 115 ms and SA-VA > 85 ms favored atypical AVNRT; the comparison was against septal AP-ORT and the numbers are not universal cutoffs.',
-      pitfall: 'Pseudo-A-A-V, decremental pathways and post-pacing AH prolongation break the numbers; corrected and uncorrected PPI must be named separately.'
+      pitfall: 'Pseudo-A-A-V, decremental pathways and post-pacing AH prolongation break the numbers; corrected and uncorrected PPI must be named separately. If the ventricle is captured at the pacing cycle but the atrium keeps its own cycle (during pacing A-A = TCL, not PCL) and the tachycardia runs on unchanged, there is no entrainment, yet the result is not discarded: the ventricle is not in the circuit, so AVRT is excluded; AVNRT (collision in the lower common pathway) or AT remain (Handbook 6.4D).'
     }
   },
   'para-his': {
@@ -611,8 +611,8 @@ export const EP_CLIP_TEXT = Object.freeze({
     en: { title: 'His-refractory PVC: A unchanged', text: `The PVC delivered while the His is refractory leaves atrial timing unchanged (A-A = TCL = 420 ms). The absent response does not support pathway participation; AT and AVNRT are not separated by it (R9).` }
   },
   'pat-vop-dissoc': {
-    tr: { title: 'Ventriküler overdrive: VA dissosiyasyonu', text: `RV pacing sırasında atriyal hız değişmiyor (A-A 420 ms) ve pacing sonrası odak kendi siklusuyla sürüyor: V-A bağlantısı yok. Atriyum devreye zorunlu bağlı değildir; fokal AT lehine güçlü kanıttır (R18). AVNRT nadiren benzer görünebilir; sonuç tek başına kesinleştirmez.` },
-    en: { title: 'Ventricular overdrive: VA dissociation', text: `During RV pacing the atrial rate does not change (A-A 420 ms) and after pacing the focus continues at its own cycle: there is no V-A linking. The atrium is not an obligatory part of a circuit; strong evidence for focal AT (R18). AVNRT can rarely look similar; the result alone is not final.` }
+    tr: { title: 'Ventriküler overdrive: VA dissosiyasyonu', text: `RV pacing sırasında atriyal hız değişmiyor (A-A 420 ms) ve pacing sonrası odak kendi siklusuyla sürüyor: V-A bağlantısı yok. Ventrikül taşikardinin parçası değildir: AVRT dışlanır. Bulgu fokal AT ile uyumludur (R18) ama AT\'yi AVNRT\'den ayırmaz: AVNRT\'de de pacing dalga cepheleri AV düğümün altında çarpışıp devreye dokunmadan aynı görünümü verebilir (el kitabı 6.4D). AT lehine okumayı pacing sonrası dönüş dizisi ve diğer manevralar destekler.` },
+    en: { title: 'Ventricular overdrive: VA dissociation', text: `During RV pacing the atrial rate does not change (A-A 420 ms) and after pacing the focus continues at its own cycle: there is no V-A linking. The ventricle is not part of the tachycardia: AVRT is excluded. The finding fits focal AT (R18) but does not separate it from AVNRT: in AVNRT the paced wavefronts can also collide below the AV node and leave the circuit untouched, giving the same picture (Handbook 6.4D). The return sequence after pacing and other maneuvers support the AT reading.` }
   },
   'pat-ncc-map': {
     tr: { title: 'Haritalama: nonkoroner kusp penceresi', text: `ABL nonkoroner kuspta: lokal A yüzey P başlangıcından 15 ms önce ve sağ para-Hisian A kadar erken (R20). Kusp penceresi His komşuluğundaki AV blok riskine alternatif erişimdir; bu klip karşılaştırma içindir, ablasyon reçetesi vermez (R17, R19).` },
@@ -797,14 +797,16 @@ export const EP_COMPARE = Object.freeze({
       ['V overdrive sonrası', 'A-A-V', 'V-A-V', 'V-A-V'],
       ['VA linking (farklı pacing hızları)', 'Yok, VA değişken', 'Var', 'Var'],
       ['His-refrakter PVC', 'Etkisiz', 'Etkisiz', 'A ilerler / reset'],
-      ['AV blok ile taşikardi', 'Sürebilir', 'Nadiren sürer', 'Süremez (V devrede)']
+      ['AV blok ile taşikardi', 'Sürebilir', 'Nadiren sürer', 'Süremez (V devrede)'],
+      ['TCL\'den hızlı V pacing, A kendi siklusunda (A-A = TCL)', 'Olabilir: AVRT dışlanır', 'Olabilir (düğüm altında çarpışma): AVRT dışlanır', 'Olamaz: V devrede, ya entrain olur ya sonlanır']
     ] },
     en: { title: 'Focal AT, AVNRT and orthodromic AVRT', head: ['', 'Focal AT', 'AVNRT', 'Orthodromic AVRT'], rows: [
       ['Earliest A', 'The focus (here HRA, crista)', 'Septal (His / CS ostium)', 'Atrial end of the pathway'],
       ['After V overdrive', 'A-A-V', 'V-A-V', 'V-A-V'],
       ['VA linking (different pacing rates)', 'Absent, variable VA', 'Present', 'Present'],
       ['His-refractory PVC', 'No effect', 'No effect', 'A advances / reset'],
-      ['Tachycardia with AV block', 'Can continue', 'Rarely continues', 'Cannot continue (V in the circuit)']
+      ['Tachycardia with AV block', 'Can continue', 'Rarely continues', 'Cannot continue (V in the circuit)'],
+      ['V pacing faster than the TCL, A keeps its cycle (A-A = TCL)', 'Possible: AVRT excluded', 'Possible (collision below the node): AVRT excluded', 'Impossible: V in the circuit, it entrains or terminates']
     ] }
   },
   'ap-lm-antidromic': {

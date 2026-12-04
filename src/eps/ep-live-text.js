@@ -241,12 +241,13 @@ export const LIVE_TEXT = {
       'terminated-no-a': () => 'His-refrakter PVC: taşikardi atriyuma ulaşmadan sonlandı. Aksesuar yol devrenin parçası (AVRT).',
       unstable: (_d, r) => `His-refrakter PVC yorumlanamaz: PVC öncesinde TCL vurudan vuruya ${r.wobble} ms oynuyor (≥ 10 ms). A değişimi PVC'ye bağlanamaz; TCL kararlıyken tekrarlayın.`
     },
-    overdrive: (r) => `TCL ${r.tcl} · pacing ${r.pacedCl} · PPI ${r.ppi ?? 'yok'} · PPI−TCL ${r.ppiTcl ?? 'yok'}${r.cppiTcl != null ? ` · AH(SVT) ${r.ahTachy} · AH(return) ${r.ahReturn} · cPPI−TCL ${r.cppiTcl} ms` : ''}${r.saVa != null ? ` · SA−VA ${r.saVa}` : ''}${r.deltaHa != null ? ` · ΔHA ${r.deltaHa > 0 ? `+${r.deltaHa}` : r.deltaHa} ms` : ''}${r.response ? ` · yanıt ${r.response === 'VAAV' ? 'V-A-A-V' : 'V-A-V'}` : ''}`,
+    overdrive: (r) => `TCL ${r.tcl} · pacing ${r.pacedCl} · PPI ${r.ppi ?? 'yok'} · PPI−TCL ${r.ppiTcl ?? 'yok'}${r.cppiTcl != null ? ` · AH(SVT) ${r.ahTachy} · AH(return) ${r.ahReturn} · cPPI−TCL ${r.cppiTcl} ms` : ''}${r.saVa != null ? ` · SA−VA ${r.saVa}` : ''}${r.deltaHa != null ? ` · ΔHA ${r.deltaHa > 0 ? `+${r.deltaHa}` : r.deltaHa} ms` : ''}${r.response ? ` · yanıt ${r.response === 'VAAV' ? 'V-A-A-V' : 'V-A-V'}` : ''}${r.dissociated ? ` · A-A (pacing sırasında) ${r.aaPaced} · A-A (taşikardi) ${r.aaTachy} ms` : ''}`,
     vaLink: (v) => `VA(SVT) ${v.vaTachy} · VA(dönüş) ${v.vaReturn} · ΔVA ${v.deltaVa} ms`,
     verdict: {
       avnrt: 'Uzun dönüş aralığı AVNRT lehine olabilir; sol serbest duvar veya yavaş aksesuar yol dışlanmaz. cPPI düzeltmesi ilk dönüş AH ile taşikardi AH farkını çıkarır (110 ms çalışma eşiği).', avrt: 'Kısa dönüş ölçütleri veya cPPI−TCL <110 ms ortodromik AVRT lehine; tek manevra kesin tanı değildir.',
       at: 'V-A-A-V yanıtı: atriyal taşikardi ile uyumlu.', indeterminate: 'Ölçütler çelişkili: tek başına karar verdirmez.',
-      notEntrained: 'Atriyum pacing siklusuna yakalanmadı (VA blok veya dissosiyasyon): yanıt yorumlanamaz.',
+      notEntrained: 'Atriyum pacing siklusunu izlemedi, taşikardi siklusunda sabit de kalmadı (örneğin aralıklı retrograd yakalama): ne entrainment ne dissosiyasyon okunur; yanıt yorumlanamaz.',
+      dissociated: 'Ventrikül dissosiye: uyarılar ventrikülü yakaladı ama atriyum kendi siklusunda sürdü (pacing sırasında A-A = TCL, PCL değil) ve taşikardi değişmeden devam etti. Ventrikül devrenin parçası değil, AVRT dışlanır; AVNRT (pacing dalga cepheleri AV düğümün altında çarpışır) veya AT kalır (el kitabı 6.4D). Entrainment olmadığı için PPI ve SA-VA okunmaz.',
       terminated: 'Taşikardi pacing ile sonlandı: yanıt yorumlanamaz.', notCaptured: 'Uyarılar yakalamadı.',
       inCircuit: 'PPI−TCL ≤ 30 ms: pacing yeri devrenin içinde.', outside: 'PPI−TCL > 30 ms: pacing yeri devrenin dışında.',
       vaLinked: 'ΔVA < 10 ms (VA bağlı): AVNRT veya ORT lehine (AT\'de ilk dönüş VA pacing yerine göre değişir).',
@@ -371,12 +372,13 @@ export const LIVE_TEXT = {
       'terminated-no-a': () => 'His-refractory PVC: the tachycardia ended without reaching the atrium. The accessory pathway is part of the circuit (AVRT).',
       unstable: (_d, r) => `His-refractory PVC uninterpretable: the TCL wobbles ${r.wobble} ms beat to beat before the PVC (≥ 10 ms). An A change cannot be attributed to the PVC; repeat on a stable TCL.`
     },
-    overdrive: (r) => `TCL ${r.tcl} · pacing ${r.pacedCl} · PPI ${r.ppi ?? 'n/a'} · PPI−TCL ${r.ppiTcl ?? 'n/a'}${r.cppiTcl != null ? ` · AH(SVT) ${r.ahTachy} · AH(return) ${r.ahReturn} · cPPI−TCL ${r.cppiTcl} ms` : ''}${r.saVa != null ? ` · SA−VA ${r.saVa}` : ''}${r.deltaHa != null ? ` · ΔHA ${r.deltaHa > 0 ? `+${r.deltaHa}` : r.deltaHa} ms` : ''}${r.response ? ` · response ${r.response === 'VAAV' ? 'V-A-A-V' : 'V-A-V'}` : ''}`,
+    overdrive: (r) => `TCL ${r.tcl} · pacing ${r.pacedCl} · PPI ${r.ppi ?? 'n/a'} · PPI−TCL ${r.ppiTcl ?? 'n/a'}${r.cppiTcl != null ? ` · AH(SVT) ${r.ahTachy} · AH(return) ${r.ahReturn} · cPPI−TCL ${r.cppiTcl} ms` : ''}${r.saVa != null ? ` · SA−VA ${r.saVa}` : ''}${r.deltaHa != null ? ` · ΔHA ${r.deltaHa > 0 ? `+${r.deltaHa}` : r.deltaHa} ms` : ''}${r.response ? ` · response ${r.response === 'VAAV' ? 'V-A-A-V' : 'V-A-V'}` : ''}${r.dissociated ? ` · A-A (during pacing) ${r.aaPaced} · A-A (tachycardia) ${r.aaTachy} ms` : ''}`,
     vaLink: (v) => `VA(SVT) ${v.vaTachy} · VA(return) ${v.vaReturn} · ΔVA ${v.deltaVa} ms`,
     verdict: {
       avnrt: 'A long return interval can favor AVNRT; left free-wall or slow accessory pathways are not excluded. cPPI subtracts first-return AH minus tachycardia AH (110 ms study threshold).', avrt: 'Short return criteria or cPPI−TCL <110 ms favor orthodromic AVRT; one maneuver is not diagnostic.',
       at: 'V-A-A-V response: consistent with atrial tachycardia.', indeterminate: 'Criteria disagree: no decision on their own.',
-      notEntrained: 'The atrium did not follow the pacing cycle (VA block or dissociation): response not interpretable.',
+      notEntrained: 'The atrium neither followed the pacing cycle nor stayed at the tachycardia cycle (for example intermittent retrograde capture): neither entrainment nor dissociation can be read; response not interpretable.',
+      dissociated: 'Ventricle dissociated: the stimuli captured the ventricle but the atrium kept its own cycle (during pacing A-A = TCL, not PCL) and the tachycardia carried on unchanged. The ventricle is not part of the circuit, so AVRT is excluded; AVNRT (the paced wavefronts collide below the AV node) or AT remain (Handbook 6.4D). With no entrainment, PPI and SA-VA are not read.',
       terminated: 'Pacing ended the tachycardia: response not interpretable.', notCaptured: 'The stimuli did not capture.',
       inCircuit: 'PPI−TCL ≤ 30 ms: the pacing site is in the circuit.', outside: 'PPI−TCL > 30 ms: the pacing site is outside the circuit.',
       vaLinked: 'ΔVA < 10 ms (VA linked): favors AVNRT or ORT (in AT the first return VA varies with the pacing site).',

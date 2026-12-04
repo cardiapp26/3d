@@ -48,15 +48,16 @@ export const DX_MANEUVERS = Object.freeze({
 });
 
 /**
- * Simulator text of the PVC scan (ep-maneuver-sim.js pvc-scan): ep-case-text.js merges each group into
- * EP_SIM_TEXT. Readings follow Handbook 6.6C; the PEI is measured from the strip (TCL - V-S).
+ * Simulator text of the PVC scan (ep-maneuver-sim.js pvc-scan) and of the AVNRT overdrive variant with
+ * lower common pathway block (v-overdrive, variant 'lcp-block'): ep-case-text.js merges each group into
+ * EP_SIM_TEXT. Readings follow Handbook 6.6C (PEI measured from the strip, TCL - V-S) and 6.4D.
  */
 export const DX_SIM_TEXT = Object.freeze({
   tr: {
-    labels: { coupling: 'PVC kuplajı (V-S)', prematurity: 'Erkenlik (TCL - V-S)' },
+    labels: { coupling: 'PVC kuplajı (V-S)', prematurity: 'Erkenlik (TCL - V-S)', variant: 'AVNRT modeli', variants: { standard: 'Standart (pacing devreye ulaşır)', 'lcp-block': 'Alt ortak yolda blok (ventrikül dissosiye edilebilir)' } },
     maneuvers: { 'pvc-scan': 'PVC taraması (preeksitasyon indeksi)' },
     sites: { lv: 'LV' },
-    feedback: { aAdvanced: 'A öne geldi' },
+    feedback: { aAdvanced: 'A öne geldi', persists: 'Taşikardi sürdü' },
     reasons: {
       scanNoAdvance: 'Bu erkenlikte A zamanlaması değişmedi (A-A = TCL). Kuplajı 10 ms kısaltıp yeniden verin. Uyarı yerinden uzak bir devre daha çok erkenlik ister; fokal AT\'de PVC atriyumu öne almaz, AVNRT\'de ancak çok erken bir PVC (PEI 120 ms\'nin üstü) öne alabilir.',
       scanAdvanced: 'A öne geldi. PEI, atriyumu hâlâ öne alan en geç (en uzun kuplajlı) PVC\'nin erkenliğidir: kuplajı 10 ms uzatıp A\'nın yine öne gelip gelmediğine bakın.',
@@ -65,14 +66,15 @@ export const DX_SIM_TEXT = Object.freeze({
       peiRightFreeWall: 'Atriyumu öne alan en geç RV apeks PVC\'si bu: PEI 45-75 ms, sağ serbest duvar yoluna tipik (el kitabı örneği: sağ anterior yol, PEI 70 ms).',
       peiLeftFreeWall: 'Atriyumu öne alan en geç RV apeks PVC\'si bu: PEI 75 ms\'nin üstünde, sol serbest duvar yolu lehine. RV apeksten sol taraflı devreye ulaşmak için septumu geçmek gerekir (yaklaşık 50 ms); bu yüzden daha erken bir PVC gerekti. LV\'den tarayınca gereken erkenlik belirgin azalır.',
       peiAvnrtRange: 'A ancak çok erken bir PVC ile öne geldi: PEI 120 ms\'nin üstünde ve uyarı His\'e beklenen H\'den önce ulaştı (His refrakter değil). Bu erkenlikte His ve retrograd hızlı yol tamamen uyarılabilir olduğundan AVNRT\'de de görülür; yol kanıtı değildir.',
-      peiLv: 'LV\'den atriyumu öne alan en geç PVC bu. PEI bantları RV apeks PVC\'si için tanımlıdır; LV\'den gereken erkenlik RV apekse göre belirgin azsa (sol yolda yaklaşık 50 ms) yol sol taraflıdır. 120 ms\'nin üstünde erkenlik isteyen ilerleme AVNRT\'de de görülür.'
+      peiLv: 'LV\'den atriyumu öne alan en geç PVC bu. PEI bantları RV apeks PVC\'si için tanımlıdır; LV\'den gereken erkenlik RV apekse göre belirgin azsa (sol yolda yaklaşık 50 ms) yol sol taraflıdır. 120 ms\'nin üstünde erkenlik isteyen ilerleme AVNRT\'de de görülür.',
+      vDissociated: 'Ventrikül pacing siklusunda yakalandı (V*) ama HRA, His ve CS\'deki A kendi siklusunda sürdü: pacing sırasında A-A kaliperi PCL\'ye değil TCL\'ye eşit; en net CS kanallarında görülür. Taşikardi pacing sonrası değişmeden devam etti. Pacing dalga cepheleri taşikardininkilerle AV düğümün altında çarpıştı, reentri devresi etkilenmedi. Bu AV dissosiyasyonu ventrikülün taşikardiye katılımını, yani AVRT\'yi dışlar; AVNRT veya atriyal taşikardi ile uyumludur (el kitabı 6.4D). Entrainment olmadığı için PPI ve SA-VA ölçülmez.'
     }
   },
   en: {
-    labels: { coupling: 'PVC coupling (V-S)', prematurity: 'Prematurity (TCL - V-S)' },
+    labels: { coupling: 'PVC coupling (V-S)', prematurity: 'Prematurity (TCL - V-S)', variant: 'AVNRT model', variants: { standard: 'Standard (pacing reaches the circuit)', 'lcp-block': 'Block in the lower common pathway (the ventricle can be dissociated)' } },
     maneuvers: { 'pvc-scan': 'PVC scan (pre-excitation index)' },
     sites: { lv: 'LV' },
-    feedback: { aAdvanced: 'A advanced' },
+    feedback: { aAdvanced: 'A advanced', persists: 'Tachycardia persisted' },
     reasons: {
       scanNoAdvance: 'At this prematurity the atrial timing did not change (A-A = TCL). Shorten the coupling by 10 ms and deliver again. A circuit far from the stimulation site needs more prematurity; in focal AT a PVC does not advance the atrium, and in AVNRT only a very early PVC (PEI above 120 ms) can.',
       scanAdvanced: 'The A advanced. The PEI is the prematurity of the latest (longest coupled) PVC that still advances the atrium: lengthen the coupling by 10 ms and check whether the A still advances.',
@@ -81,7 +83,8 @@ export const DX_SIM_TEXT = Object.freeze({
       peiRightFreeWall: 'This is the latest RV apical PVC that advances the atrium: PEI 45-75 ms, typical of a right free wall pathway (handbook example: right anterior pathway, PEI 70 ms).',
       peiLeftFreeWall: 'This is the latest RV apical PVC that advances the atrium: PEI above 75 ms, favoring a left free wall pathway. From the RV apex the impulse must cross the septum to reach a left-sided circuit (about 50 ms), so an earlier PVC was needed. Scanning from the LV clearly lowers the prematurity needed.',
       peiAvnrtRange: 'The A advanced only with a very early PVC: PEI above 120 ms, and the impulse reached the His before the expected H (His not refractory). At this prematurity the His and the retrograde fast pathway are fully excitable, so this is also seen in AVNRT; it is no proof of a pathway.',
-      peiLv: 'This is the latest PVC from the LV that advances the atrium. The PEI bands are defined for RV apical PVCs; if the LV needs clearly less prematurity than the RV apex (about 50 ms for a left pathway) the pathway is left-sided. An advance that needs more than 120 ms of prematurity is also seen in AVNRT.'
+      peiLv: 'This is the latest PVC from the LV that advances the atrium. The PEI bands are defined for RV apical PVCs; if the LV needs clearly less prematurity than the RV apex (about 50 ms for a left pathway) the pathway is left-sided. An advance that needs more than 120 ms of prematurity is also seen in AVNRT.',
+      vDissociated: 'The ventricle was captured at the pacing cycle (V*) but the A on HRA, His and CS kept its own cycle: during pacing the A-A caliper equals the TCL, not the PCL; this is clearest in the CS leads. The tachycardia carried on unchanged after pacing. The paced wavefronts collided with those of the tachycardia below the AV node and the reentrant circuit was unaffected. This AV dissociation rules out ventricular participation in the tachycardia, that is AVRT, but is compatible with either AVNRT or an atrial tachycardia (Handbook 6.4D). With no entrainment no PPI or SA-VA is measured.'
     }
   }
 });

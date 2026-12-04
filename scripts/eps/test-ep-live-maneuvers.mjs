@@ -13,6 +13,8 @@ import {
 } from '../../src/eps/ep-live-maneuvers.js';
 import { planProgrammed, placeDrive, driveStart, analyzeDrive, driveEnds, summarizeProgrammed } from '../../src/eps/ep-live-stim.js';
 import { LIVE_TEXT } from '../../src/eps/ep-live-text.js';
+import { simulate, simMeasures, defaultChoices, SIM_CASES, SIM_SITES, SIM_VOD_VARIANTS, VOD_VARIANT_CASES } from '../../src/eps/ep-maneuver-sim.js';
+import { EP_SIM_TEXT, EP_COMPARE, EP_MANEUVERS, EP_CLIP_TEXT } from '../../src/eps/ep-case-text.js';
 
 const tr = (site, extras, s1 = 600, n = 8) => planTrain({ site, start: 1000, s1, n, extras });
 const INDUCE = {
@@ -62,6 +64,7 @@ for (const [c, [response, verdict]] of Object.entries(expected)) {
   assert.ok(r.captured && r.entrained && !r.terminated, `${c}: entrained ${JSON.stringify(r)}`);
   assert.equal(r.response, response, `${c}: response`);
   assert.equal(interpretOverdrive(r), verdict, `${c}: verdict ${JSON.stringify(r)}`);
+  assert.equal(r.dissociated, false, `${c}: an entrained atrium is not dissociated`);
 }
 // Atypical AVNRT: a VA longer than the pacing cycle does not read as V-A-A-V (pseudo-V-A-A-V avoided).
 assert.ok(overdrive('avnrt-atypical').saVa > 85);
@@ -288,5 +291,80 @@ for (const [lang, re] of [['tr', /SNRT \d+ ms \(uzun; beklenen en uzun SNRT < 1,
   assert.equal(overdrive('at-focal').deltaHa, null, 'AT: no Delta HA');
 }
 
+// Handbook 6.4D (Tracing 6.4d): rapid V pacing in AVNRT can dissociate the ventricle without disturbing the
+// tachycardia. Acceptance (WP30): during pacing the A-A equals the TCL, not the PCL; AVRT is excluded.
+{
+  // Live readout from events: TCL 360, A 60 ms after each V; six RV stimuli at 330 capture the ventricle
+  // while the A keeps 360; the tachycardia conducts again after the burst.
+  const tcl = 360, pcl = 330, s0 = 1500;
+  const stims = Array.from({ length: 6 }, (_, i) => ({ t: s0 + i * pcl, site: 'rv' }));
+  const tachyV = [60, 420, 780, 1140, 3780, 4140, 4500, 4860];
+  const rv = [...tachyV.map((t) => ({ type: 'V', t, origin: 'his' })), ...stims.map((s) => ({ type: 'V', t: s.t + 10, origin: 'rv' }))].sort((a, b) => a.t - b.t);
+  const hraAt = (shift) => Array.from({ length: 14 }, (_, k) => ({ type: 'A', t: 120 + k * tcl + shift(k) }));
+  const dissoc = { rv, hra: hraAt(() => 0) };
+  const r = analyzeOverdrive(dissoc, stims);
+  assert.ok(r.captured && !r.entrained && !r.terminated, `burst captured, atrium not entrained, tachycardia on ${JSON.stringify(r)}`);
+  assert.equal(r.aaPaced, tcl, 'A-A during pacing = TCL');
+  assert.notEqual(r.aaPaced, r.pacedCl, 'A-A during pacing is not the PCL');
+  assert.equal(r.aaTachy, tcl);
+  assert.equal(r.dissociated, true);
+  assert.equal(interpretOverdrive(r), 'dissociated', 'dissociation is a reading, not "not interpretable"');
+  for (const lang of ['tr', 'en']) {
+    assert.match(LIVE_TEXT[lang].verdict.dissociated, /AVRT.*AVNRT.*AT.*6\.4D/);
+    assert.match(LIVE_TEXT[lang].overdrive(r), /A-A \([^)]*\) 360 · A-A \([^)]*\) 360 ms/);
+  }
+  // An atrium that wobbles (intermittent retrograde capture) is neither entrained nor dissociated.
+  const wobbly = { rv, hra: hraAt((k) => (k >= 4 && k <= 9 ? (k % 2 ? 40 : -40) : 0)) };
+  const w = analyzeOverdrive(wobbly, stims);
+  assert.equal(w.dissociated, false);
+  assert.equal(interpretOverdrive(w), null);
+  // A tachycardia that stopped with the burst is not read as dissociation.
+  const stopped = { rv: rv.filter((v) => v.t < 3700), hra: dissoc.hra.filter((a) => a.t < 3600) };
+  assert.equal(analyzeOverdrive(stopped, stims).dissociated, false);
+  // Atrial overdrive never reports a dissociated ventricle.
+  assert.equal(analyzeOverdrive(dissoc, stims.map((x) => ({ ...x, site: 'hra' }))).dissociated, false);
+
+  // Maneuver simulator: AVNRT with a lower common pathway block, every faster PCL and both RV sites.
+  for (const caseId of VOD_VARIANT_CASES) for (const site of SIM_SITES) {
+    const t = SIM_CASES[caseId].tcl;
+    for (let p = t - 120; p <= t - 10; p += 10) {
+      const rec = simulate({ caseId, maneuver: 'v-overdrive', site, pcl: p, variant: 'lcp-block' });
+      const m = simMeasures(rec);
+      assert.deepEqual([rec.result, rec.reason, rec.feedback.entrained, rec.feedback.persists], ['valid', 'vDissociated', false, true], `${caseId} ${p}`);
+      assert.equal(m['A-A'], t, `${caseId} PCL ${p}: A-A = TCL`);
+      assert.notEqual(m['A-A'], m.PCL, `${caseId} PCL ${p}: A-A is not the PCL`);
+      assert.deepEqual([m.TCL, m.PCL], [t, p]);
+      assert.ok(!('PPI' in m) && !('SA' in m), 'no PPI or SA-VA without entrainment');
+      // The A-A caliper sits inside the burst; the tachycardia conducts again after it.
+      const stimT = rec.events.rv.filter((e) => e.type === 'S').map((e) => e.t);
+      const csA = rec.events['cs-910'].filter((e) => e.type === 'A');
+      const cA = rec.calipers.find((c) => c.label === 'A-A');
+      assert.ok(csA[cA.a.occ].t > stimT[0] && csA[cA.b.occ].t < stimT.at(-1), 'A-A read during pacing');
+      assert.ok(rec.events['his-d'].some((e) => e.type === 'V' && !e.far && e.t > stimT.at(-1)), 'conducted V after the burst');
+      assert.ok(Object.values(rec.events).every((l) => l.every((e) => e.t >= 0 && e.t <= rec.windowMs)), 'events inside the window');
+      assert.equal(rec.choices.variant, 'lcp-block');
+    }
+    assert.equal(simulate({ caseId, maneuver: 'v-overdrive', pcl: t + 20, variant: 'lcp-block' }).reason, 'notFaster', 'not faster: still nothing to read');
+    assert.equal(simulate(defaultChoices(caseId, 'v-overdrive')).reason, 'VAV', 'the standard model still entrains');
+  }
+  assert.notEqual(simulate({ caseId: 'avnrt-typical', maneuver: 'v-overdrive', variant: 'lcp-block' }).id, simulate({ caseId: 'avnrt-typical', maneuver: 'v-overdrive' }).id, 'variant in the reproducible state');
+  const ap = simulate({ caseId: 'ap-left-lateral', maneuver: 'v-overdrive', variant: 'lcp-block' });
+  assert.deepEqual([ap.reason, ap.choices.variant], ['VAV', 'standard'], 'the variant is for AVNRT only: AVRT cannot dissociate the ventricle');
+  assert.equal(simulate({ caseId: 'avnrt-typical', maneuver: 'his-pvc', variant: 'lcp-block' }).choices.variant, 'standard');
+  for (const lang of ['tr', 'en']) {
+    const t = EP_SIM_TEXT[lang];
+    assert.ok(t.variant && SIM_VOD_VARIANTS.every((v) => t.variants[v]) && t.feedback.persists);
+    for (const word of [/A-A/, /TCL/, /PCL/, /AVRT/, /AVNRT/, /6\.4D/]) assert.match(t.reasons.vDissociated, word);
+    // EP_COMPARE 'at-svt' row: possible in AT and AVNRT (AVRT excluded), impossible in AVRT.
+    const row = EP_COMPARE['at-svt'][lang].rows.at(-1);
+    assert.match(row[0], /A-A = TCL/);
+    assert.match(row[1], /AVRT/);
+    assert.match(row[2], /AVRT/);
+    assert.match(EP_MANEUVERS['v-overdrive'][lang].pitfall, /6\.4D/);
+    // The focal AT dissociation clip no longer reads as AT-specific: AVRT excluded, AVNRT not.
+    assert.match(EP_CLIP_TEXT['pat-vop-dissoc'][lang].text, /AVRT.*AVNRT.*6\.4D/);
+  }
+}
+
 assert.ok(!readFileSync(new URL('../../src/eps/ep-live-maneuvers.js', import.meta.url), 'utf8').includes('\u2014'), 'no em dash');
-console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text), RV rows with VH and HA columns and the VA jump site (dual pathway vs His-Purkinje), Delta HA only after V-A-V');
+console.log('PASS ep-live-maneuvers: His-refractory PVC, V overdrive until entrainment (AVNRT, ORT, AT V-A-A-V, atypical without pseudo-V-A-A-V, PJRT), flutter entrainment by site, VT entrainment and ATP, AVBCL, ERP with AH jump/induction stop and AV nodal FRP, SNRT normal vs sinus node disease, expected-value grading (four ERPs normal, S1 600 vs 400 drive note, isoproterenol shift, SNRT/TRT/SACT text), RV rows with VH and HA columns and the VA jump site (dual pathway vs His-Purkinje), Delta HA only after V-A-V, V overdrive dissociation (A-A = TCL during pacing, AVRT excluded; AVNRT lower common pathway variant)');

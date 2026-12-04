@@ -358,7 +358,8 @@ assert.deepEqual(earliestChannels(atSeq), ['hra'], 'activation map: earliest at 
 assert.ok(atSeq.length >= 5 && atSeq.every((r) => r.rel >= 0));
 for (const ch of epRecording('at-svt').channels) assert.ok((epRecording('at-svt').events[ch] || []).length, `at-svt ${ch}: events on every shown channel`);
 assert.equal(epRecording('at-vop-terminated').result, 'insufficientEvidence', 'terminated overdrive is not diagnostic');
-for (const lang of ['tr', 'en']) assert.equal(EP_COMPARE['at-svt'][lang].rows.length, 5, `${lang}: AT vs AVNRT/AVRT card`);
+// Six rows: the last one is V pacing that dissociates the ventricle (Handbook 6.4D, WP30).
+for (const lang of ['tr', 'en']) assert.equal(EP_COMPARE['at-svt'][lang].rows.length, 6, `${lang}: AT vs AVNRT/AVRT card`);
 assert.deepEqual(earliestChannels(activationSequence(epRecording('ap-ll-svt'), 1)), ['abl-d'], 'left lateral AP: earliest at the annular ABL');
 
 // Section 15, CTI entrainment (case 24): pacing faster than TCL, the paced

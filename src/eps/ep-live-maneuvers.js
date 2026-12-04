@@ -2,7 +2,7 @@
  * Maneuvers and protocols of the live EP laboratory: stimulus plans and
  * their readouts, all computed from the recorded events (ms). His-refractory
  * PVC, overdrive pacing (entrainment: PPI - TCL, SA - VA, V-A-V versus
- * V-A-A-V), incremental atrial pacing (AV block cycle length), programmed
+ * V-A-A-V; a ventricle dissociated from an atrium that keeps its cycle), incremental atrial pacing (AV block cycle length), programmed
  * atrial extrastimuli (ERPs, AH jump, echo) and sinus node recovery time.
  * Thresholds are the classic teaching cut-offs, not a diagnostic algorithm.
  */
@@ -31,6 +31,9 @@ export const ERP_PROTOCOL_S1 = ERP_DRIVES[0];        // the programmed-extrastim
 // Handbook ch. 6: a His-refractory PVC is read only on a stable TCL; a wobble of this size
 // or more before the PVC cannot be told apart from the PVC's own effect.
 export const PVC_TCL_WOBBLE = 10;
+// Handbook 6.4D: during V overdrive an atrium whose A-A stays within this of its own cycle (and
+// differs from the pacing cycle by more) runs on dissociated from the paced ventricle.
+export const AA_DISSOCIATION_MS = 15;
 
 const of = (events, ch, type) => (events[ch] || []).filter((e) => e.type === type);
 const tOf = (events, ch, type) => of(events, ch, type).map((e) => e.t);
@@ -147,7 +150,8 @@ export function analyzeOverdrive(events, stims, { correctAh = true } = {}) {
   const resumed = tcl != null && cycles(track.slice(0, 5)).slice(1).filter((c) => Math.abs(c - tcl) <= 40).length >= 2;
   const terminated = tcl != null && !resumed;
   const out = { site, tcl, pacedCl, ppi, ppiTcl: ppi != null && tcl != null ? ppi - tcl : null, captured, entrained, terminated, response: null, saVa: null,
-    ahTachy: null, ahReturn: null, ahProlongation: null, cppiTcl: null };
+    ahTachy: null, ahReturn: null, ahProlongation: null, cppiTcl: null,
+    ...(ventricular ? atrialDissociation(hraA, first, lastStim, pacedCl, { captured, entrained, terminated }) : { aaTachy: null, aaPaced: null, dissociated: false }) };
   if (ventricular && entrained && !terminated) {
     // Last entrained A: the last one still at the pacing cycle (with a VA longer than
     // the pacing cycle it falls after the next stimulus time; pseudo-V-A-A-V otherwise).
@@ -194,9 +198,31 @@ export function analyzeOverdrive(events, stims, { correctAh = true } = {}) {
   return out;
 }
 
-/** Overdrive interpretation: the teaching rules (AT by V-A-A-V; AVNRT versus AVRT by PPI - TCL and SA - VA). */
+/**
+ * Atrium during ventricular overdrive (Handbook 6.4D, Tracing 6.4d): its cycle before pacing (aaTachy,
+ * median HRA A-A) and during the burst (aaPaced, HRA A's after the second stimulus). The ventricle is
+ * dissociated when the stimuli captured, the atrium neither followed the pacing cycle nor changed its
+ * own (every A-A within AA_DISSOCIATION_MS of aaTachy, A-A = TCL rather than PCL) and the tachycardia
+ * ran on after pacing.
+ */
+function atrialDissociation(hraA, first, lastStim, pacedCl, { captured, entrained, terminated }) {
+  const pre = hraA.filter((a) => a < first).slice(-5);
+  const aaTachy = pre.length >= 3 ? Math.round(median(cycles(pre))) : null;
+  const paced = cycles(hraA.filter((a) => a > first + (pacedCl || 0) && a <= lastStim));
+  const aaPaced = paced.length >= 2 ? Math.round(median(paced)) : null;
+  const steady = aaTachy != null && aaPaced != null && paced.every((c) => Math.abs(c - aaTachy) <= AA_DISSOCIATION_MS);
+  const dissociated = Boolean(captured && !entrained && !terminated && steady && Math.abs(aaTachy - pacedCl) > AA_DISSOCIATION_MS);
+  return { aaTachy, aaPaced, dissociated };
+}
+
+/**
+ * Overdrive interpretation: the teaching rules (AT by V-A-A-V; AVNRT versus AVRT by PPI - TCL and
+ * SA - VA). A dissociated ventricle reads 'dissociated': AVRT excluded, AVNRT or AT remain.
+ */
 export function interpretOverdrive(r) {
-  if (!r || !r.captured || r.terminated || !r.entrained) return null;
+  if (!r || !r.captured || r.terminated) return null;
+  if (r.dissociated) return 'dissociated';
+  if (!r.entrained) return null;
   if (r.response === 'VAAV') return 'at';
   if (r.response === 'VAV') {
     if (r.cppiTcl != null && r.cppiTcl < CPPI_CUTOFF) return 'avrt';

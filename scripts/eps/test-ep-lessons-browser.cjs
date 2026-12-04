@@ -66,6 +66,15 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-sim-action=deliver]').click();
     assert.ok(await page.evaluate(() => Boolean(window.epsLab.panel.getView().sim)), 'delivered maneuver on the strip');
     assert.equal(await page.locator('.egm-scenarios [aria-pressed=true]').count(), 0, 'no clip pressed while the delivery is shown');
+    // AVNRT overdrive with lower common pathway block (Handbook 6.4D): the ventricle is dissociated, A-A = TCL, not PCL.
+    assert.equal(await page.locator('[data-ep-sim-control=variant]').isVisible(), false, 'variant only for V overdrive');
+    await page.locator('[data-ep-sim-control=maneuver]').selectOption('v-overdrive');
+    await page.locator('[data-ep-sim-control=variant]').selectOption('lcp-block');
+    await page.locator('[data-ep-sim-action=deliver]').click();
+    const vod = await page.evaluate(() => { const r = window.epsLab.panel.getRecording(); return { reason: r.reason, pcl: r.choices.pcl }; });
+    assert.equal(vod.reason, 'vDissociated');
+    assert.match(await page.locator('[data-ep-sim] .ep-sim-result').textContent(), new RegExp(`PCL ${vod.pcl} ms · A-A 360 ms`), 'A-A = TCL (360), not the PCL');
+    assert.match(await page.locator('[data-ep-sim] .ep-sim-reason').textContent(), /AVRT/);
     // Differential ventricular pacing in sinus (Handbook 5.6): RV apex, RV base and LV beats, no site or cycle controls.
     await page.locator('[data-ep-sim-control=maneuver]').selectOption('diff-v-pace');
     assert.equal(await page.locator('[data-ep-sim-control=site]').isVisible(), false, 'all three sites on one strip');

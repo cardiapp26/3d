@@ -1,9 +1,10 @@
-import { SIM_CASES, SIM_MANEUVERS, SIM_SITES, SIM_PARAHIS_OUTPUTS, HIS_PVC_RANGE, PVC_SCAN, PVC_SCAN_SITES, defaultChoices, simulate, simMeasures } from './ep-maneuver-sim.js';
+import { SIM_CASES, SIM_MANEUVERS, SIM_SITES, SIM_PARAHIS_OUTPUTS, SIM_VOD_VARIANTS, VOD_VARIANT_CASES, HIS_PVC_RANGE, PVC_SCAN, PVC_SCAN_SITES, defaultChoices, simulate, simMeasures } from './ep-maneuver-sim.js';
 import { EP_SIM_TEXT } from './ep-case-text.js';
 
 /*
  * Controls of the interactive maneuver (ep-maneuver-sim.js): maneuver,
- * pacing site, stimulus timing, PVC coupling or pacing cycle length, output; "Deliver"
+ * pacing site, stimulus timing, PVC coupling or pacing cycle length, output, and for AVNRT
+ * overdrive the lower common pathway variant (Handbook 6.4D); "Deliver"
  * builds the recording and hands it to the signal panel; the feedback lists
  * capture, refractoriness and entrainment, then the result and its reason.
  * "Try again" returns to the case's default choices.
@@ -37,7 +38,7 @@ export function createSimPanel(doc, { getLang, onRecording, scope = 'ep-sim' }) 
     label.append(name, input);
     return { label, name, input };
   };
-  const maneuver = field('maneuver'), site = field('site'), output = field('output');
+  const maneuver = field('maneuver'), site = field('site'), output = field('output'), variant = field('variant');
   const timing = field('timing', 'input'), pcl = field('pcl', 'input'), coupling = field('coupling', 'input');
   timing.input.type = 'range';
   pcl.input.type = 'range';
@@ -53,11 +54,12 @@ export function createSimPanel(doc, { getLang, onRecording, scope = 'ep-sim' }) 
   const feedback = el('ul', 'ep-sim-feedback', { 'aria-live': 'polite' });
   const result = el('p', 'ep-sim-result');
   const reason = el('p', 'ep-sim-reason');
-  root.append(heading, maneuver.label, site.label, timing.label, pcl.label, coupling.label, output.label, actions, feedback, result, reason);
+  root.append(heading, maneuver.label, site.label, timing.label, pcl.label, coupling.label, output.label, variant.label, actions, feedback, result, reason);
 
   maneuver.input.addEventListener('change', () => { choices = { ...defaultChoices(caseId, maneuver.input.value) }; last = null; render(); onRecording(null); });
   site.input.addEventListener('change', () => { choices.site = site.input.value; render(); });
   output.input.addEventListener('change', () => { choices.output = output.input.value; render(); });
+  variant.input.addEventListener('change', () => { choices.variant = variant.input.value; render(); });
   timing.input.addEventListener('input', () => { choices.timing = Number(timing.input.value); render(); });
   pcl.input.addEventListener('input', () => { choices.pcl = Number(pcl.input.value); render(); });
   coupling.input.addEventListener('input', () => { choices.coupling = Number(coupling.input.value); render(); });
@@ -85,6 +87,9 @@ export function createSimPanel(doc, { getLang, onRecording, scope = 'ep-sim' }) 
     output.name.textContent = t.output;
     options(output.input, SIM_PARAHIS_OUTPUTS.map((o) => [o, t.outputs[o]]));
     output.input.value = choices.output;
+    variant.name.textContent = t.variant;
+    options(variant.input, SIM_VOD_VARIANTS.map((v) => [v, t.variants[v]]));
+    variant.input.value = choices.variant;
     timing.name.textContent = t.timing;
     Object.assign(timing.input, { min: HIS_PVC_RANGE.min, max: HIS_PVC_RANGE.max, step: HIS_PVC_RANGE.step });
     timing.input.value = String(choices.timing);
@@ -102,6 +107,7 @@ export function createSimPanel(doc, { getLang, onRecording, scope = 'ep-sim' }) 
     pcl.label.hidden = choices.maneuver !== 'v-overdrive';
     timing.label.hidden = choices.maneuver !== 'his-pvc';
     output.label.hidden = choices.maneuver !== 'para-his';
+    variant.label.hidden = choices.maneuver !== 'v-overdrive' || !VOD_VARIANT_CASES.includes(caseId);
     deliver.textContent = t.deliver;
     retry.textContent = t.retry;
     feedback.replaceChildren();
@@ -119,6 +125,7 @@ export function createSimPanel(doc, { getLang, onRecording, scope = 'ep-sim' }) 
     const extra = [];
     if (m.PPI != null && m.TCL != null) extra.push(`PPI-TCL ${m.PPI - m.TCL} ms`);
     if (m.SA != null && m.VA != null) extra.push(`SA-VA ${m.SA - m.VA} ms`);
+    if (m.PCL != null && m['A-A'] != null) extra.push(`PCL ${m.PCL} ms · A-A ${m['A-A']} ms`);
     if (m['V-S'] != null && m.TCL != null) extra.push(`${t.prematurity} ${m.TCL - m['V-S']} ms`);
     if (last.pei != null) extra.push(`PEI${last.choices.site === 'lv' ? ' (LV)' : ''} ${last.pei} ms`);
     result.textContent = `${t.results[last.result]}${extra.length ? ` · ${extra.join(' · ')}` : ''}`;

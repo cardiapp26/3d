@@ -73,6 +73,16 @@ const DIFF_SITE_NAMES = Object.freeze({ 'rv-apex': ['RV apeks', 'RV apex'], 'rv-
 const DIFF_SITE_KEYS = Object.freeze({ 'rv-apex': 'apex', 'rv-base': 'base', lv: 'LV' });
 
 export const SIM_MANEUVERS = Object.freeze(['his-pvc', 'v-overdrive', 'para-his', 'diff-v-pace', 'pvc-scan']);
+/*
+ * Ventricular overdrive variant of AVNRT with block in the lower common pathway (Handbook 6.4D,
+ * Tracing 6.4d): the paced wavefronts collide with the tachycardia's below the AV node, so the
+ * ventricle is paced faster than the TCL while the A on HRA, His and CS keeps the tachycardia cycle
+ * (A-A = TCL, not PCL) and the tachycardia runs on after the burst. It excludes AVRT (the ventricle is
+ * not in the circuit) but fits AVNRT or AT. Offered for the AVNRT cases; 'standard' elsewhere.
+ */
+export const SIM_VOD_VARIANTS = Object.freeze(['standard', 'lcp-block']);
+export const VOD_VARIANT_CASES = Object.freeze(['avnrt-typical', 'avnrt-atypical']);
+const LCP_BURST = 6;   // stimuli of the dissociating burst (teaching value: enough to walk the paced V through the A cycle)
 export const SIM_SITES = Object.freeze(['rv-apex', 'rv-base']);
 export const SIM_PARAHIS_OUTPUTS = Object.freeze(['standard', 'direct-a', 'pure-his']);
 /** His-PVC timing: stimulus relative to the His (H) of the target beat, ms. */
@@ -142,12 +152,12 @@ const tail = (model, base = 260) => Math.max(base, Math.max(...Object.values(mod
 /** Default choices for a case (a valid starting point for each maneuver). */
 export function defaultChoices(caseId, maneuver = 'his-pvc') {
   const model = SIM_CASES[caseId] || SIM_CASES['avnrt-typical'];
-  return { caseId: SIM_CASES[caseId] ? caseId : 'avnrt-typical', maneuver, site: 'rv-apex', timing: 15, pcl: model.tcl - 30, output: 'standard', coupling: model.tcl - PVC_SCAN.minPrem };
+  return { caseId: SIM_CASES[caseId] ? caseId : 'avnrt-typical', maneuver, site: 'rv-apex', timing: 15, pcl: model.tcl - 30, output: 'standard', coupling: model.tcl - PVC_SCAN.minPrem, variant: 'standard' };
 }
 
 /** Stable key of a choice set (the reproducible state). */
 export function choiceKey(c) {
-  return [c.caseId, c.maneuver, c.site, c.timing, c.pcl, c.output, c.coupling].join('|');
+  return [c.caseId, c.maneuver, c.site, c.timing, c.pcl, c.output, c.coupling, c.variant].join('|');
 }
 
 function hisPvc(model, timing) {
@@ -185,7 +195,38 @@ function hisPvc(model, timing) {
   return { events, markers, calipers, windowMs: v3 + tcl + tail(model), feedback: { capture: true, hisRefractory: true }, result: 'valid', reason };
 }
 
-function overdrive(model, pcl, site) {
+/*
+ * Lower common pathway block (Handbook 6.4D): two conducted tachycardia beats, then a burst whose first
+ * V comes just before the next tachycardia V. During the burst every tachycardia beat still makes its A
+ * (the circuit is untouched) but neither its H nor its V: the wavefronts collide below the node. The first
+ * tachycardia beat at least one PCL after the last stimulus conducts again. A-A is read on the proximal
+ * CS between two A's inside the burst.
+ */
+function lcpDissociation(model, pcl, site) {
+  const tcl = model.tcl, v0 = 150, options = { ablV: model.ablV ?? null };
+  const s0 = v0 + 2 * tcl - 40;
+  const stims = Array.from({ length: LCP_BURST }, (_, i) => s0 + i * pcl);
+  const last = stims[LCP_BURST - 1];
+  const resume = Math.ceil((last + pcl - v0) / tcl);   // first tachycardia beat conducted after the burst
+  const atria = (v) => Object.fromEntries(Object.entries(model.a).map(([ch, dt]) => [ch, [ev('A', v + dt, ch === 'abl-d' ? 0.35 : 0.7)]]));
+  const blocked = Array.from({ length: resume - 2 }, (_, k) => atria(v0 + (k + 2) * tcl));
+  const conducted = [0, 1, resume, resume + 1].map((k) => svtBeat(v0 + k * tcl, model.a, options));
+  const events = merge(...conducted, ...blocked, ...stims.map((t) => pacedBeat(t, {})));
+  const csA = events['cs-910'].filter((e) => e.type === 'A');
+  const k = csA.findIndex((e) => e.t > stims[1]);
+  const markers = stims.map((t, i) => ({ t, label: { tr: i ? 'S' : `S (${site === 'rv-base' ? 'RV bazal' : 'RV apeks'}, ${pcl} ms)`, en: i ? 'S' : `S (${site === 'rv-base' ? 'RV base' : 'RV apex'}, ${pcl} ms)` } }));
+  return {
+    events, markers,
+    calipers: [
+      cal('TCL', ref('his-d', 'V', 0), ref('his-d', 'V', 1)),
+      cal('PCL', ref('rv', 'S', 0), ref('rv', 'S', 1), 'rv'),
+      cal('A-A', ref('cs-910', 'A', k), ref('cs-910', 'A', k + 1))
+    ],
+    windowMs: v0 + (resume + 1) * tcl + tail(model), feedback: { capture: true, entrained: false, persists: true }, result: 'valid', reason: 'vDissociated'
+  };
+}
+
+function overdrive(model, pcl, site, variant = 'standard') {
   const tcl = model.tcl, n = 4, s0 = 200;
   const stims = Array.from({ length: n }, (_, i) => s0 + i * pcl);
   const last = stims[n - 1];
@@ -196,6 +237,8 @@ function overdrive(model, pcl, site) {
     const events = merge(tachy(150, 5), { rv: stims.map((t) => ev('S', t, 0.5, 2)) });
     return { events, markers, calipers: [cal('TCL', ref('his-d', 'V', 1), ref('his-d', 'V', 2))], windowMs: 150 + 4 * tcl + tail(model), feedback: { capture: false, entrained: false }, result: 'insufficientEvidence', reason: 'notFaster' };
   }
+  // The circuit is shielded from the ventricle: faster pacing neither entrains nor terminates it.
+  if (variant === 'lcp-block') return lcpDissociation(model, pcl, site);
   // Retrograde A during pacing: nodal for AVNRT and AT, over the pathway for AVRT.
   const retro = model.response === 'AAV' || model.pull === 0 ? shifted(NODAL_RETRO, model.sa - NODAL_RETRO['his-d'])
     : shifted(model.a, model.sa - model.a['his-d']);
@@ -329,7 +372,7 @@ function diffPace(caseId) {
 
 /**
  * Deliver a maneuver.
- * @param {{ caseId: string, maneuver: string, site?: string, timing?: number, pcl?: number, output?: string }} choices
+ * @param {{ caseId: string, maneuver: string, site?: string, timing?: number, pcl?: number, output?: string, coupling?: number, variant?: string }} choices
  * @returns {object} frozen recording (catalog shape) with feedback, result, reason and choices
  */
 export function simulate(choices) {
@@ -339,15 +382,16 @@ export function simulate(choices) {
   const pcl = Math.max(200, Math.min(700, Math.round(Number(c.pcl) || model.tcl - 30)));
   const site = (c.maneuver === 'pvc-scan' ? PVC_SCAN_SITES : SIM_SITES).includes(c.site) ? c.site : 'rv-apex';
   const coupling = Math.max(model.tcl - PVC_SCAN.maxPrem, Math.min(model.tcl - PVC_SCAN.minPrem, Math.round(Number(c.coupling) || model.tcl - PVC_SCAN.minPrem)));
-  const out = c.maneuver === 'v-overdrive' ? overdrive(model, pcl, site)
+  const variant = c.maneuver === 'v-overdrive' && VOD_VARIANT_CASES.includes(c.caseId) && SIM_VOD_VARIANTS.includes(c.variant) ? c.variant : 'standard';
+  const out = c.maneuver === 'v-overdrive' ? overdrive(model, pcl, site, variant)
     : c.maneuver === 'para-his' ? paraHis(model, SIM_PARAHIS_OUTPUTS.includes(c.output) ? c.output : 'standard')
       : c.maneuver === 'diff-v-pace' ? diffPace(c.caseId)
         : c.maneuver === 'pvc-scan' ? pvcScan(SIM_CASES[c.caseId] ? c.caseId : 'avnrt-typical', model, site, coupling)
           : hisPvc(model, timing);
   const recording = {
-    id: `sim:${choiceKey({ ...c, timing, pcl, site, coupling })}`, caseId: c.caseId, section: 'maneuver', maneuver: c.maneuver,
+    id: `sim:${choiceKey({ ...c, timing, pcl, site, coupling, variant })}`, caseId: c.caseId, section: 'maneuver', maneuver: c.maneuver,
     channels: c.maneuver === 'para-his' ? withRva(model.channels) : model.channels, markers: out.markers, calipers: out.calipers, windowMs: out.windowMs, events: out.events,
-    result: out.result, reason: out.reason, feedback: out.feedback, choices: { ...c, timing, pcl, site, coupling }, teachingNumbers: {}, simulated: true,
+    result: out.result, reason: out.reason, feedback: out.feedback, choices: { ...c, timing, pcl, site, coupling, variant }, teachingNumbers: {}, simulated: true,
     ...(out.pei != null ? { pei: out.pei } : {}),
     ...(model.mechanism ? { mechanism: model.mechanism } : {})
   };
