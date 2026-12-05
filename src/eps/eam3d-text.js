@@ -261,7 +261,7 @@ export const EAM3D_TEXT = Object.freeze({
       rules: {
         hra: { anatomy: 'Uç lateral duvarda, SVC/RA birleşkesine yakın', signal: 'Keskin büyük A, V yok (algılama ve pacing yeterli)' },
         his: { anatomy: 'Triküspit anülüsün üst kısmının üzerinde (anülüsü aşar)', signal: 'A ile V arasında net His elektrogramı' },
-        cs: { anatomy: 'PA görüntüde proksimal bipol (KS 9-10) vertebra gövdelerinin lateral kenarının üzerinde: yaklaşık KS ağzına denk gelir, asıl önemlisi tekrarlanabilir bir işarettir', signal: 'Proksimal bipolde A ve V birlikte (mitral anülüs boyunca LA ve LV)' },
+        cs: { anatomy: 'PA görüntüde proksimal bipol (KS 9-10) vertebra gövdelerinin lateral kenarının üzerinde: yaklaşık KS ağzına denk gelir, asıl önemlisi tekrarlanabilir bir işarettir (el kitabı tarafı belirtmez; çizimde yaygın laboratuvar görünümü kullanıldı: hastanın sol kenarı, görüntünün sağı)', signal: 'Proksimal bipolde A ve V birlikte (mitral anülüs boyunca LA ve LV)' },
         rv: { anatomy: 'Uç RV apeksine olabildiğince yakın', signal: 'Büyük V, A yok' }
       },
       sites: {
@@ -542,7 +542,7 @@ export const EAM3D_TEXT = Object.freeze({
       rules: {
         hra: { anatomy: 'Tip on the lateral wall, near the SVC/RA junction', signal: 'Sharp large A, no V (satisfactory sensing and pacing)' },
         his: { anatomy: 'Straddling the superior tricuspid annulus', signal: 'A clear His electrogram between A and V' },
-        cs: { anatomy: 'In the PA view the proximal bipole (CS 9-10) overlies the lateral border of the vertebral bodies: it approximates the CS os, and more importantly is a reproducible landmark', signal: 'A and V together on the proximal bipole (LA and LV along the mitral annulus)' },
+        cs: { anatomy: 'In the PA view the proximal bipole (CS 9-10) overlies the lateral border of the vertebral bodies: it approximates the CS os, and more importantly is a reproducible landmark (the handbook does not name the side; the drawing uses the usual lab picture: the patient\'s left border, the image right)', signal: 'A and V together on the proximal bipole (LA and LV along the mitral annulus)' },
         rv: { anatomy: 'Tip as close as possible to the RV apex', signal: 'Large V, no A' }
       },
       sites: {

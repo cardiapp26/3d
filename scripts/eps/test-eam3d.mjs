@@ -446,7 +446,8 @@ assert.deepEqual(evaluatePlacement('rv', 'nowhere'), evaluatePlacement('rv', 'ap
 const paSpine = spineBand('pa');
 const csStdBipole = projectFluoro(ruleBipole(siteOf('cs', 'os-at-spine')), 'pa');
 assert.equal(paSpine.landmarkX, SPINE.borderX);
-assert.ok(Math.abs(csStdBipole[0] - paSpine.left) < 1e-6, 'standard CS 9-10 sits on the vertebral border in PA');
+assert.ok(Math.abs(csStdBipole[0] - paSpine.right) < 1e-6, 'standard CS 9-10 sits on the vertebral border in PA (patient\'s left border, image right)');
+assert.ok(projectFluoro(VENOUS_ENTRY.femoral)[0] > paSpine.left && projectFluoro(VENOUS_ENTRY.femoral)[0] < SPINE.centerX + 0.05, 'femoral entry climbs over the right half of the spine');
 assert.ok(paSpine.right - paSpine.left > 0.8, 'the vertebral column has a body width');
 for (const off of ['shallow', 'deep']) {
   const x = projectFluoro(ruleBipole(siteOf('cs', off)), 'pa')[0];

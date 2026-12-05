@@ -325,8 +325,10 @@ export const PLACEMENT_SITES = Object.freeze({
 });
 
 // Vertebral bodies behind the heart (teaching geometry). Placed so that in the PA projection the proximal CS
-// bipole of the standard position (CS 9-10, near the os) overlies their lateral border (Handbook 1.3B).
+// bipole of the standard position (CS 9-10, near the os) overlies their lateral border (Handbook 1.3B). The
+// handbook does not name the side; the usual lab picture is used: the os sits on the patient's left border
+// of the spine, femoral catheters climb over its right half and the heart lies mostly to the left.
 const CS_PROXIMAL_X = (CS_ELECTRODES[0][0] + CS_ELECTRODES[1][0]) / 2;
-export const SPINE = Object.freeze({ halfWidth: 0.45, halfDepth: 0.38, centerX: Number((CS_PROXIMAL_X + 0.45).toFixed(3)), centerZ: -1.45, top: 1.9, bottom: -1.9, body: 0.5, disc: 0.12, borderX: Number(CS_PROXIMAL_X.toFixed(3)) });
+export const SPINE = Object.freeze({ halfWidth: 0.45, halfDepth: 0.38, centerX: Number((CS_PROXIMAL_X - 0.45).toFixed(3)), centerZ: -1.45, top: 1.9, bottom: -1.9, body: 0.5, disc: 0.12, borderX: Number(CS_PROXIMAL_X.toFixed(3)) });
 // Venous entry of the shafts: femoral catheters come up through the IVC, superior ones down through the SVC.
 export const VENOUS_ENTRY = Object.freeze({ femoral: Object.freeze([-1.10, -1.95, -0.22]), superior: Object.freeze([-1.00, 1.95, -0.05]) });
