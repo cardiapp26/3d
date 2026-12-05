@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { channelEvents, completeSurface, atrialClusters, waveValue, qtAt } from '../../src/eps/ep-waveform.js';
 import { egmSample, drawEgm, channelAtY } from '../../src/eps/ep-egm.js';
 import { EP_RECORDING_IDS, epRecording } from '../../src/eps/ep-cases.js';
-import { SVT_EXAMPLES, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
+import { SVT_EXAMPLES as SVT_ONLY_EXAMPLES, STD_EPS_EXAMPLES, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
+// Every worked strip: the SVT list and the Temel EPS tab share one recording catalog.
+const SVT_EXAMPLES = [...SVT_ONLY_EXAMPLES, ...STD_EPS_EXAMPLES];
 
 const derived = (r, ch, type) => channelEvents(r, ch).filter((e) => e.derived && e.type === type);
 const near = (list, t, ms) => list.find((e) => Math.abs(e.t - t) <= ms);

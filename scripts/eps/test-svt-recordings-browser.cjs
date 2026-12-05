@@ -26,7 +26,10 @@ async function walkReading(scope) {
     assert.deepEqual(await page.locator('[data-svt-example-item]').evaluateAll((nodes) => nodes.map((n) => n.dataset.svtExampleItem)), examples);
     assert.equal(await page.locator('[data-svt-example]').isVisible(), false);
     assert.equal(await page.locator('[data-svt-example-item][aria-pressed=true]').count(), 1);
-    assert.equal(examples.length, 53);
+    assert.equal(examples.length, 46);
+    // Standard EPS strips have their own tab (#/stdeps); entrainment PPI and corrected PPI stay with the SVT maneuvers.
+    for (const id of ['eps-baseline', 'eps-snrt', 'eps-sact', 'eps-block-intranodal', 'eps-block-intrahis', 'eps-block-infrahis', 'eps-gap-lbb']) assert.ok(!examples.includes(id), `${id} not in the SVT list`);
+    for (const id of ['eps-ppi', 'eps-cppi']) assert.ok(examples.includes(id), `${id} in the SVT maneuvers`);
     // Phase F47: the aberrant atrial tachycardia and the two pre-excited tachycardia strips in the wide QRS group.
     for (const id of ['wct-rspv-at', 'ap-lm-byst-avnrt', 'ap-p2p']) assert.ok(examples.includes(id), `${id} in the worked recordings`);
     assert.ok(examples.includes('ap-decremental-av'), 'rate-dependent atrioventricular pathway (Handbook Tracing 5.8) in the worked recordings');
@@ -124,20 +127,10 @@ async function walkReading(scope) {
     assert.equal(await page.locator('[data-svt-induction-stages] li').count(), 3);
     assert.match(await page.locator('[data-svt-signal-legend]').textContent(), /S: pacing.*RAA/);
     assert.match(await page.locator('[data-svt-localization-source]').getAttribute('href'), /ytaa129/);
-    await page.locator('[data-svt-example-item="eps-baseline"]').click();
-    assert.match(await page.locator('[data-svt-measures]').textContent(), /PA 35 ms.*AH 80 ms.*HV 45 ms.*PR 160 ms/);
-    await page.locator('[data-svt-example-item="eps-snrt"]').click();
-    assert.match(await page.locator('[data-svt-measures]').textContent(), /SNRT 1200 ms.*cSNRT 400 ms/);
-    // Handbook 2.2B, Tracing 2.2b: no reset at A1A2 756 (sum 2 x A1A1), reset at 592 (A2A3 1040), SACT 75 ms.
-    await page.locator('[data-svt-example-item="eps-sact"]').click();
-    assert.match(await page.locator('[data-svt-measures]').textContent(), /A1A1 890 ms.*A2A3 \(ii\) 1040 ms.*A1A3 \(i\) 1780 ms.*A1A3 \(ii\) 1632 ms.*2 × SACT 150 ms/);
     await page.locator('[data-svt-example-item="eps-ppi"]').click();
     assert.match(await page.locator('[data-svt-measures]').textContent(), /PPI 510 ms.*PPI−TCL 150 ms/);
     await page.locator('[data-svt-example-item="eps-cppi"]').click();
     assert.match(await page.locator('[data-svt-measures]').textContent(), /cPPI−TCL 70 ms/);
-    // F41, Handbook Tracing 2.6a: the gap strip pair reads S1S2 280 / H1H2 325 and S1S2 260 / H1H2 351 from its events.
-    await page.locator('[data-svt-example-item="eps-gap-lbb"]').click();
-    assert.match(await page.locator('[data-svt-measures]').textContent(), /S1S2 \(i\) 280 ms.*H1H2 \(i\) 325 ms.*S1S2 \(ii\) 260 ms.*H1H2 \(ii\) 351 ms.*ΔH1H2 26 ms/);
     await page.locator('[data-svt-example-item="avrt-right-lateral"]').click();
     const channelLabel = await page.locator('[data-svt-strip]').getAttribute('aria-label');
     assert.match(channelLabel, /halo-56/);
@@ -281,7 +274,32 @@ async function walkReading(scope) {
     await page.locator('[data-ep-section=svt]').click();
     assert.match(page.url(), /#\/svt$/);
     assert.equal(await page.locator('[data-wct]').isHidden(), true);
+    // Temel EPS tab: listed before the SVT algorithm in the Diagnosis and cases group, with its own strips.
+    const casesTabs = await page.locator('[data-ep-group=cases] [data-ep-section]').evaluateAll((n) => n.map((b) => b.dataset.epSection));
+    assert.deepEqual(casesTabs, ['diagnosis', 'maneuver', 'treatment', 'stdeps', 'svt', 'wct']);
+    await page.locator('[data-ep-section=stdeps]').click();
+    assert.match(page.url(), /#\/stdeps$/);
+    assert.equal(await page.locator('[data-svt]').isHidden(), true, 'SVT algorithm hidden');
+    const std = page.locator('[data-std-eps]');
+    assert.equal(await std.isVisible(), true);
+    assert.deepEqual(await page.locator('[data-stdeps-example-item]').evaluateAll((n) => n.map((b) => b.dataset.stdepsExampleItem)),
+      ['eps-baseline', 'eps-snrt', 'eps-sact', 'eps-block-intranodal', 'eps-block-intrahis', 'eps-block-infrahis', 'eps-gap-lbb']);
+    assert.ok(await page.locator('[data-stdeps-strip]').evaluate((c) => c.width > 0 && c.height > 0));
+    await page.locator('[data-stdeps-example-item="eps-baseline"]').click();
+    assert.match(await page.locator('[data-stdeps-measures]').textContent(), /PA 35 ms.*AH 80 ms.*HV 45 ms.*PR 160 ms/);
+    await page.locator('[data-stdeps-example-item="eps-snrt"]').click();
+    assert.match(await page.locator('[data-stdeps-measures]').textContent(), /SNRT 1200 ms.*cSNRT 400 ms/);
+    // Handbook 2.2B, Tracing 2.2b: no reset at A1A2 756 (sum 2 x A1A1), reset at 592 (A2A3 1040), SACT 75 ms.
+    await page.locator('[data-stdeps-example-item="eps-sact"]').click();
+    assert.match(await page.locator('[data-stdeps-measures]').textContent(), /A1A1 890 ms.*A2A3 \(ii\) 1040 ms.*A1A3 \(i\) 1780 ms.*A1A3 \(ii\) 1632 ms.*2 × SACT 150 ms/);
+    // F41, Handbook Tracing 2.6a: the gap strip pair reads S1S2 280 / H1H2 325 and S1S2 260 / H1H2 351 from its events.
+    await page.locator('[data-stdeps-example-item="eps-gap-lbb"]').click();
+    assert.match(await page.locator('[data-stdeps-measures]').textContent(), /S1S2 \(i\) 280 ms.*H1H2 \(i\) 325 ms.*S1S2 \(ii\) 260 ms.*H1H2 \(ii\) 351 ms.*ΔH1H2 26 ms/);
+    assert.match(await page.locator('[data-std-eps] .amap-note').last().textContent(), /SVT algoritması/);
+    await page.goto(`${process.env.APP_URL || 'http://127.0.0.1:5198'}/eps/#/stdeps`);
+    await page.locator('[data-stdeps-example-list]').waitFor();
+    assert.equal(await page.locator('[data-ep-section=stdeps]').getAttribute('aria-selected'), 'true', '#/stdeps opens the tab');
     assert.deepEqual(errors, []);
-    console.log('PASS EPS recordings browser: 53 examples (F47 RSPV AT, bystander and pathway-to-pathway strips), reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, SACT (Tracing 2.2b), PPI/cPPI, gap strip pair (Tracing 2.6a), localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text, wide QRS algorithm tab (Fig 9c footnotes)');
+    console.log('PASS EPS recordings browser: 46 SVT examples and 7 Temel EPS examples (own tab #/stdeps) (F47 RSPV AT, bystander and pathway-to-pathway strips), reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, SACT (Tracing 2.2b), PPI/cPPI, gap strip pair (Tracing 2.6a), localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text, wide QRS algorithm tab (Fig 9c footnotes)');
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

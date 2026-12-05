@@ -41,8 +41,9 @@ const tabOf = (list, id) => list.children.find((b) => b.attributes['data-ep-sect
 const row = byClass('egm-scenarios');
 const text = byClass('egm-text');
 const title = byClass('egm-title');
-assert.equal(tabs.children.length, 18, 'three lesson sections, live recording, mapping, pace map, substrate, mapping basics, AF mapping, EGM basics, SVT, wide QRS, WPW, VES localization, EGM recording, CSP / LBBAP, conduction system and 3D map tabs');
+assert.equal(tabs.children.length, 19, 'three lesson sections, live recording, mapping, pace map, substrate, mapping basics, AF mapping, EGM basics, standard EPS, SVT, wide QRS, WPW, VES localization, EGM recording, CSP / LBBAP, conduction system and 3D map tabs');
 assert.deepEqual(tabGroups.map((g) => g.attributes['data-ep-group']), ['cases', 'recording', 'mapping', 'localization', 'pacing', 'anatomy'], 'six section groups');
+assert.deepEqual(tabGroups[0].children.filter((c) => c.attributes?.['data-ep-section']).map((b) => b.attributes['data-ep-section']), ['diagnosis', 'maneuver', 'treatment', 'stdeps', 'svt', 'wct'], 'Temel EPS before the SVT algorithm');
 assert.deepEqual(tabGroups.flatMap((g) => g.children.filter((c) => c.tagName === 'a').map((a) => a.attributes.href)), ['./anatomy/#/mode/pacemaker', './anatomy/#/mode/bachmann', './anatomy/#/mode/ablation'], '3D EP anatomy lessons in the pacing and anatomy groups');
 
 // Lesson entry: the legacy scenario ids open the treatment clips.

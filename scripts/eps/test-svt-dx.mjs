@@ -5,7 +5,9 @@ import { MECHANISMS, LISTED, OUTSIDE, GROUPS, evaluate, groupEnabled, optionIds 
 import { EP_CLIP_TEXT } from '../../src/eps/ep-case-text.js';
 import { SVT_DX_TEXT } from '../../src/eps/svt-dx-text.js';
 import { createSvtDxPanel } from '../../src/eps/svt-dx-panel.js';
-import { SVT_EXAMPLES, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
+import { SVT_EXAMPLES as SVT_ONLY_EXAMPLES, STD_EPS_EXAMPLES, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
+// Every worked strip: the SVT list and the Temel EPS tab share one recording catalog.
+const SVT_EXAMPLES = [...SVT_ONLY_EXAMPLES, ...STD_EPS_EXAMPLES];
 import { AVRT_LOCALIZATIONS } from '../../src/eps/svt-avrt-localizations.js';
 import { EP_CASES, measure, resolveRef, epRecording, epClips } from '../../src/eps/ep-cases.js';
 import { DX_DEFS, LAST_EVENT_CALIPER } from '../../src/eps/ep-cases-dx.js';
@@ -348,3 +350,15 @@ assert.equal(calBtn.attributes['aria-pressed'], 'false');
 panel.setActive(false);
 assert.equal(panel.element.hidden, true);
 console.log('PASS svt-dx: model rules, JET with V > A and the live JET substrate, onset group, slight VA rise with bundle branch block, onset and termination strips with last-event calipers, bundle branch block and 2:1 strips, text coverage, panel, worked-recording calipers and inspect');
+
+// Temel EPS strips live in their own tab (#/stdeps); entrainment PPI and corrected PPI stay with the SVT maneuvers.
+{
+  const { STD_EPS_EXAMPLE_GROUPS, SVT_EXAMPLE_GROUPS } = await import('../../src/eps/svt-dx-recordings.js');
+  const svtIds = SVT_ONLY_EXAMPLES.map(([id]) => id);
+  assert.ok(!SVT_EXAMPLE_GROUPS.some((g) => g.en === 'Standard EPS and Conduction Blocks'), 'no standard EPS group in the SVT list');
+  assert.deepEqual(STD_EPS_EXAMPLE_GROUPS.flatMap((g) => g.items.map(([id]) => id)),
+    ['eps-baseline', 'eps-snrt', 'eps-sact', 'eps-block-intranodal', 'eps-block-intrahis', 'eps-block-infrahis', 'eps-gap-lbb']);
+  assert.ok(STD_EPS_EXAMPLES.every(([id]) => !svtIds.includes(id)), 'no strip in both lists');
+  const maneuvers = SVT_EXAMPLE_GROUPS.find((g) => g.en === 'Maneuvers').items.map(([id]) => id);
+  assert.ok(maneuvers.includes('eps-ppi') && maneuvers.includes('eps-cppi'), 'PPI and corrected PPI among the SVT maneuvers');
+}

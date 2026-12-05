@@ -11,7 +11,9 @@ import {
 } from '../../src/eps/ep-task.js';
 import { SIM_CASES, SIM_SITES, SIM_PARAHIS_OUTPUTS, HIS_PVC_RANGE, PVC_SCAN, PVC_SCAN_SITES, VOD_VARIANT_CASES, simulate } from '../../src/eps/ep-maneuver-sim.js';
 import { TASK_TEXT, READING_TEXT } from '../../src/eps/ep-task-text.js';
-import { SVT_EXAMPLES, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
+import { SVT_EXAMPLES as SVT_ONLY_EXAMPLES, STD_EPS_EXAMPLES, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
+// Every worked strip: the SVT list and the Temel EPS tab share one recording catalog.
+const SVT_EXAMPLES = [...SVT_ONLY_EXAMPLES, ...STD_EPS_EXAMPLES];
 import { EP_SIM_TEXT, EP_TEXT, EP_CASE_TEXT, EP_CLIP_TEXT, EP_COMPARE } from '../../src/eps/ep-case-text.js';
 import { resolveRef, measure, epRecording, epClips, EP_CASES, CS_OSTIUM_COMPARISON } from '../../src/eps/ep-cases.js';
 import { CL_VARIATION_PAIR, cycleLengthVariation } from '../../src/eps/ep-cases-dx.js';

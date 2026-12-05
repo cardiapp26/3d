@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { impulseTimeline, impulseAt, impulseSteps, stepText, flutterAngle, pointAlong, routeLength, ROUTES, RECOVERY_MS } from '../../src/eps/ep-impulse.js';
 import { buildLadder, inferLadderEvents } from '../../src/eps/ep-ladder.js';
 import { EP_CASES, EP_RECORDING_IDS, epRecording } from '../../src/eps/ep-cases.js';
-import { SVT_EXAMPLES, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
+import { SVT_EXAMPLES as SVT_ONLY_EXAMPLES, STD_EPS_EXAMPLES, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
+// Every worked strip: the SVT list and the Temel EPS tab share one recording catalog.
+const SVT_EXAMPLES = [...SVT_ONLY_EXAMPLES, ...STD_EPS_EXAMPLES];
 
 function timelineOf(recording) {
   const known = EP_CASES.find((c) => c.id === recording.caseId);

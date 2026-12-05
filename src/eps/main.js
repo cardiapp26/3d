@@ -4,7 +4,7 @@
 // workstation, activation mapping, pace mapping, the electrogram basics,
 // SVT, WPW and VES localization, ep-panel.js) and the
 // site notice. The open tab lives in the address (#/live, #/diagnosis,
-// #/maneuver, #/treatment, #/mapping, #/pacemap, #/basics, #/svt, #/wpw, #/ves, #/conduction); #/clip/<id> opens
+// #/maneuver, #/treatment, #/mapping, #/pacemap, #/basics, #/stdeps, #/svt, #/wpw, #/ves, #/conduction); #/clip/<id> opens
 // one recording (the 3D ablation lesson links to its clips this way).
 import './style.css';
 import { mountSiteHeader } from '../site-header.js';

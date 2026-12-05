@@ -18,9 +18,21 @@ import { READING_TEXT } from './ep-task-text.js';
 
 export const svtExampleRecording = (id) => epRecording(id) || avrtLocalizationRecording(id) || vExtraRecording(id) || standardEpsRecording(id) || ectorRecording(id) || apAblationRecording(id) || atRecording(id) || concealedRecording(id) || wctRecording(id) || atypicalPhenomenaRecording(id);
 
+// Entrainment PPI-TCL and the corrected PPI are SVT maneuvers (AVNRT versus septal AVRT), so they
+// stay in the SVT list; the rest of the standard EPS strips (intervals, sinus node, AV block, gap)
+// have their own tab (std-eps-panel.js, #/stdeps).
+const SVT_MANEUVER_STANDARD_IDS = Object.freeze(['eps-ppi', 'eps-cppi']);
+const standardExamples = (inSvt) => STANDARD_EPS_EXAMPLES.filter(([id]) => SVT_MANEUVER_STANDARD_IDS.includes(id) === inSvt);
+const freezeGroups = (groups) => Object.freeze(groups.map((g) => Object.freeze({ ...g, items: Object.freeze(g.items.map(Object.freeze)) })));
+
+/** Groups of the Temel EPS tab: basic intervals, sinus node, AV block level and the gap phenomenon. */
+export const STD_EPS_EXAMPLE_GROUPS = freezeGroups([
+  { tr: 'Temel EPS ve İleti Blokları', en: 'Standard EPS and Conduction Blocks', items: standardExamples(false) }
+]);
+export const STD_EPS_EXAMPLES = Object.freeze(STD_EPS_EXAMPLE_GROUPS.flatMap((g) => g.items));
+
 // Examples grouped for the side list; SVT_EXAMPLES is the same order, flat.
-export const SVT_EXAMPLE_GROUPS = Object.freeze([
-  { tr: 'Temel EPS ve İleti Blokları', en: 'Standard EPS and Conduction Blocks', items: [...STANDARD_EPS_EXAMPLES] },
+export const SVT_EXAMPLE_GROUPS = freezeGroups([
   { tr: 'Aksesuar yol ablasyonu', en: 'Accessory pathway ablation', items: [...AP_ABLATION_EXAMPLES] },
   { tr: 'AVNRT', en: 'AVNRT', items: [
     ['avnrt-typ-svt', 'Tipik AVNRT', 'Typical AVNRT'],
@@ -48,7 +60,8 @@ export const SVT_EXAMPLE_GROUPS = Object.freeze([
     ['avnrt-jump-echo', 'AH jump + eko', 'AH jump + echo'],
     ['avnrt-typ-hispvc', 'AVNRT: His-refrakter PVC', 'AVNRT: His-refractory PVC'],
     ['ap-ll-hispvc', 'AVRT: His-refrakter PVC', 'AVRT: His-refractory PVC'],
-    ['at-vop', 'AT: ventriküler overdrive', 'AT: ventricular overdrive']
+    ['at-vop', 'AT: ventriküler overdrive', 'AT: ventricular overdrive'],
+    ...standardExamples(true)
   ] },
   // Handbook strips of the case catalog (ep-cases-dx2.js, phase F47): aberrant atrial tachycardia (Figure 9b) and the
   // pre-excited tachycardias with the pathway as a bystander or in the circuit (6.8B, 6.8E, Figure 9c).
@@ -59,14 +72,27 @@ export const SVT_EXAMPLE_GROUPS = Object.freeze([
     ['ap-p2p', 'Yoldan yola taşikardi: iki yol', 'Pathway-to-pathway tachycardia: two pathways']
   ] },
   { tr: 'Atipik Yollar ve Sıradışı Olgular', en: 'Atypical Pathways and Unusual Phenomena', items: [...ATYPICAL_PHENOMENA_EXAMPLES] }
-].map((g) => Object.freeze({ ...g, items: Object.freeze(g.items.map(Object.freeze)) })));
+]);
 export const SVT_EXAMPLES = Object.freeze(SVT_EXAMPLE_GROUPS.flatMap((g) => g.items));
 
-export function createSvtRecordings(doc, getLang) {
+const SVT_NOTE = {
+  tr: 'Sentetik öğretim kayıtları. Aşağıdaki SVT bulguları taşikardiye uygulanır. Örnek seçimi bulguları değiştirmez. Ladder yolları örneğin bilinen mekanizmasını gösterir.',
+  en: 'Synthetic teaching recordings. SVT findings below apply to tachycardia. Example selection does not set findings. Ladder routes illustrate the known example mechanism.'
+};
+
+/**
+ * Worked recordings with a grouped side list.
+ * @param {Document} doc
+ * @param {() => string} getLang
+ * @param {{ groups?: ReadonlyArray<{tr: string, en: string, items: ReadonlyArray<string[]>}>, prefix?: string, note?: {tr: string, en: string} }} [options]
+ *   groups: side list (SVT groups by default); prefix: data attribute prefix (data-<prefix>-strip ...), distinct per instance on a page.
+ */
+export function createSvtRecordings(doc, getLang, { groups = SVT_EXAMPLE_GROUPS, prefix = 'svt', note: noteText = SVT_NOTE } = {}) {
+  const examples = groups.flatMap((g) => g.items);
   const el = (tag, cls, attr) => {
     const n = doc.createElement(tag);
     if (cls) n.className = cls;
-    if (attr) n.setAttribute(attr, '');
+    if (attr) n.setAttribute(attr.replace(/^data-svt-/, `data-${prefix}-`), '');
     return n;
   };
   const root = el('section', 'basics-card svt-recordings', 'data-svt-recordings');
@@ -74,15 +100,15 @@ export function createSvtRecordings(doc, getLang) {
   const label = el('label', 'amap-field');
   const labelText = el('span');
   const select = el('select', '', 'data-svt-example');
-  const options = SVT_EXAMPLES.map(([id]) => {
+  const options = examples.map(([id]) => {
     const o = el('option'); o.value = id; select.append(o); return o;
   });
   const controls = el('div', 'amap-toggles');
   const flags = { waves: true, links: true, ladder: true, impulse: true };
-  let id = SVT_EXAMPLES[0][0], active = false, lastAxis = null, caliperOn = false, caliper = noCaliper(), cursorMs = null;
+  let id = examples[0][0], active = false, lastAxis = null, caliperOn = false, caliper = noCaliper(), cursorMs = null;
   const buttons = Object.keys(flags).map((key) => {
     const b = el('button', 'amap-toggle');
-    b.type = 'button'; b.setAttribute('data-svt-display', key);
+    b.type = 'button'; b.setAttribute(`data-${prefix}-display`, key);
     b.addEventListener('click', () => { flags[key] = !flags[key]; render(); });
     controls.append(b); return b;
   });
@@ -129,11 +155,11 @@ export function createSvtRecordings(doc, getLang) {
   const list = el('nav', 'svt-example-list', 'data-svt-example-list');
   const groupHeads = [];
   const items = new Map();
-  for (const group of SVT_EXAMPLE_GROUPS) {
+  for (const group of groups) {
     const head = el('p', 'svt-example-group'); groupHeads.push([head, group]); list.append(head);
     for (const [exampleId] of group.items) {
       const b = el('button', 'svt-example-item');
-      b.type = 'button'; b.setAttribute('data-svt-example-item', exampleId);
+      b.type = 'button'; b.setAttribute(`data-${prefix}-example-item`, exampleId);
       b.addEventListener('click', () => choose(exampleId));
       items.set(exampleId, b); list.append(b);
     }
@@ -146,7 +172,7 @@ export function createSvtRecordings(doc, getLang) {
   root.append(title, layout);
   select.value = id;
   function choose(next) {
-    if (!SVT_EXAMPLES.some((example) => example[0] === next)) return;
+    if (!examples.some((example) => example[0] === next)) return;
     id = next; select.value = next; caliper = noCaliper(); cursorMs = null;
     if (readingOn) reading.setRecording(data().recording);
     render();
@@ -228,7 +254,7 @@ export function createSvtRecordings(doc, getLang) {
     strip.style && (strip.style.height = `${Math.max(480, channels.length * 48 + 34)}px`);
     const axis = drawEgm(strip, recording, { lang: getLang(), channels, waves: flags.waves,
       cursorMs: caliperOn ? null : cursorMs, caliper: caliperOn ? caliper : null,
-      title: answerHidden() ? READING_TEXT[getLang() === 'en' ? 'en' : 'tr'].heading : options[SVT_EXAMPLES.findIndex((e) => e[0] === id)].textContent,
+      title: answerHidden() ? READING_TEXT[getLang() === 'en' ? 'en' : 'tr'].heading : options[examples.findIndex((e) => e[0] === id)].textContent,
       links: flags.links ? links : null, linkStyles: LADDER_STYLE });
     lastAxis = axis || lastAxis;
     ladderCanvas.hidden = !flags.ladder;
@@ -238,10 +264,10 @@ export function createSvtRecordings(doc, getLang) {
     const en = getLang() === 'en';
     title.textContent = en ? 'Worked recordings: signals and ladder' : 'Örnek kayıtlar: sinyaller ve ladder';
     labelText.textContent = en ? 'Example' : 'Örnek';
-    options.forEach((o, i) => { o.textContent = SVT_EXAMPLES[i][en ? 2 : 1]; });
+    options.forEach((o, i) => { o.textContent = examples[i][en ? 2 : 1]; });
     list.setAttribute('aria-label', en ? 'Examples' : 'Örnekler');
     for (const [head, group] of groupHeads) head.textContent = group[en ? 'en' : 'tr'];
-    SVT_EXAMPLES.forEach(([exampleId, tr, enName]) => {
+    examples.forEach(([exampleId, tr, enName]) => {
       const b = items.get(exampleId);
       b.textContent = en ? enName : tr;
       b.setAttribute('aria-pressed', String(exampleId === id));
@@ -264,7 +290,7 @@ export function createSvtRecordings(doc, getLang) {
     if (!flags.impulse || hideAnswer) impulse.pause();
     if (impulseFor !== id) { impulseFor = id; impulse.show({ recording, ladder, mechanism, pathwayZone }); } else impulse.render();
     root.setAttribute('data-recording', id);
-    strip.setAttribute('aria-label', `${options[SVT_EXAMPLES.findIndex((e) => e[0] === id)].textContent}: ${channels.join(', ')}`);
+    strip.setAttribute('aria-label', `${options[examples.findIndex((e) => e[0] === id)].textContent}: ${channels.join(', ')}`);
     ladderCanvas.setAttribute('aria-label', en ? 'A, AV and V conduction ladder' : 'A, AV ve V iletim ladder diyagramı');
     const wct = WCT_TEXT[id];
     const atypical = ATYPICAL_PHENOMENA_TEXT[id];
@@ -290,9 +316,7 @@ export function createSvtRecordings(doc, getLang) {
     const href = concealed ? CONCEALED_SOURCE : at ? AT_SOURCE : ap ? AP_ABLATION_SOURCE : ector ? ECTOR_SOURCE : standard ? standard.source : wct ? wct.source : atypical ? ATYPICAL_PHENOMENA_SOURCE : AVRT_LOCALIZATION_SOURCE;
     if (href) source.setAttribute('href', href); else source.removeAttribute('href');
     source.textContent = concealed ? 'Brugada et al. 2019 ESC SVT guidelines, doi:10.1093/eurheartj/ehz467' : at ? 'Markowitz et al. 2019, doi:10.15420/aer.2019.17.2' : ap ? 'Prystowsky & Padanilam 2025, doi:10.1016/j.hrthm.2025.02.023' : ector ? 'Ector et al. 2020, Figure 3, p. 4 (doi:10.1093/ehjcr/ytaa129)' : standard ? (en ? 'Source: EPS measurement' : 'Kaynak: EPS ölçümü') : wct ? (wct.label?.[en ? 'en' : 'tr'] ?? 'Ho RT 2019 / Stevenson WG 1993, doi:10.1161/01.cir.88.4.1647') : atypical ? 'Sternick EB 2022 / Ho RT 2019, doi:10.15420/aer.2022.12' : (en ? 'Source: retrograde atrial activation and pathway localization' : 'Kaynak: retrograd atriyal aktivasyon ve yol lokalizasyonu');
-    note.textContent = en
-      ? 'Synthetic teaching recordings. Normal EPS examples are measurement controls; SVT findings below apply to tachycardia. SNRT here means sinus node recovery time, not sinus node reentrant tachycardia. Example selection does not set findings. Ladder routes illustrate the known example mechanism.'
-      : 'Sentetik öğretim kayıtları. Normal EPS örnekleri ölçüm içindir; aşağıdaki SVT bulguları taşikardiye uygulanır. Burada SNRT, sinüs nodu toparlanma süresidir; sinüs nodu reentran taşikardisi değildir. Örnek seçimi bulguları değiştirmez. Ladder yolları örneğin bilinen mekanizmasını gösterir.';
+    note.textContent = noteText[en ? 'en' : 'tr'];
     draw();
   }
   function showInspect() {
