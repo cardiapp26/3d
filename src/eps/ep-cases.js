@@ -572,17 +572,18 @@ define({
 {
   // Block assessment in sinus rhythm with pacing at 600 ms (report section 8; R15).
   const stims = [150, 750];
-  // Proximal CS pacing. Before ablation the wavefront crosses the CTI: the low
-  // lateral wall (Halo 1-2) activates early and collides on the lateral wall.
-  const csBefore = { 'cs-910': 8, 'his-d': 35, 'cs-12': 60, hra: 95, 'halo-12': 90, 'halo-34': 105, 'halo-56': 118, 'halo-78': 112, 'halo-910': 100, 'abl-d': 45 };
-  // After block: no isthmus crossing; the lateral wall activates from the top down.
-  const csAfter = { 'cs-910': 8, 'his-d': 35, 'cs-12': 60, hra: 95, 'halo-910': 110, 'halo-78': 135, 'halo-56': 160, 'halo-34': 185, 'halo-12': 210, 'abl-d': 25 };
+  // Proximal CS pacing (Tracing 8.6a-iv). Before ablation the wavefront goes clockwise over the CTI and
+  // counterclockwise over the septum at once: the low lateral wall (Halo 1-2) activates early and the
+  // lateral RA (Halo 9-10) last. Halo times match the ring exercise (ep-flutter-circuit.js HALO_CS).
+  const csBefore = { 'cs-910': 8, 'his-d': 35, 'cs-12': 60, hra: 95, 'halo-12': 80, 'halo-34': 88, 'halo-56': 95, 'halo-78': 101, 'halo-910': 108, 'abl-d': 45 };
+  // After block: no isthmus crossing; poles 1-9 reverse and Halo 1-2 comes 52 ms later (the handbook's figure).
+  const csAfter = { 'cs-910': 8, 'his-d': 35, 'cs-12': 60, hra: 95, 'halo-910': 106, 'halo-78': 112, 'halo-56': 119, 'halo-34': 126, 'halo-12': 132, 'abl-d': 25 };
   define({
     id: 'cti-cs-pacing-before', caseId: 'flutter-cti', section: 'treatment', windowMs: 1200, channels: CH_FLUTTER,
     events: atrialSitePacing(stims, 'cs-910', csBefore),
     markers: stims.map((t) => ({ t, label: { tr: 'S (proksimal CS)', en: 'S (proximal CS)' } })),
     calipers: [cal('S → Halo 1-2', ref('cs-910', 'S', 0), ref('halo-12', 'A', 0), 'halo-12')],
-    teachingNumbers: { 'S → Halo 1-2': 90 },
+    teachingNumbers: { 'S → Halo 1-2': 80 },
     catheters: ['halo']
   });
   define({
@@ -594,17 +595,18 @@ define({
       cal('S → Halo 1-2', ref('cs-910', 'S', 0), ref('halo-12', 'A', 0), 'halo-12'),
       cal('DP', ref('abl-d', 'A', 0), ref('abl-d', 'A', 1))
     ],
-    teachingNumbers: { 'S → Halo 1-2': 210, DP: 120 },
+    teachingNumbers: { 'S → Halo 1-2': 132, DP: 120 },
     catheters: ['halo']
   });
-  // Low lateral RA pacing after ablation: the CS ostium is reached only around the roof and down the septum.
-  const llAfter = { 'halo-12': 8, 'halo-34': 30, 'halo-56': 55, 'halo-78': 80, 'halo-910': 105, hra: 120, 'his-d': 165, 'cs-910': 185, 'cs-12': 215, 'abl-d': 30 };
+  // Low lateral RA pacing after ablation: the CS ostium is reached only around the roof and down the septum
+  // (LRA-PCS 108 ms before, 172 ms after the line, Tracing 8.6a-ii).
+  const llAfter = { 'halo-12': 8, 'halo-34': 30, 'halo-56': 55, 'halo-78': 80, 'halo-910': 105, hra: 120, 'his-d': 152, 'cs-910': 172, 'cs-12': 202, 'abl-d': 30 };
   define({
     id: 'cti-lowlat-pacing-after', caseId: 'flutter-cti', section: 'treatment', windowMs: 1200, channels: CH_FLUTTER,
     events: merge(atrialSitePacing(stims, 'halo-12', llAfter), { 'abl-d': stims.map((t) => ev('A', t + 150, 0.3)) }),
     markers: stims.map((t) => ({ t, label: { tr: 'S (düşük lateral RA)', en: 'S (low lateral RA)' } })),
     calipers: [cal('S → CS 9-10', ref('halo-12', 'S', 0), ref('cs-910', 'A', 0), 'cs-910')],
-    teachingNumbers: { 'S → CS 9-10': 185 },
+    teachingNumbers: { 'S → CS 9-10': 172 },
     catheters: ['halo']
   });
 }

@@ -391,10 +391,12 @@ assert.ok(!descending(haloOrder('cti-cs-pacing-before')), 'before ablation, CS p
 assert.ok(descending(haloOrder('cti-cs-pacing-after')), 'after ablation, CS pacing: top down (no isthmus crossing)');
 const before = epRecording('cti-cs-pacing-before'), after = epRecording('cti-cs-pacing-after');
 const tict = (r) => measure(r, r.calipers[0]);
-assert.ok(tict(after) >= 1.5 * tict(before), 'transisthmus time increases at least 50% (R15 teaching value)');
+assert.equal(tict(after) - tict(before), 52, 'Halo 1-2 delayed by 52 ms (Tracing 8.6a-iv)');
+assert.equal(haloOrder('cti-cs-pacing-before').indexOf(Math.max(...haloOrder('cti-cs-pacing-before'))), 0, 'before ablation, CS pacing: lateral RA (Halo 9-10) last (Tracing 8.6a-iv)');
 assert.ok(measure(after, after.calipers[1]) >= 100, 'double potentials 100 ms or more (R15 teaching value)');
 const low = epRecording('cti-lowlat-pacing-after');
 assert.ok(first(low, 'cs-910', 'A').t > first(low, 'halo-910', 'A').t, 'low lateral pacing: CS ostium after the high lateral wall (other direction blocked)');
+assert.equal(measure(low, low.calipers[0]), 172, 'LRA-PCS 172 ms after the line (Tracing 8.6a-ii)');
 assert.deepEqual(epClips('flutter-cti', 'treatment'), ['cti-cs-pacing-before', 'cti-cs-pacing-after', 'cti-lowlat-pacing-after'], 'block assessed separately, both directions');
 for (const lang of ['tr', 'en']) assert.match(EP_CASE_TEXT['flutter-cti'][lang].endpoint, lang === 'tr' ? /tek başına sonlanım değildir/ : /not an endpoint/);
 

@@ -526,16 +526,16 @@ export const EP_CLIP_TEXT = Object.freeze({
     en: { title: 'Entrainment attempt: flutter terminated', text: `The pacing train terminated the flutter; sinus rhythm follows. With no return cycle there is no PPI. Termination does not prove isthmus dependence.` }
   },
   'cti-cs-pacing-before': {
-    tr: { title: 'Ablasyon öncesi: proksimal CS pacing', text: `Proksimal CS'den pacing: dalga istmustan geçer, Halo 1-2 erken (90 ms) aktive olur ve lateral duvarda yukarıdan gelen dalgayla çarpışır. İstmusta iletim vardır.` },
-    en: { title: 'Before ablation: proximal CS pacing', text: `Pacing from the proximal CS: the wavefront crosses the isthmus, Halo 1-2 activates early (90 ms) and collides on the lateral wall with the wave coming from above. The isthmus conducts.` }
+    tr: { title: 'Ablasyon öncesi: proksimal CS pacing', text: `Proksimal CS'den pacing: dalga aynı anda istmustan saat yönünde ve septumdan saat yönü tersine ilerler: Halo 1-2 erken (80 ms) aktive olur, lateral RA (Halo 9-10) en son. İstmusta iletim vardır (el kitabı Trase 8.6a-iv).` },
+    en: { title: 'Before ablation: proximal CS pacing', text: `Pacing from the proximal CS: the wavefront travels clockwise over the isthmus and counterclockwise over the septum at once: Halo 1-2 activates early (80 ms) and the lateral RA (Halo 9-10) last. The isthmus conducts (Handbook Tracing 8.6a-iv).` }
   },
   'cti-cs-pacing-after': {
-    tr: { title: 'Ablasyon sonrası: proksimal CS pacing', text: `Aynı pacing'de lateral duvar yukarıdan aşağı aktive oluyor (Halo 9-10'dan 1-2'ye) ve Halo 1-2'ye ulaşma 210 ms'ye uzuyor; hat üzerinde çift potansiyel aralığı 120 ms. Saat yönünde (CS'den laterale) blok ile uyumlu. Çift yönlü blok için düşük lateral RA pacing'i ayrıca gerekir.` },
-    en: { title: 'After ablation: proximal CS pacing', text: `With the same pacing the lateral wall activates from the top down (Halo 9-10 to 1-2) and the time to Halo 1-2 lengthens to 210 ms; the double potential interval on the line is 120 ms. Consistent with block from the CS side to the lateral side. Bidirectional block also needs low lateral RA pacing.` }
+    tr: { title: 'Ablasyon sonrası: proksimal CS pacing', text: `Aynı pacing'de 1-9 kutuplarının sırası tersine döner, lateral duvar yukarıdan aşağı aktive olur (Halo 9-10'dan 1-2'ye) ve Halo 1-2 52 ms gecikir (80'den 132 ms'ye, el kitabı Trase 8.6a-iv); hat üzerinde çift potansiyel aralığı 120 ms. Saat yönünde (CS'den laterale) blok ile uyumlu. Çift yönlü blok için düşük lateral RA pacing'i ayrıca gerekir.` },
+    en: { title: 'After ablation: proximal CS pacing', text: `With the same pacing poles 1-9 reverse, the lateral wall activates from the top down (Halo 9-10 to 1-2) and Halo 1-2 is delayed by 52 ms (80 to 132 ms, Handbook Tracing 8.6a-iv); the double potential interval on the line is 120 ms. Consistent with block from the CS side to the lateral side. Bidirectional block also needs low lateral RA pacing.` }
   },
   'cti-lowlat-pacing-after': {
-    tr: { title: 'Ablasyon sonrası: düşük lateral RA pacing', text: `Halo 1-2'den pacing: dalga lateral duvardan yukarı, tavandan ve septumdan aşağı iner; CS ağzı 185 ms'de geç aktive olur. Diğer yönde de blok ile uyumlu: iki kayıt birlikte çift yönlü bloğu gösterir. Diferansiyel pacing ayrıca kullanılabilir.` },
-    en: { title: 'After ablation: low lateral RA pacing', text: `Pacing from Halo 1-2: the wave climbs the lateral wall, crosses the roof and descends the septum; the CS ostium activates late at 185 ms. Consistent with block in the other direction too: the two recordings together show bidirectional block. Differential pacing can be added.` }
+    tr: { title: 'Ablasyon sonrası: düşük lateral RA pacing', text: `Halo 1-2'den pacing: dalga lateral duvardan yukarı, tavandan ve septumdan aşağı iner; CS ağzı 172 ms'de geç aktive olur (hattan önce 108 ms, el kitabı Trase 8.6a-ii). Diğer yönde de blok ile uyumlu: iki kayıt birlikte çift yönlü bloğu gösterir. Diferansiyel pacing ayrıca kullanılabilir.` },
+    en: { title: 'After ablation: low lateral RA pacing', text: `Pacing from Halo 1-2: the wave climbs the lateral wall, crosses the roof and descends the septum; the CS ostium activates late at 172 ms (108 ms before the line, Handbook Tracing 8.6a-ii). Consistent with block in the other direction too: the two recordings together show bidirectional block. Differential pacing can be added.` }
   },
   'ph-svt': {
     tr: {
