@@ -1,22 +1,25 @@
 /*
  * AF mapping teaching model (pure). A 48 x 48 mm sheet of atrial muscle
  * simulated as an excitable medium (Barkley; the Bär-Eiswirth variant for
- * spiral breakup; Barkley's semi-implicit step). Two scenarios: a stable rotor whose waves break up in a
- * patch of fibrosis (non-conducting strands), and multiple wavelets with
- * short-lived, wandering rotors. From three seconds of activity the model
- * reads what AF mapping systems read: a unipolar-like electrogram at every
- * site (the downstroke of activation averaged over the electrode), its
- * deflections and their mean interval (CFE-mean; CFAE below 120 ms), the
- * dominant frequency (DF, 3-12 Hz) of the rectified signal and its regularity, and
- * the phase. The true phase singularities (PS) come from the full state of
- * the medium; the mapped ones from the Hilbert phase of the signals at the
- * electrodes, on the full grid or on a 64-pole basket (8 x 8, 6 mm apart),
- * optionally with half the electrodes out of contact (their signal
- * interpolated). Ablation turns pixels into lesions and the run continues
- * from the same moment. In the multiple wavelet scenario the refractory
- * period (ERP) and the conduction velocity (CV) can be changed from that same
- * moment too: the wavelength (CV x ERP) sets how many wavelets the sheet
- * holds, and with too few AF dies out (Handbook 3.6A).
+ * spiral breakup; Barkley's semi-implicit step). Two scenarios: a stable
+ * rotor beside a fibrotic patch (staggered non-conducting septa in less
+ * excitable tissue: the patch follows the rotor 2:1 in its middle, and at its
+ * border the electrode straddles septa and records double potentials), and
+ * multiple wavelets with short-lived, wandering rotors. From three seconds of
+ * activity the model reads what AF mapping systems read, all from one
+ * unipolar-like electrogram per site (the downstroke of activation averaged
+ * over the electrode): its amplitude (no signal below a noise floor), its
+ * deflections above a detection threshold and their mean interval (CFE-mean;
+ * CFAE below 120 ms), the dominant frequency (DF, 3-12 Hz) of the rectified
+ * signal and its regularity, and the phase. The true phase singularities (PS)
+ * come from the full state of the medium; the mapped ones from the Hilbert
+ * phase of the signals at the electrodes, on the full grid or on a 64-pole
+ * basket (8 x 8, 6 mm apart), optionally with half the electrodes out of
+ * contact (their signal interpolated). Ablation turns pixels into lesions and
+ * the run continues from the same moment. In the multiple wavelet scenario
+ * the refractory period (ERP) and the conduction velocity (CV) can be changed
+ * from that same moment too: the wavelength (CV x ERP) sets how many wavelets
+ * the sheet holds, and with too few AF dies out (Handbook 3.6A).
  * After Cardiac Mapping 5th ed. (Wiley 2019), chapters 38 (rotor mapping),
  * 52 (electrogram-based mapping, CFAE and DF) and 53 (phase mapping).
  * Schematic medium; the numbers are the model's own.
@@ -29,6 +32,10 @@ export const LEVEL = 65535;               // stored u and v: 0..LEVEL over 0..1
 export const FRAMES = RECORD_MS / FRAME_MS;
 export const RESOLUTIONS = Object.freeze(['full', 'basket', 'basketPoor']);
 export const CFAE_MS = 120;
+// Electrogram units: the remote tissue of the rotor scenario peaks at about 0.13.
+export const THRESHOLD = 0.01;            // a deflection must reach this (about 8 % of remote tissue), as a CFE algorithm's sensitivity
+export const NOISE = 0.005;               // below this peak the site has no signal (DF, CFE-mean and phase are not computed)
+const ACTIVE_U = 0.2;                     // a pixel whose u never reaches this is silent (it only follows its neighbours electrotonically)
 const BASKET = { first: 3, step: 6, count: 8 };
 const DT = 0.02;
 const ELECTRODE = 1.5;                   // electrode radius (pixels)
@@ -38,10 +45,18 @@ const key = (x, y) => y * N + x;
 export const pixelOf = (k) => [k % N, Math.floor(k / N)];
 const hash = (x, y, s = 0) => { let h = Math.imul(x * 374761393 + y * 668265263 + s * 1442695041, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
 
-/** Fibrotic patch: a share of the pixels in a rectangle do not conduct (strands). */
-function fibrosis([x0, y0, x1, y1], share, seed) {
+/**
+ * Fibrotic patch: non-conducting septa 1 mm wide along the fibres (columns
+ * every other millimetre), each a run of `len` mm broken by `gap` mm, the
+ * runs of neighbouring septa staggered like bricks. A wave along the fibres
+ * runs in the corridors; across them it zig-zags through the gaps.
+ */
+function septa([x0, y0, x1, y1], { spacing, len, gap }) {
   const out = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (hash(x, y, seed) < share) out.push(key(x, y));
+  for (let i = 0, x = x0 + 1; x <= x1 - 1; i++, x += spacing) {
+    const offset = i % 2 ? Math.floor((len + gap) / 2) : 0;
+    for (let y = y0; y <= y1; y++) if ((y - y0 + offset) % (len + gap) < len) out.push(key(x, y));
+  }
   return out;
 }
 
@@ -59,7 +74,9 @@ function excitability(s) {
 export const SCENARIOS = Object.freeze({
   rotor: {
     medium: { eps: 0.02, a: 0.75, b: 0.02, breakup: false, dx: 0.3 }, msPerUnit: 40, warmup: 60,
-    start: { x: 20, y: 22 }, patch: { rect: [31, 6, 45, 40], b: PATCH_B }, fibrosis: fibrosis([31, 6, 45, 40], 0.34, 7), sites: { fibrosis: [40, 7], periphery: [7, 7] }
+    start: { x: 20, y: 22 }, patch: { rect: [31, 6, 45, 40], b: PATCH_B }, fibrosis: septa([31, 6, 45, 40], { spacing: 2, len: 5, gap: 1 }),
+    // fibrosis: the patch border (double potentials across a septum); block: the middle of the patch (2:1 conduction).
+    sites: { fibrosis: [40, 7], block: [37, 22], periphery: [7, 7] }
   },
   wavelets: {
     medium: { eps: 0.07, a: 0.84, b: 0.07, breakup: true, dx: 1.0 }, msPerUnit: 28, warmup: 140,
@@ -150,16 +167,24 @@ export function simulate(id, lesions = [], substrate = BASE_SUBSTRATE) {
     const u = Float32Array.from(start.u), v = Float32Array.from(start.v);
     for (const k of lesions) { blocked[k] = 1; u[k] = 0; v[k] = 0; }
     const U = new Uint16Array(FRAMES * N * N), V = new Uint16Array(FRAMES * N * N);
+    const prevU = Float32Array.from(u), prevV = Float32Array.from(v);
     let frame = 0;
-    const store = () => {
-      for (let k = 0; k < N * N; k++) { U[frame * N * N + k] = Math.max(0, Math.min(LEVEL, Math.round(u[k] * LEVEL))); V[frame * N * N + k] = Math.max(0, Math.min(LEVEL, Math.round(v[k] * LEVEL))); }
+    const toLevel = (x) => Math.max(0, Math.min(LEVEL, Math.round(x * LEVEL)));
+    // a: weight of the state after the step against the one before it.
+    const store = (a) => {
+      for (let k = 0; k < N * N; k++) { U[frame * N * N + k] = toLevel(prevU[k] + a * (u[k] - prevU[k])); V[frame * N * N + k] = toLevel(prevV[k] + a * (v[k] - prevV[k])); }
       frame++;
     };
-    store();
-    // Store a frame each time the simulated time passes the next FRAME_MS.
-    const units = ((FRAMES - 1) * FRAME_MS) / msPerUnit;
-    integrate(m, u, v, blocked, units + DT, (step) => { if (frame < FRAMES && (step + 1) * DT * msPerUnit >= frame * FRAME_MS) store(); }, excitability(s));
-    while (frame < FRAMES) store();
+    store(1);
+    // A solver step (DT x msPerUnit: 0.8 ms in the rotor) does not divide FRAME_MS: taking the state
+    // of the step that first passes a frame time would space the frames 2.4 and 1.6 ms apart in
+    // turn, and the electrogram (a time derivative) would alternate by half. Interpolate instead.
+    const msPerStep = DT * msPerUnit, units = ((FRAMES - 1) * FRAME_MS) / msPerUnit;
+    integrate(m, u, v, blocked, units + DT, (step) => {
+      while (frame < FRAMES && frame * FRAME_MS <= (step + 1) * msPerStep) store((frame * FRAME_MS - step * msPerStep) / msPerStep);
+      prevU.set(u); prevV.set(v);
+    }, excitability(s));
+    while (frame < FRAMES) store(1);
     return { id, key: simKey, substrate: sub, U, V, blocked, lesions: new Set(lesions) };
   });
 }
@@ -213,8 +238,8 @@ export function electrogram(sim, [x, y]) {
   });
 }
 
-/** Deflection times (ms): local minima below a threshold, at least 20 ms apart. */
-export function deflections(egm, threshold = 0.04) {
+/** Deflection times (ms): local minima that reach the detection threshold, at least 20 ms apart. */
+export function deflections(egm, threshold = THRESHOLD) {
   const out = [];
   for (let f = 1; f < FRAMES - 1; f++) {
     if (egm[f] > -threshold || egm[f] > egm[f - 1] || egm[f] > egm[f + 1]) continue;
@@ -263,13 +288,15 @@ export function dominantFrequency(egm) {
   const size = 2048;
   const re = new Float64Array(size), im = new Float64Array(size);
   const sm = 10;   // +-20 ms: the components of one fractionated beat merge
+  const smooth = new Float64Array(FRAMES);
   for (let f = 0; f < FRAMES; f++) {
     let s = 0;
     for (let d = -sm; d <= sm; d++) s += Math.abs(egm[Math.min(FRAMES - 1, Math.max(0, f + d))]);
-    re[f] = (s / (2 * sm + 1)) * (0.5 - 0.5 * Math.cos((2 * Math.PI * f) / (FRAMES - 1)));
+    smooth[f] = s / (2 * sm + 1);
   }
-  const mean = re.slice(0, FRAMES).reduce((a, b) => a + b, 0) / FRAMES;
-  for (let f = 0; f < FRAMES; f++) re[f] -= mean * (0.5 - 0.5 * Math.cos((2 * Math.PI * f) / (FRAMES - 1)));
+  // Remove the mean before the window: removing it after leaves a windowed offset, a large peak below 1 Hz.
+  const mean = smooth.reduce((a, b) => a + b, 0) / FRAMES;
+  for (let f = 0; f < FRAMES; f++) re[f] = (smooth[f] - mean) * (0.5 - 0.5 * Math.cos((2 * Math.PI * f) / (FRAMES - 1)));
   fft(re, im);
   const hzPerBin = 1000 / FRAME_MS / size;
   const spectrum = [];
@@ -285,6 +312,48 @@ export function dominantFrequency(egm) {
   }
   const near = spectrum.filter(([hz]) => Math.abs(hz - peakAt) <= 0.75).reduce((s, [, p]) => s + p, 0);
   return { df: peak ? Math.round(peakAt * 100) / 100 : null, regularity: band ? near / band : 0, spectrum };
+}
+
+/** Largest deflection of an electrogram (its most negative value, as a positive number). */
+export function peakOf(egm) {
+  let p = 0;
+  for (let f = 0; f < egm.length; f++) if (-egm[f] > p) p = -egm[f];
+  return p;
+}
+
+/** The median peak of the sheet's electrograms (every 3 mm): the reference for a site's amplitude. */
+export function typicalPeak(sim) {
+  return cached(`typ|${sim.key}`, () => {
+    const peaks = [];
+    for (let y = 4; y < N - 2; y += 3) for (let x = 4; x < N - 2; x += 3) peaks.push(peakOf(electrogram(sim, [x, y])));
+    peaks.sort((a, b) => a - b);
+    return peaks[Math.floor(peaks.length / 2)];
+  });
+}
+
+/**
+ * Everything a mapping system reads at one site, from the same electrogram,
+ * so the numbers agree with the trace: the peak and its share of the sheet's
+ * typical one, no signal below NOISE (then no DF, deflections or CFE-mean), the
+ * deflections that reach THRESHOLD, CFE-mean and CFAE, DF and regularity,
+ * and deflections per beat (deflections / (DF x 3 s): 1 a single potential,
+ * about 2 double potentials, 0 a signal under the threshold).
+ */
+export function reading(sim, site) {
+  return cached(`read|${sim.key}|${site[0]},${site[1]}`, () => {
+    const egm = electrogram(sim, site);
+    const peak = peakOf(egm), remote = typicalPeak(sim);
+    const silent = peak < NOISE;
+    const times = silent ? [] : deflections(egm);
+    const spec = dominantFrequency(egm);
+    const df = silent ? null : spec.df;
+    const cfe = cfeMean(times);
+    return {
+      egm, peak, amplitude: remote ? peak / remote : 0, silent, times, cfe, cfae: cfe != null && cfe < CFAE_MS,
+      df, regularity: silent ? 0 : spec.regularity, spectrum: spec.spectrum,
+      perBeat: df ? times.length / (df * RECORD_MS / 1000) : null
+    };
+  });
 }
 
 // ---- phase -------------------------------------------------------------------------
@@ -305,6 +374,23 @@ export function hilbertPhase(signal) {
   const out = new Float32Array(FRAMES);
   for (let f = 0; f < FRAMES; f++) out[f] = Math.atan2(-im[f] / size, re[f] / size);
   return out;
+}
+
+/**
+ * Blank the phase (NaN) where its signal is quiet: a range of u under QUIET
+ * within +-150 ms (resting tissue after AF ends, for example). The Hilbert
+ * phase of a flat signal is noise, not a position in a cycle.
+ */
+const QUIET = 0.05, QUIET_CHUNK = 25, QUIET_SPAN = 3;   // chunks of 50 ms, +-3 chunks
+function blankQuiet(signal, phase) {
+  const chunks = Math.ceil(FRAMES / QUIET_CHUNK), lo = new Float32Array(chunks).fill(Infinity), hi = new Float32Array(chunks).fill(-Infinity);
+  for (let f = 0; f < FRAMES; f++) { const c = Math.floor(f / QUIET_CHUNK); if (signal[f] < lo[c]) lo[c] = signal[f]; if (signal[f] > hi[c]) hi[c] = signal[f]; }
+  for (let c = 0; c < chunks; c++) {
+    let a = Infinity, b = -Infinity;
+    for (let d = Math.max(0, c - QUIET_SPAN); d <= Math.min(chunks - 1, c + QUIET_SPAN); d++) { a = Math.min(a, lo[d]); b = Math.max(b, hi[d]); }
+    if (b - a < QUIET) for (let f = c * QUIET_CHUNK; f < Math.min(FRAMES, (c + 1) * QUIET_CHUNK); f++) phase[f] = NaN;
+  }
+  return phase;
 }
 
 /** True phase of every pixel at a frame from the state of the medium (u, v); NaN in blocked tissue. */
@@ -354,12 +440,13 @@ export function mappedPhase(sim, resolution) {
   return cached(`ph|${sim.key}|${resolution}`, () => {
     const { points, lost } = electrodes(resolution);
     if (!points) {
+      // Silent tissue has no phase of its own: the Hilbert phase of its electrotonic ripple would be noise.
       const phases = [];
-      for (let k = 0; k < N * N; k++) phases.push(sim.blocked[k] ? null : hilbertPhase(trace(sim, k)));
+      for (let k = 0; k < N * N; k++) { const t = sim.blocked[k] || silentPixel(sim, k) ? null : trace(sim, k); phases.push(t && blankQuiet(t, hilbertPhase(t))); }
       return { w: N, h: N, phases, step: 1, first: 0 };
     }
     const signal = (x, y) => { const cells = footprint(x, y).filter((k) => !sim.blocked[k]); const out = new Float32Array(FRAMES); for (const k of cells) { const t = trace(sim, k); for (let f = 0; f < FRAMES; f++) out[f] += t[f] / cells.length; } return out; };
-    const phases = points.map(([x, y], i) => (lost.has(i) ? null : hilbertPhase(signal(x, y))));
+    const phases = points.map(([x, y], i) => { if (lost.has(i)) return null; const t = signal(x, y); return blankQuiet(t, hilbertPhase(t)); });
     const w = BASKET.count;
     // Out of contact: interpolate from the in-contact neighbours (circular mean).
     const filled = phases.map((p, i) => {
@@ -367,11 +454,18 @@ export function mappedPhase(sim, resolution) {
       const [ix, iy] = [i % w, Math.floor(i / w)];
       const nb = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => [ix + dx, iy + dy]).filter(([a, b]) => a >= 0 && b >= 0 && a < w && b < w).map(([a, b]) => phases[b * w + a]).filter(Boolean);
       const out = new Float32Array(FRAMES);
-      for (let f = 0; f < FRAMES; f++) { let c = 0, s = 0; for (const q of nb) { c += Math.cos(q[f]); s += Math.sin(q[f]); } out[f] = Math.atan2(s, c); }
+      for (let f = 0; f < FRAMES; f++) { let c = 0, s = 0, n = 0; for (const q of nb) if (!Number.isNaN(q[f])) { c += Math.cos(q[f]); s += Math.sin(q[f]); n++; } out[f] = n ? Math.atan2(s, c) : NaN; }
       return out;
     });
     return { w, h: w, phases: filled, step: BASKET.step, first: BASKET.first };
   });
+}
+
+/** Whether a pixel never activates during the recording (u stays below ACTIVE_U). */
+export function silentPixel(sim, k) {
+  const limit = ACTIVE_U * LEVEL;
+  for (let f = 0; f < FRAMES; f++) if (sim.U[f * N * N + k] >= limit) return false;
+  return true;
 }
 
 /** Mapped PS at a frame, in pixel coordinates. */
@@ -411,16 +505,13 @@ export function psStats(sim, resolution) {
 }
 
 // ---- maps ---------------------------------------------------------------------------
-/** Per-site readings on a coarse lattice (every 3 mm): DF, regularity, CFE-mean, CFAE. */
+/** Per-site readings on a coarse lattice (every 3 mm): DF, regularity, CFE-mean, CFAE, deflections, no signal. */
 export function siteMaps(sim) {
   return cached(`maps|${sim.key}`, () => {
     const out = [];
     for (let y = 4; y < N - 2; y += 3) for (let x = 4; x < N - 2; x += 3) {
-      const egm = electrogram(sim, [x, y]);
-      const times = deflections(egm);
-      const { df, regularity } = dominantFrequency(egm);
-      const cfe = cfeMean(times);
-      out.push({ x, y, df, regularity, cfe, cfae: cfe != null && cfe < CFAE_MS, beats: times.length });
+      const r = reading(sim, [x, y]);
+      out.push({ x, y, df: r.df, regularity: r.regularity, cfe: r.cfe, cfae: r.cfae, beats: r.times.length, silent: r.silent, perBeat: r.perBeat });
     }
     return out;
   });
@@ -497,15 +588,17 @@ export function line([x0, y0], [x1, y1]) {
 
 export const ABLATIONS = Object.freeze(['none', 'core', 'line', 'cfae']);
 
-/** Lesions of an ablation choice: on the rotor core (from the baseline PS), from it to the left edge, or on the patch. */
+/**
+ * Lesions of an ablation choice: a disc on the rotor core (from the baseline PS), a line from it to
+ * the left edge, or CFAE-guided: a 2 mm spot on every site of the baseline CFE-mean map that is CFAE.
+ */
 export function ablationLesions(id, kind) {
   if (kind === 'none') return [];
-  const s = SCENARIOS[id], core = rotorCore(simulate(id));
+  const base = simulate(id), core = rotorCore(base);
   const c = core && core.perFrame < 2 ? [Math.round(core.x), Math.round(core.y)] : [N / 2, N / 2];
   if (kind === 'core') return disc(c, 4);
   if (kind === 'line') return line(c, [0, c[1]]);
-  const [x0, y0, x1, y1] = s.patch?.rect ?? [N / 2 - 6, N / 2 - 6, N / 2 + 6, N / 2 + 6];
-  return disc([Math.round((x0 + x1) / 2), Math.round((y0 + y1) / 2)], 6);
+  return [...new Set(siteMaps(base).filter((m) => m.cfae).flatMap((m) => disc([m.x, m.y], 1.5)))];
 }
 
 /** Result of a run: 'terminated', 'organized' (regular reentry without a PS in tissue) or 'persists'. */

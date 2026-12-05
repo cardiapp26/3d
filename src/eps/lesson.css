@@ -297,6 +297,32 @@
 @media (max-width: 760px) { .amap:not(.pmap) { grid-template-columns: 1fr; height: auto; } .amap:not(.pmap) .amap-side { overflow: visible; } .amap-scrub { flex-basis: 100%; } }
 .amap-transport select { color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 7px; min-height: 36px; max-width: 100%; }
 
+/* AF mapping tab (afmap-panel.js): a square map as tall as the view allows, the electrogram and the
+   spectrum beside it; in a narrow view the map, its time row and legend, then the signals, stacked. */
+.amap.afmap .afmap-view { container: afview / inline-size; }
+.afmap-stage { flex: 1 1 0; min-height: 360px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; container-type: size; }
+.afmap-mapbox { width: min(100cqh, 55cqw); height: min(100cqh, 55cqw); }
+.afmap-canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: 6px; background: #0b101b; border: 1px solid var(--line); cursor: crosshair; }
+.afmap-canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.afmap-signals { display: grid; grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; min-width: 0; min-height: 0; }
+.afmap-egm, .afmap-spectrum { display: block; width: 100%; height: 100%; min-height: 0; border-radius: 6px; background: #0b101b; border: 1px solid var(--line); }
+.afmap-time input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+.afmap .amap-legend { row-gap: 4px; }
+.amap-readout .amap-readout-group { grid-column: 1 / -1; margin-top: 6px; padding-bottom: 2px; border-bottom: 1px solid var(--line); color: var(--text); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+.amap-readout .amap-readout-group:first-child { margin-top: 0; }
+.afmap-check[aria-pressed=true]::before { content: '\2713'; margin-right: 6px; }
+.afmap-check[aria-pressed=false]::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 1px solid currentColor; border-radius: 2px; vertical-align: -1px; }
+.afmap-bridge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.afmap-lesson > * { margin: 0; }
+.afmap-lesson ol { margin-top: 6px; padding-left: 20px; display: grid; gap: 4px; }
+@container afview (max-width: 560px) {
+  .afmap-stage { display: contents; }
+  .afmap-mapbox { order: 1; width: min(100%, 72vh); height: auto; align-self: center; }
+  .afmap-view > .afmap-time { order: 2; }
+  .afmap-view > .amap-legend { order: 3; }
+  .afmap-signals { order: 4; grid-template-rows: 200px 150px; }
+}
+
 /* SVT algorithm tab (svt-dx-panel.js): findings beside the candidate list. */
 .svt-recordings { min-width: 0; }
 .svt-recordings select { max-width: 100%; }
