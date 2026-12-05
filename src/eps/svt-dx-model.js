@@ -22,7 +22,9 @@ const ATRIAL = ['at', ...SINUS, 'flutter'];
 const without = (list, keep) => list.filter((id) => !keep.includes(id));
 // Junctional ectopic tachycardia (Handbook 6.4E, ch. 9 p. 234-235): an automatic focus in the AV
 // node excites the His-Purkinje system from above; it conducts to the atria intermittently or not at
-// all (so never A > V) and activates them concentrically, retrogradely.
+// all (so usually V >= A) and activates them concentrically, retrogradely. Figure 9c gives it no
+// AV dissociation footnote: A > V needs block below the focus (as in AVNRT with 2:1 infra-His
+// block), rare, so A > V leaves it open (teaching inference).
 const JET = ['jet'];
 
 /**
@@ -33,7 +35,7 @@ const JET = ['jet'];
 export const GROUPS = Object.freeze([
   { id: 'av', step: 'ecg', options: {
     oneToOne: {},
-    aMoreV: { excludes: [...AVRT, ...JET] },
+    aMoreV: { excludes: AVRT },
     // Handbook 6.4C-E: as a rule atria dissociated from the tachycardia mean neither AVNRT nor AVRT
     // (AVNRT with upper common pathway block is extremely rare, so it stays possible, not favored).
     vMoreA: { excludes: [...AVRT, ...ATRIAL], favors: JET }

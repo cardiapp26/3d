@@ -142,7 +142,8 @@ assert.ok(LISTED.includes('jet') && !OUTSIDE.includes('jet'));
   assert.deepEqual(left({ av: 'vMoreA' }), ['avnrtAtyp', 'avnrtTyp', 'jet']);
   assert.equal(evaluate({ av: 'vMoreA', activation: 'concentric', his: 'hvSinus', aaPr: 'aaConstRpVariable' }).single, 'jet', 'V > A, concentric, normal HV, dissociated atria: JET alone');
 }
-assert.ok(!left({ av: 'aMoreV' }).includes('jet'), 'A > V: a junctional focus drives the atria one to one at most');
+assert.equal(status({ av: 'aMoreV' }, 'jet'), 'possible', 'A > V: JET stays open (Figure 9c gives it no AV dissociation footnote; needs block below the focus)');
+for (const lang of ['tr', 'en']) assert.match(SVT_DX_TEXT[lang].groups.av.options.aMoreV.why, /9c/, `${lang}: A > V cites Figure 9c for JET`);
 for (const sel of [{ activation: 'superiorInferior' }, { activation: 'eccentric' }, { bbb: 'vaPlus30' }, { bbb: 'vaSlight' }, { pwave: 'sinusLike' }, { onset: 'noAhJump' }, { his: 'hvShort' }]) {
   assert.ok(!left(sel).includes('jet'), `${JSON.stringify(sel)} excludes JET`);
 }
