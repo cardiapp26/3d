@@ -1,6 +1,6 @@
 import {
   AH, HV, A_TYPICAL, A_ATYPICAL, A_LEFT_LAT, A_INF_PS, A_PJRT, A_NODAL_PACED, CH_SVT, CH_CS_FULL,
-  ev, merge, svtBeat, sinusBeat, pacedBeat, paraHisBeat, retroHis, PARAHIS_NODAL_SHIFT, PARAHIS_S_RVA, withRva
+  ev, merge, svtBeat, sinusBeat, pacedBeat, paraHisBeat, retroHis, PARAHIS_NODAL_SHIFT, PARAHIS_S_RVA, PARAHIS_PACE_SITE, withRva
 } from './ep-beats.js';
 import { ref, cal, measure } from './ep-cases.js';
 import { ANTIDROMIC_MODELS, ANTIDROMIC_VARIANTS, PAC_SITES, PAC_RANGE, PAC_DEFAULT_TIMING, antidromicPac, antidromicBaseline } from './ep-antidromic-pac.js';
@@ -311,7 +311,7 @@ function paraHis(model, output) {
   }
   if (output === 'pure-his') {
     // His captured without local RV myocardium: the V-capture condition fails.
-    const events = merge(paraHisBeat(150, nodalA, true), { rv: [ev('S', 750, 0.5, 2)], rva: [ev('V', 750 + PARAHIS_S_RVA.his, 0.9)], 'his-d': [ev('H', 752, 0.6, 4), ev('V', 797, 0.9)] }, { 'ecg-ii': [ev('V', 797, 0.9, 8)] });
+    const events = merge(paraHisBeat(150, nodalA, true), { rv: [ev('S', 750, 0.5, 2, { site: PARAHIS_PACE_SITE })], rva: [ev('V', 750 + PARAHIS_S_RVA.his, 0.9)], 'his-d': [ev('H', 752, 0.6, 4), ev('V', 797, 0.9)] }, { 'ecg-ii': [ev('V', 797, 0.9, 8)] });
     return {
       events, markers: markers(pair, { tr: 'S: yalnız His (RV yok)', en: 'S: His only (no RV)' }),
       calipers: [cal('S-A (His+RV)', ref('rv', 'S', 0), ref('his-d', 'A', 0), 'his-d')], windowMs: 1400,

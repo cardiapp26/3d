@@ -117,6 +117,11 @@ export function pacedBeat(s, aOffsets, { capture = true } = {}) {
 export const PARAHIS_NODAL_SHIFT = 60;
 /** Stimulus to RV apex: early over the His-Purkinje system, late over myocardium. */
 export const PARAHIS_S_RVA = Object.freeze({ his: 40, rv: 85 });
+/**
+ * Pacing-site tag of the para-Hisian stimulus: the pacing catheter (drawn on the
+ * rv row) sits at the His region, not the RV apex, so the strip header says so.
+ */
+export const PARAHIS_PACE_SITE = Object.freeze({ tr: 'para-Hisian', en: 'para-Hisian' });
 
 // Para-Hisian paced beat: with His capture the QRS is narrower and earlier;
 // without it the wavefront takes the myocardial route (wide QRS). The RV apex
@@ -125,7 +130,7 @@ export const PARAHIS_S_RVA = Object.freeze({ his: 40, rv: 85 });
 export function paraHisBeat(s, aOffsets, hisCapture) {
   const v = s + (hisCapture ? 6 : 12);
   const events = merge(surfaceBeat(v + 15, { wide: !hisCapture }), {
-    rv: [ev('S', s, 0.5, 2), ev('V', v, 0.9)],
+    rv: [ev('S', s, 0.5, 2, { site: PARAHIS_PACE_SITE }), ev('V', v, 0.9)],
     rva: [ev('V', s + (hisCapture ? PARAHIS_S_RVA.his : PARAHIS_S_RVA.rv), 0.9)],
     'his-p': [far('V', v + (hisCapture ? 6 : 22), 0.5, hisCapture ? 7 : 12)],
     'his-d': [far('V', v + (hisCapture ? 6 : 22), 0.6, hisCapture ? 7 : 12)],

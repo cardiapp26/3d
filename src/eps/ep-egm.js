@@ -5,6 +5,7 @@
 
 import { EP_CHANNELS, measure, resolveRef } from './ep-cases.js';
 import { channelEvents, waveValue, wavePeaks } from './ep-waveform.js';
+import { paceChannels, drawPaceMark, drawStripHeader } from './ep-pace-site.js';
 
 // Channel colours: His magenta, CS blue, ABL purple; surface leads green.
 const COLORS = {
@@ -184,15 +185,14 @@ function drawFrame(ctx, width, height, recording, lang, geo, channels, title) {
   ctx.stroke();
   ctx.font = FONT;
   ctx.textBaseline = 'middle';
+  const paced = new Set(paceChannels(recording));
   channels.forEach((ch, i) => {
     ctx.fillStyle = COLORS[ch.id] || '#c9cdd6';
     ctx.fillText(ch.label, 6, geo.mid(i));
+    if (paced.has(ch.id)) drawPaceMark(ctx, geo.mid(i), geo.rowHeight(i), lang);
   });
   ctx.textBaseline = 'alphabetic';
-  if (width >= 520 && title) {
-    ctx.fillStyle = '#9fabc7';
-    ctx.fillText(title, LABEL_W, 13);
-  }
+  if (width >= 520) drawStripHeader(ctx, recording, lang, title, LABEL_W);
   // The teaching-data notice lives once, at the foot of the site.
   // Scale bar: 100 ms, bottom left.
   const y = height - 5;
