@@ -31,9 +31,19 @@ export const STD_EPS_EXAMPLE_GROUPS = freezeGroups([
 ]);
 export const STD_EPS_EXAMPLES = Object.freeze(STD_EPS_EXAMPLE_GROUPS.flatMap((g) => g.items));
 
-// Examples grouped for the side list; SVT_EXAMPLES is the same order, flat.
+// Examples grouped for the side list (maneuvers, AVNRT, AVRT, pathway site, pathway ablation, AT, wide QRS);
+// SVT_EXAMPLES is the same order, flat.
 export const SVT_EXAMPLE_GROUPS = freezeGroups([
-  { tr: 'Aksesuar yol ablasyonu', en: 'Accessory pathway ablation', items: [...AP_ABLATION_EXAMPLES] },
+  // Maneuvers first: the tools that separate the mechanisms (dual AV node physiology, His-refractory PVC,
+  // V overdrive, entrainment PPI-TCL and corrected PPI), then the mechanisms they separate.
+  { tr: 'Manevralar', en: 'Maneuvers', items: [
+    ['avnrt-ah-jump', 'AH jump', 'AH jump'],
+    ['avnrt-jump-echo', 'AH jump + eko', 'AH jump + echo'],
+    ['avnrt-typ-hispvc', 'AVNRT: His-refrakter PVC', 'AVNRT: His-refractory PVC'],
+    ['ap-ll-hispvc', 'AVRT: His-refrakter PVC', 'AVRT: His-refractory PVC'],
+    ['at-vop', 'AT: ventriküler overdrive', 'AT: ventricular overdrive'],
+    ...standardExamples(true)
+  ] },
   { tr: 'AVNRT', en: 'AVNRT', items: [
     ['avnrt-typ-svt', 'Tipik AVNRT', 'Typical AVNRT'],
     ECTOR_EXAMPLE,
@@ -50,18 +60,12 @@ export const SVT_EXAMPLE_GROUPS = freezeGroups([
   ] },
   // Handbook 5.3: retrograde S1/S2 patterns outside tachycardia, one strip per pathway location and a node-only comparison.
   { tr: 'Retrograd V ekstrastimulus: yol yeri', en: 'Retrograde V extrastimulus: pathway location', items: V_EXTRA_LOCALIZATIONS.map((s) => [s.id, s.names[0], s.names[1]]) },
+  // Ablation of the pathway follows its diagnosis (AVRT) and its localization (retrograde S1/S2).
+  { tr: 'Aksesuar yol ablasyonu', en: 'Accessory pathway ablation', items: [...AP_ABLATION_EXAMPLES] },
   { tr: 'Atriyal taşikardi ve flutter', en: 'Atrial tachycardia and flutter', items: [
     ['at-svt', 'Atriyal taşikardi', 'Atrial tachycardia'],
     ...AT_EXAMPLES,
     ['flutter-svt', 'Atriyal flutter', 'Atrial flutter']
-  ] },
-  { tr: 'Manevralar', en: 'Maneuvers', items: [
-    ['avnrt-ah-jump', 'AH jump', 'AH jump'],
-    ['avnrt-jump-echo', 'AH jump + eko', 'AH jump + echo'],
-    ['avnrt-typ-hispvc', 'AVNRT: His-refrakter PVC', 'AVNRT: His-refractory PVC'],
-    ['ap-ll-hispvc', 'AVRT: His-refrakter PVC', 'AVRT: His-refractory PVC'],
-    ['at-vop', 'AT: ventriküler overdrive', 'AT: ventricular overdrive'],
-    ...standardExamples(true)
   ] },
   // Handbook strips of the case catalog (ep-cases-dx2.js, phase F47): aberrant atrial tachycardia (Figure 9b) and the
   // pre-excited tachycardias with the pathway as a bystander or in the circuit (6.8B, 6.8E, Figure 9c).
