@@ -15,6 +15,7 @@ import { createAuscultationMarkers } from './auscultation-points.js';
 import { createThorax } from './thorax.js';
 import { createCoronaryGrafts, GRAFTS } from './coronary-grafts.js';
 import { buildSchematicPda } from './coronary-pda.js';
+import { buildSchematicDiagonals } from './coronary-diagonals.js';
 import { createIcns } from './icns.js';
 import { createTransseptal } from './transseptal.js';
 import { createCathLab } from './cath-lab.js';
@@ -541,6 +542,9 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     // The atlas has no PDA: a schematic one from the crux along the inferior interventricular groove.
     const pda = buildSchematicPda(id => meshMap.get(id) || []);
     if (pda) { layers.coronaries.add(pda); register(pda, 'pda'); }
+    // The atlas diagonals are stubs in the groove: schematic D1 / D2 continue them over the anterolateral LV wall (part of the LAD).
+    const diagonals = buildSchematicDiagonals({ ...Object.fromEntries(['lad','lv','rv','lm'].map(id => [id, meshMap.get(id)?.[0]])), diagonals: coronary.diagonals });
+    if (diagonals) { layers.coronaries.add(diagonals); register(diagonals, 'lad'); atlasAdjustments.diagonalTakeoffs = diagonals.userData.takeoffs; }
     buildSupraAorticBranches();
     const lmCenter=sourceCenter('lm'),rccCenter=sourceCenter('rcc');
     rootHeight=Math.max(lmCenter?.y??.6,rccCenter?.y??.6)+.13;rootPlane.constant=rootHeight;
@@ -638,7 +642,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
   }
   function buildRvotSection(first,centroidOf){
     const rv=first('rv'),lv=first('lv'),parts=rv?.userData.parts,pulmonary=meshMap.get('pulmonary-valve')||[];
-    const lad=meshMap.get('lad')||[],rcc=meshMap.get('rcc')||[];
+    const lad=(meshMap.get('lad')||[]).filter(m=>m.userData.provenance==='atlas'),rcc=meshMap.get('rcc')||[];
     if(!rv||!lv||!parts||!pulmonary.length||!lad.length||!rcc.length)return;
     const rvotIndex=parts.names.findIndex(n=>n.key==='rv-rvot');
     const ladPoints=[];for(const m of lad){const p=m.geometry.attributes.position;for(let i=0;i<p.count;i+=3)ladPoints.push(new THREE.Vector3(p.getX(i),p.getY(i),p.getZ(i)));}

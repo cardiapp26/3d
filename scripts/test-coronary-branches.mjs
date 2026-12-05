@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { tubeComponents, arteryTree, ladNames, lcxNames, rcaNames, ladBranchKinds, moveBranchesProximal, placeSeptals, takeoffOnTrunk, branchAt } from '../src/coronary-branches.js';
+import { tubeComponents, arteryTree, ladNames, lcxNames, rcaNames, ladBranchKinds, moveBranchesProximal, placeSeptals, takeoffOnTrunk, branchAt, diagonalPlan, diagonalSpecs } from '../src/coronary-branches.js';
 
 // Synthetic tubes: 12-vertex rings around each centre point, joined by quads.
 function tubes(paths) {
@@ -48,6 +48,20 @@ assert.equal(names.get(2).abbr, 'D1');
 assert.equal(names.get(3).abbr, 'D2');
 assert.equal(names.get(4).tr, 'D1 yan dalı', 'a branch of a branch is named after its parent');
 assert.equal(names.has(0), false, 'the trunk has no branch name');
+
+// Drawn diagonals (coronary-diagonals.js): D1 continues the first atlas diagonal; the atlas's second
+// leaves the distal LAD (2.2 of 3), so D2 is drawn from the mid LAD and the distal one becomes D3.
+const plan = diagonalPlan(ladTree, towardLv);
+assert.ok(Math.abs(plan[0] - 1.5) < 0.06, `drawn D1 at the atlas D1 (${plan[0]})`);
+assert.ok(Math.abs(plan[1] - Math.max(0.45 * 3, plan[0] + 0.1 * 3)) < 1e-6, `drawn D2 in the mid LAD, past D1 (${plan[1]})`);
+const specs = diagonalSpecs(ladTree, towardLv);
+assert.deepEqual(specs.map(d => d.name.abbr), ['D1', 'D2']);
+assert.equal(specs[1].name.tr, '2. diagonal dal (D2)');
+assert.equal(specs[1].name.en, 'Diagonal branch 2 (D2)');
+const merged = ladNames(ladTree, towardLv, plan);
+assert.equal(merged.get(2).abbr, 'D1', 'the atlas D1 keeps its name');
+assert.equal(merged.get(3).abbr, 'D3', 'a distal atlas diagonal after the drawn D2 is D3');
+assert.equal(merged.get(4).tr, 'D1 yan dalı');
 
 // Septal perforators: S1 just proximal to D1, the last by the mid LAD, order kept, shape kept.
 const septal = tubes([line([0, -0.2, -0.03], [0, -0.3, -0.5]), line([0, -1.4, -0.03], [0, -1.5, -0.5]), line([0, -1.8, -0.03], [0, -1.9, -0.5])]);
@@ -104,4 +118,4 @@ assert.equal(branchAt(table, 0), null, 'trunk vertex');
 assert.equal(branchAt(table, 2).abbr, 'D1');
 assert.equal(branchAt(undefined, 2), null, 'a mesh without a table');
 
-console.log('PASS: coronary side branches: tree, takeoff order, D/S/OM/conus/AM/RV names, branches moved proximally (D1, OM1), septals around D1');
+console.log('PASS: coronary side branches: tree, takeoff order, D/S/OM/conus/AM/RV names, branches moved proximally (D1, OM1), septals around D1, drawn D1/D2 numbered with the atlas diagonals');

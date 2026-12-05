@@ -26,6 +26,13 @@ const LAD_D1_FRACTION = 0.25;
 const LCX_OM1_FRACTION = 0.33;
 const S1_BEFORE_D1 = 0.04;      // S1 just proximal to D1
 const SEPTAL_END_FRACTION = 0.6; // last septal by the mid LAD
+// Diagonals drawn over the LV wall (coronary-diagonals.js): D1 continues the
+// first atlas diagonal, D2 leaves the mid LAD unless the atlas has a second
+// diagonal there (its second one leaves the distal LAD and becomes D3).
+const D1_FALLBACK = 0.25;
+const D2_MID = 0.45;
+const D2_MAX = 0.55;
+const DIAGONAL_GAP = 0.1;
 
 const v3 = (pos, i) => new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i));
 
@@ -284,11 +291,42 @@ function table(components, names) {
   return { names: rows, byVertex };
 }
 
-export function ladNames(tree, towardLv) {
+/**
+ * Takeoffs (trunk arc lengths) of the drawn diagonals D1 and D2: D1 at the
+ * first atlas diagonal (else a quarter of the LAD); D2 at the second atlas
+ * diagonal if it leaves by the mid LAD, else in the mid LAD.
+ */
+export function diagonalPlan(tree, towardLv) {
+  const total = tree.arc.at(-1);
+  const atlas = ladBranchKinds(tree, towardLv).filter((b) => b.kind === 'diagonal').map((b) => b.node.arc);
+  const d1 = atlas[0] ?? D1_FALLBACK * total;
+  const d2 = atlas[1] !== undefined && atlas[1] <= D2_MAX * total ? atlas[1] : Math.max(D2_MID * total, d1 + DIAGONAL_GAP * total);
+  return [d1, d2];
+}
+
+/** Diagonal number of takeoff `arc` among the atlas diagonals and the drawn ones (`extraArcs`), in takeoff order. */
+function diagonalRank(atlasArcs, extraArcs, arc) {
+  const all = [...atlasArcs];
+  for (const a of extraArcs) if (!all.some((b) => Math.abs(b - a) < 1e-6)) all.push(a);
+  all.sort((a, b) => a - b);
+  return all.findIndex((a) => Math.abs(a - arc) < 1e-6) + 1;
+}
+
+/** LAD branch names; `extraArcs`: takeoffs of drawn diagonals, counted in the D numbering. */
+export function ladNames(tree, towardLv, extraArcs = []) {
+  const kinds = ladBranchKinds(tree, towardLv);
+  const atlasArcs = kinds.filter((b) => b.kind === 'diagonal').map((b) => b.node.arc);
   const direct = new Map();
-  let d = 0;
-  for (const { node, kind } of ladBranchKinds(tree, towardLv)) direct.set(node.index, kind === 'diagonal' ? NAMES.diagonal(++d) : NAMES.ladRv());
+  for (const { node, kind } of kinds) direct.set(node.index, kind === 'diagonal' ? NAMES.diagonal(diagonalRank(atlasArcs, extraArcs, node.arc)) : NAMES.ladRv());
   return nameTree(tree, direct);
+}
+
+/** The drawn diagonals: [{ arc, fraction, name }] in takeoff order. */
+export function diagonalSpecs(tree, towardLv) {
+  const total = tree.arc.at(-1);
+  const plan = diagonalPlan(tree, towardLv);
+  const atlasArcs = ladBranchKinds(tree, towardLv).filter((b) => b.kind === 'diagonal').map((b) => b.node.arc);
+  return plan.map((arc) => ({ arc, fraction: arc / total, name: NAMES.diagonal(diagonalRank(atlasArcs, plan, arc)) }));
 }
 
 export function lcxNames(tree) {
@@ -314,12 +352,14 @@ export function rcaNames(tree) {
  * Move the LAD and LCX side branches to proximal positions, place the
  * septal perforators around D1, then build the branch tables.
  * Meshes: { lad, septal, lcx, rca, lm, rcc, lv, rv }.
- * Returns { tables: { lad, septal, lcx, rca }, septalMoves, branchMoves: { lad, lcx } }.
+ * Returns { tables: { lad, septal, lcx, rca }, septalMoves, branchMoves: { lad, lcx },
+ * diagonals } (diagonals: the D1 / D2 to draw, diagonalSpecs).
  */
 export function buildCoronaryBranches(meshes) {
   const centre = (m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox.getCenter(new THREE.Vector3()); };
   const tables = {};
   let septalMoves = [];
+  let drawn = [];
   const branchMoves = {};
   const surface = surfaceOf([meshes.lv, meshes.rv]);
   const towardLv = meshes.lv && meshes.rv ? centre(meshes.lv).sub(centre(meshes.rv)).normalize() : new THREE.Vector3(1, 0, -1).normalize();
@@ -331,7 +371,8 @@ export function buildCoronaryBranches(meshes) {
     branchMoves.lad = moveBranchesProximal(meshes.lad.geometry, raw, rawTree, LAD_D1_FRACTION, (node) => diagonals.has(node), surface);
     const comps = tubeComponents(meshes.lad.geometry);
     const tree = arteryTree(comps, leftOstium);
-    tables.lad = table(comps, ladNames(tree, towardLv));
+    drawn = diagonalSpecs(tree, towardLv);
+    tables.lad = table(comps, ladNames(tree, towardLv, drawn.map((d) => d.arc)));
     const d1 = ladBranchKinds(tree, towardLv).find((b) => b.kind === 'diagonal');
     if (meshes.septal) {
       if (d1) septalMoves = placeSeptals(meshes.septal.geometry, tree, d1.node.arc);
@@ -350,7 +391,7 @@ export function buildCoronaryBranches(meshes) {
     const comps = tubeComponents(meshes.rca.geometry);
     tables.rca = table(comps, rcaNames(arteryTree(comps, centre(meshes.rcc))));
   }
-  return { tables, septalMoves, branchMoves };
+  return { tables, septalMoves, branchMoves, diagonals: drawn };
 }
 
 /** Name of the branch holding vertex `vertex` in a mesh's table, or null (trunk or no table). */

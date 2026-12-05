@@ -180,14 +180,20 @@ const APP = (process.env.APP_URL || 'http://localhost:5173/').replace(/\/$/, '')
       const septals = cb.tubeComponents(h.getMeshes('septal')[0].geometry).map((c) => cb.takeoffOnTrunk(tree, c));
       const lcx = cb.arteryTree(cb.tubeComponents(h.getMeshes('lcx')[0].geometry), lm.geometry.boundingBox.getCenter(lm.position.clone()));
       const om1 = Math.min(...lcx.nodes.filter((n) => n.parent === lcx.trunkIndex).map((n) => n.arc));
-      return { d1: d1 / tree.arc.at(-1), s1: Math.min(...septals) / tree.arc.at(-1), om1: om1 / lcx.arc.at(-1), moves: h.atlasAdjustments().branchMoves, names: h.getMeshes('lad')[0].userData.branches.names.map((n) => n.abbr) };
+      return { d1: d1 / tree.arc.at(-1), s1: Math.min(...septals) / tree.arc.at(-1), om1: om1 / lcx.arc.at(-1), moves: h.atlasAdjustments().branchMoves, names: h.getMeshes('lad')[0].userData.branches.names.map((n) => n.abbr),
+        drawn: h.getMeshes('lad').filter((m) => m.userData.provenance === 'schematic').map((m) => ({ names: m.userData.branches.names.map((n) => n.abbr), takeoffs: m.userData.takeoffs, visible: m.visible })) };
     });
     // Proximal LAD ends at D1 / S1, proximal LCX at OM1: the branches leave in the proximal third.
     assert.ok(order.d1 < 0.33, `D1 at ${order.d1.toFixed(2)} of the LAD`);
     assert.ok(order.s1 < order.d1 + 0.05, `S1 (${order.s1.toFixed(2)}) next to or before D1 (${order.d1.toFixed(2)})`);
     assert.ok(order.om1 < 0.4, `OM1 at ${order.om1.toFixed(2)} of the LCX`);
     assert.ok(order.moves.lad.length >= 1 && order.moves.lcx.length >= 1, 'branch moves are recorded as an atlas adjustment');
-    assert.ok(order.names.includes('D1') && order.names.includes('D2'), `LAD names: ${order.names}`);
+    assert.ok(order.names.includes('D1'), `LAD names: ${order.names}`);
+    // The atlas diagonals are stubs in the groove: schematic D1 / D2 run over the anterolateral LV wall.
+    assert.equal(order.drawn.length, 1, 'one schematic diagonal mesh, registered with the LAD');
+    assert.deepEqual(order.drawn[0].names, ['D1', 'D2']);
+    assert.ok(order.drawn[0].visible, 'the diagonals show with the LAD');
+    assert.ok(order.drawn[0].takeoffs[0] < 0.33 && order.drawn[0].takeoffs[1] > order.drawn[0].takeoffs[0] && order.drawn[0].takeoffs[1] < 0.6, `D1 proximal-to-mid, D2 mid LAD (${order.drawn[0].takeoffs})`);
     // Pick on a still camera (the opening fly-to must have settled).
     await page.waitForFunction(() => document.querySelector('#viewport')?.dataset.cameraSettled !== 'false');
     await page.waitForTimeout(300);
@@ -213,6 +219,32 @@ const APP = (process.env.APP_URL || 'http://localhost:5173/').replace(/\/$/, '')
     await page.mouse.click(target.x, target.y);
     await page.waitForTimeout(150);
     assert.match(await page.locator('#structure-title').textContent(), /1\. diagonal dal \(D1\)/, 'click names the branch');
+    // The schematic D2 over the LV wall is named on hover too (LAO view: the anterolateral LV wall faces the camera).
+    await page.evaluate(() => window.heart.setView('lao'));
+    await page.waitForTimeout(300);
+    await page.waitForFunction(() => document.querySelector('#viewport')?.dataset.cameraSettled !== 'false');
+    await page.waitForTimeout(300);
+    const d2Points = await page.evaluate(() => {
+      // Current (beating) vertex positions of the D2 tube: the mean of a short stretch lies on its centreline.
+      const m = window.heart.getMeshes('lad').find((x) => x.userData.provenance === 'schematic');
+      const t = m.userData.branches, pos = m.geometry.attributes.position;
+      const verts = [...t.byVertex.keys()].filter((i) => t.byVertex[i] === 1);
+      return [0.5, 0.35, 0.65, 0.8, 0.2].map((f) => {
+        const at = Math.floor(verts.length * f), c = [0, 0, 0], n = 60;
+        for (let j = 0; j < n; j++) { const v = verts[at + j]; c[0] += pos.getX(v) / n; c[1] += pos.getY(v) / n; c[2] += pos.getZ(v) / n; }
+        return window.heart.screenPoint(c);
+      });
+    });
+    let d2Named = false;
+    const d2Seen = [];
+    for (const p of d2Points) {
+      await page.mouse.move(p.x, p.y);
+      await page.waitForTimeout(150);
+      const badge = await page.locator('#hover-badge').textContent();
+      d2Seen.push(`${Math.round(p.x)},${Math.round(p.y)}: ${badge}`);
+      if (/LAD · 2\. diagonal dal \(D2\)/.test(badge)) { d2Named = true; break; }
+    }
+    assert.ok(d2Named, `hover names the schematic D2 (${d2Seen.join(' | ')})`);
     const rcaNames = await page.evaluate(() => window.heart.getMeshes('rca')[0].userData.branches.names.map((n) => n.abbr));
     assert.ok(rcaNames.includes('Konus') && rcaNames.includes('AM'), `RCA names: ${rcaNames}`);
     const lcxNames = await page.evaluate(() => window.heart.getMeshes('lcx')[0].userData.branches.names.map((n) => n.abbr));
