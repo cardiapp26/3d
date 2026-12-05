@@ -29,7 +29,9 @@ assert.ok(panel && panel.element.className === 'egm-panel', 'panel root class');
 // The lesson content sits in the .ep-lesson box (the live laboratory replaces it as a whole).
 const hasClass = (c, name) => (c.className || '').split(' ').includes(name);
 const lessonBox = panel.element.children.find((c) => hasClass(c, 'ep-lesson'));
-const columns = lessonBox.children;
+// The Maneuvers recording list sits before the body; the body box holds the strip and side columns.
+assert.deepEqual(lessonBox.children.map((c) => c.className), ['ep-lesson-list', 'ep-lesson-body'], 'recording list beside the lesson body');
+const columns = lessonBox.children[1].children;
 assert.deepEqual(columns.map((c) => c.className), ['ep-strip', 'ep-side'], 'strip column beside the side column');
 const viewBarOf = () => columns[0].children.find((c) => hasClass(c, 'ep-view'));
 const byClass = (name) => [...panel.element.children, ...columns.flatMap((c) => c.children)].find((c) => hasClass(c, name));
@@ -61,6 +63,8 @@ assert.ok(byClass('ep-endpoint').textContent.includes('indüklenememesi'), 'endp
 // Diagnosis: numbered cases, neutral title, evidence toggle.
 tabOf(tabs, 'diagnosis').listeners.click();
 assert.equal(panel.getState().section, 'diagnosis');
+assert.equal(lessonBox.attributes['data-layout'], 'columns', 'diagnosis keeps the strip and side columns');
+assert.equal(lessonBox.children[0].hidden, true, 'no recording list outside Maneuvers');
 assert.equal(title.textContent, 'Taşikardi kaydı (mekanizma gizli)', 'mechanism hidden');
 const caseSelect = byClass('ep-case').children[1];
 assert.ok(caseSelect.children.every((o) => /^Olgu \d\d$/.test(o.textContent)), 'diagnosis cases are numbered, not named');
@@ -82,6 +86,20 @@ assert.ok(byClass('ep-result').textContent.includes('yakalama yok'));
 const card = byClass('ep-card');
 assert.equal(card.children.length, 10, 'five dt/dd pairs on the maneuver card');
 assert.ok(byClass('ep-measures').textContent.includes('TCL 360 ms'), 'measurements from the events');
+// Maneuvers use the grouped recording list (as in the SVT tab): one group per case, its clips, then its laboratory.
+const lessonList = lessonBox.children[0];
+assert.equal(lessonBox.attributes['data-layout'], 'list', 'maneuver tab: list layout');
+assert.equal(lessonList.hidden, false, 'recording list shown in Maneuvers');
+const listItems = lessonList.children.filter((n) => n.attributes['data-ep-lesson-item']);
+assert.equal(listItems.length, 25, 'every maneuver clip in the list');
+assert.equal(listItems.filter((n) => n.attributes['aria-pressed'] === 'true').map((n) => n.attributes['data-ep-lesson-item']).join(), 'avnrt-typ-vop-noncapture', 'open clip pressed');
+assert.equal(lessonList.children[0].textContent, 'Tipik AVNRT (slow-fast)', 'first group names its case');
+const labItems = lessonList.children.filter((n) => n.attributes['data-ep-lesson-lab']);
+assert.ok(labItems.length >= 9 && labItems.some((n) => n.attributes['data-ep-lesson-lab'] === 'avnrt-atypical'), 'a case without clips is reached through its laboratory entry');
+listItems.find((n) => n.attributes['data-ep-lesson-item'] === 'ap-ll-hispvc').listeners.click();
+assert.equal(panel.getState().caseId, 'ap-left-lateral', 'a list item opens its case');
+assert.equal(panel.getScenario(), 'ap-ll-hispvc', 'and its clip');
+panel.setScenario('avnrt-typ-vop-noncapture');
 
 // Language switch and unknown ids.
 panel.setLanguage('en');

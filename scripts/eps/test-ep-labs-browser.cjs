@@ -27,6 +27,13 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    // Maneuvers list their recordings in a side list (ep-lesson-list.js); the other lesson tabs keep the case select and clip chips.
+    const listShown = () => page.locator('[data-ep-lesson-list]').isVisible();
+    const chooseCase = async (id) => ((await listShown()) ? page.locator(`[data-ep-lesson-lab="${id}"]`).click() : page.locator('[data-ep-case]').selectOption(id));
+    const chooseClip = async (id) => {
+      const attr = (await listShown()) ? 'data-ep-lesson-item' : 'data-egm-scenario';
+      return page.locator(id ? `[${attr}="${id}"]` : `[${attr}]`).first().click();
+    };
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${APP}/#/maneuver`);
@@ -34,16 +41,23 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
 
     // Atropine and Isuprel: paired recordings, matching pacing rate, alternative
     // single-echo/induced/noninduced examples, and stale-result cleanup.
-    await page.locator('[data-ep-case]').selectOption('avnrt-typical');
+    await chooseCase('avnrt-typical');
     const pharma = page.locator('[data-ep-pharma]');
     assert.equal(await pharma.isVisible(), true);
-    // The maneuver row chip leads to the panel; every case, flutter included, offers it.
-    await page.locator('[data-ep-pharma-jump]').click();
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-ep-pharma-control')), 'drug');
-    await page.locator('[data-ep-case]').selectOption('flutter-cti');
+    // The Maneuvers list groups the clips by case; the laboratory entry of a case brings its panels into view.
+    assert.equal(await page.locator('.ep-lesson').getAttribute('data-layout'), 'list', 'Maneuvers: recording list layout');
+    assert.equal(await page.locator('[data-ep-case]').isVisible(), false, 'the list replaces the case select on a wide screen');
+    await page.locator('[data-ep-lesson-lab="avnrt-typical"]').click();
+    await page.waitForFunction(() => {
+      const body = document.querySelector('.ep-lesson-body').getBoundingClientRect();
+      const lab = document.querySelector('.ep-lesson [data-ep-sim]').getBoundingClientRect();
+      return lab.top >= body.top - 1 && lab.top < body.bottom - 40;
+    }, null, { timeout: 3000 });
+    // Every case, flutter included, offers the drug challenge.
+    await chooseCase('flutter-cti');
     assert.equal(await pharma.isVisible(), true, 'drug challenge in the flutter case');
     assert.deepEqual(await page.locator('[data-ep-pharma-control=example] option').evaluateAll((o) => o.map((x) => x.value)), ['sinus-av']);
-    await page.locator('[data-ep-case]').selectOption('avnrt-typical');
+    await chooseCase('avnrt-typical');
     const pharmaMeasure = (key) => page.locator(`[data-ep-pharma-measure="${key}"]`).textContent();
     await page.locator('[data-ep-pharma-action=show]').click();
     assert.equal(await page.evaluate(() => window.epsLab.panel.getRecording().lab), 'pharma');
@@ -83,7 +97,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     // Maneuvers tab, the input changes the recording, the route question grades the test beat, and
     // the schematic routes appear only after the answer; a non-capturing S2 asks no route question.
     await page.locator('[data-ep-section=maneuver]').click();
-    await page.locator('[data-ep-case]').selectOption('ap-left-manifest');
+    await chooseCase('ap-left-manifest');
     assert.equal(await page.locator('[data-ep-pace]').isVisible(), true, 'pacing laboratory in the Maneuvers tab');
     const pace = (key, value) => page.evaluate(([key, value]) => { const el = document.querySelector(`[data-ep-pace-control="${key}"]`); el.value = String(value); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); }, [key, value]);
     await pace('site', 'cs-dist');
@@ -106,7 +120,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-pace-action=deliver]').click();
     assert.equal(await page.locator('[data-ep-pace] .ep-pace-result').getAttribute('data-result'), 'invalidCapture');
     assert.equal(await page.locator('[data-ep-pace] .ep-pace-answers').isHidden(), true, 'no route question without capture');
-    await page.locator('[data-ep-case]').selectOption('avnrt-typical');
+    await chooseCase('avnrt-typical');
     await pace('s2', 310);
     await page.locator('[data-ep-pace-action=deliver]').click();
     await pace('s2', 300);
@@ -114,7 +128,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('[data-ep-pace] .ep-pace-compare').getAttribute('data-jump'), 'true', 'AH jump measured against the previous delivery');
     await page.locator('[data-ep-pace-answer=avn-slow]').click();
     // Another recording on the strip hides the laboratory's result and question (no stale answer).
-    await page.locator('[data-egm-scenario]').first().click();
+    await chooseClip();
     assert.equal(await page.locator('[data-ep-pace] .ep-pace-quiz').isHidden(), true, 'quiz hidden while a clip is shown');
     assert.deepEqual(await page.evaluate(() => window.epsLab.panel.schematic.getOptions().paths), [], 'no pacing routes for a clip');
     await page.locator('[data-ep-pace-control=mode]').selectOption('incremental');
@@ -122,7 +136,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('[data-ep-pace] .ep-pace-compare').isHidden(), true, 'no stale comparison after an incremental delivery');
     // A pacing-only case entered from Diagnosis shows no stale strip before the first delivery.
     await page.locator('[data-ep-section=diagnosis]').click();
-    await page.locator('[data-ep-case]').selectOption('ap-left-manifest');
+    await chooseCase('ap-left-manifest');
     await page.locator('[data-ep-section=maneuver]').click();
     assert.equal(await page.evaluate(() => window.epsLab.panel.getState().caseId), 'ap-left-manifest', 'case kept in the Maneuvers tab');
     assert.equal(await page.locator('.egm-canvas').isHidden(), true, 'no strip before a delivery');
@@ -159,7 +173,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => Boolean(document.querySelector('.ep-schematic [data-shape=ap]'))), true, 'right-sided pathway route drawn');
     await page.locator('[data-ep-pace-action=reset]').click();
     assert.equal(await page.locator('[data-ep-pace-control=variant]').inputValue(), 'ap-right-free-wall', 'reset keeps the substrate');
-    await page.locator('[data-ep-case]').selectOption('focal-at');
+    await chooseCase('focal-at');
     assert.equal(await page.locator('[data-ep-pace-control=variant]').isHidden(), true, 'no substrate choice without a pathway');
 
     // Narrow QRS task (EasyECG report phase B): hidden case, neutral title and zone until the answer,
@@ -264,9 +278,9 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     // AVNRT variants (Handbook 4.5): every strip measures AH and HA on the His channel; once
     // the evidence is open the four-column variant card classifies by AH against HA.
     await page.locator('[data-ep-section=diagnosis]').click();
-    await page.locator('[data-ep-case]').selectOption('avnrt-atypical');
+    await chooseCase('avnrt-atypical');
     for (const [id, ah, ha] of [['avnrt-atyp-svt', 120, 260], ['avnrt-atyp-post', 285, 85], ['avnrt-atyp-slowslow', 220, 130]]) {
-      await page.locator(`[data-egm-scenario=${id}]`).click();
+      await chooseClip(id);
       const m = await page.locator('.ep-measures').textContent();
       assert.ok(m.includes(`AH ${ah} ms`) && m.includes(`HA ${ha} ms`), `${id}: AH/HA measured from the His events (${m})`);
       assert.equal(await page.locator('.ep-compare-card').isHidden(), true, `${id}: variant card hidden before the evidence`);
@@ -280,81 +294,81 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     // Handbook strips (phase F20, ep-cases-dx.js) on existing cases: the His extrasystole in the manifest
     // pathway diagnosis, the para-Hisian RV apex strip, the infra-His VA jump and the two-for-one response.
     await page.locator('[data-ep-section=diagnosis]').click();
-    await page.locator('[data-ep-case]').selectOption('ap-left-manifest');
-    await page.locator('[data-egm-scenario=his-extrasystole]').click();
+    await chooseCase('ap-left-manifest');
+    await chooseClip('his-extrasystole');
     assert.match(await page.locator('.ep-measures').textContent(), /HV \(His ES\) 45 ms/, 'His extrasystole HV measured from the events');
     await page.locator('[data-ep-evidence]').click();
     assert.match(await page.locator('.egm-text').textContent(), /5\.1C/, 'His extrasystole evidence cites the handbook');
     await page.locator('[data-ep-evidence]').click();
     // Phase F47 (Handbook 6.8B, 6.8E, Figure 9c): bystander and pathway-to-pathway strips with the in-circuit card.
-    await page.locator('[data-egm-scenario=ap-lm-byst-avnrt]').click();
+    await chooseClip('ap-lm-byst-avnrt');
     const bystMeasures = await page.locator('.ep-measures').textContent();
     assert.ok(/H-delta 25 ms/.test(bystMeasures) && /A-A \(narrow\) 380 ms/.test(bystMeasures), `bystander strip measured (${bystMeasures})`);
     assert.equal(await page.locator('.ep-compare-card').isHidden(), true, 'in-circuit card hidden before the evidence');
     await page.locator('[data-ep-evidence]').click();
     assert.match(await page.locator('.egm-text').textContent(), /6\.8B/, 'bystander evidence cites the handbook');
     assert.equal(await page.locator('.ep-compare-card th').count(), 4, 'antidromic, pathway-to-pathway and bystander columns');
-    await page.locator('[data-egm-scenario=ap-p2p]').click();
+    await chooseClip('ap-p2p');
     assert.match(await page.locator('.ep-measures').textContent(), /CS 1-2 → His A 50 ms/, 'eccentric A measured');
     assert.match(await page.locator('.egm-text').textContent(), /6\.8E/, 'pathway-to-pathway evidence');
     await page.locator('[data-ep-evidence]').click();
     // Phase F61 (Handbook 6.8A, Tracing 6.8a): pre-excited AF card, the book's 200 ms against ESC 2019's 250 ms.
-    await page.locator('[data-egm-scenario=af-preexcited]').click();
+    await chooseClip('af-preexcited');
     assert.equal(await page.locator('.ep-compare-card').isHidden(), true, 'pre-excited AF card hidden before the evidence');
     await page.locator('[data-ep-evidence]').click();
     assert.equal(await page.locator('.ep-compare-card tr').count(), 5, 'pre-excited AF card: header and four rows');
     assert.match(await page.locator('.ep-compare-card').textContent(), /200 ms'nin altında.*ESC 2019.*bütün kayıtta/s, 'pre-excited AF thresholds and whole-recording search');
     await page.locator('[data-ep-evidence]').click();
-    await page.locator('[data-ep-case]').selectOption('focal-at');
-    await page.locator('[data-egm-scenario=wct-rspv-at]').click();
+    await chooseCase('focal-at');
+    await chooseClip('wct-rspv-at');
     assert.match(await page.locator('.ep-measures').textContent(), /CS 5-6 → CS 1-2 \(tachycardia\) 7 ms/, 'flat CS spread measured');
     await page.locator('[data-ep-evidence]').click();
     assert.equal(await page.locator('.ep-compare-card tr').count(), 6, 'Figure 9b five-step card');
     await page.locator('[data-ep-evidence]').click();
-    await page.locator('[data-ep-case]').selectOption('ap-left-manifest');
+    await chooseCase('ap-left-manifest');
     await page.locator('[data-ep-section=maneuver]').click();
-    await page.locator('[data-ep-case]').selectOption('ap-parahisian');
-    await page.locator('[data-egm-scenario=ph-parahis-rva]').click();
+    await chooseCase('ap-parahisian');
+    await chooseClip('ph-parahis-rva');
     assert.ok((await page.evaluate(() => window.epsLab.panel.getRecording().channels)).includes('rva'), 'RV apex channel on the strip');
     assert.match(await page.locator('.ep-measures').textContent(), /S-RVA \(RV\) 85 ms/, 'stimulus to RV apex measured');
-    await page.locator('[data-ep-case]').selectOption('avnrt-typical');
-    await page.locator('[data-egm-scenario=v-extra-infrahis]').click();
+    await chooseCase('avnrt-typical');
+    await chooseClip('v-extra-infrahis');
     assert.match(await page.locator('.ep-measures').textContent(), /VH \(S2\) 160 ms/, 'VH after S2 measured from the retrograde His');
     assert.match(await page.locator('.ep-card').textContent(), /retrograd His/, 'v-extra card rendered');
-    await page.locator('[data-egm-scenario=two-for-one]').click();
+    await chooseClip('two-for-one');
     assert.match(await page.locator('.ep-measures').textContent(), /A2H2' 320 ms/, 'second (slow pathway) response measured');
     // Slow pathway RF warning strips (phase F36, Handbook 8.3B) on the AVNRT treatment tab.
     await page.locator('[data-ep-section=treatment]').click();
-    await page.locator('[data-ep-case]').selectOption('avnrt-typical');
+    await chooseCase('avnrt-typical');
     assert.equal((await page.locator('[data-egm-scenario=junctional-av-block]').textContent()).trim(), 'İletilmeyen A', 'RF strip button label');
-    await page.locator('[data-egm-scenario=junctional-av-block]').click();
+    await chooseClip('junctional-av-block');
     assert.match(await page.locator('.ep-measures').textContent(), /A-A \(sinus\) 800 ms/, 'non-conducted A strip measured');
     assert.match(await page.locator('.egm-text').textContent(), /düğümün kendisinin hasarını/, 'node injury warning shown');
-    await page.locator('[data-egm-scenario=rf-pac-mimic]').click();
+    await chooseClip('rf-pac-mimic');
     assert.match(await page.locator('.ep-measures').textContent(), /A-V \(ectopy\) 145 ms/, 'ectopy A before V measured');
     assert.match(await page.locator('.ep-measures').textContent(), /V-A \(junctional\) 70 ms/, 'junctional V before A measured');
     // F57, Tracing 8.2a-ii: the AV node ablation response (junctional tachycardia, Wenckebach, block without escape, pacing).
     assert.equal((await page.locator('[data-egm-scenario=avj-ablation]').textContent()).trim(), 'AV düğüm ablasyonu yanıtı', 'AV node ablation strip button');
-    await page.locator('[data-egm-scenario=avj-ablation]').click();
+    await chooseClip('avj-ablation');
     assert.match(await page.locator('.ep-measures').textContent(), /AH \(Wenckebach 2\) 170 ms.*R-R \(block to pacing\) 1650 ms/, 'Wenckebach AH and the pause before pacing measured');
     // Onset and termination strips (phase F21, Handbook 6.1-6.2): the last-event caliper and the AT onset AH.
     await page.locator('[data-ep-section=diagnosis]').click();
-    await page.locator('[data-ep-case]').selectOption('avnrt-typical');
+    await chooseCase('avnrt-typical');
     assert.equal((await page.locator('[data-egm-scenario=avnrt-term-a]').textContent()).trim(), 'Sonlanma', 'strip button label from the clip text');
-    await page.locator('[data-egm-scenario=avnrt-term-a]').click();
+    await chooseClip('avnrt-term-a');
     assert.match(await page.locator('.ep-measures').textContent(), /V-A \(last\) 30 ms/, 'AVNRT termination: last-event caliper ends on the A');
     await page.locator('[data-ep-evidence]').click();
     assert.match(await page.locator('.egm-text').textContent(), /6\.2A/, 'termination evidence cites the handbook');
     await page.locator('[data-ep-evidence]').click();
-    await page.locator('[data-ep-case]').selectOption('focal-at');
-    await page.locator('[data-egm-scenario=at-term-v]').click();
+    await chooseCase('focal-at');
+    await chooseClip('at-term-v');
     assert.match(await page.locator('.ep-measures').textContent(), /A-V \(last\) 133 ms/, 'AT termination: last-event caliper ends on the V');
-    await page.locator('[data-egm-scenario=at-onset]').click();
+    await chooseClip('at-onset');
     assert.match(await page.locator('.ep-measures').textContent(), /AH \(P'\) 88 ms/, 'AT onset: AH of the first P\' measured');
     // Cycle length variation pair (phase F22, Handbook 6.3): paired HH / AA / HA calipers; the CS ostium AT
     // joins the CS ostium comparison and opens the five-way card with the evidence.
     assert.equal((await page.locator('[data-egm-scenario=at-csos]').textContent()).trim(), 'Siklus değişkenliği');
-    await page.locator('[data-egm-scenario=at-csos]').click();
+    await chooseClip('at-csos');
     const csosMeasures = await page.locator('.ep-measures').textContent();
     assert.match(csosMeasures, /HA 3 344 ms/, 'CS ostium AT: HA caliper');
     assert.match(csosMeasures, /HA 5 306 ms/, 'CS ostium AT: HA varies by 38 ms');
@@ -365,7 +379,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-evidence]').click();
     // Tracing 3.2 (phase F31, Handbook 3.2B): AT at 560 ms, distal CS burst at 210 ms, 380 ms with Wenckebach.
     assert.equal((await page.locator('[data-egm-scenario=at-burst-accel]').textContent()).trim(), 'Burst ile hızlanma');
-    await page.locator('[data-egm-scenario=at-burst-accel]').click();
+    await chooseClip('at-burst-accel');
     const accelMeasures = await page.locator('.ep-measures').textContent();
     assert.match(accelMeasures, /A-A \(önce\) 560 ms/, 'AT cycle before the burst');
     assert.match(accelMeasures, /S1-S1 210 ms/, 'burst cycle');
@@ -373,34 +387,34 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(accelMeasures, /AH 2 170 ms/, 'Wenckebach AH lengthening');
     // Tracing 8.4b-iii (phase F38, Handbook 8.4B): the focal AT treatment strip, ABL before A*, distal before proximal, RF acceleration.
     await page.locator('[data-ep-section=treatment]').click();
-    await page.locator('[data-ep-case]').selectOption('focal-at');
+    await chooseCase('focal-at');
     assert.equal((await page.locator('[data-egm-scenario=at-rf-accel-term]').textContent()).trim(), 'RF: hızlanma, sonlanma', 'RF strip button label');
-    await page.locator('[data-egm-scenario=at-rf-accel-term]').click();
+    await chooseClip('at-rf-accel-term');
     const rfMeasures = await page.locator('.ep-measures').textContent();
     assert.match(rfMeasures, /ABL d → A\* \(CS 1-2\) 18 ms/, 'ABL earlier than the distal CS reference');
     assert.match(rfMeasures, /ABL d → ABL p 8 ms/, 'distal bipole first');
     assert.match(rfMeasures, /A-A \(RF\) 290 ms/, 'acceleration during RF');
     assert.match(await page.locator('.egm-text').textContent(), /8\.4b-ii/, 'handbook tracing cited');
     await page.locator('[data-ep-section=diagnosis]').click();
-    await page.locator('[data-ep-case]').selectOption('ap-left-lateral');
-    await page.locator('[data-egm-scenario=avrt-cl-var]').click();
+    await chooseCase('ap-left-lateral');
+    await chooseClip('avrt-cl-var');
     const avrtMeasures = await page.locator('.ep-measures').textContent();
     assert.match(avrtMeasures, /HH 2 430 ms · AA 2 430 ms · HA 2 170 ms/, 'AVRT: HH predicts the subsequent AA, HA fixed');
     // Bundle branch block pair (phase F23, Handbook 6.5): true VA from the QRS onset against the local CS VA.
     assert.equal((await page.locator('[data-egm-scenario=avrt-lbbb]').textContent()).trim(), 'Dal bloğu: sol');
-    await page.locator('[data-egm-scenario=avrt-lbbb]').click();
+    await chooseClip('avrt-lbbb');
     const lbbbMeasures = await page.locator('.ep-measures').textContent();
     assert.match(lbbbMeasures, /VA QRS \(LBBB\) 120 ms/, 'LBBB: true VA from the QRS onset');
     assert.match(lbbbMeasures, /VA CS 1-2 \(LBBB\) 30 ms/, 'LBBB: short local CS VA (the pitfall)');
     assert.match(lbbbMeasures, /RR 305 ms/, 'RR shortens once the LBBB is gone');
-    await page.locator('[data-egm-scenario=avrt-rbbb]').click();
+    await chooseClip('avrt-rbbb');
     assert.match(await page.locator('.ep-measures').textContent(), /RR \(RBBB\) 330 ms/, 'RBBB strip measured');
     await page.locator('[data-ep-evidence]').click();
     assert.match(await page.locator('.egm-text').textContent(), /6\.5C/, 'RBBB evidence cites the handbook');
     await page.locator('[data-ep-evidence]').click();
     // AVNRT with 2:1 block below the node (Handbook 6.4C): H-H = TCL, V-V = 2 x TCL.
-    await page.locator('[data-ep-case]').selectOption('avnrt-typical');
-    await page.locator('[data-egm-scenario=avnrt-2to1]').click();
+    await chooseCase('avnrt-typical');
+    await chooseClip('avnrt-2to1');
     const avnrt21 = await page.locator('.ep-measures').textContent();
     assert.match(avnrt21, /H-H 360 ms/, '2:1: H-H equals the TCL');
     assert.match(avnrt21, /V-V 720 ms/, '2:1: V-V is twice the TCL');
@@ -411,8 +425,8 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     // Advanced cases (phase D): the BBR diagnosis carries H before V on the
     // strip, and the fascicular VT entrainment clip lives in the Maneuvers tab.
     await page.locator('[data-ep-section=diagnosis]').click();
-    await page.locator('[data-ep-case]').selectOption('bbr-vt');
-    await page.locator('[data-egm-scenario=bbr-vt]').click();
+    await chooseCase('bbr-vt');
+    await chooseClip('bbr-vt');
     const bbrMeasures = await page.locator('.ep-measures').textContent();
     assert.match(bbrMeasures, /HV \(VT\) 95 ms/, 'BBR VT HV measured from events');
     assert.match(bbrMeasures, /HV \(sinüs\) 85 ms/, 'WP3: sinus HV caliper on the same strip');
@@ -422,30 +436,30 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('.ep-compare-card tr').count(), 7, 'BBR six-criteria card');
     await page.locator('[data-ep-evidence]').click();
     assert.equal((await page.locator('[data-egm-scenario=bbr-perturb]').textContent()).trim(), 'RV ekstrastimulus');
-    await page.locator('[data-egm-scenario=bbr-perturb]').click();
+    await chooseClip('bbr-perturb');
     const perturbMeasures = await page.locator('.ep-measures').textContent();
     assert.match(perturbMeasures, /HV \(önce\) 95 ms/, 'HV before the extrastimulus');
     assert.match(perturbMeasures, /HV \(sonra\) 95 ms/, 'HV constant after it');
     assert.match(perturbMeasures, /V\*H 245 ms/, 'V*H differs');
     assert.match(perturbMeasures, /VH \(önce\) 225 ms/, 'VH elsewhere');
-    await page.locator('[data-egm-scenario=bbr-induction]').click();
+    await chooseClip('bbr-induction');
     assert.match(await page.locator('.ep-measures').textContent(), /VH \(S2\) 230 ms/, 'induction: critical VH delay');
     await page.locator('[data-ep-section=maneuver]').click();
-    await page.locator('[data-ep-case]').selectOption('fascicular-vt');
-    await page.locator('[data-egm-scenario=fvt-entrain]').click();
+    await chooseCase('fascicular-vt');
+    await chooseClip('fvt-entrain');
     assert.match(await page.locator('.ep-measures').textContent(), /P1-P1 \(pacing\) 310 ms/, 'entrainment P1 cycle measured');
     assert.match(await page.locator('.ep-card').textContent(), /eksitabl/i, 'entrain-rv card rendered');
     // Exit against entrance target (Handbook 7.4C) in the Treatment tab.
     await page.locator('[data-ep-section=treatment]').click();
-    await page.locator('[data-ep-case]').selectOption('fascicular-vt');
-    await page.locator('[data-egm-scenario=fvt-targets]').click();
+    await chooseCase('fascicular-vt');
+    await chooseClip('fvt-targets');
     assert.match(await page.locator('.ep-measures').textContent(), /P2 → QRS \(çıkış\) 25 ms/, 'exit P2 caliper');
     assert.match(await page.locator('.egm-text').textContent(), /moderatör bant/, 'exit/entrance text rendered');
 
     // PVI exercise: the Treatment tab of the AF case activates the 2D lesion map;
     // burning a full ring silences the vein, all four return sinus, reset restores AF.
     await page.locator('[data-ep-section=treatment]').click();
-    await page.locator('[data-ep-case]').selectOption('af-pvi');
+    await chooseCase('af-pvi');
     assert.equal(await page.locator('[data-ep-pvi]').isVisible(), true, 'PVI panel in the Treatment tab');
     assert.equal(await page.evaluate(() => window.epsLab.panel.pvi.map.isActive() && window.epsLab.panel.pvi.map.dotCount() === 40), true, '40 candidate dots over 4 veins');
     assert.equal(await page.evaluate(() => window.epsLab.panel.getRecording()?.lab), 'pvi', 'PVI strip on open');
@@ -459,12 +473,12 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => window.epsLab.panel.getRecording().sinus), false, 'reset restores AF');
     await page.locator('[data-ep-section=diagnosis]').click();
     // F55, Tracing 3.6: AF on the standard catheters in the AF case diagnosis (regular distal CS, chaotic HRA).
-    await page.locator('[data-egm-scenario=af-catheters]').click();
+    await chooseClip('af-catheters');
     assert.match(await page.locator('.ep-measures').textContent(), /CS 1-2 A-A \(1\) 147 ms.*HRA A-A \(2\) 112 ms/);
 
     // PVI by hand: clicks on the map points and the keyboard ablate them.
     await page.locator('[data-ep-section=treatment]').click();
-    await page.locator('[data-ep-case]').selectOption('af-pvi');
+    await chooseCase('af-pvi');
     await page.locator('[data-ep-pvi-action=reset]').click();
     await page.locator('[data-pvi-dot="rspv:0"]').click();
     await page.locator('[data-pvi-dot="rspv:1"]').focus();

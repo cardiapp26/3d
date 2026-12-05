@@ -11,6 +11,7 @@ import { createApAblationPanel } from './ap-ablation-panel.js';
 import { apAblationTitle } from './ap-ablation-recordings.js';
 import { createAtGuide } from './at-markowitz-guide.js';
 import { createPharmaPanel } from './ep-pharma-panel.js';
+import { createLessonList } from './ep-lesson-list.js';
 import { createEpFullscreen } from './ep-fullscreen.js';
 import { createLivePanel } from './ep-live-panel.js';
 import { CALIPER_SNAP_MS, noCaliper, snapTime, placeCaliper, moveCaliper, caliperText } from './ep-user-caliper.js';
@@ -413,19 +414,23 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     renderView();
   });
   const measures = el('p', 'ep-measures');
+  // In the Maneuvers list layout the laboratories sit below the reading: a delivered recording brings the strip into view.
+  const revealStrip = (recording) => {
+    if (recording && lessonBox.getAttribute?.('data-layout') === 'list') canvas.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  };
   const simPanel = createSimPanel(doc, {
     getLang: () => lang,
-    onRecording(recording) { state.sim = recording; view.cursorMs = null; render(); }
+    onRecording(recording) { state.sim = recording; view.cursorMs = null; render(); revealStrip(recording); }
   });
   const pacingPanel = createPacingPanel(doc, {
     getLang: () => lang,
-    onRecording(recording) { state.sim = recording; view.cursorMs = null; render(); },
+    onRecording(recording) { state.sim = recording; view.cursorMs = null; render(); revealStrip(recording); },
     // Answering shows the test beat's routes on the schematic.
     onAnswer() { render(); }
   });
   const pharmaPanel = createPharmaPanel(doc, {
     getLang: () => lang,
-    onRecording(recording) { state.sim = recording; view.cursorMs = null; render(); }
+    onRecording(recording) { state.sim = recording; view.cursorMs = null; render(); revealStrip(recording); }
   });
   const taskPanel = createTaskPanel(doc, {
     getLang: () => lang,
@@ -489,8 +494,21 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   practiceBack.addEventListener('click', () => { showView(state.practice === 'ves' ? 'ves' : 'svt'); notifySection(); });
   practiceBar.append(practiceBack);
   sideCol.append(practiceBar, taskPanel.element, originPanel.element, simPanel.element, pharmaPanel.element, pacingPanel.element, pviPanel.element, apPanel.element, atGuide.element, evidenceBtn, result, impulse.element, text, card, compareBox, schematic.element, zoneLine, mapBox, compare, endpoint, sources);
+  // Maneuvers tab: a grouped list of the recordings on the left (as in the SVT tab) and one reading
+  // column (heart, strip, text, then the laboratories). Other lesson tabs keep strip and side columns:
+  // the body box is transparent to their grid (lesson.css).
+  const lessonList = createLessonList(doc, {
+    onClip: (id) => { setClip(id); if (typeof onScenario === 'function') onScenario(id); },
+    onLab: (caseId) => {
+      if (caseId !== state.caseId) setCase(caseId);
+      const lab = [simPanel, pacingPanel, pharmaPanel].map((p) => p.element).find((node) => !node.hidden);
+      lab?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  });
+  const lessonBody = el('div', 'ep-lesson-body');
+  lessonBody.append(stripCol, sideCol);
   const lessonBox = el('div', 'ep-lesson');
-  lessonBox.append(stripCol, sideCol);
+  lessonBox.append(lessonList.element, lessonBody);
   root.append(sectionNav.element, lessonBox, livePanel.element, mappingPanel.element, paceMapPanel.element, substratePanel.element, mapBasicsPanel.element, afMapPanel.element, basicsPanel.element, stdEpsPanel.element, svtPanel.element, wctPanel.element, wpwPanel.element, vesPanel.element, recordingPanel.element, cspPanel.element, conductionPanel.element, eam3dPanel.element);
   mount.appendChild(root);
 
@@ -698,6 +716,24 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     redraw();
   }
 
+  // Strips of ep-cases-dx.js carry their short label in the clip text (btn), neutral in diagnosis.
+  const clipLabel = (id) => (BTN[id] ? pick(BTN[id], lang) : (EP_CLIP_TEXT[id] && pick(EP_CLIP_TEXT[id], lang).btn) || id);
+
+  /** Maneuvers tab (outside a practice view): the grouped list layout; other tabs keep the two columns. */
+  function renderLessonList() {
+    const listMode = state.section === 'maneuver' && !state.practice;
+    lessonBox.setAttribute('data-layout', listMode ? 'list' : 'columns');
+    lessonList.element.hidden = !listMode;
+    if (!listMode) return;
+    const groups = EP_CASES.filter((c) => inSection(c.id, 'maneuver')).map((c) => ({
+      caseId: c.id,
+      name: pick(EP_CASE_TEXT[c.id], lang).name,
+      clips: clipsOf(c.id, 'maneuver').map((id) => ({ id, label: clipLabel(id) })),
+      lab: simPanel.supports(c.id) || pacingPanel.supports(c.id) || pharmaPanel.supports(c.id)
+    }));
+    lessonList.render({ groups, lang, activeClip: state.sim ? null : state.clipId, activeCase: state.caseId });
+  }
+
   function render() {
     const t = EP_TEXT[lang];
     const recording = current();
@@ -774,8 +810,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
       button.type = 'button';
       button.setAttribute('data-egm-scenario', id);
       button.setAttribute('aria-pressed', String(!state.sim && id === state.clipId));
-      // Strips of ep-cases-dx.js carry their short label in the clip text (btn), neutral in diagnosis.
-      button.textContent = BTN[id] ? pick(BTN[id], lang) : (EP_CLIP_TEXT[id] && pick(EP_CLIP_TEXT[id], lang).btn) || id;
+      button.textContent = clipLabel(id);
       button.addEventListener('click', () => {
         setClip(id);
         if (typeof onScenario === 'function') onScenario(id);
@@ -838,6 +873,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     const noStrip = Boolean(state.practice) && !state.sim;
     stripCol.hidden = noStrip;
     lessonBox.setAttribute('data-side-only', String(noStrip));
+    renderLessonList();
     if (!originPanel.element.hidden) originPanel.draw();
     taskPanel.setActive(task && taskPanel.owns(state.sim));
     evidenceBtn.hidden = !diagnosis || task || origin || Boolean(state.practice);

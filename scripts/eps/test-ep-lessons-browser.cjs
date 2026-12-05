@@ -15,6 +15,13 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });
   try {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    // Maneuvers list their recordings in a side list (ep-lesson-list.js); the other lesson tabs keep the case select and clip chips.
+    const listShown = () => page.locator('[data-ep-lesson-list]').isVisible();
+    const chooseCase = async (id) => ((await listShown()) ? page.locator(`[data-ep-lesson-lab="${id}"]`).click() : page.locator('[data-ep-case]').selectOption(id));
+    const chooseClip = async (id) => {
+      const attr = (await listShown()) ? 'data-ep-lesson-item' : 'data-egm-scenario';
+      return page.locator(id ? `[${attr}="${id}"]` : `[${attr}]`).first().click();
+    };
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${APP}/#/diagnosis`);
@@ -82,7 +89,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.evaluate(() => location.hash), '#/maneuver', 'tab written to the address');
     await page.locator('[data-ep-sim-action=deliver]').click();
     assert.ok(await page.evaluate(() => Boolean(window.epsLab.panel.getView().sim)), 'delivered maneuver on the strip');
-    assert.equal(await page.locator('.egm-scenarios [aria-pressed=true]').count(), 0, 'no clip pressed while the delivery is shown');
+    assert.equal(await page.locator('[data-ep-lesson-item][aria-pressed=true]').count(), 0, 'no clip pressed while the delivery is shown');
     // AVNRT overdrive with lower common pathway block (Handbook 6.4D): the ventricle is dissociated, A-A = TCL, not PCL.
     assert.equal(await page.locator('[data-ep-sim-control=variant]').isVisible(), false, 'variant only for V overdrive');
     await page.locator('[data-ep-sim-control=maneuver]').selectOption('v-overdrive');
@@ -116,7 +123,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.match(await page.locator('[data-ep-sim] .ep-sim-reason').textContent(), /120 ms/);
     // PAC during antidromic AVRT (Handbook 6.8D, phase F48): the manifest pathway case offers only its PAC; from the
     // ABL the septal A stays and the V advances; from the His region the septal A advances too (not diagnostic).
-    await page.locator('[data-ep-case]').selectOption('ap-left-manifest');
+    await chooseCase('ap-left-manifest');
     assert.equal(await page.locator('[data-ep-sim]').isVisible(), true, 'simulator on the antidromic case');
     assert.deepEqual(await page.locator('[data-ep-sim-control=maneuver] option').evaluateAll((os) => os.map((o) => o.value)), ['pac-antidromic']);
     assert.deepEqual(await page.locator('[data-ep-sim-control=site] option').evaluateAll((os) => os.map((o) => o.value)), ['insertion', 'septal']);
@@ -134,7 +141,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
 
     // Treatment: zone on the schematic for a left free wall pathway.
     await page.locator('[data-ep-section=treatment]').click();
-    await page.locator('[data-ep-case]').selectOption('ap-left-lateral');
+    await chooseCase('ap-left-lateral');
     assert.equal(await page.locator('.ep-schematic .sch-zone').getAttribute('data-shape'), 'left-free-wall');
     assert.match(await page.locator('.ep-endpoint').textContent(), /\S/);
 
