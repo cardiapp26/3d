@@ -191,7 +191,7 @@ const APP = (process.env.APP_URL || 'http://localhost:5173/').replace(/\/$/, '')
     assert.ok(order.names.includes('D1'), `LAD names: ${order.names}`);
     // The atlas diagonals are stubs in the groove: schematic D1 / D2 run over the anterolateral LV wall.
     assert.equal(order.drawn.length, 1, 'one schematic diagonal mesh, registered with the LAD');
-    assert.deepEqual(order.drawn[0].names, ['D1', 'D2']);
+    assert.deepEqual(order.drawn[0].names, ['D1', 'D2', 'D1', 'D2'], 'D1, D2 and their side twigs');
     assert.ok(order.drawn[0].visible, 'the diagonals show with the LAD');
     assert.ok(order.drawn[0].takeoffs[0] < 0.33 && order.drawn[0].takeoffs[1] > order.drawn[0].takeoffs[0] && order.drawn[0].takeoffs[1] < 0.6, `D1 proximal-to-mid, D2 mid LAD (${order.drawn[0].takeoffs})`);
     // Pick on a still camera (the opening fly-to must have settled).

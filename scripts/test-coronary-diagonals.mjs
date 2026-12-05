@@ -46,13 +46,13 @@ assert.equal(d.userData.layer, 'coronaries');
 assert.equal(d.userData.provenance, 'schematic');
 assert.equal(d.userData.nativeCoronary, true, 'fills with contrast in angiography');
 
-// Names, TR and EN, one per tube; every vertex belongs to one of them.
+// Names, TR and EN: the two diagonals, then the side twigs of each; every vertex belongs to one of them.
 const { names, byVertex } = d.userData.branches;
-assert.deepEqual(names.map((n) => n.abbr), ['D1', 'D2']);
-assert.deepEqual(names.map((n) => n.tr), ['1. diagonal dal (D1)', '2. diagonal dal (D2)']);
-assert.deepEqual(names.map((n) => n.en), ['Diagonal branch 1 (D1)', 'Diagonal branch 2 (D2)']);
+assert.deepEqual(names.map((n) => n.abbr), ['D1', 'D2', 'D1', 'D2']);
+assert.deepEqual(names.map((n) => n.tr), ['1. diagonal dal (D1)', '2. diagonal dal (D2)', 'D1 yan dalı', 'D2 yan dalı']);
+assert.deepEqual(names.map((n) => n.en), ['Diagonal branch 1 (D1)', 'Diagonal branch 2 (D2)', 'Side branch of D1', 'Side branch of D2']);
 assert.equal(byVertex.length, d.geometry.attributes.position.count);
-assert.ok(byVertex.includes(0) && byVertex.includes(1) && byVertex.every((k) => k === 0 || k === 1));
+assert.ok([0, 1, 2, 3].every((k) => byVertex.includes(k)) && byVertex.every((k) => k >= 0 && k <= 3));
 
 // Takeoffs: D1 proximal-to-mid LAD, D2 mid LAD, no atlas diagonal here.
 const [t1, t2] = d.userData.takeoffs;
@@ -83,6 +83,33 @@ for (const [k, cl] of [c1, c2].entries()) {
   const tip = cl.at(-1);
   assert.ok(tip.clone().sub(cl[0]).dot(towardLv) > 0.2, `${label} runs toward the lateral wall`);
   assert.ok(tip.x > cl[0].x && nearestOnLad(tip).d > 0.4, `${label} ends on the LV wall, away from the LAD`);
+  // Not a straight line: the course bows away from its chord and its direction changes along it.
+  const chord = tip.clone().sub(cl[0]);
+  const bow = Math.max(...cl.map((p) => p.clone().sub(cl[0]).cross(chord).length() / chord.length()));
+  assert.ok(bow > 0.06 * chord.length(), `${label} curves (bow ${(bow / chord.length()).toFixed(3)} of its chord)`);
+  // Tortuous, not a smooth spiral: the turn (about the surface normal) changes side along the vessel.
+  const step = 4, signs = [];
+  for (let i = step; i + step < cl.length; i += step) {
+    const a = cl[i].clone().sub(cl[i - step]), b = cl[i + step].clone().sub(cl[i]);
+    const turn = a.clone().cross(b).dot(cl[i].clone().sub(LV_CENTRE).normalize()) / (a.length() * b.length());
+    if (Math.abs(turn) > 0.01) signs.push(Math.sign(turn));
+  }
+  const flips = signs.slice(1).filter((v, i) => v !== signs[i]).length;
+  assert.ok(flips >= 1, `${label} meanders: its turn changes side (${flips} times)`);
 }
 
-console.log('PASS: schematic diagonals: D1/D2 from the proximal-to-mid and mid LAD, acute takeoff, on the epicardium toward the lateral LV wall, TR/EN names');
+// Side twigs: a few per diagonal, leaving it along its course and running on the epicardium.
+const twigs = d.userData.twigs;
+assert.deepEqual([0, 1].map((k) => twigs.filter((t) => t.parent === k).length), [3, 2], 'three twigs on D1, two on D2');
+for (const { parent, points } of twigs) {
+  const cl = [c1, c2][parent];
+  const gap = Math.min(...cl.map((q) => q.distanceTo(points[0])));
+  assert.ok(gap < 0.03, `a twig of D${parent + 1} leaves from it (${gap.toFixed(3)})`);
+  assert.ok(points.at(-1).distanceTo(points[0]) > 0.15, 'a twig runs away from its parent');
+  for (const p of points.slice(2)) {
+    const h = p.distanceTo(LV_CENTRE) - 1;
+    assert.ok(h > 0.001 && h < 0.02, `twig on the epicardium (height ${h.toFixed(4)})`);
+  }
+}
+
+console.log('PASS: schematic diagonals: D1/D2 from the proximal-to-mid and mid LAD, acute takeoff, on the epicardium toward the lateral LV wall, curved course with side twigs, TR/EN names');
