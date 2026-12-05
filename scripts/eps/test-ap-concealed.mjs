@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { CONCEALED_EXAMPLE, CONCEALED_TEXT, concealedRecording } from '../../src/eps/ap-concealed-recording.js';
 import { SVT_EXAMPLE_GROUPS, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
 import { standardEpsMeasurements } from '../../src/eps/eps-standard-recordings.js';
+import { AP_ABLATION_EXAMPLES } from '../../src/eps/ap-ablation-recordings.js';
 import { buildLadder, inferLadderEvents } from '../../src/eps/ep-ladder.js';
 
 const id = CONCEALED_EXAMPLE[0];
@@ -35,8 +36,9 @@ assert.equal(kinds.filter((k) => k === 'hps').length, 1);
 assert.equal(kinds.filter((k) => k === 'ap-retro').length, 3);
 for (const lang of ['tr', 'en']) assert.match(CONCEALED_TEXT[lang], lang === 'tr' ? /eksantrik.*septal/s : /eccentric.*septal/s);
 
-// The worked-recording names say which pathways are concealed.
-const items = SVT_EXAMPLE_GROUPS.flatMap((g) => g.items);
+// The worked-recording names say which pathways are concealed (the retrograde mapping strip is in the
+// Treatment tab's AP ablation panel).
+const items = [...SVT_EXAMPLE_GROUPS.flatMap((g) => g.items), ...AP_ABLATION_EXAMPLES];
 const name = (exampleId, lang) => items.find((x) => x[0] === exampleId)[lang === 'tr' ? 1 : 2];
 for (const exampleId of ['ap-ll-svt', 'ap-ips-svt', 'ph-svt', 'pjrt-svt', 'ap-map-retrograde']) {
   assert.match(name(exampleId, 'tr'), /concealed/, exampleId);

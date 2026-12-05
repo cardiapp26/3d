@@ -163,11 +163,24 @@ class Node {
   replaceChildren(...kids) { this.children = [...kids]; }
   addEventListener(type, fn) { this.listeners[type] = fn; }
 }
-const doc = { createElement: (tag) => new Node(tag) };
+const doc = { createElement: (tag) => new Node(tag), createElementNS: (ns, tag) => new Node(tag) };
 const tree = (n, out = []) => { out.push(n); n.children.forEach((c) => tree(c, out)); return out; };
 let lang = 'tr';
 const panel = createWctDxPanel(doc, { getLang: () => lang });
 assert.equal(panel.element.hidden, true);
+// Worked recordings of the tab (moved from the SVT list): six wide QRS strips and a link to the fascicular VT
+// entrainment clip of the Maneuvers tab, shown only when the panel can open it.
+const recItems = tree(panel.element).filter((n) => n.attributes['data-wctrec-example-item'] !== undefined);
+assert.deepEqual(recItems.map((n) => n.attributes['data-wctrec-example-item']), ['wct-vt-vs-svt', 'scar-vt-entrain', 'wct-vt-va-overdrive', 'wct-rspv-at', 'ap-lm-byst-avnrt', 'ap-p2p']);
+assert.equal(tree(panel.element).find((n) => n.attributes['data-wctrec-example-link'] === 'fvt-entrain').hidden, true, 'no link without onOpenClip');
+{
+  const opened = [];
+  const linked = createWctDxPanel(doc, { getLang: () => lang, onOpenClip: (id) => opened.push(id) });
+  const link = tree(linked.element).find((n) => n.attributes['data-wctrec-example-link'] === 'fvt-entrain');
+  assert.equal(link.hidden, false);
+  link.listeners.click();
+  assert.deepEqual(opened, ['fvt-entrain']);
+}
 panel.setActive(true);
 const nodes = () => tree(panel.element);
 const attr = (name, value) => nodes().find((n) => n.attributes[name] === value);

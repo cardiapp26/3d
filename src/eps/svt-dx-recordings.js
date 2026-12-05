@@ -8,7 +8,7 @@ import { EP_CLIP_TEXT } from './ep-case-text.js';
 import { AVRT_LOCALIZATIONS, AVRT_LOCALIZATION_SOURCE, avrtLocalizationRecording, V_EXTRA_LOCALIZATIONS, vExtraRecording, vExtraMeasurements } from './svt-avrt-localizations.js';
 import { STANDARD_EPS_EXAMPLES, STANDARD_EPS_TEXT, standardEpsRecording, standardEpsMeasurements } from './eps-standard-recordings.js';
 import { ECTOR_EXAMPLE, ECTOR_SOURCE, ECTOR_TEXT, ectorRecording } from './avnrt-ector-recording.js';
-import { AP_ABLATION_EXAMPLES, AP_ABLATION_SOURCE, AP_ABLATION_TEXT, apAblationRecording } from './ap-ablation-recordings.js';
+import { AP_ABLATION_SOURCE, AP_ABLATION_TEXT, apAblationRecording } from './ap-ablation-recordings.js';
 import { AT_EXAMPLES, AT_SOURCE, AT_RECORDING_TEXT, atRecording } from './at-markowitz-recordings.js';
 import { CONCEALED_EXAMPLE, CONCEALED_SOURCE, CONCEALED_TEXT, concealedRecording } from './ap-concealed-recording.js';
 import { WCT_EXAMPLES, WCT_TEXT, wctRecording, wctMeasurements } from './wct-entrain-recordings.js';
@@ -18,32 +18,32 @@ import { READING_TEXT } from './ep-task-text.js';
 
 export const svtExampleRecording = (id) => epRecording(id) || avrtLocalizationRecording(id) || vExtraRecording(id) || standardEpsRecording(id) || ectorRecording(id) || apAblationRecording(id) || atRecording(id) || concealedRecording(id) || wctRecording(id) || atypicalPhenomenaRecording(id);
 
-// Entrainment PPI-TCL and the corrected PPI are SVT maneuvers (AVNRT versus septal AVRT), so they
-// stay in the SVT list (AVNRT and AVRT groups); the rest of the standard EPS strips (intervals, sinus node,
-// AV block, gap) have their own tab (std-eps-panel.js, #/stdeps).
-const SVT_MANEUVER_STANDARD_IDS = Object.freeze(['eps-ppi', 'eps-cppi']);
-const standardExamples = (inSvt) => STANDARD_EPS_EXAMPLES.filter(([id]) => SVT_MANEUVER_STANDARD_IDS.includes(id) === inSvt);
-const standardExample = (id) => STANDARD_EPS_EXAMPLES.find(([exampleId]) => exampleId === id);
-const freezeGroups = (groups) => Object.freeze(groups.map((g) => Object.freeze({ ...g, items: Object.freeze(g.items.map(Object.freeze)) })));
+// The standard EPS strips (intervals, sinus node, AV block, gap) have their own tab (std-eps-panel.js, #/stdeps).
+// A group's links lead to lesson clips of another tab (the maneuvers of the mechanism: Maneuvers tab) instead of
+// repeating them here; each link names its tab and opens the clip there.
+const freezeGroups = (groups) => Object.freeze(groups.map((g) => Object.freeze({
+  ...g, items: Object.freeze(g.items.map(Object.freeze)), links: Object.freeze((g.links || []).map(Object.freeze))
+})));
 
 /** Groups of the Temel EPS tab: basic intervals, sinus node, AV block level and the gap phenomenon. */
 export const STD_EPS_EXAMPLE_GROUPS = freezeGroups([
-  { tr: 'Temel EPS ve İleti Blokları', en: 'Standard EPS and Conduction Blocks', items: standardExamples(false) }
+  { tr: 'Temel EPS ve İleti Blokları', en: 'Standard EPS and Conduction Blocks', items: STANDARD_EPS_EXAMPLES }
 ]);
 export const STD_EPS_EXAMPLES = Object.freeze(STD_EPS_EXAMPLE_GROUPS.flatMap((g) => g.items));
 
-// Examples grouped by mechanism for the side list (AVNRT, AVRT, pathway site, pathway ablation, AT, wide QRS);
-// SVT_EXAMPLES is the same order, flat. The maneuver strips sit with the mechanism they test: the Maneuvers
-// section of the menu (ep-panel.js, #/maneuver) is the one place that teaches the maneuvers case by case.
+// Examples grouped by mechanism for the side list (AVNRT, AVRT, pathway site, pathway ablation, AT, atypical pathways);
+// SVT_EXAMPLES is the same order, flat. The maneuvers of each mechanism are links to the Maneuvers section of
+// the menu (ep-panel.js, #/maneuver), the one place that teaches the maneuvers case by case.
 export const SVT_EXAMPLE_GROUPS = freezeGroups([
   { tr: 'AVNRT', en: 'AVNRT', items: [
     ['avnrt-ah-jump', 'AH jump', 'AH jump'],
     ['avnrt-jump-echo', 'AH jump + eko', 'AH jump + echo'],
     ['avnrt-typ-svt', 'Tipik AVNRT', 'Typical AVNRT'],
     ECTOR_EXAMPLE,
-    ['avnrt-atyp-svt', 'Atipik AVNRT', 'Atypical AVNRT'],
-    ['avnrt-typ-hispvc', 'AVNRT: His-refrakter PVC', 'AVNRT: His-refractory PVC'],
-    standardExample('eps-ppi')
+    ['avnrt-atyp-svt', 'Atipik AVNRT', 'Atypical AVNRT']
+  ], links: [
+    ['avnrt-typ-hispvc', 'His-refrakter PVC', 'His-refractory PVC'],
+    ['avnrt-typ-vop', 'Ventriküler overdrive ve PPI', 'Ventricular overdrive and PPI']
   ] },
   { tr: 'AVRT', en: 'AVRT', items: [
     CONCEALED_EXAMPLE,
@@ -52,31 +52,58 @@ export const SVT_EXAMPLE_GROUPS = freezeGroups([
     ['ph-svt', 'Ortodromik AVRT: concealed para-Hisian yol', 'Orthodromic AVRT: concealed para-Hisian pathway'],
     ...AVRT_LOCALIZATIONS.map((s) => [s.id, `Ortodromik AVRT: ${s.names[0]} yol`, `Orthodromic AVRT: ${s.names[1]} pathway`]),
     ['pjrt-svt', 'PJRT: concealed yavaş retrograd yol', 'PJRT: concealed slow retrograde pathway'],
-    ['ap-lm-antidromic', 'Antidromik AVRT: sol lateral manifest yol', 'Antidromic AVRT: manifest left lateral pathway'],
-    ['ap-ll-hispvc', 'AVRT: His-refrakter PVC', 'AVRT: His-refractory PVC'],
-    standardExample('eps-cppi')
+    ['ap-lm-antidromic', 'Antidromik AVRT: sol lateral manifest yol', 'Antidromic AVRT: manifest left lateral pathway']
+  ], links: [
+    ['ap-ll-hispvc', 'His-refrakter PVC', 'His-refractory PVC'],
+    ['ap-ips-cppi', 'Düzeltilmiş PPI (septal yol)', 'Corrected PPI (septal pathway)'],
+    ['ph-parahis-extranodal', 'Para-Hisian pacing', 'Para-Hisian pacing']
   ] },
   // Handbook 5.3: retrograde S1/S2 patterns outside tachycardia, one strip per pathway location and a node-only comparison.
   { tr: 'Retrograd V ekstrastimulus: yol yeri', en: 'Retrograde V extrastimulus: pathway location', items: V_EXTRA_LOCALIZATIONS.map((s) => [s.id, s.names[0], s.names[1]]) },
-  // Ablation of the pathway follows its diagnosis (AVRT) and its localization (retrograde S1/S2).
-  { tr: 'Aksesuar yol ablasyonu', en: 'Accessory pathway ablation', items: [...AP_ABLATION_EXAMPLES] },
+  // Ablation of the pathway follows its diagnosis (AVRT) and its localization (retrograde S1/S2). Its strips
+  // (local A/V, pathway potential, retrograde mapping) are in the Treatment tab's AP ablation panel: one link.
+  { tr: 'Aksesuar yol ablasyonu', en: 'Accessory pathway ablation', items: [], links: [
+    ['ap-lm-uni-site1', 'AP ablasyonu: aday noktalar ve elektriksel lokalizasyon', 'AP ablation: candidate sites and electrical localization']
+  ] },
   { tr: 'Atriyal taşikardi ve flutter', en: 'Atrial tachycardia and flutter', items: [
     ['at-svt', 'Atriyal taşikardi', 'Atrial tachycardia'],
     ...AT_EXAMPLES,
-    ['at-vop', 'AT: ventriküler overdrive', 'AT: ventricular overdrive'],
     ['flutter-svt', 'Atriyal flutter', 'Atrial flutter']
+  ], links: [
+    ['at-vop', 'Ventriküler overdrive', 'Ventricular overdrive'],
+    ['at-rf-accel-term', 'Sol AT: aktivasyon haritası ve RF', 'Left AT: activation map and RF'],
+    ['flutter-entrain-cti', 'CTI\'den entrainment', 'Entrainment from the CTI']
   ] },
-  // Handbook strips of the case catalog (ep-cases-dx2.js, phase F47): aberrant atrial tachycardia (Figure 9b) and the
-  // pre-excited tachycardias with the pathway as a bystander or in the circuit (6.8B, 6.8E, Figure 9c).
+  { tr: 'Atipik Yollar ve Sıradışı Olgular', en: 'Atypical Pathways and Unusual Phenomena', items: [...ATYPICAL_PHENOMENA_EXAMPLES] }
+]);
+export const SVT_EXAMPLES = Object.freeze(SVT_EXAMPLE_GROUPS.flatMap((g) => g.items));
+
+/**
+ * Worked recordings of the wide QRS algorithm tab (wct-dx-panel.js, Figure 9c): VT versus aberrant SVT, scar VT,
+ * the aberrant atrial tachycardia (Figure 9b) and the pre-excited tachycardias with the pathway as a bystander or
+ * in the circuit (6.8B, 6.8E). The fascicular VT entrainment is a Maneuvers clip, linked.
+ */
+export const WCT_EXAMPLE_GROUPS = freezeGroups([
   { tr: 'Geniş QRS ve Skar VT', en: 'Wide QRS and Scar VT', items: [
     ...WCT_EXAMPLES,
     ['wct-rspv-at', 'Aberan geniş QRS: sol atriyal taşikardi (sağ üst PV)', 'Aberrant wide QRS: left atrial tachycardia (right upper PV)'],
     ['ap-lm-byst-avnrt', 'Preeksite AVNRT: seyirci sol lateral yol', 'Pre-excited AVNRT: bystander left lateral pathway'],
     ['ap-p2p', 'Yoldan yola taşikardi: iki yol', 'Pathway-to-pathway tachycardia: two pathways']
-  ] },
-  { tr: 'Atipik Yollar ve Sıradışı Olgular', en: 'Atypical Pathways and Unusual Phenomena', items: [...ATYPICAL_PHENOMENA_EXAMPLES] }
+  ], links: [
+    ['fvt-entrain', 'Fasiküler VT: RV\'den entrainment', 'Fascicular VT: entrainment from the RV']
+  ] }
 ]);
-export const SVT_EXAMPLES = Object.freeze(SVT_EXAMPLE_GROUPS.flatMap((g) => g.items));
+export const WCT_EXAMPLE_NOTE = Object.freeze({
+  tr: 'Sentetik öğretim kayıtları. Aşağıdaki geniş QRS bulguları taşikardiye uygulanır. Örnek seçimi bulguları değiştirmez. Ladder yolları örneğin bilinen mekanizmasını gösterir.',
+  en: 'Synthetic teaching recordings. Wide QRS findings below apply to tachycardia. Example selection does not set findings. Ladder routes illustrate the known example mechanism.'
+});
+
+/** Tab names of the lesson sections, for the group links. */
+const LINK_TAB = Object.freeze({
+  maneuver: { tr: 'Manevralar', en: 'Maneuvers' },
+  treatment: { tr: 'Tedavi', en: 'Treatment' },
+  diagnosis: { tr: 'Tanı', en: 'Diagnosis' }
+});
 
 const SVT_NOTE = {
   tr: 'Sentetik öğretim kayıtları. Aşağıdaki SVT bulguları taşikardiye uygulanır. Örnek seçimi bulguları değiştirmez. Ladder yolları örneğin bilinen mekanizmasını gösterir.',
@@ -88,9 +115,10 @@ const SVT_NOTE = {
  * @param {Document} doc
  * @param {() => string} getLang
  * @param {{ groups?: ReadonlyArray<{tr: string, en: string, items: ReadonlyArray<string[]>}>, prefix?: string, note?: {tr: string, en: string} }} [options]
- *   groups: side list (SVT groups by default); prefix: data attribute prefix (data-<prefix>-strip ...), distinct per instance on a page.
+ *   groups: side list (SVT groups by default); prefix: data attribute prefix (data-<prefix>-strip ...), distinct per instance on a page;
+ *   onOpenClip: opens a lesson clip in its own tab (the group links); without it the links stay hidden.
  */
-export function createSvtRecordings(doc, getLang, { groups = SVT_EXAMPLE_GROUPS, prefix = 'svt', note: noteText = SVT_NOTE } = {}) {
+export function createSvtRecordings(doc, getLang, { groups = SVT_EXAMPLE_GROUPS, prefix = 'svt', note: noteText = SVT_NOTE, onOpenClip = null } = {}) {
   const examples = groups.flatMap((g) => g.items);
   const el = (tag, cls, attr) => {
     const n = doc.createElement(tag);
@@ -158,6 +186,7 @@ export function createSvtRecordings(doc, getLang, { groups = SVT_EXAMPLE_GROUPS,
   const list = el('nav', 'svt-example-list', 'data-svt-example-list');
   const groupHeads = [];
   const items = new Map();
+  const links = [];
   for (const group of groups) {
     const head = el('p', 'svt-example-group'); groupHeads.push([head, group]); list.append(head);
     for (const [exampleId] of group.items) {
@@ -165,6 +194,13 @@ export function createSvtRecordings(doc, getLang, { groups = SVT_EXAMPLE_GROUPS,
       b.type = 'button'; b.setAttribute(`data-${prefix}-example-item`, exampleId);
       b.addEventListener('click', () => choose(exampleId));
       items.set(exampleId, b); list.append(b);
+    }
+    for (const link of group.links) {
+      const b = el('button', 'svt-example-item svt-example-link');
+      b.type = 'button'; b.setAttribute(`data-${prefix}-example-link`, link[0]);
+      b.hidden = typeof onOpenClip !== 'function' || !epRecording(link[0]);
+      b.addEventListener('click', () => onOpenClip?.(link[0]));
+      links.push([b, link]); list.append(b);
     }
   }
   const main = el('div', 'svt-recording-main');
@@ -270,6 +306,10 @@ export function createSvtRecordings(doc, getLang, { groups = SVT_EXAMPLE_GROUPS,
     options.forEach((o, i) => { o.textContent = examples[i][en ? 2 : 1]; });
     list.setAttribute('aria-label', en ? 'Examples' : 'Örnekler');
     for (const [head, group] of groupHeads) head.textContent = group[en ? 'en' : 'tr'];
+    for (const [b, [clipId, tr, enName]] of links) {
+      const tab = LINK_TAB[epRecording(clipId)?.section]?.[en ? 'en' : 'tr'] || '';
+      b.textContent = `${tab}: ${en ? enName : tr} →`;
+    }
     examples.forEach(([exampleId, tr, enName]) => {
       const b = items.get(exampleId);
       b.textContent = en ? enName : tr;

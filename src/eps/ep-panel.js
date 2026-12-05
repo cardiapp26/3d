@@ -91,7 +91,6 @@ const BTN = {
   'ap-ips-hispvc': { tr: 'His-refrakter PVC', en: 'His-refractory PVC' },
   'pjrt-svt': { tr: 'Taşikardi', en: 'Tachycardia' },
   'pjrt-vpace': { tr: 'İki hızda pacing', en: 'Two-rate pacing' },
-  'avnrt-dual-echo': { tr: 'AH sıçraması / echo', en: 'AH jump / echo' },
   'avnrt-ah-jump': { tr: 'AH jump', en: 'AH jump' },
   'avnrt-jump-echo': { tr: 'Jump + echo', en: 'Jump + echo' },
   'ap-lm-sinus': { tr: 'Sinüs (delta)', en: 'Sinus (delta)' },
@@ -281,7 +280,16 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   svtTab.setAttribute('data-ep-section', 'svt');
   svtTab.addEventListener('click', () => { showView('svt'); notifySection(); });
   tabs.appendChild(svtTab);
-  const svtPanel = createSvtDxPanel(doc, { getLang: () => lang, onPractice: () => { showView('svt-practice'); notifySection(); } });
+  // A worked list's link opens a lesson clip in its own tab (Maneuvers or Treatment) and leaves the list.
+  const openClip = (id) => {
+    const recording = epRecording(id);
+    if (!recording) return;
+    showView(recording.section);
+    setClip(id);
+    notifySection();
+    root.scrollIntoView?.({ block: 'start' });
+  };
+  const svtPanel = createSvtDxPanel(doc, { getLang: () => lang, onPractice: () => { showView('svt-practice'); notifySection(); }, onOpenClip: openClip });
   // Wide QRS algorithm (handbook Figure 9c): VT, aberrant SVT or pre-excited tachycardia.
   const wctTab = el('button');
   wctTab.type = 'button';
@@ -289,7 +297,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   wctTab.setAttribute('data-ep-section', 'wct');
   wctTab.addEventListener('click', () => { showView('wct'); notifySection(); });
   tabs.appendChild(wctTab);
-  const wctPanel = createWctDxPanel(doc, { getLang: () => lang });
+  const wctPanel = createWctDxPanel(doc, { getLang: () => lang, onOpenClip: openClip });
   // WPW localization: delta wave algorithm, coronary sinus sequence, ablation.
   const wpwTab = el('button');
   wpwTab.type = 'button';

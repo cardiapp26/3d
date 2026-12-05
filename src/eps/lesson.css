@@ -335,6 +335,9 @@
 .svt-example-item { text-align: left; padding: 5px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); font-size: 12px; line-height: 1.3; cursor: pointer; }
 .svt-example-item:hover { border-color: var(--line); }
 .svt-example-item[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+/* A link to a lesson clip of another tab (its maneuvers), not an example of this list. */
+.svt-example-link { color: var(--muted); font-style: italic; }
+.svt-example-link[hidden] { display: none; }
 @media (max-width: 760px) {
   .svt-recording-layout { grid-template-columns: minmax(0, 1fr); }
   .svt-example-list { display: none; }

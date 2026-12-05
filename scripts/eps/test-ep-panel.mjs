@@ -4,6 +4,7 @@
 // of the 3D zone arcs, the live tab, pharmacology strips and TR/EN.
 import assert from 'node:assert/strict';
 import { createEpPanel } from '../../src/eps/ep-panel.js';
+import { EP_RECORDING_IDS, epRecording } from '../../src/eps/ep-cases.js';
 
 // createEpPanel against a minimal fake DOM.
 function fakeElement(tagName) {
@@ -91,7 +92,7 @@ const lessonList = lessonBox.children[0];
 assert.equal(lessonBox.attributes['data-layout'], 'list', 'maneuver tab: list layout');
 assert.equal(lessonList.hidden, false, 'recording list shown in Maneuvers');
 const listItems = lessonList.children.filter((n) => n.attributes['data-ep-lesson-item']);
-assert.equal(listItems.length, 25, 'every maneuver clip in the list');
+assert.equal(listItems.length, EP_RECORDING_IDS.filter((id) => epRecording(id).section === 'maneuver').length, 'every maneuver clip in the list');
 assert.equal(listItems.filter((n) => n.attributes['aria-pressed'] === 'true').map((n) => n.attributes['data-ep-lesson-item']).join(), 'avnrt-typ-vop-noncapture', 'open clip pressed');
 assert.equal(lessonList.children[0].textContent, 'Tipik AVNRT (slow-fast)', 'first group names its case');
 const labItems = lessonList.children.filter((n) => n.attributes['data-ep-lesson-lab']);

@@ -170,8 +170,7 @@ define({
   const echoV = 2840 + 40 + 180 + HV;
   for (const [id, section, echo] of [
     ['avnrt-ah-jump', 'diagnosis', false],
-    ['avnrt-jump-echo', 'diagnosis', true],
-    ['avnrt-dual-echo', 'maneuver', true]
+    ['avnrt-jump-echo', 'diagnosis', true]
   ]) define({
     id, caseId: 'avnrt-typical', section, maneuver: 'a-extra', result: 'valid',
     windowMs: 3450, channels: CH_SVT,
@@ -743,7 +742,7 @@ export const EP_CASES = Object.freeze([
   // Conduction axis of the fast-slow index form; the case also holds the posterior-exit and slow-slow strips.
   { id: 'avnrt-atypical', mechanism: 'avnrt-atypical', pathwayZone: 'koch-inferior-extensions', conduction: ['antegrade-fast', 'retrograde-slow'], citations: ['R1', 'R2', 'R12'] },
   { id: 'ap-left-lateral', mechanism: 'avrt-orthodromic', pathwayZone: 'left-free-wall', conduction: ['retrograde-only'], citations: ['R3', 'R10', 'R11'] },
-  { id: 'ap-inf-paraseptal', mechanism: 'avrt-orthodromic', pathwayZone: 'inferior-paraseptal', conduction: ['retrograde-only'], citations: ['R5', 'R6', 'R10', 'R13'] },
+  { id: 'ap-inf-paraseptal', mechanism: 'avrt-orthodromic', pathwayZone: 'inferior-paraseptal', conduction: ['retrograde-only'], citations: ['R5', 'R6', 'R10', 'R13', 'R37'] },
   { id: 'pjrt', mechanism: 'pjrt', pathwayZone: 'inferior-paraseptal', conduction: ['retrograde-decremental'], citations: ['R4'] },
   { id: 'ap-left-manifest', mechanism: 'wpw-pattern', pathwayZone: 'left-free-wall', conduction: ['antegrade', 'retrograde'], citations: ['R3', 'R8', 'R14'] },
   { id: 'focal-at', mechanism: 'focal-at', pathwayZone: 'crista-terminalis', conduction: ['atrial-focus'], citations: ['R9', 'R10'] },

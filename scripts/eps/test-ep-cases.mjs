@@ -34,7 +34,7 @@ const first = (r, ch, type, occ = 0) => resolveRef(r, { ch, type, occ });
 // The AVNRT diagnostic workup includes a controlled S2 comparison and a
 // separate single-echo example, both available without changing tabs.
 assert.deepEqual(epClips('avnrt-typical', 'diagnosis'), ['avnrt-typ-svt', 'avnrt-ah-jump', 'avnrt-jump-echo', 'avnrt-term-a', 'avnrt-2to1']);
-for (const id of ['avnrt-ah-jump', 'avnrt-jump-echo', 'avnrt-dual-echo']) {
+for (const id of ['avnrt-ah-jump', 'avnrt-jump-echo']) {
   const r = epRecording(id);
   const intervals = Object.fromEntries(r.calipers.map((c) => [c.label, measure(r, c)]));
   assert.equal(intervals['S1-S2 (1)'] - intervals['S1-S2 (2)'], 10, `${id}: S2 decremented by 10 ms`);
@@ -81,7 +81,7 @@ for (const id of EP_RECORDING_IDS) {
     assert.ok(bodies.every((b) => !/^\s|Sentetik kayıt|Synthetic strip/.test(b)), `${id} ${lang}: no per-clip disclaimer`);
   }
 }
-assert.equal(EP_RECORDING_IDS.length, 95, '95 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants, the twenty-two handbook strips (ep-cases-dx.js, with the Tracing 3.4 progressive fusion strip of F32, the criterion 3 strip of F33, the crista double-potential and Tracing 3.5 atypical flutter strips of F34, the two slow pathway RF warning strips of F36; the two-pathway RF strips of F39 and the RSPV AT, bystander and pathway-to-pathway strips of F47 and the antidromic PAC strip of F48 and the Tracing 3.6 AF strip of F55 and the Tracing 8.2a-ii AV node ablation strip of F57 in ep-cases-dx2.js), the five handbook 7.4C/7.4D strips of the advanced cases the Tracing 3.2 burst acceleration strip (F31) and the Tracing 8.4b-iii RF acceleration and termination strip (F38)');
+assert.equal(EP_RECORDING_IDS.length, 95, '95 recordings including the AVNRT extrastimulus clips, the posterior-exit and slow-slow variants, the twenty-two handbook strips (ep-cases-dx.js, with the Tracing 3.4 progressive fusion strip of F32, the criterion 3 strip of F33, the crista double-potential and Tracing 3.5 atypical flutter strips of F34, the two slow pathway RF warning strips of F36; the two-pathway RF strips of F39 and the RSPV AT, bystander and pathway-to-pathway strips of F47 and the antidromic PAC strip of F48 and the Tracing 3.6 AF strip of F55 and the Tracing 8.2a-ii AV node ablation strip of F57 and the corrected PPI strip moved from the SVT list in ep-cases-dx2.js), the five handbook 7.4C/7.4D strips of the advanced cases the Tracing 3.2 burst acceleration strip (F31) and the Tracing 8.4b-iii RF acceleration and termination strip (F38)');
 
 // Cases: separate axes and citations; text and clips in every section they claim.
 for (const c of EP_CASES) {
@@ -264,12 +264,12 @@ assert.match(EP_CLIP_TEXT['ap-ll-post-retro'].tr.text, /başarısız AP ablasyon
 
 // Dual AV nodal physiology (case 02): the AH jump and the single echo are a
 // finding, included in the diagnostic workup without claiming AVNRT induction.
-const dual = epRecording('avnrt-dual-echo');
+const dual = epRecording('avnrt-jump-echo');
 const jump = measure(dual, dual.calipers[1]) - measure(dual, dual.calipers[0]);
 assert.ok(jump >= 50, `AH jump ${jump} ms`);
 assert.ok(first(dual, 'his-d', 'A', 6), 'a single atrial echo returns after the jump beat');
 assert.ok(!first(dual, 'his-d', 'H', 6), 'the echo does not start a tachycardia in this clip');
-assert.match(EP_CLIP_TEXT['avnrt-dual-echo'].tr.text, /tek başına klinik AVNRT kanıtı değildir/);
+assert.match(EP_CLIP_TEXT['avnrt-jump-echo'].tr.text, /tek başına klinik AVNRT kanıtı değildir/);
 
 // Orthodromic AVRT over the manifest pathway: narrow QRS (no delta), eccentric A.
 const avrt = epRecording('ap-lm-avrt');
@@ -433,7 +433,7 @@ assert.ok(measure(epRecording('ap-lm-uni-site1'), epRecording('ap-lm-uni-site1')
 // text and cards merged from ep-case-text-dx.js, the ladder reads each beat the way the book draws it.
 const ladderOf = (r) => buildLadder(inferLadderEvents(r.events, { mechanism: EP_CASES.find((c) => c.id === r.caseId).mechanism }), { until: r.windowMs });
 const dxIds = DX_DEFS.map((d) => d.id);
-assert.deepEqual(dxIds, ['his-extrasystole', 'ph-parahis-rva', 'v-extra-infrahis', 'two-for-one', 'at-onset', 'avnrt-term-a', 'ap-lm-term-a', 'at-term-v', 'ap-ll-term-v', 'avrt-cl-var', 'at-csos', 'avrt-lbbb', 'avrt-rbbb', 'avnrt-2to1', 'flutter-entrain-fusion', 'flutter-entrain-block', 'flutter-crista-dp', 'flutter-atypical-his', 'junctional-av-block', 'rf-pac-mimic', 'ap-two-path-rf1', 'ap-two-path-rf2', 'wct-rspv-at', 'ap-lm-byst-avnrt', 'ap-p2p', 'ap-lm-anti-pac', 'af-catheters', 'avj-ablation']);
+assert.deepEqual(dxIds, ['his-extrasystole', 'ph-parahis-rva', 'v-extra-infrahis', 'two-for-one', 'at-onset', 'avnrt-term-a', 'ap-lm-term-a', 'at-term-v', 'ap-ll-term-v', 'avrt-cl-var', 'at-csos', 'avrt-lbbb', 'avrt-rbbb', 'avnrt-2to1', 'flutter-entrain-fusion', 'flutter-entrain-block', 'flutter-crista-dp', 'flutter-atypical-his', 'junctional-av-block', 'rf-pac-mimic', 'ap-two-path-rf1', 'ap-two-path-rf2', 'wct-rspv-at', 'ap-lm-byst-avnrt', 'ap-p2p', 'ap-lm-anti-pac', 'af-catheters', 'avj-ablation', 'ap-ips-cppi']);
 for (const id of dxIds) {
   assert.ok(EP_RECORDING_IDS.includes(id) && epClips(epRecording(id).caseId, epRecording(id).section).includes(id), `${id} registered in its case and section`);
   assert.equal(EP_CLIP_TEXT[id], DX_CLIP_TEXT[id], `${id}: text merged from ep-case-text-dx.js`);

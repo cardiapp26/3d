@@ -1,7 +1,8 @@
 // Reference list behind the R numbers of the EPS cases and texts. R1-R28
 // follow section 13 of research/ELEKTROFIZYOLOJIK_ANATOMI_GELISTIRME_RAPORU.md;
 // R29-R31 are the AF/PVI sources cited by ep-pvi-panel.js and pvi-model.js; R36 is the
-// pre-excitation index source of the PVC scan (ep-maneuver-sim.js, Handbook 6.6C).
+// pre-excitation index source of the PVC scan (ep-maneuver-sim.js, Handbook 6.6C); R37 the corrected
+// PPI source of the septal pathway entrainment strip (ep-cases-dx2.js).
 // Every entry carries a DOI so the learner can open the source.
 
 export const EP_REFERENCES = Object.freeze({
@@ -39,7 +40,8 @@ export const EP_REFERENCES = Object.freeze({
   R33: { cite: 'Narula OS et al. Atrioventricular block. Localization and classification by His bundle recordings. Am J Med 1971;50:146-165', doi: '10.1016/0002-9343(71)90144-6' },
   R34: { cite: 'Stevenson WG et al. Identification of reentry circuit sites during catheter mapping and radiofrequency ablation of ventricular tachycardia late after myocardial infarction. Circulation 1993;88:1647-1670', doi: '10.1161/01.cir.88.4.1647' },
   R35: { cite: 'Sternick EB, Sanchez-Quintana D et al. Mahaim revisited. Arrhythm Electrophysiol Rev 2022', doi: '10.15420/aer.2022.12' },
-  R36: { cite: 'Miles WM, Yee R, Klein GJ, Zipes DP, Prystowsky EN. The preexcitation index: an aid in determining the mechanism of supraventricular tachycardia and localizing accessory pathways. Circulation 1986;74:493-500', doi: '10.1161/01.cir.74.3.493' }
+  R36: { cite: 'Miles WM, Yee R, Klein GJ, Zipes DP, Prystowsky EN. The preexcitation index: an aid in determining the mechanism of supraventricular tachycardia and localizing accessory pathways. Circulation 1986;74:493-500', doi: '10.1161/01.cir.74.3.493' },
+  R37: { cite: 'González-Torrecilla E et al. First postpacing interval after tachycardia entrainment with correction for atrioventricular node delay. Heart Rhythm 2006;3:674-679', doi: '10.1016/j.hrthm.2006.02.019' }
 });
 
 /** Link target of a reference: its DOI, or the open full text when it has none. */

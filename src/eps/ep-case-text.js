@@ -384,8 +384,8 @@ export const EP_CLIP_TEXT = Object.freeze({
     }
   },
   'ap-ll-hispvc': {
-    tr: { title: 'His-refrakter PVC: A ilerliyor', text: `His refrakterken verilen PVC bütün atriyal kanallarda A'yı 25 ms ilerletiyor (A-A 335 < TCL 360) ve sonraki siklus da ilerliyor. Retrograd AP katılımı için güçlü kanıt. A ilerleyip sonraki siklus değişmeseydi bystander bağlantı düşünülürdü.` },
-    en: { title: 'His-refractory PVC: A advances', text: `The PVC delivered while the His is refractory advances the A on every atrial channel by 25 ms (A-A 335 < TCL 360) and the following cycle advances with it. Strong evidence of retrograde pathway participation. Had the A advanced without changing the next cycle, a bystander connection would be considered.` }
+    tr: { title: 'His-refrakter PVC: eksantrik A ilerliyor', text: `His refrakterken verilen PVC bütün atriyal kanallarda A'yı 25 ms ilerletiyor (A-A 335 < TCL 360) ve sonraki siklus da ilerliyor. Retrograd AP katılımı için güçlü kanıt. A ilerleyip sonraki siklus değişmeseydi bystander bağlantı düşünülürdü.` },
+    en: { title: 'His-refractory PVC: eccentric A advances', text: `The PVC delivered while the His is refractory advances the A on every atrial channel by 25 ms (A-A 335 < TCL 360) and the following cycle advances with it. Strong evidence of retrograde pathway participation. Had the A advanced without changing the next cycle, a bystander connection would be considered.` }
   },
   'ap-ll-post-retro': {
     tr: { title: 'Ablasyon sonrası retrograd test', text: `RV pacing ile retrograd aktivasyon artık konsantrik ve geç (S-A 140 ms, en erken His komşuluğu): AP üzerinden retrograd iletim kaybolmuş. Kalan nodal VA iletimi normal bir bulgudur; başarısız AP ablasyonu diye etiketlenmez.` },
@@ -404,8 +404,8 @@ export const EP_CLIP_TEXT = Object.freeze({
     }
   },
   'ap-ips-hispvc': {
-    tr: { title: 'His-refrakter PVC: A ilerliyor', text: `PVC, A'yı 20 ms ilerletiyor (A-A 360 < TCL 380) ve sonraki siklusu da çekiyor: septal görünümlü taşikardide AP katılımı. Bu ayrım atipik AVNRT karşılaştırmasının çözüm adımıdır.` },
-    en: { title: 'His-refractory PVC: A advances', text: `The PVC advances the A by 20 ms (A-A 360 < TCL 380) and pulls the next cycle with it: pathway participation in a septal-looking tachycardia. This is the resolving step of the atypical AVNRT comparison.` }
+    tr: { title: 'His-refrakter PVC: septal A ilerliyor', text: `PVC, A'yı 20 ms ilerletiyor (A-A 360 < TCL 380) ve sonraki siklusu da çekiyor: septal görünümlü taşikardide AP katılımı. Bu ayrım atipik AVNRT karşılaştırmasının çözüm adımıdır.` },
+    en: { title: 'His-refractory PVC: septal A advances', text: `The PVC advances the A by 20 ms (A-A 360 < TCL 380) and pulls the next cycle with it: pathway participation in a septal-looking tachycardia. This is the resolving step of the atypical AVNRT comparison.` }
   },
   'pjrt-svt': {
     tr: {
@@ -436,7 +436,6 @@ export const EP_CLIP_TEXT = Object.freeze({
     }
   },
   'avnrt-jump-echo': JUMP_ECHO_TEXT,
-  'avnrt-dual-echo': JUMP_ECHO_TEXT,
   'ap-lm-avrt': {
     tr: {
       title: 'Aynı yol ile ortodromik AVRT',
@@ -466,8 +465,8 @@ export const EP_CLIP_TEXT = Object.freeze({
     en: { title: 'Para-Hisian pacing: nodal response', text: `The first stimulus captures His and RV together (S-A 100 ms, stimulus to RV apex 40 ms); on the second His capture is lost, the QRS widens, the stimulus to RV apex lengthens to 85 ms and the S-A to 160 ms (60 ms, meeting the 50 ms or more criterion) and the retrograde sequence is unchanged: a nodal response is supported. The rule "nodal response = no pathway" is not used; a far or slowly conducting pathway can be masked (R4). Ventricular capture is confirmed on both beats.` }
   },
   'ap-ips-parahis': {
-    tr: { title: 'Para-Hisian pacing: extranodal yanıt', text: `His capture kaybolduğunda S-A değişmiyor (95 ms) ve dizi korunuyor: retrograd iletim His-Purkinje'den bağımsız, septal aksesuar yol üzerinden. Doğrudan atriyal capture dışlanmıştır; S-A ölçümü stimulustan atriyal olaya yapılır (R4).` },
-    en: { title: 'Para-Hisian pacing: extranodal response', text: `When His capture is lost the S-A does not change (95 ms) and the sequence is preserved: retrograde conduction is independent of the His-Purkinje system, over the septal accessory pathway. Direct atrial capture is excluded; the S-A is measured from the stimulus to the atrial event (R4).` }
+    tr: { title: 'Para-Hisian pacing: extranodal yanıt, S-A 95 ms', text: `His capture kaybolduğunda S-A değişmiyor (95 ms) ve dizi korunuyor: retrograd iletim His-Purkinje'den bağımsız, septal aksesuar yol üzerinden. Doğrudan atriyal capture dışlanmıştır; S-A ölçümü stimulustan atriyal olaya yapılır (R4).` },
+    en: { title: 'Para-Hisian pacing: extranodal response, S-A 95 ms', text: `When His capture is lost the S-A does not change (95 ms) and the sequence is preserved: retrograde conduction is independent of the His-Purkinje system, over the septal accessory pathway. Direct atrial capture is excluded; the S-A is measured from the stimulus to the atrial event (R4).` }
   },
   'ap-lm-antidromic': {
     tr: {
@@ -550,8 +549,8 @@ export const EP_CLIP_TEXT = Object.freeze({
     }
   },
   'ph-parahis-extranodal': {
-    tr: { title: 'Para-Hisian pacing: extranodal yanıt', text: `İlk uyarı His+RV'yi, ikincisi yalnız RV'yi yakalıyor (dar ve geniş QRS). S-A iki atımda da 60 ms ve dizi aynı: retrograd iletim His-Purkinje'den bağımsız, septal yol üzerinden. V yakalaması iki atımda da sürüyor ve doğrudan A yakalaması yok.` },
-    en: { title: 'Para-Hisian pacing: extranodal response', text: `The first stimulus captures His+RV, the second RV only (narrow versus wide QRS). The S-A is 60 ms on both beats with the same sequence: retrograde conduction is independent of the His-Purkinje system, over the septal pathway. Ventricular capture persists on both beats and there is no direct atrial capture.` }
+    tr: { title: 'Para-Hisian pacing: extranodal yanıt, S-A 60 ms', text: `İlk uyarı His+RV'yi, ikincisi yalnız RV'yi yakalıyor (dar ve geniş QRS). S-A iki atımda da 60 ms ve dizi aynı: retrograd iletim His-Purkinje'den bağımsız, septal yol üzerinden. V yakalaması iki atımda da sürüyor ve doğrudan A yakalaması yok.` },
+    en: { title: 'Para-Hisian pacing: extranodal response, S-A 60 ms', text: `The first stimulus captures His+RV, the second RV only (narrow versus wide QRS). The S-A is 60 ms on both beats with the same sequence: retrograde conduction is independent of the His-Purkinje system, over the septal pathway. Ventricular capture persists on both beats and there is no direct atrial capture.` }
   },
   'ph-parahis-nodal-ha': {
     tr: { title: 'Karşılaştırma: nodal yanıt, S-A ve H-A', text: `Ablasyon sonrası aynı test: His capture kaybolunca S-A 100'den 160 ms'ye uzuyor ama H-A 55 ms'de sabit ve dizi korunuyor. Nodal yanıt: retrograd iletim His üzerinden. S-A ile H-A ayrı ölçülür; uzayan S-A tek başına yolu kanıtlamaz. "Nodal yanıt = AP yok" kuralı yine kullanılmaz.` },

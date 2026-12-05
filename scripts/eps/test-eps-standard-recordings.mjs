@@ -42,13 +42,8 @@ resolveRef(snrt, snrtCaliper.b).t += 25;
 assert.equal(standardEpsMeasurements(snrt).cSNRT, 425, 'cSNRT follows returned atrial event');
 snrt.events.hra = snrt.events.hra.filter((e) => e.t < 3800);
 assert.equal(standardEpsMeasurements(snrt).cSNRT, null, 'missing return never yields fabricated measurement');
-assert.deepEqual(standardEpsMeasurements(standardEpsRecording('eps-ppi')),
-  { TCL: 360, PCL: 320, PPI: 510, 'PPI−TCL': 150 });
-const corrected = standardEpsRecording('eps-cppi');
-assert.deepEqual(standardEpsMeasurements(corrected),
-  { TCL: 400, PPI: 550, 'AH tachy': 225, 'AH return': 305, 'PPI−TCL': 150, 'ΔAH': 80, 'cPPI−TCL': 70 });
-resolveRef(corrected, corrected.calipers.find((c) => c.label === 'AH return').b).t += 20;
-assert.equal(standardEpsMeasurements(corrected)['cPPI−TCL'], 50, 'correction follows first-return H');
-assert.equal(standardEpsMeasurements(standardEpsRecording('eps-cppi'))['cPPI−TCL'], 70, 'fresh copy isolates edits');
+assert.equal(standardEpsMeasurements(standardEpsRecording('eps-snrt')).cSNRT, 400, 'fresh copy isolates edits');
+// The entrainment strips moved to the Maneuvers tab (avnrt-typ-vop, ap-ips-cppi).
+for (const id of ['eps-ppi', 'eps-cppi']) assert.equal(standardEpsRecording(id), null, `${id} is a Maneuvers clip now`);
 assert.equal(standardEpsRecording('unknown'), null);
 console.log(`PASS standard EPS recordings: ${STANDARD_EPS_EXAMPLES.length} worked examples; event-derived intervals and corrections; ladder and missing-data checks`);

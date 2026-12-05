@@ -12,7 +12,7 @@ import { createAtGuide } from './at-markowitz-guide.js';
 
 const STEPS = ['ecg', 'drug', 'ep'];
 
-export function createSvtDxPanel(doc, { getLang = () => 'tr', onPractice = null } = {}) {
+export function createSvtDxPanel(doc, { getLang = () => 'tr', onPractice = null, onOpenClip = null } = {}) {
   const el = (tag, cls, attrs = {}) => {
     const n = doc.createElement(tag);
     if (cls) n.className = cls;
@@ -36,7 +36,7 @@ export function createSvtDxPanel(doc, { getLang = () => 'tr', onPractice = null 
   const findings = el('div', 'svt-findings');
   const aside = el('aside', 'svt-aside basics-card', { 'data-svt-candidates': '' });
   layout.append(findings, aside);
-  const recordings = createSvtRecordings(doc, L);
+  const recordings = createSvtRecordings(doc, L, { onOpenClip });
   const atGuide = createAtGuide(doc, L);
   // The hidden-case exercise (Diagnosis strip) is this algorithm's practice: one click away.
   const practice = el('button', 'amap-toggle svt-practice', { type: 'button', 'data-svt-practice': '' });

@@ -1,8 +1,9 @@
 /* Designed teaching timelines, in ms; not patient recordings. Fiducial events
  * stand for measured onsets, even though the renderer draws schematic waves.
- * Recovery/entrainment clips abbreviate pacing trains, not clinical protocols. */
-import { sinusBeat, atrialPacedBeat, svtBeat, pacedBeat, surfaceBeat, mono, merge, ev, far,
-  CH_SVT, A_TYPICAL, A_NODAL_PACED, HV } from './ep-beats.js';
+ * Recovery clips abbreviate pacing trains, not clinical protocols. The
+ * entrainment strips (PPI, corrected PPI) are Maneuvers clips: avnrt-typ-vop in
+ * ep-cases.js and ap-ips-cppi in ep-cases-dx2.js. */
+import { sinusBeat, atrialPacedBeat, surfaceBeat, mono, merge, ev, far, CH_SVT, HV } from './ep-beats.js';
 import { cal, ref, measure } from './ep-caliper.js';
 
 const sinus = (t) => merge(sinusBeat(t, { ablA: null }), {
@@ -17,9 +18,7 @@ export const STANDARD_EPS_EXAMPLES = Object.freeze([
   ['eps-block-intranodal', 'AV Blok: İntranodal (uzamış AH)', 'AV Block: Intranodal (prolonged AH)'],
   ['eps-block-intrahis', 'AV Blok: İntrahisian (Split His / H-H\')', 'AV Block: Intra-Hisian (Split His / H-H\')'],
   ['eps-block-infrahis', 'AV Blok: İnfrahisian (patolojik HV / H var V yok)', 'AV Block: Infra-Hisian (prolonged HV / H without V)'],
-  ['eps-gap-lbb', 'Gap fenomeni: sol dal (S2 280 LBBB / S2 260 dar)', 'Gap phenomenon: left bundle (S2 280 LBBB / S2 260 narrow)'],
-  ['eps-ppi', 'Entrainment: PPI / TCL', 'Entrainment: PPI / TCL'],
-  ['eps-cppi', 'Septal AVRT: düzeltilmiş PPI', 'Septal AVRT: corrected PPI']
+  ['eps-gap-lbb', 'Gap fenomeni: sol dal (S2 280 LBBB / S2 260 dar)', 'Gap phenomenon: left bundle (S2 280 LBBB / S2 260 narrow)']
 ].map(Object.freeze));
 
 const recordings = {
@@ -74,52 +73,7 @@ const recordings = {
     ],
     // A2A3 - A1A1 in the zone of reset is 2 x SACT (SACT = 150 / 2 = 75 ms).
     derivedMeasurements: [{ label: '2 × SACT', subtract: ['A2A3 (ii)', 'A1A1'] }]
-  },
-  'eps-ppi': {
-    id: 'eps-ppi', mechanism: 'avnrt-typical', windowMs: 2500, channels: CH_SVT,
-    events: merge(svtBeat(200, A_TYPICAL), svtBeat(560, A_TYPICAL),
-      ...[800, 1120, 1440].map((s) => pacedBeat(s, A_NODAL_PACED)),
-      svtBeat(1955, A_TYPICAL), svtBeat(2315, A_TYPICAL)),
-    markers: [
-      { t: 800, label: { tr: 'Kısaltılmış RV entrainment dizisi', en: 'Abbreviated RV entrainment train' } },
-      { t: 1440, label: { tr: 'Son RV S', en: 'Last RV S' } },
-      { t: 1950, label: { tr: 'İlk dönen RV V', en: 'First returned RV V' } }
-    ],
-    calipers: [
-      cal('TCL', ref('rv', 'V', 0), ref('rv', 'V', 1), 'rv'),
-      cal('PCL', ref('rv', 'S', 1), ref('rv', 'S', 2), 'rv'),
-      cal('PPI', ref('rv', 'S', 2), ref('rv', 'V', 5), 'rv')
-    ],
-    derivedMeasurements: [{ label: 'PPI−TCL', subtract: ['PPI', 'TCL'] }]
   }
-};
-
-// Septal ORT: VA 130 + antegrade AH 225 + HV 45 = TCL 400 ms.
-// Return AH 305 ms adds 80 ms of AV nodal delay to the first return cycle.
-const septalA = { 'his-p': 128, 'his-d': 130, 'cs-910': 110, 'cs-56': 145, 'cs-12': 165, hra: 155 };
-const septalBeat = (v) => {
-  const beat = svtBeat(v, septalA);
-  beat.rv.find((e) => e.type === 'V').t = v;
-  return beat;
-};
-recordings['eps-cppi'] = {
-  id: 'eps-cppi', mechanism: 'avrt-orthodromic', windowMs: 4000, channels: CH_SVT,
-  events: merge(...[100, 500, 900].map(septalBeat),
-    ...[1300, 1660, 2020, 2380].map((s) => pacedBeat(s,
-      { ...A_NODAL_PACED, 'his-p': 198, 'his-d': 200 })),
-    ...[2930, 3330, 3730].map(septalBeat)),
-  markers: [{ t: 2380, label: { tr: 'Son RV S', en: 'Last RV S' } }],
-  calipers: [
-    cal('TCL', ref('rv', 'V', 0), ref('rv', 'V', 1), 'rv'),
-    cal('PPI', ref('rv', 'S', 3), ref('rv', 'V', 7), 'rv'),
-    cal('AH tachy', ref('his-d', 'A', 0), ref('his-d', 'H', 1)),
-    cal('AH return', ref('his-d', 'A', 6), ref('his-d', 'H', 3))
-  ],
-  derivedMeasurements: [
-    { label: 'PPI−TCL', subtract: ['PPI', 'TCL'] },
-    { label: 'ΔAH', subtract: ['AH return', 'AH tachy'] },
-    { label: 'cPPI−TCL', subtract: ['PPI−TCL', 'ΔAH'] }
-  ]
 };
 
 recordings['eps-block-intranodal'] = {
@@ -311,15 +265,5 @@ export const STANDARD_EPS_TEXT = Object.freeze({
     tr: 'Gap fenomeni, sol dal (el kitabı 2.6A, Trase 2.6a; Akhtar 1974): 500 ms sürüşte atriyal ekstrastimulus. (i) S1S2 280 ms: A2H2 125 ms, H1H2 325 ms sol dalın ERP\'sinden kısa, QRS sol dal bloğu biçiminde (geniş, V1\'de QS). (ii) S1S2 260 ms: uyarı AV nodal eğrinin dik dekremental kısmına düşer, A2H2 171 ms; S1S2 20 ms kısalırken H1H2 26 ms uzar (351 ms), sol dalın ERP\'sinin dışına çıkar ve QRS dardır. Gap için iki yapı seri olmalı ve proksimal olanın ERP\'si kısa olmalıdır; proksimaldeki gecikme distale daha uzun kuplaj ulaştırır. Atriyal latans ve yavaş atriyal iletim de AV düğümde aynı biçimde gap yapar. Gap varsa iletim ilk blokta (blokun görüldüğü en uzun S1S2) kesilmiş sayılır ve ölçümler o noktaya göre yazılır. H1H2 ve A1A2 His kateterinden ölçülür. Zamanlamalar sentetik.',
     en: 'Gap phenomenon, left bundle (Handbook 2.6A, Tracing 2.6a; Akhtar 1974): atrial extrastimuli at a 500 ms drive. (i) S1S2 280 ms: A2H2 125 ms, H1H2 325 ms is shorter than the left bundle ERP and the QRS has left bundle branch block (broad, QS in V1). (ii) S1S2 260 ms: the impulse falls on the steep decremental part of the AV nodal curve, A2H2 171 ms; as S1S2 shortens by 20 ms, H1H2 lengthens by 26 ms (351 ms), moves outside the left bundle ERP and the QRS is narrow. A gap needs two structures in series, the proximal one with the shorter ERP; delay in the proximal one delivers a longer coupling to the distal one. Atrial latency and slow intra-atrial conduction can make a gap at the AV node in the same way. With a gap, conduction is taken to have ceased at the first block (the longest S1S2 that blocks) and measurements refer to that point. H1H2 and A1A2 are read on the His catheter. Timings are synthetic.',
     source: 'https://pubmed.ncbi.nlm.nih.gov/4817702/'
-  },
-  'eps-ppi': {
-    tr: 'PPI, son RV stimulusundan aynı RV kateterindeki ilk dönen ventriküler elektrograma ölçülür. TCL pacing öncesi taşikardi V-V süresidir. Bu sentetik AVNRT örneğinde PPI 510 ms, TCL 360 ms, PPI−TCL 150 ms. PPI sinüs düğümü testi değildir; SNRT’nin atriyal sinüs dönüş sonlanımıyla karıştırmayın. Entrainment ve yakalama doğrulanmadan mekanizma yorumu yapılmaz. Pacing dizisi gösterim için kısaltılmıştır.',
-    en: 'PPI runs from the last RV stimulus to the first returned ventricular electrogram on the same RV catheter. TCL is the tachycardia V-V interval before pacing. This synthetic AVNRT example has PPI 510 ms, TCL 360 ms and PPI−TCL 150 ms. PPI is not a sinus node test; distinguish its ventricular return endpoint from the sinus atrial return used for SNRT. Mechanism interpretation requires verified entrainment and capture. The pacing train abbreviates the display.',
-    source: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8648137/'
-  },
-  'eps-cppi': {
-    tr: 'Septal AVRT’de pacing sonrası AV düğüm gecikmesi ham PPI−TCL’yi uzatabilir. Burada PPI 550 ms, TCL 400 ms: ham fark 150 ms. AH taşikardi sırasında 225 ms, ilk dönüşte 305 ms: ΔAH 80 ms. cPPI−TCL = 150 − 80 = 70 ms. Düzeltme, sinüs AH’sını değil taşikardi sırasındaki AH’yi kullanır. Doğrulanmış RV apeks entrainment bağlamında <110 ms ORT’yi destekler; tek başına kesin tanı değildir. Değerler sentetik, pacing dizisi kısaltılmıştır.',
-    en: 'In septal AVRT, postpacing AV nodal delay can lengthen raw PPI−TCL. Here PPI 550 ms and TCL 400 ms yield 150 ms. AH is 225 ms during tachycardia and 305 ms on first return: ΔAH 80 ms. cPPI−TCL = 150 − 80 = 70 ms. Correction uses tachycardia AH, not sinus AH. In verified RV apical entrainment, <110 ms supports ORT; it is not a standalone diagnosis. Timings are synthetic and the pacing train is abbreviated.',
-    source: 'https://pubmed.ncbi.nlm.nih.gov/16731468/'
   }
 });

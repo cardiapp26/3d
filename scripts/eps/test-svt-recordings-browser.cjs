@@ -26,12 +26,15 @@ async function walkReading(scope) {
     assert.deepEqual(await page.locator('[data-svt-example-item]').evaluateAll((nodes) => nodes.map((n) => n.dataset.svtExampleItem)), examples);
     assert.equal(await page.locator('[data-svt-example]').isVisible(), false);
     assert.equal(await page.locator('[data-svt-example-item][aria-pressed=true]').count(), 1);
-    assert.equal(examples.length, 46);
-    // Standard EPS strips have their own tab (#/stdeps); entrainment PPI and corrected PPI stay with the SVT maneuvers.
+    assert.equal(examples.length, 32);
+    // Standard EPS strips have their own tab (#/stdeps); the maneuvers are links to the Maneuvers tab, the wide QRS
+    // strips sit in the wide QRS tab and the AP ablation strips in the Treatment tab.
     for (const id of ['eps-baseline', 'eps-snrt', 'eps-sact', 'eps-block-intranodal', 'eps-block-intrahis', 'eps-block-infrahis', 'eps-gap-lbb']) assert.ok(!examples.includes(id), `${id} not in the SVT list`);
-    for (const id of ['eps-ppi', 'eps-cppi']) assert.ok(examples.includes(id), `${id} in the SVT maneuvers`);
-    // Phase F47: the aberrant atrial tachycardia and the two pre-excited tachycardia strips in the wide QRS group.
-    for (const id of ['wct-rspv-at', 'ap-lm-byst-avnrt', 'ap-p2p']) assert.ok(examples.includes(id), `${id} in the worked recordings`);
+    for (const id of ['eps-ppi', 'eps-cppi', 'avnrt-typ-hispvc', 'ap-ll-hispvc', 'at-vop', 'wct-vt-vs-svt', 'wct-rspv-at', 'ap-map-retrograde']) assert.ok(!examples.includes(id), `${id} not in the SVT list`);
+    assert.deepEqual(await page.locator('[data-svt-example-link]:visible').evaluateAll((nodes) => nodes.map((n) => n.dataset.svtExampleLink)),
+      ['avnrt-typ-hispvc', 'avnrt-typ-vop', 'ap-ll-hispvc', 'ap-ips-cppi', 'ph-parahis-extranodal', 'ap-lm-uni-site1', 'at-vop', 'at-rf-accel-term', 'flutter-entrain-cti']);
+    assert.match(await page.locator('[data-svt-example-link="ap-ips-cppi"]').textContent(), /^Manevralar: Düzeltilmiş PPI/);
+    assert.match(await page.locator('[data-svt-example-link="ap-lm-uni-site1"]').textContent(), /^Tedavi: AP ablasyonu/);
     assert.ok(examples.includes('ap-decremental-av'), 'rate-dependent atrioventricular pathway (Handbook Tracing 5.8) in the worked recordings');
     assert.ok(examples.includes('ap-concealed-compare'), 'concealed versus manifest pathway in the worked recordings');
     assert.ok(examples.includes('ap-lm-antidromic'), 'antidromic AVRT in the worked recordings');
@@ -51,21 +54,6 @@ async function walkReading(scope) {
     // Handbook 2.6A-B (phase F61): the supernormality strip lists gap, preceding cycle and peeling back first.
     await page.locator('[data-svt-example-item="ep-supernormality"]').click();
     assert.match(await page.locator('[data-svt-interpretation]').textContent(), /(Süpernormal demeden önce|Before calling it supernormal).*(H1H2 410 ms|H1H2 is 410 ms).*(peeling back|Peeling back)/s);
-    // Handbook Figure 9b and 6.8B/E: the catalog strips show their evidence text.
-    await page.locator('[data-svt-example-item="wct-rspv-at"]').click();
-    assert.match(await page.locator('[data-svt-interpretation]').textContent(), /sağ üst pulmoner ven|right upper pulmonary vein/);
-    await page.locator('[data-svt-example-item="ap-lm-byst-avnrt"]').click();
-    assert.match(await page.locator('[data-svt-interpretation]').textContent(), /seyirci|bystander/);
-    await page.locator('[data-svt-example-item="ap-p2p"]').click();
-    assert.match(await page.locator('[data-svt-interpretation]').textContent(), /6\.8E/);
-    // Handbook 7.3A: VT with 1:1 VA dissociated by HRA pacing, sourced to the handbook (no external link).
-    await page.locator('[data-svt-example-item="wct-vt-va-overdrive"]').click();
-    assert.match(await page.locator('[data-svt-interpretation]').textContent(), /1:1 VA ise VT'yi dışlamaz|1:1 VA does not exclude VT/);
-    const vtVaSource = page.locator('[data-svt-localization-source]');
-    assert.match(await vtVaSource.textContent(), /Handbook of cardiac electrophysiology, 7\.3A/);
-    assert.equal(await vtVaSource.getAttribute('href'), null);
-    await page.locator('[data-svt-example-item="wct-vt-vs-svt"]').click();
-    assert.match(await vtVaSource.getAttribute('href'), /doi\.org/);
     // Follow the impulse: steps of the mechanism, a step moves the strip cursor, play moves both.
     await page.locator('[data-svt-example-item="avnrt-typ-svt"]').click();
     const impulse = page.locator('[data-svt-recordings] [data-impulse-view]');
@@ -119,18 +107,19 @@ async function walkReading(scope) {
     }
     await page.locator('[data-svt-example-item="vex-right-lateral"]').click();
     assert.match(await page.locator('[data-svt-interpretation]').textContent(), /kateterlerin yerinden oynamadığı.*Trase 5.3b/);
-    await page.locator('[data-svt-example-item="ap-map-retrograde"]').click();
-    assert.match(await page.locator('[data-svt-measures]').textContent(), /VA local pre 65 ms.*S–A pre 145 ms.*S–V local 80 ms/);
-    assert.match(await page.locator('[data-svt-localization-source]').getAttribute('href'), /2025.02.023/);
     await page.locator('[data-svt-example-item="avnrt-ector-induction"]').click();
     assert.match(await page.locator('[data-svt-measures]').textContent(), /AH FP 90 ms.*AH SP 240 ms.*TCL 320 ms/);
     assert.equal(await page.locator('[data-svt-induction-stages] li').count(), 3);
     assert.match(await page.locator('[data-svt-signal-legend]').textContent(), /S: pacing.*RAA/);
     assert.match(await page.locator('[data-svt-localization-source]').getAttribute('href'), /ytaa129/);
-    await page.locator('[data-svt-example-item="eps-ppi"]').click();
-    assert.match(await page.locator('[data-svt-measures]').textContent(), /PPI 510 ms.*PPI−TCL 150 ms/);
-    await page.locator('[data-svt-example-item="eps-cppi"]').click();
-    assert.match(await page.locator('[data-svt-measures]').textContent(), /cPPI−TCL 70 ms/);
+    // A link opens the maneuver in the Maneuvers tab (one place for the maneuvers), then back to the list.
+    await page.locator('[data-svt-example-link="ap-ips-cppi"]').click();
+    assert.equal(await page.locator('[data-ep-section=maneuver]').getAttribute('aria-selected'), 'true', 'link opens the Maneuvers tab');
+    assert.equal(await page.evaluate(() => window.epsLab.panel.getScenario()), 'ap-ips-cppi');
+    assert.match(await page.locator('.ep-lesson .ep-measures').textContent(), /TCL 380 ms.*PPI 530 ms.*AH tachy 260 ms.*AH return 340 ms/);
+    assert.match(await page.evaluate(() => location.hash), /#\/maneuver/);
+    await page.locator('[data-ep-section=svt]').click();
+    await page.locator('[data-svt-example-list]').waitFor();
     await page.locator('[data-svt-example-item="avrt-right-lateral"]').click();
     const channelLabel = await page.locator('[data-svt-strip]').getAttribute('aria-label');
     assert.match(channelLabel, /halo-56/);
@@ -143,7 +132,7 @@ async function walkReading(scope) {
     // gets the reason and keeps the step, the interpretation stays hidden until the last step, then the
     // transitions are named.
     const rec = page.locator('[data-svt-recordings]');
-    await page.locator('[data-svt-example-item="avnrt-typ-hispvc"]').click();
+    await page.locator('[data-svt-example-item="avnrt-jump-echo"]').click();
     assert.equal(await rec.locator('[data-reading-stepper]').isHidden(), true, 'reading order off by default');
     await page.locator('[data-svt-reading]').click();
     assert.equal(await page.locator('[data-svt-reading]').getAttribute('aria-pressed'), 'true');
@@ -260,6 +249,24 @@ async function walkReading(scope) {
     assert.equal(await page.locator('[data-ep-section=wct]').getAttribute('aria-selected'), 'true', 'wide QRS tab selected from #/wct');
     assert.equal(await page.locator('[data-svt]').isHidden(), true, 'SVT algorithm hidden');
     assert.equal(await page.locator('[data-wct-mechanism]').count(), 10);
+    // The wide QRS worked recordings live in this tab (moved from the SVT list).
+    assert.deepEqual(await page.locator('[data-wctrec-example-item]').evaluateAll((nodes) => nodes.map((n) => n.dataset.wctrecExampleItem)),
+      ['wct-vt-vs-svt', 'scar-vt-entrain', 'wct-vt-va-overdrive', 'wct-rspv-at', 'ap-lm-byst-avnrt', 'ap-p2p']);
+    // Handbook Figure 9b and 6.8B/E: the catalog strips show their evidence text.
+    await page.locator('[data-wctrec-example-item="wct-rspv-at"]').click();
+    assert.match(await page.locator('[data-wctrec-interpretation]').textContent(), /sağ üst pulmoner ven|right upper pulmonary vein/);
+    await page.locator('[data-wctrec-example-item="ap-lm-byst-avnrt"]').click();
+    assert.match(await page.locator('[data-wctrec-interpretation]').textContent(), /seyirci|bystander/);
+    await page.locator('[data-wctrec-example-item="ap-p2p"]').click();
+    assert.match(await page.locator('[data-wctrec-interpretation]').textContent(), /6\.8E/);
+    // Handbook 7.3A: VT with 1:1 VA dissociated by HRA pacing, sourced to the handbook (no external link).
+    await page.locator('[data-wctrec-example-item="wct-vt-va-overdrive"]').click();
+    assert.match(await page.locator('[data-wctrec-interpretation]').textContent(), /1:1 VA ise VT'yi dışlamaz|1:1 VA does not exclude VT/);
+    const vtVaSource = page.locator('[data-wctrec-localization-source]');
+    assert.match(await vtVaSource.textContent(), /Handbook of cardiac electrophysiology, 7\.3A/);
+    assert.equal(await vtVaSource.getAttribute('href'), null);
+    await page.locator('[data-wctrec-example-item="wct-vt-vs-svt"]').click();
+    assert.match(await vtVaSource.getAttribute('href'), /doi\.org/);
     await page.locator('[data-wct-option="av:oneToOne"]').click();
     await page.locator('[data-wct-option="activation:concentric"]').click();
     assert.equal(await page.locator('[data-wct-mechanism=vt]').getAttribute('data-status'), 'possible', '1:1 concentric VA keeps VT');
@@ -302,6 +309,6 @@ async function walkReading(scope) {
     await page.locator('[data-stdeps-example-list]').waitFor();
     assert.equal(await page.locator('[data-ep-section=stdeps]').getAttribute('aria-selected'), 'true', '#/stdeps opens the tab');
     assert.deepEqual(errors, []);
-    console.log('PASS EPS recordings browser: 46 SVT examples and 7 Temel EPS examples (own tab #/stdeps) (F47 RSPV AT, bystander and pathway-to-pathway strips), reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, SACT (Tracing 2.2b), PPI/cPPI, gap strip pair (Tracing 2.6a), localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text, wide QRS algorithm tab (Fig 9c footnotes)');
+    console.log('PASS EPS recordings browser: 32 SVT examples with links to the Maneuvers and Treatment tabs, 6 wide QRS examples in their tab, and 7 Temel EPS examples (own tab #/stdeps) (F47 RSPV AT, bystander and pathway-to-pathway strips), reading order (7 locked steps, reason on a wrong answer, interpretation after the last step, transitions named), V extrastimulus S1/S2 S-A by location, follow the impulse (steps, strip cursor sync both ways, playback, pathway, flutter ring, toggle) (antidromic AVRT, concealed versus manifest pathway, AV block levels, WCT and scar VT, Mahaim, supernormality), Ector induction and signal definitions, AP site ranking with RF during ORT and the two-pathway strips, PA/AH/HV, SNRT/cSNRT, SACT (Tracing 2.2b), PPI/cPPI, gap strip pair (Tracing 2.6a), localization channels, rendering, findings preservation, toggles, translation, mobile resize, infra-His warning, PFA text, wide QRS algorithm tab (Fig 9c footnotes)');
   } finally { await browser.close(); }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -7,7 +7,7 @@
  * maneuver model ep-antidromic-pac.js). ep-cases-dx.js appends DX2_DEFS to
  * DX_DEFS, so ep-cases.js registers them with the rest.
  */
-import { AH, HV, ev, far, merge, mono, onlyChannels, retroVia, surfaceBeat } from './ep-beats.js';
+import { AH, HV, ev, far, merge, mono, onlyChannels, retroVia, surfaceBeat, svtBeat, pacedBeat, A_INF_PS, CH_CS_FULL } from './ep-beats.js';
 import { ref, cal } from './ep-caliper.js';
 import { AP_MAP_LABELS, PRE_DELTA, PRE_SEQ, preexcitedPacedBeat } from './ap-ablation-recordings.js';
 import { antidromicPac } from './ep-antidromic-pac.js';
@@ -323,5 +323,39 @@ define({
   ],
   teachingNumbers: { 'PR (baseline)': 35 + AH + HV, 'H-H (junctional 1)': 460, 'H-H (junctional 2)': 480, 'AH (Wenckebach 1)': 110, 'AH (Wenckebach 2)': 170, 'R-R (block to pacing)': 1650 }
 });
+
+// ---------------------------------------------------------------------------
+// Corrected PPI on the inferior paraseptal pathway (González-Torrecilla 2006, R37): RV apex entrainment of the
+// case's orthodromic tachycardia (TCL 380, septal VA 75, AH 260). Pacing at 360 ms reaches the atrium 75 ms later
+// than the tachycardia VA; the first return beat crosses the node with 80 ms of extra AV nodal delay. Raw
+// PPI-TCL is 150 ms (on the AVNRT side of the 115 ms cutoff), the corrected value 150 - 80 = 70 ms (< 110: ORT).
+// Moved here from the SVT tab's worked list (it was eps-cppi there) so the maneuver lives in the Maneuvers tab.
+// ---------------------------------------------------------------------------
+const CPPI = Object.freeze({ tcl: 380, beats: Object.freeze([100, 480, 860]), stims: Object.freeze([1220, 1580, 1940, 2300]), entrainSa: 75, ahDelay: 80 });
+{
+  const ahTachy = CPPI.tcl - A_INF_PS['his-d'] - HV;
+  const pacedA = Object.fromEntries(Object.entries(A_INF_PS).map(([ch, dt]) => [ch, dt + CPPI.entrainSa]));
+  const lastS = CPPI.stims[CPPI.stims.length - 1];
+  const returnV = lastS + pacedA['his-d'] + ahTachy + CPPI.ahDelay + HV;
+  const after = [0, 1, 2].map((k) => returnV + k * CPPI.tcl);
+  define({
+    id: 'ap-ips-cppi', caseId: 'ap-inf-paraseptal', section: 'maneuver', maneuver: 'v-overdrive', result: 'valid',
+    windowMs: after[2] + 260, channels: CH_CS_FULL,
+    events: merge(...CPPI.beats.map((v) => svtBeat(v, A_INF_PS, { ablV: -3 })),
+      ...CPPI.stims.map((s) => pacedBeat(s, pacedA)),
+      ...after.map((v) => svtBeat(v, A_INF_PS, { ablV: -3 }))),
+    markers: [
+      { t: CPPI.stims[0], label: label('RV apeks entrainment, 360 ms', 'RV apex entrainment, 360 ms') },
+      { t: lastS, label: label('Son RV S', 'Last RV S') }
+    ],
+    calipers: [
+      cal('TCL', ref('rv', 'V', 0), ref('rv', 'V', 1), 'rv'),
+      cal('PPI', ref('rv', 'S', 3), ref('rv', 'V', 7), 'rv'),
+      cal('AH tachy', ref('his-d', 'A', 0), ref('his-d', 'H', 1)),
+      cal('AH return', ref('his-d', 'A', 6), ref('his-d', 'H', 3))
+    ],
+    teachingNumbers: { TCL: CPPI.tcl, PPI: 530, 'AH tachy': 260, 'AH return': 340 }
+  });
+}
 
 export const DX2_DEFS = DEFS;

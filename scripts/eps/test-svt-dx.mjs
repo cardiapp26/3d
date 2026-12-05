@@ -351,9 +351,12 @@ panel.setActive(false);
 assert.equal(panel.element.hidden, true);
 console.log('PASS svt-dx: model rules, JET with V > A and the live JET substrate, onset group, slight VA rise with bundle branch block, onset and termination strips with last-event calipers, bundle branch block and 2:1 strips, text coverage, panel, worked-recording calipers and inspect');
 
-// Temel EPS strips live in their own tab (#/stdeps); entrainment PPI and corrected PPI stay with the SVT maneuvers.
+// Temel EPS strips live in their own tab (#/stdeps); the maneuvers are links to the Maneuvers tab, the wide QRS
+// strips sit in the wide QRS tab and the AP ablation strips in the Treatment tab's AP panel.
 {
-  const { STD_EPS_EXAMPLE_GROUPS, SVT_EXAMPLE_GROUPS } = await import('../../src/eps/svt-dx-recordings.js');
+  const { STD_EPS_EXAMPLE_GROUPS, SVT_EXAMPLE_GROUPS, WCT_EXAMPLE_GROUPS } = await import('../../src/eps/svt-dx-recordings.js');
+  const { epRecording } = await import('../../src/eps/ep-cases.js');
+  const { AP_ABLATION_EXAMPLES } = await import('../../src/eps/ap-ablation-recordings.js');
   const svtIds = SVT_ONLY_EXAMPLES.map(([id]) => id);
   assert.ok(!SVT_EXAMPLE_GROUPS.some((g) => g.en === 'Standard EPS and Conduction Blocks'), 'no standard EPS group in the SVT list');
   assert.deepEqual(STD_EPS_EXAMPLE_GROUPS.flatMap((g) => g.items.map(([id]) => id)),
@@ -361,7 +364,14 @@ console.log('PASS svt-dx: model rules, JET with V > A and the live JET substrate
   assert.ok(STD_EPS_EXAMPLES.every(([id]) => !svtIds.includes(id)), 'no strip in both lists');
   // One Maneuvers heading (the menu section); the SVT list files maneuver strips under the mechanism they test.
   assert.ok(!SVT_EXAMPLE_GROUPS.some((g) => g.en === 'Maneuvers'), 'no second Maneuvers heading in the SVT list');
-  const groupOf = (id) => SVT_EXAMPLE_GROUPS.find((g) => g.items.some(([x]) => x === id))?.en;
-  assert.deepEqual(['avnrt-ah-jump', 'avnrt-jump-echo', 'avnrt-typ-hispvc', 'eps-ppi', 'ap-ll-hispvc', 'eps-cppi', 'at-vop'].map(groupOf),
-    ['AVNRT', 'AVNRT', 'AVNRT', 'AVNRT', 'AVRT', 'AVRT', 'Atrial tachycardia and flutter']);
+  const svtItems = SVT_EXAMPLE_GROUPS.flatMap((g) => g.items.map(([id]) => id));
+  assert.ok(svtItems.every((id) => epRecording(id)?.section !== 'maneuver'), 'no Maneuvers clip repeated in the SVT list');
+  for (const id of ['eps-ppi', 'eps-cppi']) assert.ok(!svtItems.includes(id), `${id} not in the SVT list`);
+  const linkOf = (id) => SVT_EXAMPLE_GROUPS.find((g) => g.links.some(([x]) => x === id))?.en;
+  assert.deepEqual(['avnrt-typ-hispvc', 'avnrt-typ-vop', 'ap-ll-hispvc', 'ap-ips-cppi', 'at-vop', 'ap-lm-uni-site1'].map(linkOf),
+    ['AVNRT', 'AVNRT', 'AVRT', 'AVRT', 'Atrial tachycardia and flutter', 'Accessory pathway ablation']);
+  for (const g of [...SVT_EXAMPLE_GROUPS, ...WCT_EXAMPLE_GROUPS]) for (const [id] of g.links) assert.ok(epRecording(id), `${id}: link to a lesson clip`);
+  assert.ok(!SVT_EXAMPLE_GROUPS.some((g) => g.en === 'Wide QRS and Scar VT'), 'wide QRS strips in their own tab');
+  assert.deepEqual(WCT_EXAMPLE_GROUPS.map((g) => g.en), ['Wide QRS and Scar VT']);
+  assert.ok(AP_ABLATION_EXAMPLES.every(([id]) => !svtItems.includes(id)), 'AP ablation strips only in the Treatment tab');
 }

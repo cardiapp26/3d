@@ -1,18 +1,21 @@
 import { FAMILIES, FAMILY_IDS, FOOTNOTES, GROUPS, evaluate } from './wct-dx-model.js';
 import { WCT_DX_TEXT } from './wct-dx-text.js';
+import { createSvtRecordings, WCT_EXAMPLE_GROUPS, WCT_EXAMPLE_NOTE } from './svt-dx-recordings.js';
 
 /*
  * Wide QRS algorithm tab (handbook Figure 9c): the findings of the wide QRS
  * tachycardia work-up as buttons; the candidates beside them, grouped by the
  * figure's branches, show which finding excludes, favors or proves which
  * mechanism, and why. Same layout and classes as the SVT algorithm tab
- * (svt-dx-panel.js); pure logic lives in wct-dx-model.js.
+ * (svt-dx-panel.js); pure logic lives in wct-dx-model.js. Its worked
+ * recordings (VT versus aberrant SVT, scar VT, pre-excited tachycardias) sit
+ * above the findings, as the SVT tab's do.
  */
 
 const STEPS = ['ecg', 'ep', 'maneuver'];
 const MARKS = ['*', '**', '†'];
 
-export function createWctDxPanel(doc, { getLang = () => 'tr' } = {}) {
+export function createWctDxPanel(doc, { getLang = () => 'tr', onOpenClip = null } = {}) {
   const el = (tag, cls, attrs = {}) => {
     const n = doc.createElement(tag);
     if (cls) n.className = cls;
@@ -36,7 +39,8 @@ export function createWctDxPanel(doc, { getLang = () => 'tr' } = {}) {
   const findings = el('div', 'svt-findings');
   const aside = el('aside', 'svt-aside basics-card', { 'data-wct-candidates': '' });
   layout.append(findings, aside);
-  root.append(heading, intro, supportive, layout, source);
+  const recordings = createSvtRecordings(doc, () => (getLang() === 'en' ? 'en' : 'tr'), { groups: WCT_EXAMPLE_GROUPS, prefix: 'wctrec', note: WCT_EXAMPLE_NOTE, onOpenClip });
+  root.append(heading, intro, supportive, recordings.element, layout, source);
 
   const toggle = (groupId, option) => {
     const { [groupId]: current, ...rest } = state.selection;
@@ -107,6 +111,7 @@ export function createWctDxPanel(doc, { getLang = () => 'tr' } = {}) {
   function render() {
     const t = T();
     heading.textContent = t.heading; intro.textContent = t.intro; source.textContent = t.source;
+    recordings.render();
     supTitle.textContent = t.supportive.title; supProof.textContent = t.supportive.proof;
     supList.replaceChildren(...t.supportive.items.map((item) => line(item)));
     candTitle.textContent = t.candidates; reasonsTitle.textContent = t.reasons; reset.textContent = t.reset;
@@ -145,7 +150,8 @@ export function createWctDxPanel(doc, { getLang = () => 'tr' } = {}) {
   return {
     element: root,
     render,
-    setActive(flag) { state.active = Boolean(flag); root.hidden = !state.active; if (state.active) render(); },
+    recordings,
+    setActive(flag) { state.active = Boolean(flag); root.hidden = !state.active; recordings.setActive(state.active); if (state.active) render(); },
     /** Test hooks. */
     set(patch) { Object.assign(state, patch); render(); return { ...state, selection: { ...state.selection } }; },
     getState: () => ({ ...state, selection: { ...state.selection } })
