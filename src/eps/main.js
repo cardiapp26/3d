@@ -80,8 +80,8 @@ function setLang(next) {
   panel.setLanguage(lang);
 }
 
-// Space freezes or resumes the live sweep, and plays or pauses the AF map,
-// wherever the focus is, except in a field that takes text typing. A
+// Space freezes or resumes the live sweep, and plays or pauses the AF map or
+// the follow-the-impulse heart of a lesson strip, wherever the focus is, except in a field that takes text typing. A
 // focused button, select dropdown (speed, rate, case, site) or slider
 // (after a click on Run, Calipers, the time slider ...) would otherwise take the key.
 const TEXT_INPUT = 'textarea, input:is([type=text], [type=search], [type=password], [type=email], [type=url], :not([type])), [contenteditable=""], [contenteditable="true"]';
@@ -102,7 +102,9 @@ function spaceTarget() {
     const play = panel.afmap.element.querySelector('[data-afmap-play]');
     return play && !play.parentElement?.hidden ? play : null;
   }
-  return null;
+  // Lesson and SVT strips: the follow-the-impulse heart plays or pauses (its cursor runs on the
+  // strip, also in full screen), whatever button was clicked last.
+  return [...document.querySelectorAll('[data-impulse-play]')].find((b) => b.offsetParent !== null && !b.disabled) || null;
 }
 const spaceTargetFor = (event) => (isSpaceKey(event) && !event.target.closest?.(TEXT_INPUT) ? spaceTarget() : null);
 document.addEventListener('keydown', (event) => {

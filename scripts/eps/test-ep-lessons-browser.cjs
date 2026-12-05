@@ -54,6 +54,23 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     const hT = (await heart.locator('[data-impulse-caption]').textContent()).match(/t = (\d+)/)[1];
     assert.match(await page.locator('.ep-strip .ep-inspect').textContent(), new RegExp(`t = ${hT} ms`), 'step moves the strip cursor');
     assert.ok(await page.evaluate(() => document.scrollingElement.scrollTop === 0), 'no page scroll from the heart');
+    // Space plays and pauses the heart whatever button was clicked last, also in full screen (not Close).
+    const heartPlay = heart.locator('[data-impulse-play]');
+    await page.locator('[data-ep-evidence]').focus();
+    await page.keyboard.press('Space');
+    assert.equal(await heartPlay.getAttribute('aria-pressed'), 'true', 'Space plays the impulse heart');
+    assert.equal(await heart.isVisible(), true, 'Space did not press the focused evidence button');
+    await page.keyboard.press('Space');
+    assert.equal(await heartPlay.getAttribute('aria-pressed'), 'false', 'Space pauses it');
+    await page.locator('.ep-strip button', { hasText: 'Tam ekran' }).click();
+    const fsOpen = () => page.locator('.ep-fullscreen:visible').count();
+    assert.equal(await fsOpen(), 1, 'full-screen strip open');
+    await page.keyboard.press('Space');
+    assert.equal(await heartPlay.getAttribute('aria-pressed'), 'true', 'Space plays in full screen');
+    assert.equal(await fsOpen(), 1, 'Space does not close the full-screen strip');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Escape');
+    assert.equal(await fsOpen(), 0, 'Escape closes it');
     await ladderBtn.click();
     assert.equal(await page.locator('[data-ep-ladder-canvas]').isVisible(), true, 'ladder under the strip once the reading is open');
     const lb = await page.locator('[data-ep-ladder-canvas]').boundingBox(), sb = await page.locator('.egm-canvas').boundingBox();
