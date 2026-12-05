@@ -6,10 +6,20 @@
 const word = (tr, en) => ({ tr, en });
 const STORE_KEY = 'cardia.eps.nav';
 
-/** Groups in display order: section ids of EP_VIEWS, and 3D lessons by mode id. */
+/**
+ * Groups in display order, in learning order: fundamentals (conduction system and its 3D
+ * anatomy, how an electrogram is recorded, reading it, the standard EP study), then the
+ * tachycardia work-up (algorithms, maneuvers, cases, treatment, the live lab), mapping,
+ * localization and pacing. Sections are ids of EP_VIEWS; 3D lessons by mode id, placed
+ * after the section named in lessonsAfter (else at the end of the group).
+ */
 export const EP_NAV_GROUPS = Object.freeze([
-  { id: 'cases', label: word('Tanı ve vaka', 'Diagnosis and cases'), sections: ['diagnosis', 'maneuver', 'treatment', 'stdeps', 'svt', 'wct'] },
-  { id: 'recording', label: word('Kayıt', 'Recording'), sections: ['live', 'basics', 'recording'] },
+  {
+    id: 'foundations', label: word('Temeller', 'Foundations'), sections: ['conduction', 'recording', 'basics', 'stdeps'],
+    lessonsAfter: 'conduction',
+    lessons: [{ mode: 'ablation', label: word('Elektrofizyolojik anatomi', 'Electrophysiological anatomy') }]
+  },
+  { id: 'cases', label: word('Tanı ve vaka', 'Diagnosis and cases'), sections: ['svt', 'wct', 'maneuver', 'diagnosis', 'treatment', 'live'] },
   { id: 'mapping', label: word('Haritalama', 'Mapping'), sections: ['mapbasics', 'mapping', 'pacemap', 'substrate', 'afmap', 'eam3d'] },
   { id: 'localization', label: word('Lokalizasyon', 'Localization'), sections: ['wpw', 'ves'] },
   {
@@ -18,10 +28,6 @@ export const EP_NAV_GROUPS = Object.freeze([
       { mode: 'pacemaker', label: word('Kalp pili elektrotları', 'Pacemaker leads') },
       { mode: 'bachmann', label: word('Bachmann demeti ve pacing', 'Bachmann bundle and pacing') }
     ]
-  },
-  {
-    id: 'anatomy', label: word('Anatomi', 'Anatomy'), sections: ['conduction'],
-    lessons: [{ mode: 'ablation', label: word('Elektrofizyolojik anatomi', 'Electrophysiological anatomy') }]
   }
 ]);
 
@@ -65,7 +71,9 @@ export function createSectionNav(doc, tabs, { getLang }) {
       a.setAttribute('data-ep-lesson', lesson.mode);
       return { a, lesson };
     });
-    box.append(label, ...group.sections.map((id) => buttons.get(id)).filter(Boolean), ...links.map((l) => l.a));
+    const tabsOf = group.sections.map((id) => buttons.get(id)).filter(Boolean);
+    const at = group.lessonsAfter ? group.sections.indexOf(group.lessonsAfter) + 1 : tabsOf.length;
+    box.append(label, ...tabsOf.slice(0, at), ...links.map((l) => l.a), ...tabsOf.slice(at));
     return { group, box, label, links };
   });
   tabs.replaceChildren(...parts.map((p) => p.box));

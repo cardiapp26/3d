@@ -42,9 +42,11 @@ const row = byClass('egm-scenarios');
 const text = byClass('egm-text');
 const title = byClass('egm-title');
 assert.equal(tabs.children.length, 19, 'three lesson sections, live recording, mapping, pace map, substrate, mapping basics, AF mapping, EGM basics, standard EPS, SVT, wide QRS, WPW, VES localization, EGM recording, CSP / LBBAP, conduction system and 3D map tabs');
-assert.deepEqual(tabGroups.map((g) => g.attributes['data-ep-group']), ['cases', 'recording', 'mapping', 'localization', 'pacing', 'anatomy'], 'six section groups');
-assert.deepEqual(tabGroups[0].children.filter((c) => c.attributes?.['data-ep-section']).map((b) => b.attributes['data-ep-section']), ['diagnosis', 'maneuver', 'treatment', 'stdeps', 'svt', 'wct'], 'Temel EPS before the SVT algorithm');
-assert.deepEqual(tabGroups.flatMap((g) => g.children.filter((c) => c.tagName === 'a').map((a) => a.attributes.href)), ['./anatomy/#/mode/pacemaker', './anatomy/#/mode/bachmann', './anatomy/#/mode/ablation'], '3D EP anatomy lessons in the pacing and anatomy groups');
+assert.deepEqual(tabGroups.map((g) => g.attributes['data-ep-group']), ['foundations', 'cases', 'mapping', 'localization', 'pacing'], 'five section groups in learning order');
+const navOrder = (g) => g.children.filter((c) => c.attributes?.['data-ep-section'] || c.attributes?.['data-ep-lesson']).map((c) => c.attributes['data-ep-section'] || `3d:${c.attributes['data-ep-lesson']}`);
+assert.deepEqual(navOrder(tabGroups[0]), ['conduction', '3d:ablation', 'recording', 'basics', 'stdeps'], 'foundations: conduction system, its 3D anatomy, recording, EGM basics, standard EPS');
+assert.deepEqual(navOrder(tabGroups[1]), ['svt', 'wct', 'maneuver', 'diagnosis', 'treatment', 'live'], 'tachycardia work-up: algorithms, maneuvers, cases, treatment, live lab');
+assert.deepEqual(tabGroups.flatMap((g) => g.children.filter((c) => c.tagName === 'a').map((a) => a.attributes.href)), ['./anatomy/#/mode/ablation', './anatomy/#/mode/pacemaker', './anatomy/#/mode/bachmann'], '3D EP anatomy lessons in the foundations and pacing groups');
 
 // Lesson entry: the legacy scenario ids open the treatment clips.
 panel.openLesson('sinus');
@@ -57,7 +59,7 @@ assert.ok(text.textContent.includes('tek başına'), 'junctional text warns');
 assert.ok(byClass('ep-endpoint').textContent.includes('indüklenememesi'), 'endpoint shown in treatment');
 
 // Diagnosis: numbered cases, neutral title, evidence toggle.
-tabs.children[0].listeners.click();
+tabOf(tabs, 'diagnosis').listeners.click();
 assert.equal(panel.getState().section, 'diagnosis');
 assert.equal(title.textContent, 'Taşikardi kaydı (mekanizma gizli)', 'mechanism hidden');
 const caseSelect = byClass('ep-case').children[1];
@@ -73,7 +75,7 @@ evidence.listeners.click();
 assert.equal(panel.getState().evidence, false, 'evidence toggles back');
 
 // Maneuvers: card fields and validity state.
-tabs.children[1].listeners.click();
+tabOf(tabs, 'maneuver').listeners.click();
 panel.setScenario('avnrt-typ-vop-noncapture');
 assert.equal(byClass('ep-result').dataset.result, 'invalidCapture');
 assert.ok(byClass('ep-result').textContent.includes('yakalama yok'));
@@ -107,7 +109,7 @@ panel.setLanguage('tr');
 assert.ok(title.textContent.includes('Atropin') && title.textContent.includes('Önce'));
 panel.setScenario('avnrt-typ-parahis');
 assert.equal(pharma.children.find((n) => n.tagName === 'table').hidden, true, 'comparison retires when another strip is active');
-tabs.children[0].listeners.click();
+tabOf(tabs, 'diagnosis').listeners.click();
 assert.equal(pharma.hidden, true, 'drug panel stays in Maneuvers');
 panel.hide();
 assert.equal(panel.element.hidden, true);
@@ -119,12 +121,12 @@ assert.equal(panel.element.hidden, false);
 panel.setScenario('sinus');
 assert.equal(panel.getState().section, 'treatment');
 assert.equal(panel.schematic.getOptions().zone, 'koch-slow-pathway', 'zone on the schematic');
-tabs.children[0].listeners.click();
+tabOf(tabs, 'diagnosis').listeners.click();
 assert.equal(panel.schematic.getOptions().zone, null, 'neutral diagnosis hides the zone');
 
 // Ladder: locked while the diagnosis is neutral, open with the evidence.
 const ladderBtn = viewBarOf().children.find((c) => c.attributes['data-ep-ladder'] === '');
-tabs.children[0].listeners.click();
+tabOf(tabs, 'diagnosis').listeners.click();
 panel.setScenario('avnrt-typ-svt');
 ladderBtn.listeners.click();
 assert.equal(ladderBtn.disabled, true, 'locked in the neutral diagnosis');
@@ -142,7 +144,7 @@ assert.equal(panel2.getActiveView(), 'live', 'initial live view');
 const lesson2 = panel2.element.children.find((c) => hasClass(c, 'ep-lesson'));
 assert.equal(lesson2.hidden, true, 'lesson hidden in live view');
 const tabs2 = { children: tabButtonsOf(panel2.element) };
-tabs2.children[0].listeners.click();
+tabOf(tabs2, 'diagnosis').listeners.click();
 assert.equal(panel2.getActiveView(), 'diagnosis');
 assert.equal(lesson2.hidden, false);
 tabOf(tabs2, 'live').listeners.click();
