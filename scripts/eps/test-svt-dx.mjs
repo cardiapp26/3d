@@ -359,6 +359,9 @@ console.log('PASS svt-dx: model rules, JET with V > A and the live JET substrate
   assert.deepEqual(STD_EPS_EXAMPLE_GROUPS.flatMap((g) => g.items.map(([id]) => id)),
     ['eps-baseline', 'eps-snrt', 'eps-sact', 'eps-block-intranodal', 'eps-block-intrahis', 'eps-block-infrahis', 'eps-gap-lbb']);
   assert.ok(STD_EPS_EXAMPLES.every(([id]) => !svtIds.includes(id)), 'no strip in both lists');
-  const maneuvers = SVT_EXAMPLE_GROUPS.find((g) => g.en === 'Maneuvers').items.map(([id]) => id);
-  assert.ok(maneuvers.includes('eps-ppi') && maneuvers.includes('eps-cppi'), 'PPI and corrected PPI among the SVT maneuvers');
+  // One Maneuvers heading (the menu section); the SVT list files maneuver strips under the mechanism they test.
+  assert.ok(!SVT_EXAMPLE_GROUPS.some((g) => g.en === 'Maneuvers'), 'no second Maneuvers heading in the SVT list');
+  const groupOf = (id) => SVT_EXAMPLE_GROUPS.find((g) => g.items.some(([x]) => x === id))?.en;
+  assert.deepEqual(['avnrt-ah-jump', 'avnrt-jump-echo', 'avnrt-typ-hispvc', 'eps-ppi', 'ap-ll-hispvc', 'eps-cppi', 'at-vop'].map(groupOf),
+    ['AVNRT', 'AVNRT', 'AVNRT', 'AVNRT', 'AVRT', 'AVRT', 'Atrial tachycardia and flutter']);
 }

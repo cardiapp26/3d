@@ -274,9 +274,10 @@ async function walkReading(scope) {
     await page.locator('[data-ep-section=svt]').click();
     assert.match(page.url(), /#\/svt$/);
     assert.equal(await page.locator('[data-wct]').isHidden(), true);
-    // Temel EPS tab: last of the foundations, right before the tachycardia work-up opens with the SVT algorithm.
+    // Temel EPS tab: last of the foundations; the tachycardia work-up opens with the one Maneuvers section, then the SVT algorithm.
     const navTabs = await page.locator('[data-ep-section]').evaluateAll((n) => n.map((b) => b.dataset.epSection));
-    assert.equal(navTabs.indexOf('stdeps') + 1, navTabs.indexOf('svt'));
+    assert.deepEqual(navTabs.slice(navTabs.indexOf('stdeps'), navTabs.indexOf('stdeps') + 3), ['stdeps', 'maneuver', 'svt']);
+    assert.equal(await page.locator('[data-svt-example-list] .svt-example-group', { hasText: /^Manevralar$|^Maneuvers$/ }).count(), 0, 'one Maneuvers heading');
     assert.equal(await page.locator('[data-ep-group=foundations] [data-ep-section=stdeps]').count(), 1);
     await page.locator('[data-ep-section=stdeps]').click();
     assert.match(page.url(), /#\/stdeps$/);

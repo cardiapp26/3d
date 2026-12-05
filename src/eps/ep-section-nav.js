@@ -9,7 +9,7 @@ const STORE_KEY = 'cardia.eps.nav';
 /**
  * Groups in display order, in learning order: fundamentals (conduction system and its 3D
  * anatomy, how an electrogram is recorded, reading it, the standard EP study), then the
- * tachycardia work-up (algorithms, maneuvers, cases, treatment, the live lab), mapping,
+ * tachycardia work-up (maneuvers, the one place they are taught, then algorithms, cases, treatment, the live lab), mapping,
  * localization and pacing. Sections are ids of EP_VIEWS; 3D lessons by mode id, placed
  * after the section named in lessonsAfter (else at the end of the group).
  */
@@ -19,7 +19,7 @@ export const EP_NAV_GROUPS = Object.freeze([
     lessonsAfter: 'conduction',
     lessons: [{ mode: 'ablation', label: word('Elektrofizyolojik anatomi', 'Electrophysiological anatomy') }]
   },
-  { id: 'cases', label: word('Tanı ve vaka', 'Diagnosis and cases'), sections: ['svt', 'wct', 'maneuver', 'diagnosis', 'treatment', 'live'] },
+  { id: 'cases', label: word('Tanı ve vaka', 'Diagnosis and cases'), sections: ['maneuver', 'svt', 'wct', 'diagnosis', 'treatment', 'live'] },
   { id: 'mapping', label: word('Haritalama', 'Mapping'), sections: ['mapbasics', 'mapping', 'pacemap', 'substrate', 'afmap', 'eam3d'] },
   { id: 'localization', label: word('Lokalizasyon', 'Localization'), sections: ['wpw', 'ves'] },
   {

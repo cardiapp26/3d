@@ -45,7 +45,7 @@ assert.equal(tabs.children.length, 19, 'three lesson sections, live recording, m
 assert.deepEqual(tabGroups.map((g) => g.attributes['data-ep-group']), ['foundations', 'cases', 'mapping', 'localization', 'pacing'], 'five section groups in learning order');
 const navOrder = (g) => g.children.filter((c) => c.attributes?.['data-ep-section'] || c.attributes?.['data-ep-lesson']).map((c) => c.attributes['data-ep-section'] || `3d:${c.attributes['data-ep-lesson']}`);
 assert.deepEqual(navOrder(tabGroups[0]), ['conduction', '3d:ablation', 'recording', 'basics', 'stdeps'], 'foundations: conduction system, its 3D anatomy, recording, EGM basics, standard EPS');
-assert.deepEqual(navOrder(tabGroups[1]), ['svt', 'wct', 'maneuver', 'diagnosis', 'treatment', 'live'], 'tachycardia work-up: algorithms, maneuvers, cases, treatment, live lab');
+assert.deepEqual(navOrder(tabGroups[1]), ['maneuver', 'svt', 'wct', 'diagnosis', 'treatment', 'live'], 'tachycardia work-up: maneuvers, algorithms, cases, treatment, live lab');
 assert.deepEqual(tabGroups.flatMap((g) => g.children.filter((c) => c.tagName === 'a').map((a) => a.attributes.href)), ['./anatomy/#/mode/ablation', './anatomy/#/mode/pacemaker', './anatomy/#/mode/bachmann'], '3D EP anatomy lessons in the foundations and pacing groups');
 
 // Lesson entry: the legacy scenario ids open the treatment clips.

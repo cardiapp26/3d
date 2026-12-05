@@ -19,10 +19,11 @@ import { READING_TEXT } from './ep-task-text.js';
 export const svtExampleRecording = (id) => epRecording(id) || avrtLocalizationRecording(id) || vExtraRecording(id) || standardEpsRecording(id) || ectorRecording(id) || apAblationRecording(id) || atRecording(id) || concealedRecording(id) || wctRecording(id) || atypicalPhenomenaRecording(id);
 
 // Entrainment PPI-TCL and the corrected PPI are SVT maneuvers (AVNRT versus septal AVRT), so they
-// stay in the SVT list; the rest of the standard EPS strips (intervals, sinus node, AV block, gap)
-// have their own tab (std-eps-panel.js, #/stdeps).
+// stay in the SVT list (AVNRT and AVRT groups); the rest of the standard EPS strips (intervals, sinus node,
+// AV block, gap) have their own tab (std-eps-panel.js, #/stdeps).
 const SVT_MANEUVER_STANDARD_IDS = Object.freeze(['eps-ppi', 'eps-cppi']);
 const standardExamples = (inSvt) => STANDARD_EPS_EXAMPLES.filter(([id]) => SVT_MANEUVER_STANDARD_IDS.includes(id) === inSvt);
+const standardExample = (id) => STANDARD_EPS_EXAMPLES.find(([exampleId]) => exampleId === id);
 const freezeGroups = (groups) => Object.freeze(groups.map((g) => Object.freeze({ ...g, items: Object.freeze(g.items.map(Object.freeze)) })));
 
 /** Groups of the Temel EPS tab: basic intervals, sinus node, AV block level and the gap phenomenon. */
@@ -31,23 +32,18 @@ export const STD_EPS_EXAMPLE_GROUPS = freezeGroups([
 ]);
 export const STD_EPS_EXAMPLES = Object.freeze(STD_EPS_EXAMPLE_GROUPS.flatMap((g) => g.items));
 
-// Examples grouped for the side list (maneuvers, AVNRT, AVRT, pathway site, pathway ablation, AT, wide QRS);
-// SVT_EXAMPLES is the same order, flat.
+// Examples grouped by mechanism for the side list (AVNRT, AVRT, pathway site, pathway ablation, AT, wide QRS);
+// SVT_EXAMPLES is the same order, flat. The maneuver strips sit with the mechanism they test: the Maneuvers
+// section of the menu (ep-panel.js, #/maneuver) is the one place that teaches the maneuvers case by case.
 export const SVT_EXAMPLE_GROUPS = freezeGroups([
-  // Maneuvers first: the tools that separate the mechanisms (dual AV node physiology, His-refractory PVC,
-  // V overdrive, entrainment PPI-TCL and corrected PPI), then the mechanisms they separate.
-  { tr: 'Manevralar', en: 'Maneuvers', items: [
+  { tr: 'AVNRT', en: 'AVNRT', items: [
     ['avnrt-ah-jump', 'AH jump', 'AH jump'],
     ['avnrt-jump-echo', 'AH jump + eko', 'AH jump + echo'],
-    ['avnrt-typ-hispvc', 'AVNRT: His-refrakter PVC', 'AVNRT: His-refractory PVC'],
-    ['ap-ll-hispvc', 'AVRT: His-refrakter PVC', 'AVRT: His-refractory PVC'],
-    ['at-vop', 'AT: ventriküler overdrive', 'AT: ventricular overdrive'],
-    ...standardExamples(true)
-  ] },
-  { tr: 'AVNRT', en: 'AVNRT', items: [
     ['avnrt-typ-svt', 'Tipik AVNRT', 'Typical AVNRT'],
     ECTOR_EXAMPLE,
-    ['avnrt-atyp-svt', 'Atipik AVNRT', 'Atypical AVNRT']
+    ['avnrt-atyp-svt', 'Atipik AVNRT', 'Atypical AVNRT'],
+    ['avnrt-typ-hispvc', 'AVNRT: His-refrakter PVC', 'AVNRT: His-refractory PVC'],
+    standardExample('eps-ppi')
   ] },
   { tr: 'AVRT', en: 'AVRT', items: [
     CONCEALED_EXAMPLE,
@@ -56,7 +52,9 @@ export const SVT_EXAMPLE_GROUPS = freezeGroups([
     ['ph-svt', 'Ortodromik AVRT: concealed para-Hisian yol', 'Orthodromic AVRT: concealed para-Hisian pathway'],
     ...AVRT_LOCALIZATIONS.map((s) => [s.id, `Ortodromik AVRT: ${s.names[0]} yol`, `Orthodromic AVRT: ${s.names[1]} pathway`]),
     ['pjrt-svt', 'PJRT: concealed yavaş retrograd yol', 'PJRT: concealed slow retrograde pathway'],
-    ['ap-lm-antidromic', 'Antidromik AVRT: sol lateral manifest yol', 'Antidromic AVRT: manifest left lateral pathway']
+    ['ap-lm-antidromic', 'Antidromik AVRT: sol lateral manifest yol', 'Antidromic AVRT: manifest left lateral pathway'],
+    ['ap-ll-hispvc', 'AVRT: His-refrakter PVC', 'AVRT: His-refractory PVC'],
+    standardExample('eps-cppi')
   ] },
   // Handbook 5.3: retrograde S1/S2 patterns outside tachycardia, one strip per pathway location and a node-only comparison.
   { tr: 'Retrograd V ekstrastimulus: yol yeri', en: 'Retrograde V extrastimulus: pathway location', items: V_EXTRA_LOCALIZATIONS.map((s) => [s.id, s.names[0], s.names[1]]) },
@@ -65,6 +63,7 @@ export const SVT_EXAMPLE_GROUPS = freezeGroups([
   { tr: 'Atriyal taşikardi ve flutter', en: 'Atrial tachycardia and flutter', items: [
     ['at-svt', 'Atriyal taşikardi', 'Atrial tachycardia'],
     ...AT_EXAMPLES,
+    ['at-vop', 'AT: ventriküler overdrive', 'AT: ventricular overdrive'],
     ['flutter-svt', 'Atriyal flutter', 'Atrial flutter']
   ] },
   // Handbook strips of the case catalog (ep-cases-dx2.js, phase F47): aberrant atrial tachycardia (Figure 9b) and the
