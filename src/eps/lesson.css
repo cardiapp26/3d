@@ -571,23 +571,27 @@
 .ep-side .impulse-heart { max-width: 340px; margin: 0 auto; }
 
 /* Lesson body (ep-panel.js): transparent to the strip / side grid, except in the
-   Maneuvers list layout (data-layout=list), where a grouped recording list
-   (ep-lesson-list.js, styled like the SVT tab's worked recordings) sits on the
-   left and the body is one reading column: heart, strip, reading, laboratories. */
-.ep-lesson-body { display: contents; }
+   list layout (Diagnosis, Maneuvers, Treatment: data-layout=list), where a grouped
+   recording list (ep-lesson-list.js, styled like the SVT tab's worked recordings)
+   sits on the left, then the reading column (heart, strip, reading) and, from
+   1400 px, the laboratories in a right column; narrower screens put them below. */
+.ep-lesson-body, .ep-lesson-read, .ep-lesson-labs { display: contents; }
 .ep-lesson-list { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; padding-right: 4px; }
 .ep-lesson-list[hidden] { display: none; }
 .ep-lesson-lab { color: var(--muted); font-style: italic; }
 .ep-lesson[data-layout=list] { grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); gap: 14px; }
-.ep-lesson[data-layout=list] .ep-lesson-body { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; overflow-y: auto; padding-right: 2px; }
+.ep-lesson[data-layout=list] .ep-lesson-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px 14px; min-height: 0; min-width: 0; overflow-y: auto; padding-right: 2px; }
+.ep-lesson[data-layout=list] :is(.ep-lesson-read, .ep-lesson-labs) { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+@media (min-width: 1400px) {
+  .ep-lesson[data-layout=list] .ep-lesson-body[data-labs=true] { grid-template-columns: minmax(0, 1fr) minmax(340px, 32%); align-items: start; }
+}
 .ep-lesson[data-layout=list] .ep-strip:not([hidden]), .ep-lesson[data-layout=list] .ep-side { display: contents; }
 .ep-lesson[data-layout=list] .ep-case, .ep-lesson[data-layout=list] .egm-scenarios { display: none; }
-/* Order in the reading column: title and view bar, heart, strip, reading, then the laboratories. */
+/* Order in the reading column: title and view bar, heart, strip, reading (the laboratories have their own column). */
 .ep-lesson[data-layout=list] .ep-side > .impulse-view { order: 1; grid-template-columns: minmax(220px, 330px) minmax(0, 1fr); }
 .ep-lesson[data-layout=list] .ep-side .impulse-heart { max-width: none; margin: 0; }
 .ep-lesson[data-layout=list] .ep-strip > :is(.egm-canvas, .egm-ladder, .ep-inspect, .ep-measures) { order: 2; }
 .ep-lesson[data-layout=list] .ep-side > * { order: 3; }
-.ep-lesson[data-layout=list] .ep-side > :is(.ep-sim, .ep-pace) { order: 4; }
 .ep-lesson[data-layout=list] .egm-canvas { flex: none; height: max(420px, 56vh); }
 @media (max-width: 900px) {
   .ep-lesson[data-layout=list] { grid-template-columns: minmax(0, 1fr); }

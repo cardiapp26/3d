@@ -32,10 +32,14 @@ const hasClass = (c, name) => (c.className || '').split(' ').includes(name);
 const lessonBox = panel.element.children.find((c) => hasClass(c, 'ep-lesson'));
 // The Maneuvers recording list sits before the body; the body box holds the strip and side columns.
 assert.deepEqual(lessonBox.children.map((c) => c.className), ['ep-lesson-list', 'ep-lesson-body'], 'recording list beside the lesson body');
-const columns = lessonBox.children[1].children;
+// The body holds the reading column (strip and side) and the laboratory column (right column on wide screens).
+const [readCol, labCol] = lessonBox.children[1].children;
+assert.deepEqual([readCol.className, labCol.className], ['ep-lesson-read', 'ep-lesson-labs'], 'reading column beside the laboratory column');
+const columns = readCol.children;
 assert.deepEqual(columns.map((c) => c.className), ['ep-strip', 'ep-side'], 'strip column beside the side column');
+assert.ok(labCol.children.length === 5 && labCol.children.every((c) => !columns[1].children.includes(c)), 'the five laboratories sit in their own column');
 const viewBarOf = () => columns[0].children.find((c) => hasClass(c, 'ep-view'));
-const byClass = (name) => [...panel.element.children, ...columns.flatMap((c) => c.children)].find((c) => hasClass(c, name));
+const byClass = (name) => [...panel.element.children, ...columns.flatMap((c) => c.children), ...labCol.children].find((c) => hasClass(c, name));
 // Section tabs sit in the grouped left menu (ep-section-nav.js): .ep-nav > .ep-sections > groups > buttons.
 const tabButtonsOf = (root) => root.children.find((c) => hasClass(c, 'ep-nav')).children.find((c) => hasClass(c, 'ep-sections')).children.flatMap((g) => g.children.filter((c) => c.tagName === 'button'));
 const tabGroups = panel.element.children.find((c) => hasClass(c, 'ep-nav')).children.find((c) => hasClass(c, 'ep-sections')).children;

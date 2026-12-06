@@ -503,22 +503,27 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   practiceBack.setAttribute('data-ep-practice-back', '');
   practiceBack.addEventListener('click', () => { showView(state.practice === 'ves' ? 'ves' : 'svt'); notifySection(); });
   practiceBar.append(practiceBack);
-  sideCol.append(practiceBar, taskPanel.element, originPanel.element, pacingPanel.element, simPanel.element, pharmaPanel.element, pviPanel.element, apPanel.element, atGuide.element, evidenceBtn, result, impulse.element, text, card, compareBox, schematic.element, zoneLine, mapBox, compare, endpoint, sources);
-  // Diagnosis, Maneuvers and Treatment tabs: a grouped list of the recordings on the left (as in the SVT tab) and one reading
-  // column (heart, strip, text, then the laboratories). Other lesson tabs keep strip and side columns:
-  // the body box is transparent to their grid (lesson.css).
+  sideCol.append(practiceBar, taskPanel.element, originPanel.element, atGuide.element, evidenceBtn, result, impulse.element, text, card, compareBox, schematic.element, zoneLine, mapBox, compare, endpoint, sources);
+  // Diagnosis, Maneuvers and Treatment tabs: a grouped list of the recordings on the left (as in the SVT tab), a reading
+  // column (heart, strip, text) and, on wide screens, the laboratories in a right column (below the reading on narrower
+  // ones). Other lesson tabs keep strip and side columns: the body boxes are transparent to their grid (lesson.css).
+  const labPanels = [pacingPanel, simPanel, pharmaPanel, pviPanel, apPanel];
+  const labCol = el('div', 'ep-lesson-labs');
+  labCol.append(...labPanels.map((p) => p.element));
   const lessonList = createLessonList(doc, {
     onClip: (id) => { setClip(id); if (typeof onScenario === 'function') onScenario(id); },
     onLab: (caseId) => {
       if (caseId !== state.caseId) setCase(caseId);
-      const lab = [pacingPanel, simPanel, pharmaPanel, pviPanel, apPanel].map((p) => p.element).find((node) => !node.hidden);
+      const lab = labPanels.map((p) => p.element).find((node) => !node.hidden);
       // A folded laboratory (PVI, ablation site) opens when its entry is chosen.
       if (lab && 'open' in lab) lab.open = true;
       lab?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     }
   });
   const lessonBody = el('div', 'ep-lesson-body');
-  lessonBody.append(stripCol, sideCol);
+  const readCol = el('div', 'ep-lesson-read');
+  readCol.append(stripCol, sideCol);
+  lessonBody.append(readCol, labCol);
   const lessonBox = el('div', 'ep-lesson');
   lessonBox.append(lessonList.element, lessonBody);
   root.append(sectionNav.element, lessonBox, livePanel.element, mappingPanel.element, paceMapPanel.element, substratePanel.element, mapBasicsPanel.element, afMapPanel.element, basicsPanel.element, stdEpsPanel.element, svtPanel.element, wctPanel.element, wpwPanel.element, vesPanel.element, recordingPanel.element, cspPanel.element, conductionPanel.element, eam3dPanel.element);
@@ -881,6 +886,8 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     pviPanel.setVisible(!pviPanel.element.hidden);
     apPanel.element.hidden = state.section !== 'treatment' || !state.caseId.startsWith('ap-');
     apPanel.render();
+    // The laboratory column takes room only when a laboratory is shown.
+    lessonBody.setAttribute('data-labs', String(labPanels.some((p) => !p.element.hidden)));
     atGuide.element.hidden = !['focal-at', 'at-parahisian', 'flutter-cti'].includes(state.caseId);
     atGuide.render();
     // The two exercises live in the SVT and PAC / PVC tabs (practice views), not in the Diagnosis case list.
