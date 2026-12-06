@@ -17,7 +17,12 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     // Maneuvers list their recordings in a side list (ep-lesson-list.js); the other lesson tabs keep the case select and clip chips.
     const listShown = () => page.locator('[data-ep-lesson-list]').isVisible();
-    const chooseCase = async (id) => ((await listShown()) ? page.locator(`[data-ep-lesson-lab="${id}"]`).click() : page.locator('[data-ep-case]').selectOption(id));
+    // List layout (Maneuvers, Treatment): the case's laboratory entry, else its first recording.
+    const chooseCase = async (id) => {
+      if (!(await listShown())) return page.locator('[data-ep-case]').selectOption(id);
+      const lab = page.locator(`[data-ep-lesson-lab="${id}"]`);
+      return ((await lab.count()) ? lab : page.locator(`[data-ep-lesson-case="${id}"]`).first()).click();
+    };
     const chooseClip = async (id) => {
       const attr = (await listShown()) ? 'data-ep-lesson-item' : 'data-egm-scenario';
       return page.locator(id ? `[${attr}="${id}"]` : `[${attr}]`).first().click();

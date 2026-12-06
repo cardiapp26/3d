@@ -1,21 +1,25 @@
-// Maneuvers tab: the recordings in a grouped side list, as in the SVT tab's
+// Maneuvers and Treatment tabs: the recordings in a grouped side list, as in the SVT tab's
 // worked recordings (svt-dx-recordings.js). One group per case; each group lists
-// the case's maneuver clips and ends with an entry that leads to the case's
-// laboratory (run the maneuver yourself, drug challenge, atrial pacing).
+// the case's clips of that tab and ends with an entry that leads to the case's
+// laboratory (atrial pacing, run the maneuver yourself, drug challenge; PVI or
+// ablation site in Treatment).
 // Phones keep the case select and the clip chips (the list is hidden there).
 
 const LAB_LABEL = Object.freeze({
   tr: 'Laboratuvar: kendin uygula ↓',
   en: 'Laboratory: run it yourself ↓'
 });
-const LIST_LABEL = Object.freeze({ tr: 'Manevralar', en: 'Maneuvers' });
+const LIST_LABEL = Object.freeze({
+  maneuver: Object.freeze({ tr: 'Manevralar', en: 'Maneuvers' }),
+  treatment: Object.freeze({ tr: 'Tedavi', en: 'Treatment' })
+});
 
 /**
  * @param {Document} doc
  * @param {{ onClip: (id: string) => void, onLab: (caseId: string) => void }} handlers
  * @returns {{ element: HTMLElement, render: (view: {
  *   groups: ReadonlyArray<{ caseId: string, name: string, clips: ReadonlyArray<{ id: string, label: string }>, lab: boolean }>,
- *   lang: string, activeClip: string|null, activeCase: string }) => void }}
+ *   lang: string, section?: string, activeClip: string|null, activeCase: string }) => void }}
  */
 export function createLessonList(doc, { onClip, onLab }) {
   const element = doc.createElement('nav');
@@ -44,6 +48,7 @@ export function createLessonList(doc, { onClip, onLab }) {
       rows.push({ kind: 'head', node: head, group });
       for (const clip of group.clips) {
         const b = button('data-ep-lesson-item', clip.id, () => onClip(clip.id));
+        b.setAttribute('data-ep-lesson-case', group.caseId);
         nodes.push(b);
         rows.push({ kind: 'clip', node: b, clip });
       }
@@ -57,14 +62,15 @@ export function createLessonList(doc, { onClip, onLab }) {
     element.replaceChildren(...nodes);
   }
 
-  function render({ groups, lang, activeClip, activeCase }) {
+  function render({ groups, lang, section = 'maneuver', activeClip, activeCase }) {
     const en = lang === 'en';
     const next = groups.map((g) => `${g.caseId}:${g.clips.map((c) => c.id).join(',')}:${g.lab}`).join('|');
     if (next !== shape) { shape = next; build(groups); }
     // Group names and clip labels follow the language; rows keep their order.
     const byCase = new Map(groups.map((g) => [g.caseId, g]));
     const labels = new Map(groups.flatMap((g) => g.clips.map((c) => [c.id, c.label])));
-    element.setAttribute('aria-label', en ? LIST_LABEL.en : LIST_LABEL.tr);
+    const listLabel = LIST_LABEL[section] || LIST_LABEL.maneuver;
+    element.setAttribute('aria-label', en ? listLabel.en : listLabel.tr);
     for (const row of rows) {
       if (row.kind === 'head') row.node.textContent = byCase.get(row.group.caseId)?.name || '';
       else if (row.kind === 'clip') {

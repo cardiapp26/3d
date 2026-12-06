@@ -79,7 +79,8 @@ export function createApAblationPanel(doc, { getLang, onRecording }) {
   });
   const boston = createBostonGuide(doc, getLang);
   const rankings = AP_SITE_SETS.map((set) => createSiteRanking(doc, set, { getLang, open: openRecording }));
-  root.append(title, list, actions, note, ...rankings.map((r) => r.element), source, boston.element);
+  // Example buttons and site rankings first (as in the live console), then the principles behind them.
+  root.append(title, actions, note, ...rankings.map((r) => r.element), list, source, boston.element);
   function render() {
     boston.render(); rankings.forEach((r) => r.render());
     const en = getLang() === 'en';

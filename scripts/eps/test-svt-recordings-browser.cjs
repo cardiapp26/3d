@@ -208,10 +208,11 @@ async function walkReading(scope) {
     await page.locator('[data-basics-block=mobitz1-infra]').click();
     assert.match(await page.locator('[data-basics-card=block]').textContent(), /HV lengthens.*permanent pacing/);
     await page.locator('[data-ep-section=treatment]').click();
-    await page.locator('[data-ep-case]').selectOption('at-parahisian');
+    // Treatment uses the grouped list on a wide screen: a case opens from its first recording or its laboratory entry.
+    await page.locator('[data-ep-lesson-case="at-parahisian"]').first().click();
     assert.equal(await page.locator('[data-at-markowitz]:visible').count(), 1);
-    await page.locator('[data-ep-case]').selectOption('ap-left-manifest');
-    await page.locator('[data-ap-ablation] > summary').click();
+    await page.locator('[data-ep-lesson-lab="ap-left-manifest"]').click();
+    assert.equal(await page.locator('[data-ap-ablation]').evaluate((d) => d.open), true, 'the laboratory entry unfolds the AP ablation panel');
     for (const id of ['ap-map-antegrade', 'ap-map-potential', 'ap-map-retrograde']) {
       await page.locator(`[data-ap-recording="${id}"]`).click();
       assert.ok((await page.locator('[data-ap-ablation]').textContent()).includes('Prystowsky'));
@@ -231,11 +232,11 @@ async function walkReading(scope) {
     await page.locator('[data-ap-recording="ap-ps-rf-ort"]').click();
     assert.match(await page.locator('[data-ap-ablation]').textContent(), /700 ms/);
     // Two left pathways on the manifest case's treatment tab (Tracings 8.5c-iv/v, ep-cases-dx2.js).
-    await page.locator('[data-egm-scenario=ap-two-path-rf1]').click();
+    await page.locator('[data-ep-lesson-item=ap-two-path-rf1]').click();
     assert.match(await page.locator('.ep-measures').textContent(), /S–V DCS \(after\) 222 ms/);
-    await page.locator('[data-egm-scenario=ap-two-path-rf2]').click();
+    await page.locator('[data-ep-lesson-item=ap-two-path-rf2]').click();
     assert.match(await page.locator('.ep-measures').textContent(), /delta → Map V -20 ms/);
-    await page.locator('[data-ep-case]').selectOption('af-pvi');
+    await page.locator('[data-ep-lesson-lab="af-pvi"]').click();
 
     await page.locator('[data-ep-pvi-energy] summary').click();
     assert.match(await page.locator('[data-ep-pvi-energy]').textContent(), /irreversible electroporation.*does not mean zero risk/);

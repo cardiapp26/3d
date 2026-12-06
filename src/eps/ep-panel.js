@@ -504,14 +504,16 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   practiceBack.addEventListener('click', () => { showView(state.practice === 'ves' ? 'ves' : 'svt'); notifySection(); });
   practiceBar.append(practiceBack);
   sideCol.append(practiceBar, taskPanel.element, originPanel.element, pacingPanel.element, simPanel.element, pharmaPanel.element, pviPanel.element, apPanel.element, atGuide.element, evidenceBtn, result, impulse.element, text, card, compareBox, schematic.element, zoneLine, mapBox, compare, endpoint, sources);
-  // Maneuvers tab: a grouped list of the recordings on the left (as in the SVT tab) and one reading
+  // Maneuvers and Treatment tabs: a grouped list of the recordings on the left (as in the SVT tab) and one reading
   // column (heart, strip, text, then the laboratories). Other lesson tabs keep strip and side columns:
   // the body box is transparent to their grid (lesson.css).
   const lessonList = createLessonList(doc, {
     onClip: (id) => { setClip(id); if (typeof onScenario === 'function') onScenario(id); },
     onLab: (caseId) => {
       if (caseId !== state.caseId) setCase(caseId);
-      const lab = [pacingPanel, simPanel, pharmaPanel].map((p) => p.element).find((node) => !node.hidden);
+      const lab = [pacingPanel, simPanel, pharmaPanel, pviPanel, apPanel].map((p) => p.element).find((node) => !node.hidden);
+      // A folded laboratory (PVI, ablation site) opens when its entry is chosen.
+      if (lab && 'open' in lab) lab.open = true;
       lab?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     }
   });
@@ -729,19 +731,26 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   // Strips of ep-cases-dx.js carry their short label in the clip text (btn), neutral in diagnosis.
   const clipLabel = (id) => (BTN[id] ? pick(BTN[id], lang) : (EP_CLIP_TEXT[id] && pick(EP_CLIP_TEXT[id], lang).btn) || id);
 
-  /** Maneuvers tab (outside a practice view): the grouped list layout; other tabs keep the two columns. */
+  // Each list tab's laboratories: a group ends with a lab entry when its case has one.
+  const LIST_LABS = Object.freeze({
+    maneuver: (caseId) => simPanel.supports(caseId) || pacingPanel.supports(caseId) || pharmaPanel.supports(caseId),
+    treatment: (caseId) => pviPanel.supports(caseId) || caseId.startsWith('ap-')
+  });
+
+  /** Maneuvers and Treatment tabs (outside a practice view): the grouped list layout; other tabs keep the two columns. */
   function renderLessonList() {
-    const listMode = state.section === 'maneuver' && !state.practice;
+    const hasLab = LIST_LABS[state.section];
+    const listMode = Boolean(hasLab) && !state.practice;
     lessonBox.setAttribute('data-layout', listMode ? 'list' : 'columns');
     lessonList.element.hidden = !listMode;
     if (!listMode) return;
-    const groups = EP_CASES.filter((c) => inSection(c.id, 'maneuver')).map((c) => ({
+    const groups = EP_CASES.filter((c) => inSection(c.id, state.section)).map((c) => ({
       caseId: c.id,
       name: pick(EP_CASE_TEXT[c.id], lang).name,
-      clips: clipsOf(c.id, 'maneuver').map((id) => ({ id, label: clipLabel(id) })),
-      lab: simPanel.supports(c.id) || pacingPanel.supports(c.id) || pharmaPanel.supports(c.id)
+      clips: clipsOf(c.id, state.section).map((id) => ({ id, label: clipLabel(id) })),
+      lab: hasLab(c.id)
     }));
-    lessonList.render({ groups, lang, activeClip: state.sim ? null : state.clipId, activeCase: state.caseId });
+    lessonList.render({ groups, lang, section: state.section, activeClip: state.sim ? null : state.clipId, activeCase: state.caseId });
   }
 
   function render() {
