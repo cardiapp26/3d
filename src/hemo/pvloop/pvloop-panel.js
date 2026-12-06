@@ -8,7 +8,7 @@
 // - Optional synchronized Wiggers waveform strip + PVA energetics shading
 // - Interactive 5-question board-style Clinical Vignette Quiz + Collapsible Closed-Loop Model Reference
 
-import { DEFAULT_PARAMS, PARAM_LIMITS, solvePvLoop } from './pvloop-engine.js';
+import { solvePvLoop } from './pvloop-engine.js';
 import {
   PVLOOP_SHELL_TEXT,
   SLIDER_DEFS,
@@ -18,53 +18,35 @@ import {
   WORKED_EXAMPLES,
   QUIZ_ITEMS
 } from './pvloop-data.js';
+import { SCENARIO_GROUPS, SCENARIO_LIST, SCENARIO_TEXT, ALL_SCENARIOS } from './pvloop-scenarios.js';
+import { ALL_DRUGS, ALL_DISEASES, composePvParams, scenarioState, scenarioGhostState } from './pvloop-compose.js';
 import { createPvLoopCanvas } from './pvloop-canvas.js';
 
-const ALL_DRUGS = Object.fromEntries(DRUG_GROUPS.flatMap((g) => g.items).map((d) => [d.id, d]));
-const ALL_DISEASES = Object.fromEntries(DISEASE_GROUPS.flatMap((g) => g.items).map((d) => [d.id, d]));
+export { composePvParams };
+
 const ALL_MCS = Object.fromEntries(MCS_GROUPS.flatMap((g) => g.items).map((m) => [m.id, m]));
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
-/** Compute combined parameter object from disease + stackable drugs + MCS + manual slider overrides. */
-export function composePvParams({ diseaseId = null, drugIds = [], mcsId = null, manualOverrides = {} } = {}) {
-  const base = { ...DEFAULT_PARAMS, ...(diseaseId && ALL_DISEASES[diseaseId] ? ALL_DISEASES[diseaseId].params : {}) };
-  let eesMul = 1;
-  let rvMul = 1;
-  let rsAdd = 0;
-  let vsAdd = 0;
-  let bAdd = 0;
-  let hrAdd = 0;
-
-  for (const id of drugIds) {
-    const d = ALL_DRUGS[id];
-    if (!d) continue;
-    if (d.eesMul) eesMul *= d.eesMul;
-    if (d.rvMul) rvMul *= d.rvMul;
-    if (d.rsAdd) rsAdd += d.rsAdd;
-    if (d.vsAdd) vsAdd += d.vsAdd;
-    if (d.bAdd) bAdd += d.bAdd;
-    if (d.hrAdd) hrAdd += d.hrAdd;
-  }
-
-  const composed = {
-    ...base,
-    ees: clamp(base.ees * eesMul, PARAM_LIMITS.ees[0], PARAM_LIMITS.ees[1]),
-    rvGain: clamp((base.rvGain ?? 1) * rvMul, 0.35, 1.8),
-    rs: clamp(base.rs + rsAdd, PARAM_LIMITS.rs[0], PARAM_LIMITS.rs[1]),
-    vs: clamp(base.vs + vsAdd, PARAM_LIMITS.vs[0], PARAM_LIMITS.vs[1]),
-    b: clamp(base.b + bAdd, PARAM_LIMITS.b[0], PARAM_LIMITS.b[1]),
-    hr: clamp(Math.round(base.hr + hrAdd), PARAM_LIMITS.hr[0], PARAM_LIMITS.hr[1]),
-    mcs: mcsId || null
-  };
-
-  for (const [k, v] of Object.entries(manualOverrides)) {
-    if (k in PARAM_LIMITS && Number.isFinite(v)) {
-      composed[k] = clamp(v, PARAM_LIMITS[k][0], PARAM_LIMITS[k][1]);
-    }
-  }
-  return composed;
-}
+// Live metric formatting for the example-case card: [label, value formatter, unit]
+const CASE_METRICS = Object.freeze({
+  edv: ['EDV', (m) => Math.round(m.edv), 'mL'],
+  esv: ['ESV', (m) => Math.round(m.esv), 'mL'],
+  sv: ['SV', (m) => Math.round(m.sv), 'mL'],
+  fwdSv: ['Fwd SV', (m) => Math.round(m.fwdSv), 'mL'],
+  ef: ['EF', (m) => m.ef.toFixed(0), '%'],
+  co: ['CO', (m) => m.co.toFixed(1), 'L/min'],
+  deviceLmin: ['Device', (m) => m.deviceLmin.toFixed(1), 'L/min'],
+  ao: ['Ao', (m) => `${Math.round(m.aoSys)}/${Math.round(m.aoDia)}`, 'mmHg'],
+  map: ['MAP', (m) => Math.round(m.map), 'mmHg'],
+  peakPlv: ['LV peak', (m) => Math.round(m.peakPlv), 'mmHg'],
+  edp: ['LVEDP', (m) => m.edp.toFixed(0), 'mmHg'],
+  pcwp: ['PCWP', (m) => Math.round(m.pcwp), 'mmHg'],
+  rap: ['RAP', (m) => Math.round(m.rap), 'mmHg'],
+  avMeanGrad: ['AV ΔP mean', (m) => Math.round(m.avMeanGrad), 'mmHg'],
+  mvMeanGrad: ['MV ΔP mean', (m) => Math.round(m.mvMeanGrad), 'mmHg'],
+  regurgVol: ['RVol (RF)', (m) => `${Math.round(m.regurgVol)} (${Math.round(m.rfPct)}%)`, 'mL'],
+  eaEes: ['Ea/Ees', (m) => m.eaEes.toFixed(2), ''],
+  pva: ['PVA', (m) => Math.round(m.pva), 'mmHg·mL']
+});
 
 function bandClass(metric, val) {
   if (metric === 'ef') return val >= 55 && val <= 72 ? 'ok' : (val >= 40 ? 'warn' : 'bad');
@@ -83,6 +65,7 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
   const state = {
     theme: 'dark',
     diseaseId: null,
+    scenarioId: null,
     drugIds: [],
     mcsId: null,
     manualOverrides: {},
@@ -127,6 +110,14 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
 
       <div class="pvl-workspace">
         <aside class="pvl-sidebar" aria-label="Controls">
+          <details class="pvl-card pvl-card-scenarios" open>
+            <summary class="pvl-card-head">
+              <span data-pvl-sec="scenarios"></span>
+              <button type="button" class="pvl-mini-clear" data-clear="scenario" hidden></button>
+            </summary>
+            <div class="pvl-card-body" data-pvl-scenarios></div>
+          </details>
+
           <details class="pvl-card" open>
             <summary class="pvl-card-head"><span data-pvl-sec="params"></span></summary>
             <div class="pvl-card-body pvl-sliders" data-pvl-sliders></div>
@@ -194,6 +185,7 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
       </div>
 
       <section class="pvl-below">
+        <article class="pvl-case-card" data-pvl-case hidden aria-live="polite"></article>
         <div class="pvl-quiz-card" data-pvl-quiz></div>
         <details class="pvl-about-card" data-pvl-about></details>
         <p class="pvl-disclaimer" data-pvl-disclaimer></p>
@@ -291,6 +283,9 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
     if (m.avMeanGrad >= 18) {
       rows.push(['AV ΔP', `${Math.round(m.avMeanGrad)}`, 'mmHg', 'bad']);
     }
+    if (m.mvMeanGrad >= 5) {
+      rows.push(['MV ΔP', `${Math.round(m.mvMeanGrad)}`, 'mmHg', m.mvMeanGrad >= 10 ? 'bad' : 'warn']);
+    }
     if (m.regurgVol > 4) {
       rows.push(['RVol', `${Math.round(m.regurgVol)} (${Math.round(m.rfPct)}%)`, 'mL', 'warn']);
     }
@@ -305,6 +300,73 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
     const refusal = q('[data-pvl-refusal]');
     refusal.hidden = m.avOpens;
     refusal.textContent = T.avClosedWarning;
+    renderCaseLive();
+  }
+
+  // True when the user has moved away from the case as defined (sliders, extra/removed drugs or a different device)
+  function caseModified() {
+    const sc = state.scenarioId ? ALL_SCENARIOS[state.scenarioId] : null;
+    if (!sc) return false;
+    const sameDrugs = state.drugIds.length === sc.drugs.length && sc.drugs.every((d) => state.drugIds.includes(d));
+    return Object.keys(state.manualOverrides).length > 0 || !sameDrugs || (state.mcsId || null) !== (sc.mcs || null);
+  }
+
+  function renderCaseLive() {
+    const sc = state.scenarioId ? ALL_SCENARIOS[state.scenarioId] : null;
+    const grid = q('[data-pvl-case-live]');
+    if (!sc || !grid) return;
+    const m = currentResult.metrics;
+    grid.innerHTML = sc.metrics.filter((k) => CASE_METRICS[k]).map((k) => {
+      const [label, fmt, unit] = CASE_METRICS[k];
+      return `<div class="pvl-case-metric" data-case-metric="${k}"><span>${label}</span><strong>${fmt(m)}</strong><small>${unit}</small></div>`;
+    }).join('');
+  }
+
+  function renderCase() {
+    const card = q('[data-pvl-case]');
+    const sc = state.scenarioId ? ALL_SCENARIOS[state.scenarioId] : null;
+    if (!sc) {
+      card.hidden = true;
+      card.innerHTML = '';
+      return;
+    }
+    const S = SCENARIO_TEXT[lang];
+    const idx = SCENARIO_LIST.findIndex((x) => x.id === sc.id);
+    let ghostNote = '';
+    if (sc.ghostNote) ghostNote = pick(sc.ghostNote);
+    else if (sc.ghost === 'normal') ghostNote = S.ghostNormal;
+    else if (sc.ghost) ghostNote = S.ghostUntreated;
+    card.hidden = false;
+    card.dataset.tone = sc.tone;
+    card.innerHTML = `
+      <div class="pvl-case-head">
+        <span class="pvl-case-kicker">${S.kicker} · ${idx + 1}/${SCENARIO_LIST.length}</span>
+        <div class="pvl-quiz-nav">
+          <button type="button" class="pvl-btn pvl-btn-sm" data-case-nav="-1" aria-label="${S.prev}">‹</button>
+          <button type="button" class="pvl-btn pvl-btn-sm" data-case-nav="1" aria-label="${S.next}">›</button>
+        </div>
+      </div>
+      <h2 class="pvl-case-title">${pick(sc.label)}</h2>
+      <p class="pvl-case-summary">${pick(sc.summary)}</p>
+      <div class="pvl-case-cols">
+        <section><h3>${S.shapeTitle}</h3><p>${pick(sc.shape)}</p></section>
+        <section><h3>${S.expectTitle}</h3><p>${pick(sc.expect)}</p></section>
+      </div>
+      <h3 class="pvl-case-live-title">${S.liveTitle}</h3>
+      <div class="pvl-case-live" data-pvl-case-live></div>
+      ${ghostNote ? `<p class="pvl-case-foot">${ghostNote}</p>` : ''}
+      ${caseModified() ? `<p class="pvl-case-foot is-warn">${S.modified}</p>` : ''}
+    `;
+    renderCaseLive();
+  }
+
+  function applyScenario(id) {
+    const next = scenarioState(id);
+    if (!next) return;
+    Object.assign(state, next, { exampleIndex: -1 });
+    const ghost = scenarioGhostState(id);
+    state.ghostResult = ghost ? solvePvLoop(composePvParams(ghost)) : null;
+    applyState(false);
   }
 
   function renderBadge() {
@@ -313,17 +375,23 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
     const chipParts = [];
     let tone = 'drug';
 
-    if (state.diseaseId && ALL_DISEASES[state.diseaseId]) {
+    const sc = state.scenarioId ? ALL_SCENARIOS[state.scenarioId] : null;
+    if (sc) {
+      parts.push(pick(sc.label));
+      chipParts.push(pick(sc.chip));
+      tone = sc.mcs ? 'mcs' : 'disease';
+    } else if (state.diseaseId && ALL_DISEASES[state.diseaseId]) {
       parts.push(pick(ALL_DISEASES[state.diseaseId].label));
       chipParts.push(pick(ALL_DISEASES[state.diseaseId].chips));
       tone = 'disease';
     }
-    if (state.mcsId && ALL_MCS[state.mcsId]) {
+    if (state.mcsId && ALL_MCS[state.mcsId] && state.mcsId !== sc?.mcs) {
       parts.push(pick(ALL_MCS[state.mcsId].label));
       chipParts.push(pick(ALL_MCS[state.mcsId].chips));
       tone = 'mcs';
     }
     for (const id of state.drugIds) {
+      if (sc?.drugs?.includes(id)) continue;
       if (ALL_DRUGS[id]) {
         parts.push(pick(ALL_DRUGS[id].label));
         chipParts.push(pick(ALL_DRUGS[id].chips));
@@ -416,6 +484,7 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
       b.classList.toggle('is-active', b.dataset.pvlLang === lang);
     });
 
+    q('[data-pvl-sec="scenarios"]').textContent = SCENARIO_TEXT[lang].section;
     q('[data-pvl-sec="params"]').textContent = T.secParams;
     q('[data-pvl-sec="drugs"]').textContent = T.secDrugs;
     q('[data-pvl-sec="diseases"]').textContent = T.secDiseases;
@@ -429,9 +498,24 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
     const clrDis = q('[data-clear="disease"]');
     clrDis.textContent = T.clear;
     clrDis.hidden = !state.diseaseId;
+    const clrSc = q('[data-clear="scenario"]');
+    clrSc.textContent = T.clear;
+    clrSc.hidden = !state.scenarioId;
     const clrMcs = q('[data-clear="mcs"]');
     clrMcs.textContent = T.clear;
     clrMcs.hidden = !state.mcsId;
+
+    // 0. Hemodynamic example cases
+    q('[data-pvl-scenarios]').innerHTML = SCENARIO_GROUPS.map((g) => `
+      <div class="pvl-group">
+        <div class="pvl-group-lbl">${pick(g.label)}</div>
+        <div class="pvl-pill-wrap">
+          ${g.items.map((item) => `
+            <button type="button" class="pvl-pill pvl-pill-disease pvl-pill-scenario is-tone-${g.tone} ${state.scenarioId === item.id ? 'is-active' : ''}" data-scenario="${item.id}" aria-pressed="${state.scenarioId === item.id}">${pick(item.label)}</button>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
 
     // 1. Sliders
     q('[data-pvl-sliders]').innerHTML = SLIDER_DEFS.map((def) => `
@@ -509,6 +593,7 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
     q('[data-pvl-wiggers-wrap]').hidden = !state.display.showWiggers;
     q('[data-pvl-hud]').classList.toggle('is-large', state.hudLarge);
     renderBadge();
+    renderCase();
     renderHud();
     renderQuiz();
     renderAbout();
@@ -556,8 +641,10 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
     if (!sl) return;
     const key = sl.dataset.sl;
     const val = Number(sl.value);
+    const wasModified = caseModified();
     state.manualOverrides[key] = val;
     state.exampleIndex = -1;
+    if (state.scenarioId && !wasModified) renderCase();
     displayedParams = composePvParams(state);
     currentResult = solvePvLoop(displayedParams);
     renderer.setData(currentResult, state.ghostResult);
@@ -597,6 +684,7 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
     }
 
     if (e.target.closest('[data-pvl-reset]')) {
+      state.scenarioId = null;
       state.diseaseId = null;
       state.drugIds = [];
       state.mcsId = null;
@@ -611,6 +699,7 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
       ensureAutoGhost();
       state.exampleIndex = (state.exampleIndex + 1) % WORKED_EXAMPLES.length;
       const ex = WORKED_EXAMPLES[state.exampleIndex];
+      state.scenarioId = null;
       state.diseaseId = ex.disease;
       state.drugIds = [...ex.drugs];
       state.mcsId = ex.mcs;
@@ -625,7 +714,10 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
       e.stopPropagation();
       const what = clr.dataset.clear;
       if (what === 'drugs') state.drugIds = [];
-      if (what === 'disease') state.diseaseId = null;
+      if (what === 'disease' || what === 'scenario') {
+        state.diseaseId = null;
+        state.scenarioId = null;
+      }
       if (what === 'mcs') state.mcsId = null;
       state.manualOverrides = {};
       state.exampleIndex = -1;
@@ -645,11 +737,36 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
       return;
     }
 
+    const scBtn = e.target.closest('[data-scenario]');
+    if (scBtn) {
+      const id = scBtn.dataset.scenario;
+      if (state.scenarioId === id) {
+        state.scenarioId = null;
+        state.diseaseId = null;
+        state.drugIds = [];
+        state.mcsId = null;
+        state.manualOverrides = {};
+        applyState(false);
+      } else {
+        applyScenario(id);
+      }
+      return;
+    }
+
+    const caseNav = e.target.closest('[data-case-nav]');
+    if (caseNav) {
+      const idx = SCENARIO_LIST.findIndex((x) => x.id === state.scenarioId);
+      const n = SCENARIO_LIST.length;
+      applyScenario(SCENARIO_LIST[(idx + Number(caseNav.dataset.caseNav) + n) % n].id);
+      return;
+    }
+
     const disBtn = e.target.closest('[data-disease]');
     if (disBtn) {
       ensureAutoGhost();
       const id = disBtn.dataset.disease;
-      state.diseaseId = state.diseaseId === id ? null : id;
+      state.diseaseId = state.diseaseId === id && !state.scenarioId ? null : id;
+      state.scenarioId = null;
       state.manualOverrides = {};
       state.exampleIndex = -1;
       applyState(false);
@@ -679,6 +796,7 @@ export function createPvLoopStudio({ mount, getLang = () => 'tr', onLangChange }
         renderer.setData(currentResult, null);
         renderSidebar();
       } else if (act === 'reset-base') {
+        state.scenarioId = null;
         state.diseaseId = null;
         state.drugIds = [];
         state.mcsId = null;

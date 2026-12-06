@@ -180,6 +180,8 @@ export function solvePvLoop(rawInput = {}) {
     let maxAvGrad = 0;
     let sumAvGrad = 0;
     let avOpenSteps = 0;
+    let sumMvGrad = 0;
+    let mvOpenSteps = 0;
 
     for (let i = 0; i < stepsPerBeat; i++) {
       const tau = i / stepsPerBeat;
@@ -244,6 +246,10 @@ export function solvePvLoop(rawInput = {}) {
         if (pAo > maxPao) maxPao = pAo;
         if (pAo < minPao) minPao = pAo;
         if (pLv > maxPlv) maxPlv = pLv;
+        if (qMvFwd > 5) {
+          mvOpenSteps++;
+          sumMvGrad += dP_mv;
+        }
         if (qAvFwd > 8) {
           avOpenSteps++;
           sumAvGrad += dP_av;
@@ -355,6 +361,8 @@ export function solvePvLoop(rawInput = {}) {
       const totalEjected = Math.max(1, fwdAvVol + regMrVol);
       const rfPct = regurgVol > 1 ? clamp((regurgVol / totalEjected) * 100, 0, 85) : 0;
       const avMeanGrad = avOpenSteps > 0 ? sumAvGrad / avOpenSteps : 0;
+      // Mean diastolic transmitral gradient (LA - LV) while the mitral valve conducts forward flow
+      const mvMeanGrad = mvOpenSteps > 0 ? sumMvGrad / mvOpenSteps : 0;
 
       // Are IVC / IVR genuinely isovolumic?
       const isImpella = p.mcs === 'impella-cp' || p.mcs === 'impella-5' || p.mcs === 'ecpella';
@@ -395,6 +403,7 @@ export function solvePvLoop(rawInput = {}) {
           pva,
           avMeanGrad,
           avPeakGrad: maxAvGrad,
+          mvMeanGrad,
           regurgVol,
           rfPct,
           avOpens,

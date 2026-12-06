@@ -39,6 +39,27 @@ async function main() {
     assert.equal(await page.locator('[data-disease]').count(), 18, '18 diseases');
     assert.equal(await page.locator('[data-mcs]').count(), 5, '5 MCS devices');
     assert.equal(await page.locator('[data-pvl-badge]').isVisible(), false, 'no badge at baseline');
+    assert.ok(await page.locator('[data-scenario]').count() >= 20, 'hemodynamic example cases listed');
+    assert.equal(await page.locator('[data-pvl-case]').isVisible(), false, 'no case card at baseline');
+
+    // One-click example case: severe AS -> case card with live values, ghost baseline, badge
+    await page.click('[data-scenario="sc-as"]');
+    await page.waitForTimeout(480);
+    assert.equal(await page.locator('[data-pvl-case]').isVisible(), true, 'case card visible');
+    assert.match(await page.locator('[data-pvl-case]').textContent(), /Ciddi aort darlığı/);
+    assert.ok(Number(await page.locator('[data-case-metric="peakPlv"] strong').textContent()) > 200, 'AS live peak LV > 200 mmHg');
+    await page.click('[data-case-nav="1"]');
+    await page.waitForTimeout(480);
+    assert.equal(await page.locator('[data-scenario="sc-lflg-as"]').getAttribute('aria-pressed'), 'true', 'next case selected');
+    await page.click('[data-scenario="sc-mr-acute"]');
+    await page.waitForTimeout(480);
+    assert.match(await page.locator('[data-pvl-hud-rows]').textContent(), /RVol/, 'acute MR regurgitant volume in HUD');
+    if (SHOT_DIR) {
+      await page.screenshot({ path: path.join(SHOT_DIR, 'pvloop-case-acute-mr.png') });
+    }
+    await page.click('[data-clear="scenario"]');
+    await page.waitForTimeout(460);
+    assert.equal(await page.locator('[data-pvl-case]').isVisible(), false, 'case card cleared');
 
     if (SHOT_DIR) {
       await page.screenshot({ path: path.join(SHOT_DIR, 'pvloop-default-dark.png') });

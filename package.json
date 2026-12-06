@@ -28,6 +28,8 @@
     "test:bachmann": "node scripts/bachmann-check.cjs",
     "test:mitral": "node scripts/test-mitral-scallops.cjs",
     "test:hemo-pv": "node scripts/test-hemo-pv-browser.cjs",
+    "test:hemo-pvloop": "node scripts/test-hemo-pvloop-studio.mjs && node scripts/test-hemo-pvloop-scenarios.mjs",
+    "test:hemo-pvloop-browser": "node scripts/test-hemo-pvloop-browser.cjs",
     "test:atria": "node scripts/test-atria.cjs",
     "test:defects": "node scripts/test-septal-defects.cjs",
     "test:mobile": "node scripts/test-mobile-shell.cjs",

@@ -429,6 +429,68 @@
 .pvl-studio[data-theme="light"] .pvl-hud-refusal { color: #b91c1c; }
 .pvl-hud-refusal[hidden] { display: none !important; }
 
+/* Hemodynamic example cases: sidebar pills + case card under the stage */
+.pvl-pill-scenario { text-align: left; }
+.pvl-case-card {
+  background: var(--pvl-card);
+  border: 1px solid var(--pvl-border);
+  border-left: 3px solid var(--pvl-accent);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.pvl-case-card[hidden] { display: none !important; }
+.pvl-case-card[data-tone="hf"] { border-left-color: #ef4444; }
+.pvl-case-card[data-tone="valve"] { border-left-color: #a855f7; }
+.pvl-case-card[data-tone="shock"] { border-left-color: #f43f5e; }
+.pvl-case-card[data-tone="mixed"] { border-left-color: #f59e0b; }
+.pvl-case-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pvl-case-kicker {
+  font-size: 0.70rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--pvl-accent);
+}
+.pvl-case-title { margin: 4px 0 6px; font-size: 1rem; font-weight: 700; }
+.pvl-case-summary { margin: 0 0 10px; font-size: 0.84rem; line-height: 1.5; }
+.pvl-case-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.pvl-case-cols h3, .pvl-case-live-title {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--pvl-muted);
+}
+.pvl-case-cols p { margin: 0; font-size: 0.80rem; line-height: 1.5; }
+.pvl-case-live-title { margin-top: 12px; }
+.pvl-case-live {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+.pvl-case-metric {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--pvl-pill-bg);
+  border: 1px solid var(--pvl-border);
+  font-size: 0.68rem;
+  color: var(--pvl-muted);
+}
+.pvl-case-metric strong { font-size: 0.95rem; color: var(--pvl-text); font-variant-numeric: tabular-nums; }
+.pvl-case-foot { margin: 10px 0 0; font-size: 0.74rem; color: var(--pvl-muted); }
+.pvl-case-foot.is-warn { color: #f59e0b; }
+
 /* Below-the-fold Clinical Vignette Quiz + About section */
 .pvl-below {
   padding: 6px 16px 28px;
