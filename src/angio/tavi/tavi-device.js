@@ -120,24 +120,33 @@ function buildLeaflet(frame, base, angle, material) {
   function setOpening(opening) {
     if (opening === current) return;
     current = opening;
+    const commR = frame.radiusAt((base + attachRise) / frame.height) - 0.31;
     for (let col = 0; col <= span; col++) {
       const s = col * 2 / span - 1;
       const edge = Math.abs(s);
       const theta = angle + s * Math.PI / 3;
       const attachY = base + attachRise * s * s;
       const attachR = frame.radiusAt(attachY / frame.height) - 0.31;
-      const closedTipR = attachR * edge;
-      const openTipR = attachR - 1.65 * (1 - s * s);
+      const ax = Math.cos(theta) * attachR;
+      const az = Math.sin(theta) * attachR;
+
+      const commAngle = angle + (s < 0 ? -Math.PI / 3 : Math.PI / 3);
+      const closedX = Math.cos(commAngle) * commR * edge;
+      const closedZ = Math.sin(commAngle) * commR * edge;
+      const openTipR = attachR - 1.55 * (1 - s * s);
+      const openX = Math.cos(theta) * openTipR;
+      const openZ = Math.sin(theta) * openTipR;
+      const tipX = THREE.MathUtils.lerp(closedX, openX, opening);
+      const tipZ = THREE.MathUtils.lerp(closedZ, openZ, opening);
       const tipY = base + attachRise + 3.8 * opening * (1 - s * s);
-      const closedTheta = angle + Math.sign(s) * Math.PI / 3;
+
       for (let row = 0; row <= rows; row++) {
         const t = row / rows;
-        const tipR = THREE.MathUtils.lerp(closedTipR, openTipR, opening);
         const dome = Math.sin(Math.PI * t) * (1 - s * s);
-        const r = THREE.MathUtils.lerp(attachR, tipR, t) + 0.6 * dome * (1 - opening);
-        const y = THREE.MathUtils.lerp(attachY, tipY, t) - 1.2 * dome;
-        const a = THREE.MathUtils.lerp(theta, closedTheta, t * (1 - opening));
-        points.setXYZ(row * (span + 1) + col, r * Math.cos(a), frame.yBot + y, r * Math.sin(a));
+        const px = THREE.MathUtils.lerp(ax, tipX, t) + Math.cos(theta) * 0.55 * dome * (1 - opening);
+        const pz = THREE.MathUtils.lerp(az, tipZ, t) + Math.sin(theta) * 0.55 * dome * (1 - opening);
+        const py = THREE.MathUtils.lerp(attachY, tipY, t) - 1.1 * dome * (1 - opening);
+        points.setXYZ(row * (span + 1) + col, px, frame.yBot + py, pz);
       }
     }
     points.needsUpdate = true;

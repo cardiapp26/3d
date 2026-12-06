@@ -2,6 +2,7 @@ import { createHemodynamics } from './hemodynamics.js';
 import { createHemoPanel } from './hemo-panel.js';
 import { CATH_STEP } from './cath-lab.js';
 import { hemoJvpScenario } from './jvp-physiology.js';
+import { fromRoot } from './cardia-pages.js';
 
 // Glue between the catheterization lesson, the 3D cath lab and the
 // hemodynamics panel (one module: catheterization and hemodynamics). The
@@ -34,6 +35,7 @@ const PICK_STATION = Object.freeze({
 });
 const MAX_CHANNELS = 3;
 const JVP_LINK = Object.freeze({ tr: 'Boyunda aynı olgu: juguler venöz nabız →', en: 'Same case at the bedside: jugular venous pulse →' });
+const PVLOOP_LINK = Object.freeze({ tr: 'PV Loop & MCS Simülatörü (IABP, Impella, VA-ECMO) →', en: 'PV Loop & MCS Simulator (IABP, Impella, VA-ECMO) →' });
 
 /**
  * @param {{ heart: object, mount: HTMLElement, getLang: () => 'tr'|'en', onFocus?: (station: string) => void,
@@ -44,11 +46,16 @@ export function createHemoMode({ heart, mount, getLang, onFocus, onOpenJvp }) {
   let hemo = null;
   let panel = null;
   let jvpLink = null;
+  let pvLoopLink = null;
   function renderJvpLink() {
-    if (!jvpLink) return;
-    const target = onOpenJvp && hemo ? hemoJvpScenario(hemo.getScenario().id) : null;
-    jvpLink.hidden = !target;
-    jvpLink.textContent = JVP_LINK[getLang() === 'en' ? 'en' : 'tr'];
+    if (jvpLink) {
+      const target = onOpenJvp && hemo ? hemoJvpScenario(hemo.getScenario().id) : null;
+      jvpLink.hidden = !target;
+      jvpLink.textContent = JVP_LINK[getLang() === 'en' ? 'en' : 'tr'];
+    }
+    if (pvLoopLink) {
+      pvLoopLink.textContent = PVLOOP_LINK[getLang() === 'en' ? 'en' : 'tr'];
+    }
   }
   let active = false;
   let previousBpm = null;
@@ -83,7 +90,11 @@ export function createHemoMode({ heart, mount, getLang, onFocus, onOpenJvp }) {
     jvpLink.className = 'hemo-crosslink';
     jvpLink.dataset.hemoAction = 'jvp';
     jvpLink.addEventListener('click', () => { const target = hemoJvpScenario(hemo.getScenario().id); if (target) onOpenJvp?.(target); });
-    mount.append(jvpLink);
+    pvLoopLink = document.createElement('a');
+    pvLoopLink.className = 'hemo-crosslink';
+    pvLoopLink.dataset.hemoAction = 'pvloop';
+    pvLoopLink.href = fromRoot('./hemo/pvloop/');
+    mount.append(jvpLink, pvLoopLink);
     renderJvpLink();
     return panel;
   }

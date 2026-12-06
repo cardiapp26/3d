@@ -127,10 +127,10 @@ export function createTaviScene({ container }) {
 
   function applyCameraMode(mode) {
     if (mode === 'inside-valve') {
-      // Directly inside ascending aorta looking axially DOWN into the beating TAVI prosthesis & coronary ostia!
-      camera.fov = 58;
-      camera.position.set(0, 32, 0.5);
-      controls.target.set(0, 2, 0);
+      // Directly inside ascending aorta looking axially DOWN into the beating aortic valve & coronary ostia!
+      camera.fov = 56;
+      camera.position.set(0, 38, 0.6);
+      controls.target.set(0, 4, 0);
       controls.minDistance = 3;
     } else if (mode === 'lvot-view') {
       // Inside LVOT looking UPWARD at implantation depth, membranous septum, His/LBB & skirt apposition!

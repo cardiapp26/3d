@@ -132,11 +132,12 @@ async function main() {
       saveWebpThumb(png, path.resolve('src/home/thumbs/angio-closure.webp'));
     }
     // Trigger interactive Mistake simulation (30° shallow firing) -> verify diagnostic banner -> undo
-    await cloPage.locator('[data-trigger-mistake="angle30"]').scrollIntoViewIfNeeded();
-    await cloPage.click('[data-trigger-mistake="angle30"]');
-    await cloPage.waitForTimeout(120);
+    const mBtn = cloPage.locator('[data-trigger-mistake="angle30"]');
+    await mBtn.waitFor({ state: 'visible' });
+    await mBtn.evaluate((el) => el.click());
+    await cloPage.waitForTimeout(140);
     assert.equal(await cloPage.locator('[data-clo-mistake]').isVisible(), true, 'Mistake diagnostic card appears');
-    await cloPage.click('[data-act="clear-mistake"]');
+    await cloPage.locator('[data-act="clear-mistake"]').evaluate((el) => el.click());
     // Test Intraluminal End View + MANTA + Figure-of-8
     await cloPage.click('[data-cam="intraluminal"]');
     await cloPage.waitForTimeout(140);

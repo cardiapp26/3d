@@ -21,6 +21,7 @@ export default defineConfig({
         ct: page('./ct/index.html'),
         exam: page('./exam/index.html'),
         hemo: page('./hemo/index.html'),
+        hemoPvloop: page('./hemo/pvloop/index.html'),
         epAnatomy: page('./eps/anatomy/index.html'),
         angio3d: page('./angio/3d/index.html'),
         angioPhysiology: page('./angio/physiology/index.html'),

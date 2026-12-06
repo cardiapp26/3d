@@ -13,7 +13,13 @@ export const SITE_MODULES = Object.freeze([
   { id: 'anatomy', path: './#/mode/anatomy', label: word('3D Anatomi', '3D Anatomy') },
   { id: 'pathophysiology', path: './pathophysiology/', label: word('Patofizyoloji', 'Pathophysiology') },
   { id: 'exam', path: './exam/', label: word('Fizik muayene', 'Physical exam') },
-  { id: 'hemo', path: './hemo/', label: word('Hemodinami', 'Hemodynamics') },
+  {
+    id: 'hemo', path: './hemo/', label: word('Hemodinami', 'Hemodynamics'),
+    pages: [
+      { id: 'hemo', path: './hemo/', label: word('Kateterizasyon ve basınçlar', 'Catheterization & pressures') },
+      { id: 'hemo-pvloop', path: './hemo/pvloop/', label: word('PV Loop ve MCS simülatörü', 'PV Loop & MCS simulator') }
+    ]
+  },
   { id: 'echo', path: './echo/', label: word('Eko', 'Echo') },
   { id: 'cardiac-mr', path: './cardiac-mr/', label: word('Kardiyak MR', 'Cardiac MR') },
   { id: 'ct', path: './ct/', label: word('Kardiyak BT', 'Cardiac CT') },
@@ -49,6 +55,7 @@ export const SITE_BADGES = Object.freeze({
   pathophysiology: word('KARDİYOVASKÜLER PATOFİZYOLOJİ', 'CARDIOVASCULAR PATHOPHYSIOLOGY'),
   exam: word('FİZİK MUAYENE', 'PHYSICAL EXAMINATION'),
   hemo: word('KATETERİZASYON VE HEMODİNAMİ', 'CATHETERIZATION & HEMODYNAMICS'),
+  'hemo-pvloop': word('PV LOOP VE MCS HEMODİNAMİ', 'PV LOOP & MCS HEMODYNAMICS'),
   echo: word('EKOKARDİYOGRAFİ', 'ECHOCARDIOGRAPHY'),
   'cardiac-mr': word('KARDİYAK MR', 'CARDIAC MR'),
   ct: word('KARDİYAK BT', 'CARDIAC CT'),

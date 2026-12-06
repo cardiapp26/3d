@@ -181,30 +181,87 @@ function cuspSectors(morphologyId) {
   return Array.from({ length: 3 }, (_, i) => [RCC - Math.PI / 3 + i * TAU / 3, TAU / 3]);
 }
 
-function cuspPoint(sector, u, v, opening, target) {
+function cuspPoint(sector, u, v, sysExcursion, pinning, target) {
   const [start, span] = sector;
+  const end = start + span;
   const theta = start + span * u;
   const midCusp = Math.sin(Math.PI * u);
   const commissureY = 10.3;
   const attachmentY = commissureY * (1 - midCusp ** 0.84);
   const attachmentR = rootRadiusAt(attachmentY, theta) - 0.07;
-  const tipDepth = Math.min(1, midCusp * (span > Math.PI ? 1.18 : 1.46));
-  const closedTipR = THREE.MathUtils.lerp(attachmentR, 0.52, tipDepth);
-  const openTipR = rootRadiusAt(commissureY + 1.35 * midCusp, theta) - 0.95 * midCusp;
-  const tipR = THREE.MathUtils.lerp(closedTipR, openTipR, opening);
-  const tipY = commissureY - 2.3 * midCusp + 3.65 * opening * midCusp;
+  const ax = Math.cos(theta) * attachmentR;
+  const az = Math.sin(theta) * attachmentR;
+
+  // Commissural endpoints at the aortic wall
+  const rC0 = rootRadiusAt(commissureY, start) - 0.07;
+  const rC1 = rootRadiusAt(commissureY, end) - 0.07;
+  const c0x = Math.cos(start) * rC0;
+  const c0z = Math.sin(start) * rC0;
+  const c1x = Math.cos(end) * rC1;
+  const c1z = Math.sin(end) * rC1;
+
+  // 1. Closed diastolic free margin: meets adjacent cusps seamlessly along exact commissural rays
+  //    (Mercedes-Benz "Y" for tricuspid AS, straight/eccentric seam for bicuspid AS) with zero gap!
+  const s = Math.abs(2 * u - 1); // 1 at commissures, 0 at central Nodulus of Arantius
+  const closedX = (u <= 0.5 ? c0x : c1x) * s;
+  const closedZ = (u <= 0.5 ? c0z : c1z) * s;
+  const closedTipY = commissureY - 1.55 * (1 - s);
+
+  // 2. Smooth stenotic peak-systolic free margin (Quadratic Bezier from C0 to C1):
+  //    Fused calcific commissures stay tethered near C0/C1 while the center opens ONLY modestly
+  //    into a small, smooth, rounded stenotic triangle (tricuspid AS, AVA ~0.72 cm²) or eccentric fish-mouth (bicuspid).
+  const midAngle = start + span * 0.5;
+  const midDirX = Math.cos(midAngle);
+  const midDirZ = Math.sin(midAngle);
+  // Restricted central orifice radius (mm) inside a ~12.2 mm radius annulus:
+  // fused bicuspid raphe cusp barely separates (2.0 mm), calcified tricuspid cusp ~3.1 mm
+  const stenTargetR = sector[2] != null ? 2.0 : (span > Math.PI * 0.9 ? 2.85 : 3.1);
+  const ctrlX = 2 * (stenTargetR * midDirX - 0.25 * (c0x + c1x));
+  const ctrlZ = 2 * (stenTargetR * midDirZ - 0.25 * (c0z + c1z));
+  const om = 1 - u;
+  const stenX = om * om * c0x + 2 * om * u * ctrlX + u * u * c1x;
+  const stenZ = om * om * c0z + 2 * om * u * ctrlZ + u * u * c1z;
+  const stenTipY = commissureY + 1.15 * midCusp; // calcific systolic doming
+
+  // Blend diastole -> stenotic systole smoothly (no sharp V-kink at u = 0.5)
+  const sysT = clamp01(sysExcursion);
+  const freeX = THREE.MathUtils.lerp(closedX, stenX, sysT);
+  const freeZ = THREE.MathUtils.lerp(closedZ, stenZ, sysT);
+  const freeY = THREE.MathUtils.lerp(closedTipY, stenTipY, sysT);
+
+  // 3. Pinned-open pose (when BAV balloon or TAVI stent frame pins native cusps against sinus walls)
+  const openR = rootRadiusAt(commissureY + 1.35 * midCusp, theta) - 0.95 * midCusp;
+  const openX = Math.cos(theta) * openR;
+  const openZ = Math.sin(theta) * openR;
+  const openTipY = commissureY + 1.55 * midCusp;
+
+  const pinT = clamp01(pinning * 0.97);
+  const tipX = THREE.MathUtils.lerp(freeX, openX, pinT);
+  const tipZ = THREE.MathUtils.lerp(freeZ, openZ, pinT);
+  const tipY = THREE.MathUtils.lerp(freeY, openTipY, pinT);
+
+  // Effective openness for belly relaxation (0 = deep diastolic pocket, 1 = flat pinned against sinus)
+  const effectiveOpen = clamp01(pinT + (1 - pinT) * sysT * 0.32);
+
+  // Smooth cusp belly from scalloped basal insertion (v=0) to coaptation free margin (v=1)
   const belly = Math.sin(Math.PI * v) * midCusp;
-  // Convex sinus-facing belly, with the complete basal attachment fixed throughout the cycle.
-  const bow = 1.85 * (1 - opening) * belly;
-  const radius = Math.min(
-    rootRadiusAt(THREE.MathUtils.lerp(attachmentY, tipY, v), theta) - 0.06,
-    THREE.MathUtils.lerp(attachmentR, tipR, v) + bow
-  );
-  return target.set(
-    Math.cos(theta) * radius,
-    THREE.MathUtils.lerp(attachmentY, tipY, v) - 1.45 * belly * (1 - opening),
-    Math.sin(theta) * radius
-  );
+  const bow = 1.45 * (1 - effectiveOpen) * belly;
+  let px = THREE.MathUtils.lerp(ax, tipX, v) + Math.cos(theta) * bow;
+  let pz = THREE.MathUtils.lerp(az, tipZ, v) + Math.sin(theta) * bow;
+  // Subtle upward coaptation lunula near v = 1 when closed so leaflets kiss cleanly face-to-face
+  const coaptLip = (1 - effectiveOpen) * smoothstep(clamp01((v - 0.78) / 0.22)) * 0.45 * (1 - s);
+  const py = THREE.MathUtils.lerp(attachmentY, tipY, v) - 1.85 * belly * (1 - effectiveOpen) + coaptLip;
+
+  // Clamp inside sinus wall so calcified belly never pierces the aortic root
+  const pR = Math.hypot(px, pz);
+  const maxR = rootRadiusAt(py, Math.atan2(pz, px)) - 0.08;
+  if (pR > maxR && pR > 1e-4) {
+    const scale = maxR / pR;
+    px *= scale;
+    pz *= scale;
+  }
+
+  return target.set(px, py, pz);
 }
 
 // Overlapping low plaques extend from the hinge into the leaflet belly. The fused
@@ -228,7 +285,7 @@ function plaqueProfile(u, v, sector, index) {
     const falloff = 1 - Math.hypot((u - x) / width, (v - y) / length) + 0.18 * grain;
     height = Math.max(height, depth * smoothstep(clamp01(falloff * 1.65)));
   }
-  return height * smoothstep(clamp01(v * 15));
+  return height * smoothstep(clamp01(v * 15)) * smoothstep(clamp01((1 - v) * 8));
 }
 
 export function buildNativeLeaflets(morphologyId, pinning) {
@@ -272,14 +329,15 @@ export function buildNativeLeaflets(morphologyId, pinning) {
     group.add(cusp);
     let previous = -1;
     return (systole, damping) => {
-      const stiffness = sector[2] != null ? 0.37 : 0.52;
-      const biasedOpening = pinning * 0.97;
-      const opening = biasedOpening + (1 - biasedOpening) * systole * damping * stiffness;
-      if (Math.abs(opening - previous) < 0.001) return;
-      previous = opening;
+      // Systolic excursion [0..1] drives smooth diastole -> stenotic Bezier opening;
+      // pinning [0..1] overrides when BAV balloon / TAVI stent pushes cusps into the sinuses.
+      const sysExcursion = clamp01(systole * damping);
+      const stateKey = pinning * 2 + sysExcursion;
+      if (Math.abs(stateKey - previous) < 0.001) return;
+      previous = stateKey;
       const positions = mesh.attributes.position;
       uv.forEach(([u, v], i) => {
-        cuspPoint(sector, u, v, opening, point);
+        cuspPoint(sector, u, v, sysExcursion, pinning, point);
         positions.setXYZ(i, point.x, point.y, point.z);
       });
       mesh.computeVertexNormals();

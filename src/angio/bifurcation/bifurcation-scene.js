@@ -5,6 +5,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { computeIntraluminalPose } from './bifurcation-sim.js';
+import {
+  createAngioTissue,
+  createLabelOverlay,
+  createMetalMat,
+  createStudioLighting,
+  disposeThreeGroup,
+  make3dCallout
+} from '../angio-pbr.js';
 
 const LAYER_COLORS = {
   1: new THREE.Color('#cbd5e1'), // 1 layer: brushed cobalt-chrome / cool silver
@@ -13,19 +21,6 @@ const LAYER_COLORS = {
 };
 const NORMAL_MV_STENT_COLOR = new THREE.Color('#e2e8f0');
 const NORMAL_SB_STENT_COLOR = new THREE.Color('#93c5fd');
-
-function disposeGroup(group) {
-  while (group.children.length) {
-    const child = group.children.pop();
-    child.traverse((obj) => {
-      if (obj.geometry) obj.geometry.dispose();
-      if (obj.material) {
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
-      }
-    });
-  }
-}
 
 /**
  * Smooth radius of the main vessel (LAD) along x in [-14, 14] mm.
@@ -69,24 +64,10 @@ function buildVesselShell(anatomy, { cutOpen, plaqueCompression }) {
   const rSb = anatomy.sbDiamMm * 0.5;
   const wallT = 0.52;
 
-  const innerMat = new THREE.MeshStandardMaterial({
-    color: '#9e3a46',
-    roughness: 0.58,
-    metalness: 0.04,
-    side: THREE.DoubleSide
-  });
-  const outerMat = new THREE.MeshStandardMaterial({
-    color: '#c96f77',
-    roughness: 0.68,
-    metalness: 0.02,
-    side: THREE.DoubleSide
-  });
-  const plaqueMat = new THREE.MeshStandardMaterial({
-    color: '#e6c873',
-    roughness: 0.62,
-    metalness: 0.03,
-    side: THREE.DoubleSide
-  });
+  const innerMat = createAngioTissue('#822534', 'artery', { scale: 0.72, bump: 0.11, colorVar: 0.20, roughness: 0.28, clearcoat: 0.74 });
+  const outerMat = createAngioTissue('#c95e68', 'artery', { scale: 0.58, bump: 0.14, colorVar: 0.24 });
+  const cutMat = createAngioTissue('#e39ca1', 'artery', { scale: 0.85, bump: 0.08, colorVar: 0.14, roughness: 0.46, clearcoat: 0.25 });
+  const plaqueMat = createAngioTissue('#e2c16b', 'valve', { scale: 0.95, bump: 0.18, colorVar: 0.28, roughness: 0.52, clearcoat: 0.28 });
 
   // Cutaway omits front wall (+Z): angle theta around vessel where y = r*cos(theta), z = r*sin(theta)
   // Front (+Z) is theta around +PI/2; we keep theta in [PI*0.72, PI*2.28] when cutOpen is true.
@@ -218,6 +199,57 @@ function buildVesselShell(anatomy, { cutOpen, plaqueCompression }) {
     sbPlaqueGeo.dispose();
   }
 
+  // Solid cut-edge media wall ribbons along thetaStart & thetaEnd for both MV & SB
+  if (cutOpen) {
+    const cutPos = [];
+    const cutIdx = [];
+    let vBase = 0;
+    for (const th of [thetaStart, thetaEnd]) {
+      // Main Vessel cut edge
+      const mvStart = vBase;
+      for (let i = 0; i <= mvRings; i++) {
+        const x = -14 + (28 * i) / mvRings;
+        const r = mvRadiusAt(x, anatomy);
+        cutPos.push(x, Math.cos(th) * r, Math.sin(th) * r);
+        cutPos.push(x, Math.cos(th) * (r + wallT), Math.sin(th) * (r + wallT));
+        vBase += 2;
+      }
+      for (let i = 0; i < mvRings; i++) {
+        const a = mvStart + i * 2;
+        const mx = (cutPos[a * 3] + cutPos[(a + 3) * 3]) * 0.5;
+        const my = (cutPos[a * 3 + 1] + cutPos[(a + 3) * 3 + 1]) * 0.5;
+        const mz = (cutPos[a * 3 + 2] + cutPos[(a + 3) * 3 + 2]) * 0.5;
+        if (insideSbCylinder(mx, my, mz, rSb, cosA, sinA, 0.1)) continue;
+        cutIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      }
+      // Side Branch cut edge
+      const sbStart = vBase;
+      for (let i = 0; i <= sbRings; i++) {
+        const s = 0.2 + (13.0 * i) / sbRings;
+        const nIn = Math.cos(th) * rSb;
+        const zIn = Math.sin(th) * rSb;
+        const nOut = Math.cos(th) * (rSb + wallT * 0.92);
+        const zOut = Math.sin(th) * (rSb + wallT * 0.92);
+        cutPos.push(s * cosA - nIn * sinA, s * sinA + nIn * cosA, zIn);
+        cutPos.push(s * cosA - nOut * sinA, s * sinA + nOut * cosA, zOut);
+        vBase += 2;
+      }
+      for (let i = 0; i < sbRings; i++) {
+        const a = sbStart + i * 2;
+        const mx = (cutPos[a * 3] + cutPos[(a + 3) * 3]) * 0.5;
+        const my = (cutPos[a * 3 + 1] + cutPos[(a + 3) * 3 + 1]) * 0.5;
+        const mz = (cutPos[a * 3 + 2] + cutPos[(a + 3) * 3 + 2]) * 0.5;
+        if (insideMvCylinder(mx, my, mz, anatomy, 0.05)) continue;
+        cutIdx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      }
+    }
+    const cutGeo = new THREE.BufferGeometry();
+    cutGeo.setAttribute('position', new THREE.Float32BufferAttribute(cutPos, 3));
+    cutGeo.setIndex(cutIdx);
+    cutGeo.computeVertexNormals();
+    group.add(new THREE.Mesh(cutGeo, cutMat));
+  }
+
   return group;
 }
 
@@ -235,15 +267,11 @@ function buildCrownRingPoints(ringFn, crowns = 8, samples = 96, amp = 0.52) {
   return pts;
 }
 
-function addStrutTube(parent, pts, radius, color, metalness = 0.78, roughness = 0.24) {
+function addStrutTube(parent, pts, radius, color, metalness = 0.90, roughness = 0.18) {
   if (pts.length < 2) return;
   const curve = new THREE.CatmullRomCurve3(pts, false);
-  const geo = new THREE.TubeGeometry(curve, Math.max(12, Math.floor(pts.length * 0.8)), radius, 6, false);
-  const mat = new THREE.MeshStandardMaterial({
-    color,
-    metalness,
-    roughness
-  });
+  const geo = new THREE.TubeGeometry(curve, Math.max(12, Math.floor(pts.length * 0.8)), radius, 7, false);
+  const mat = createMetalMat(color, { metalness, roughness });
   parent.add(new THREE.Mesh(geo, mat));
 }
 
@@ -362,12 +390,24 @@ function buildSbStent(state, layersMode) {
     addStrutTube(group, pts, strutR, color);
   }
 
-  // Protruding proximal segment into MV (depends on technique!)
+  // Helper: clamp any point in the proximal MV region strictly inside the arterial lumen!
+  const clampInsideMvLumen = (x, y, z, pad = 0.12) => {
+    if (x > 1.2 && y > mvRadiusAt(x, anatomy) * 0.75) return new THREE.Vector3(x, y, z); // inside D1 branch
+    const maxR = Math.max(0.4, mvRadiusAt(x, anatomy) - pad);
+    const radYZ = Math.hypot(y, z);
+    if (radYZ > maxR) {
+      const k = maxR / radYZ;
+      return new THREE.Vector3(x, y * k, z * k);
+    }
+    return new THREE.Vector3(x, y, z);
+  };
+
+  // Protruding proximal segment into MV (curves smoothly inside proximal LAD lumen — NEVER pierces bottom wall!)
   if (sbStent.protrusionMm > 0.2) {
     if (techniqueId === 'culotte') {
       // Full 360° tubular extension curving back into proximal LAD!
       const proxRings = 5;
-      const rProx = sbStent.culotteProxDiamMm * 0.5 - 0.15;
+      const rProx = Math.min(sbStent.culotteProxDiamMm * 0.5, rPmv) - 0.10;
       for (let i = 0; i < proxRings; i++) {
         const xBase = -0.6 - (i * 1.35);
         const color = layersMode ? (state.mvStent.visible ? LAYER_COLORS[2] : LAYER_COLORS[1]) : NORMAL_SB_STENT_COLOR;
@@ -375,12 +415,12 @@ function buildSbStent(state, layersMode) {
           const x = xBase + wave * 0.85;
           const y = Math.cos(phi) * rProx;
           const z = Math.sin(phi) * rProx;
-          return new THREE.Vector3(x, y, z);
+          return clampInsideMvLumen(x, y, z, 0.10);
         }, 8, 64, 0.45);
         addStrutTube(group, pts, strutR, color);
       }
     } else if (techniqueId === 'dk-crush' || techniqueId === 'mini-crush') {
-      // Protruding rings crushed against the upper (+Y, D1-side) proximal LAD wall!
+      // Smoothly curves from D1 ostium into proximal LAD lumen before crush; flattens cleanly onto upper (+Y) wall after crush!
       const crush = sbStent.crush;
       const proxRings = 4;
       const color = layersMode
@@ -388,45 +428,53 @@ function buildSbStent(state, layersMode) {
         : NORMAL_SB_STENT_COLOR;
 
       for (let i = 0; i < proxRings; i++) {
-        const frac = i / (proxRings - 1);
-        const xCenter = 0.2 - frac * sbStent.protrusionMm;
-        const pts = buildCrownRingPoints((phi, wave) => {
-          // Before crush: angled D1 extension; after crush: flattened crescent hugging +Y proximal wall
-          const s = -frac * sbStent.protrusionMm + wave * 0.5;
-          const uncrushedN = Math.cos(phi) * rSb;
-          const uncrushedZ = Math.sin(phi) * rSb;
-          const ux = s * cosA - uncrushedN * sinA;
-          const uy = s * sinA + uncrushedN * cosA;
+        const frac = (i + 0.35) / proxRings; // 0..1 along protrusion into proximal LAD
+        const xCenter = 0.5 - frac * sbStent.protrusionMm;
+        // Centerline bends gently from D1 takeoff (+Y) down into upper half of proximal LAD (stays strictly inside lumen!)
+        const localAng = radA * (1 - Math.min(1, frac * 1.15));
+        const cL = Math.cos(localAng);
+        const sL = Math.sin(localAng);
+        const yCenter = Math.max(0.15, (1 - frac) * 0.95 + 0.32);
+        const ringR = Math.min(rSb, rPmv - 0.22);
 
-          // Crushed position: flattened crescent pressed against upper wall (y near rPmv)
-          const arcPhi = Math.sin(phi) * 0.85; // spreads along upper crescent
-          const thickness = (Math.cos(phi) * 0.5 + 0.5) * 0.26;
-          const cx = xCenter + wave * 0.55;
+        const pts = buildCrownRingPoints((phi, wave) => {
+          // Uncrushed: smooth curved proximal overhang staying 100% inside proximal LAD lumen
+          const nComp = Math.cos(phi) * ringR;
+          const zComp = Math.sin(phi) * ringR;
+          const ux = xCenter + wave * 0.48 * cL - nComp * sL;
+          const uy = yCenter + wave * 0.48 * sL + nComp * cL;
+          const uPt = clampInsideMvLumen(ux, uy, zComp, 0.14);
+
+          // Crushed: flattened crescent pressed flush against upper (+Y, D1-side) proximal LAD wall
+          const arcPhi = Math.sin(phi) * 0.82;
+          const thickness = (Math.cos(phi) * 0.5 + 0.5) * 0.24;
+          const cx = xCenter + wave * 0.48;
           const cy = Math.cos(arcPhi) * (rPmv - thickness);
           const cz = Math.sin(arcPhi) * (rPmv - thickness);
+          const cPt = clampInsideMvLumen(cx, cy, cz, 0.12);
 
-          return new THREE.Vector3(
-            THREE.MathUtils.lerp(ux, cx, crush),
-            THREE.MathUtils.lerp(uy, cy, crush),
-            THREE.MathUtils.lerp(uncrushedZ, cz, crush)
-          );
+          return uPt.lerp(cPt, crush);
         }, 8, 56, 0.35);
         addStrutTube(group, pts, strutR, color);
       }
     } else if (techniqueId === 't-tap') {
-      // TAP minimal protrusion: forms a crisp single-layer neocarina septum at the carina!
+      // TAP minimal protrusion: forms a crisp single-layer neocarina septum staying strictly inside lumen!
       const color = layersMode ? LAYER_COLORS[2] : NORMAL_SB_STENT_COLOR;
       const rings = 3;
       for (let i = 0; i < rings; i++) {
-        const s = -0.35 - i * 0.65;
+        const frac = (i + 0.5) / rings;
+        const xCenter = 0.55 - frac * 1.85;
+        const yCenter = Math.max(0.25, 1.05 - frac * 0.65);
+        const localAng = radA * (1 - frac * 0.75);
+        const cL = Math.cos(localAng);
+        const sL = Math.sin(localAng);
         const pts = buildCrownRingPoints((phi, wave) => {
-          // Top heel covers D1 ostium cleanly; lower lip projects ~2.0 mm as neocarina septum
-          const nComp = Math.cos(phi) * rSb;
-          const z = Math.sin(phi) * rSb * (1 - 0.12 * i);
-          const x = (s + wave * 0.45) * cosA - nComp * sinA;
-          const y = Math.max(0.05, (s + wave * 0.45) * sinA + nComp * cosA);
-          return new THREE.Vector3(x, y, z);
-        }, 8, 56, 0.35);
+          const nComp = Math.cos(phi) * rSb * (1 - 0.08 * i);
+          const z = Math.sin(phi) * rSb * (1 - 0.10 * i);
+          const x = xCenter + wave * 0.42 * cL - nComp * sL;
+          const y = Math.max(0.08, yCenter + wave * 0.42 * sL + nComp * cL);
+          return clampInsideMvLumen(x, y, z, 0.14);
+        }, 8, 56, 0.32);
         addStrutTube(group, pts, strutR, color);
       }
     }
@@ -572,28 +620,23 @@ export function createBifurcationScene({ container, compact = false, onCameraCha
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.12, 220);
   camera.position.set(0, -1.5, 24);
+  scene.add(camera);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.08;
   container.appendChild(renderer.domElement);
+
+  const labels = compact ? null : createLabelOverlay(container);
+  const lighting = createStudioLighting({ scene, camera, renderer });
+  lighting.setDark(true);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.minDistance = 0.35;
   controls.maxDistance = 48;
-
-  // Lighting + camera-mounted headlamp for vivid inside-stent inspection!
-  scene.add(new THREE.AmbientLight('#dbeafe', 0.55));
-  scene.add(new THREE.HemisphereLight('#f8fafc', '#1e293b', 0.72));
-  const key = new THREE.DirectionalLight('#ffffff', 1.35);
-  key.position.set(12, 16, 22);
-  scene.add(key);
-  const rim = new THREE.DirectionalLight('#7dd3fc', 0.65);
-  rim.position.set(-14, -10, -16);
-  scene.add(rim);
 
   const headlamp = new THREE.PointLight('#fff7ed', 2.4, 24, 1.4);
   scene.add(headlamp);
@@ -622,6 +665,7 @@ export function createBifurcationScene({ container, compact = false, onCameraCha
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
+    labels?.resize(w, h);
   }
 
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
@@ -664,12 +708,18 @@ export function createBifurcationScene({ container, compact = false, onCameraCha
 
   function rebuild() {
     if (!currentState) return;
-    disposeGroup(root);
+    disposeThreeGroup(root);
     const cutOpen = cameraMode === 'cutaway';
     root.add(buildVesselShell(currentState.anatomy, { cutOpen, plaqueCompression: currentState.plaqueCompression }));
     root.add(buildMvStent(currentState, layersMode));
     root.add(buildSbStent(currentState, layersMode));
     root.add(buildHardware(currentState));
+    if (labels && cutOpen) {
+      const rad = (currentState.anatomy.angleDeg * Math.PI) / 180;
+      root.add(make3dCallout(`Prox LAD (${currentState.anatomy.pmvDiamMm.toFixed(2)} mm)`, [-9.5, -3.4, 0], '#fbbf24'));
+      root.add(make3dCallout(`Dist LAD (${currentState.anatomy.dmvDiamMm.toFixed(1)} mm)`, [9.2, -3.0, 0], '#fbbf24'));
+      root.add(make3dCallout(`D1 (${currentState.anatomy.sbDiamMm.toFixed(1)} mm)`, [9.5 * Math.cos(rad) - 1.5, 9.5 * Math.sin(rad) + 1.4, 0], '#2dd4bf'));
+    }
   }
 
   function setState(nextState, { resetCamera = false } = {}) {
@@ -720,8 +770,9 @@ export function createBifurcationScene({ container, compact = false, onCameraCha
     controls.update();
     // Headlamp follows camera tightly for vivid interior metallic reflection inside the stent
     headlamp.position.copy(camera.position);
-    headlamp.intensity = cameraMode === 'cutaway' ? 0.9 : 3.2;
+    headlamp.intensity = cameraMode === 'cutaway' ? 0.85 : 3.4;
     renderer.render(scene, camera);
+    labels?.render(scene, camera);
   }
   animate();
 
@@ -737,7 +788,9 @@ export function createBifurcationScene({ container, compact = false, onCameraCha
       cancelAnimationFrame(rafId);
       if (ro) ro.disconnect();
       controls.dispose();
-      disposeGroup(root);
+      disposeThreeGroup(root);
+      lighting.dispose();
+      labels?.destroy();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

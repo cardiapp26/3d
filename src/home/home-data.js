@@ -42,7 +42,13 @@ export const HOME_MODULES = Object.freeze([
     id: 'hemo', domain: 'cath', path: './hemo/', thumb: 'hemo', badge: '3d',
     kicker: w('Sağ ve sol kalp kateterizasyonu', 'Right and left heart catheterization'),
     name: w('Hemodinami', 'Hemodynamics'),
-    points: [w('Basınç eğrileri ve oksimetri', 'Pressure waveforms and oximetry'), w('Basınç-hacim döngüsü', 'Pressure-volume loop')]
+    points: [w('Basınç eğrileri ve oksimetri', 'Pressure waveforms and oximetry'), w('Fick, Gorlin ve direnç hesaplayıcıları', 'Fick, Gorlin and resistance calculators')]
+  },
+  {
+    id: 'hemo-pvloop', domain: 'cath', path: './hemo/pvloop/', thumb: 'hemo-pvloop', badge: 'new',
+    kicker: w('Kapalı devre PV döngüsü ve MCS', 'Closed-loop PV loop and MCS'),
+    name: w('PV Loop & MCS Simülatörü', 'PV Loop & MCS Simulator'),
+    points: [w('18 hastalık, 15 ilaç ve 5 MCS cihazı (IABP, Impella, VA-ECMO, ECPELLA)', '18 diseases, 15 drugs and 5 MCS devices (IABP, Impella, VA-ECMO, ECPELLA)'), w('Canlı hayalet döngü karşılaştırması, ESPVR/EDPVR/Ea ve PVA enerjisi', 'Live ghost loop comparison, ESPVR/EDPVR/Ea and PVA energetics'), w('Eşzamanlı Wiggers şeridi ve etkileşimli klinik vinyet soruları', 'Synchronized Wiggers trace and interactive clinical vignette quiz')]
   },
   {
     id: 'angio', domain: 'cath', path: './angio/', thumb: 'angio',
