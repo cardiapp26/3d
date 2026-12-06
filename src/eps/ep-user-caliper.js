@@ -19,6 +19,7 @@ export function snapTime(recording, t, channels, radius = CALIPER_SNAP_MS) {
   let best = null;
   for (const ch of channels) {
     for (const e of recording?.events?.[ch] || []) {
+      if (e.stim === 'far') continue;
       const d = Math.abs(e.t - t);
       if (d <= radius && (!best || d < best.d)) best = { d, t: e.t };
     }

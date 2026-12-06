@@ -391,7 +391,7 @@ export function channelAtY(y, drawn) {
 export function eventsNear(recording, t, channels, radius = 25) {
   const out = [];
   for (const ch of channels) {
-    for (const e of recording.events[ch] || []) if (Math.abs(e.t - t) <= radius) out.push({ ch, type: e.type, t: e.t });
+    for (const e of recording.events[ch] || []) if (!e.part && e.stim !== 'far' && Math.abs(e.t - t) <= radius) out.push({ ch, type: e.type, t: e.t });
   }
   return out.sort((a, b) => a.t - b.t);
 }

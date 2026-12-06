@@ -13,11 +13,13 @@ const LABEL_FONT = '10px ui-monospace, monospace';
 const WORD_FONT = '600 9px ui-monospace, monospace';
 const CHANNEL_LABEL = new Map(EP_CHANNELS.map((ch) => [ch.id, ch.label]));
 
+const isNearStim = (e) => e.type === 'S' && !e.far && e.stim !== 'far';
+
 /** Channels that carry a near-field stimulus (S), in recorder order: where the pacing is delivered. */
 export function paceChannels(recording) {
   if (!recording?.events) return [];
   return EP_CHANNELS.map((ch) => ch.id)
-    .filter((id) => (recording.events[id] || []).some((e) => e.type === 'S' && !e.far));
+    .filter((id) => (recording.events[id] || []).some(isNearStim));
 }
 
 /** Header note naming the pacing channel(s), e.g. "Uyarı: HRA"; empty without a stimulus. */
@@ -26,7 +28,7 @@ export function paceNote(recording, lang = 'tr') {
   if (!ids.length) return '';
   const pick = (o) => (lang === 'en' ? o.en : o.tr);
   // A stimulus may name its site (para-Hisian pacing from the catheter drawn on the rv row).
-  const site = (id) => recording.events[id].find((e) => e.type === 'S' && !e.far && e.site)?.site;
+  const site = (id) => recording.events[id].find((e) => isNearStim(e) && e.site)?.site;
   const label = (id) => {
     const name = recording.channelLabels?.[id] || CHANNEL_LABEL.get(id) || id;
     return site(id) ? `${name} (${pick(site(id))})` : name;

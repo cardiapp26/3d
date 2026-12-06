@@ -98,7 +98,7 @@ const ATRIAL_STIM = new Set(['hra', 'cs-910', 'cs-12', 'halo-12', 'abl-d']);
 const SLOW_AH_MS = 200;
 const JUMP_MS = 50;
 
-const stimuli = (events) => Object.entries(events).flatMap(([ch, list]) => list.filter((e) => e.type === 'S').map((e) => ({ ch, t: e.t })));
+const stimuli = (events) => Object.entries(events).flatMap(([ch, list]) => list.filter((e) => e.type === 'S' && !e.far && e.stim !== 'far').map((e) => ({ ch, t: e.t })));
 
 /**
  * Lesson clips (ep-cases.js) only record event times. This adds what the

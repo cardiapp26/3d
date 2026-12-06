@@ -83,19 +83,24 @@ function stimArtifact(dt, e) {
   return e.amp * A.after * Math.exp(-(dt - A.pulse) / A.tau);
 }
 
+const isNearStim = (e) => e.type === 'S' && !e.far && e.stim !== 'far';
+
 /**
  * Event table with the pacing artifacts of its stimuli: the stimulus on the paced channel becomes
  * the saturating artifact and every other listed channel gets the small far-field spike.
  */
 export function withStimArtifacts(events, channels = []) {
   const stims = [];
-  for (const [ch, list] of Object.entries(events || {})) for (const e of list) if (e.type === 'S') stims.push({ ch, t: e.t });
+  for (const [ch, list] of Object.entries(events || {})) for (const e of list) if (isNearStim(e)) stims.push({ ch, t: e.t });
   if (!stims.length) return events;
   const out = {};
   for (const ch of new Set([...Object.keys(events), ...channels])) {
-    const own = (events[ch] || []).map((e) => (e.type === 'S' ? { ...e, amp: STIM_ARTIFACT.near, stim: 'near' } : e));
+    const own = (events[ch] || []).map((e) => (isNearStim(e) ? { ...e, amp: STIM_ARTIFACT.near, stim: 'near' } : e));
     const amp = SURFACE.includes(ch) ? STIM_ARTIFACT.surface : STIM_ARTIFACT.far;
-    const far = stims.filter((s) => s.ch !== ch).map((s) => ({ type: 'S', t: s.t, amp, sigma: 1, stim: 'far', part: 1 }));
+    const hasFarAt = (t) => own.some((e) => e.type === 'S' && (e.far || e.stim === 'far') && e.t === t);
+    const far = stims
+      .filter((s) => s.ch !== ch && !hasFarAt(s.t))
+      .map((s) => ({ type: 'S', t: s.t, amp, sigma: 1, stim: 'far', far: true, part: 1 }));
     out[ch] = far.length ? [...own, ...far].sort((a, b) => a.t - b.t) : own;
   }
   return out;

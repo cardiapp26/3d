@@ -14,7 +14,7 @@ export const cal = (label, a, b, row = null) => ({ label, a, b, row: row || b.ch
 
 /** Resolve one caliper reference to its event, or null. */
 export function resolveRef(recording, { ch, type, occ }) {
-  const list = (recording.events[ch] || []).filter((e) => e.type === type);
+  const list = (recording.events[ch] || []).filter((e) => e.type === type && !(type === 'S' && (e.far || e.stim === 'far')));
   return list[occ] || null;
 }
 

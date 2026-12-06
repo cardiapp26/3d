@@ -111,7 +111,7 @@ const scarVtPacedBeat = (s) => {
   const v = s + S_QRS;
   return merge(surfaceBeat(v, { wide: true }), {
     'abl-d': [ev('S', s, 1.0, 3), far('V', v + 15, 0.5)],
-    'abl-p': [ev('S', s, 0.8, 3), far('V', v + 20, 0.5)],
+    'abl-p': [ev('S', s, 0.8, 3, { far: true, stim: 'far', part: 1 }), far('V', v + 20, 0.5)],
     rv: [ev('V', v + 20, 0.7)],
     'his-d': [far('V', v, 0.4)]
   });

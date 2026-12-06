@@ -292,7 +292,7 @@ function atrialReference(recording) {
 // The beats with the stimulus, QRS and A count of each; the main rhythm is the longest run of unpaced beats.
 function beatList(recording, aRef) {
   const times = beatTimes(recording);
-  const stimuli = (channels) => Object.entries(recording.events).filter(([ch]) => channels.includes(ch)).flatMap(([, list]) => list).filter((e) => e.type === 'S').map((e) => e.t);
+  const stimuli = (channels) => Object.entries(recording.events).filter(([ch]) => channels.includes(ch)).flatMap(([, list]) => list).filter((e) => e.type === 'S' && !e.far && e.stim !== 'far').map((e) => e.t);
   const stims = stimuli(Object.keys(recording.events)), vStims = stimuli(V_PACE_CH);
   const aList = aRef ? typed(recording, aRef, 'A').filter((e) => !e.far) : [];
   return times.map((t, k) => {

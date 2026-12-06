@@ -325,7 +325,7 @@ function orderAt(t, refTimes) {
  * @returns {{ met: boolean, blockedStim: number, tachyOrder: string, before: string, after: string, terminated: boolean, conduction: { before: number, after: number } }|null}
  */
 export function localBlockCriterion(events, { pace, site, ref }) {
-  const stims = (events?.[pace] || []).filter((e) => e.type === 'S').map((e) => e.t).sort((a, b) => a - b);
+  const stims = (events?.[pace] || []).filter((e) => e.type === 'S' && !e.far && e.stim !== 'far').map((e) => e.t).sort((a, b) => a - b);
   const R = aTimes(events, site), N = aTimes(events, ref);
   if (stims.length < 2) return null;
   const tachyOrder = orderAt(R.filter((t) => t < stims[0]).at(-1), N);
@@ -373,7 +373,7 @@ function findCaptures(events) {
   for (const [site, ch] of Object.entries(SITE_CHANNEL)) {
     if (site === 'rv') continue;
     const list = events?.[ch] || [];
-    for (const st of list.filter((e) => e.type === 'S')) {
+    for (const st of list.filter((e) => e.type === 'S' && !e.far && e.stim !== 'far')) {
       if (list.some((e) => e.type === 'A' && e.origin === site && e.t >= st.t && e.t - st.t <= CAPTURE_MS)) out.push({ site, s: st.t });
     }
   }
