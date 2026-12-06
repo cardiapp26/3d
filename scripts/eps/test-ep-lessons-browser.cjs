@@ -194,7 +194,12 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     const box = await page.locator('[data-pmap-map]').boundingBox();
     await page.mouse.click(box.x + box.width * 0.72, box.y + box.height * 0.85);
     assert.equal(await page.locator('[data-pmap-verdict]').getAttribute('data-level'), 'poor', 'clicked remote site: poor match');
-    await page.locator('[data-pmap-scenario]').selectOption('scar');
+    // Wide screen: the pace map scenarios sit in a grouped list on the left; the select is hidden.
+    assert.equal(await page.locator('[data-pmap-scenario-list]').isVisible(), true, 'pace map scenario list');
+    assert.equal(await page.locator('[data-pmap-scenario]').isVisible(), false, 'pace map scenario select hidden beside the list');
+    assert.equal(await page.locator('[data-pmap-scenario-item]').count(), await page.locator('[data-pmap-scenario] option').count(), 'every pace map scenario listed');
+    await page.locator('[data-pmap-scenario-item="scar"]').click();
+    assert.equal(await page.locator('[data-pmap-scenario-item="scar"]').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('[data-pmap-mode]').isVisible(), true, 'rhythm choice for the scar VT');
     await page.locator('[data-pmap-site]').selectOption('isthmus');
     assert.equal(await page.locator('[data-pmap-verdict]').getAttribute('data-level'), 'poor', 'isthmus in sinus rhythm');

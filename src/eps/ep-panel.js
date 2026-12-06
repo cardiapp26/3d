@@ -493,7 +493,11 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   // as in the live console. The lesson content sits in one box
   // so the live laboratory can replace it as a whole.
   const stripCol = el('div', 'ep-strip');
-  stripCol.append(caseRow, title, row, viewBar, canvas, ladderCanvas, inspect, measures);
+  // A laboratory-only case has no strip until the first delivery: a note in its place says where the recording comes from.
+  const emptyStrip = el('p', 'ep-empty-strip');
+  emptyStrip.setAttribute('data-ep-empty-strip', '');
+  emptyStrip.hidden = true;
+  stripCol.append(caseRow, title, row, viewBar, canvas, emptyStrip, ladderCanvas, inspect, measures);
   const sideCol = el('div', 'ep-side');
   // Practice of the SVT and PAC / PVC tabs on this strip: a bar names it and leads back to its tab.
   const practiceBar = el('div', 'ep-practice');
@@ -546,6 +550,11 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   const currentCase = () => EP_CASES.find((c) => c.id === state.caseId);
   // A case belongs to a section when it has clips there; the Maneuvers tab also lists the pacing laboratory's and the drug challenge's cases (every case).
   const inSection = (caseId, section) => clipsOf(caseId, section).length > 0 || (section === 'maneuver' && (pacingPanel.supports(caseId) || pharmaPanel.supports(caseId))) || (section === 'treatment' && pviPanel.supports(caseId));
+  // A laboratory-only case of the Maneuvers or Treatment tab opens on its baseline: the case's first Diagnosis
+  // strip (tachycardia, sinus or AF), shown with its evidence text, so the strip is never empty before a delivery.
+  const baselineOf = (caseId, section) => (section !== 'diagnosis' && !clipsOf(caseId, section).length && inSection(caseId, section)
+    ? clipsOf(caseId, 'diagnosis')[0] || null : null);
+  const shownClips = (caseId, section) => { const own = clipsOf(caseId, section); const base = baselineOf(caseId, section); return own.length || !base ? own : [base]; };
 
   function setSection(section) {
     if (!EP_SECTIONS.includes(section) || section === state.section) return;
@@ -553,7 +562,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     if (!inSection(state.caseId, section)) {
       state.caseId = EP_CASES.find((c) => inSection(c.id, section))?.id || state.caseId;
     }
-    state.clipId = clipsOf(state.caseId, section)[0] || null;
+    state.clipId = shownClips(state.caseId, section)[0] || null;
     state.evidence = false;
     state.sim = null;
     state.origin = false;
@@ -563,7 +572,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   function setCase(caseId) {
     if (!EP_CASES.some((c) => c.id === caseId)) return;
     state.caseId = caseId;
-    state.clipId = clipsOf(caseId, state.section)[0] || null;
+    state.clipId = shownClips(caseId, state.section)[0] || null;
     state.evidence = false;
     state.sim = null;
     state.origin = false;
@@ -573,7 +582,9 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   function setClip(id) {
     const recording = epRecording(id);
     if (!recording) return;
-    Object.assign(state, { section: recording.section, caseId: recording.caseId, clipId: id, sim: null, origin: false });
+    // A baseline strip stays in the tab that shows it; any other clip opens its own tab.
+    const section = baselineOf(recording.caseId, state.section) === id ? state.section : recording.section;
+    Object.assign(state, { section, caseId: recording.caseId, clipId: id, sim: null, origin: false });
     view.cursorMs = null;
     render();
   }
@@ -672,6 +683,10 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     const recording = current();
     // A pacing-only case in the Maneuvers tab has no clip until the first delivery: show no stale strip.
     for (const node of [viewBar, canvas, inspect]) node.hidden = !recording;
+    emptyStrip.hidden = Boolean(recording) || !labPanels.some((p) => !p.element.hidden);
+    emptyStrip.textContent = lang === 'en'
+      ? 'This case has no ready recording. Deliver a maneuver or a stimulus in its laboratory; the recording appears here.'
+      : 'Bu olgunun hazır kaydı yok. Laboratuvarında bir manevra ya da uyarı uygulayın; kayıt burada çıkar.';
     if (!recording) { lastDrawn = null; return; }
     // Calipers belong to the recording they were placed on.
     if (view.caliperFor !== recording) { view.caliper = noCaliper(); view.caliperFor = recording; }
@@ -735,6 +750,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
 
   // Strips of ep-cases-dx.js carry their short label in the clip text (btn), neutral in diagnosis.
   const clipLabel = (id) => (BTN[id] ? pick(BTN[id], lang) : (EP_CLIP_TEXT[id] && pick(EP_CLIP_TEXT[id], lang).btn) || id);
+  const baselineLabel = (id) => `${lang === 'en' ? 'Baseline' : 'Bazal'}: ${clipLabel(id)}`;
 
   // Each list tab's laboratories: a group ends with a lab entry when its case has one.
   const LIST_LABS = Object.freeze({
@@ -756,7 +772,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
       name: state.section === 'diagnosis'
         ? `${EP_TEXT[lang].caseLabel} ${String(i + 1).padStart(2, '0')}`
         : pick(EP_CASE_TEXT[c.id], lang).name,
-      clips: clipsOf(c.id, state.section).map((id) => ({ id, label: clipLabel(id) })),
+      clips: shownClips(c.id, state.section).map((id) => ({ id, label: baselineOf(c.id, state.section) === id ? baselineLabel(id) : clipLabel(id) })),
       lab: hasLab(c.id)
     }));
     lessonList.render({ groups, lang, section: state.section, activeClip: state.sim ? null : state.clipId, activeCase: state.caseId });
@@ -832,13 +848,13 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
       return option;
     }));
     caseSelect.value = state.caseId;
-    const clips = clipsOf(state.caseId, state.section);
+    const clips = shownClips(state.caseId, state.section);
     row.replaceChildren(...clips.map((id) => {
       const button = el('button');
       button.type = 'button';
       button.setAttribute('data-egm-scenario', id);
       button.setAttribute('aria-pressed', String(!state.sim && id === state.clipId));
-      button.textContent = clipLabel(id);
+      button.textContent = baselineOf(state.caseId, state.section) === id ? baselineLabel(id) : clipLabel(id);
       button.addEventListener('click', () => {
         setClip(id);
         if (typeof onScenario === 'function') onScenario(id);
@@ -908,7 +924,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     taskPanel.setActive(task && taskPanel.owns(state.sim));
     evidenceBtn.hidden = !diagnosis || task || origin || Boolean(state.practice);
     evidenceBtn.textContent = state.evidence ? t.evidenceHide : t.evidenceShow;
-    text.textContent = state.sim ? '' : clipText ? (diagnosis ? (state.evidence ? clipText.evidence : clipText.neutral) : clipText.text) : '';
+    text.textContent = state.sim ? '' : clipText ? (diagnosis ? (state.evidence ? clipText.evidence : clipText.neutral) : clipText.text ?? clipText.evidence) : '';
     text.textContent += !state.sim && diagnosis && !state.evidence ? ` ${t[recording?.maneuver === 'a-extra' ? 'extrastimulusPrompt' : 'neutralPrompt']}` : '';
     text.hidden = !text.textContent;
     // Measurements come from the events themselves.

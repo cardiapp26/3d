@@ -170,7 +170,8 @@
 
 /* Activation mapping tab (amap-panel.js): map and timeline left, controls right. */
 .amap { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 8px; min-height: 0; height: 100%; }
-/* Mapping tab: from 1100 px the scenarios sit in a grouped list on the left (amap-panel.js) in place of the select. */
+/* Mapping and Pace map tabs: from 1100 px the scenarios sit in a grouped list on the left (amap-panel.js,
+   pmap-panel.js) in place of the select. */
 .amap-listed > .amap-list { min-height: 0; }
 @media (min-width: 1100px) {
   .amap.amap-listed { grid-template-columns: minmax(170px, 220px) minmax(0, 1fr) 360px; }
@@ -576,6 +577,8 @@
    sits on the left, then the reading column (heart, strip, reading) and, from
    1400 px, the laboratories in a right column; narrower screens put them below. */
 .ep-lesson-body, .ep-lesson-read, .ep-lesson-labs { display: contents; }
+.ep-empty-strip { margin: 0; padding: 18px 16px; border: 1px dashed var(--line); border-radius: 6px; background: #0b101b; color: var(--muted); font-size: 13px; }
+.ep-empty-strip[hidden] { display: none; }
 .ep-lesson-list { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; padding-right: 4px; }
 .ep-lesson-list[hidden] { display: none; }
 .ep-lesson-lab { color: var(--muted); font-style: italic; }
@@ -590,7 +593,7 @@
 /* Order in the reading column: title and view bar, heart, strip, reading (the laboratories have their own column). */
 .ep-lesson[data-layout=list] .ep-side > .impulse-view { order: 1; grid-template-columns: minmax(220px, 330px) minmax(0, 1fr); }
 .ep-lesson[data-layout=list] .ep-side .impulse-heart { max-width: none; margin: 0; }
-.ep-lesson[data-layout=list] .ep-strip > :is(.egm-canvas, .egm-ladder, .ep-inspect, .ep-measures) { order: 2; }
+.ep-lesson[data-layout=list] .ep-strip > :is(.egm-canvas, .ep-empty-strip, .egm-ladder, .ep-inspect, .ep-measures) { order: 2; }
 .ep-lesson[data-layout=list] .ep-side > * { order: 3; }
 .ep-lesson[data-layout=list] .egm-canvas { flex: none; height: max(420px, 56vh); }
 @media (max-width: 900px) {

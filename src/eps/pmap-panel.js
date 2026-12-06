@@ -1,6 +1,13 @@
 import { GRID, SEGMENTS, OUTPUTS, COUPLINGS, LEADS, SCENARIOS, paceAt, scoreMap, tissue, cellOf, cellKey } from './pmap-model.js';
 import { COLORS } from './amap-model.js';
 import { PMAP_TEXT } from './pmap-text.js';
+import { createGroupedList, groupIds } from './ep-grouped-list.js';
+
+// Scenarios in a grouped list on the left (wide screens), as in the Mapping tab; the select stays on narrow ones.
+export const PMAP_SCENARIO_GROUPS = Object.freeze([
+  { id: 'idiopathic', tr: 'İdiyopatik (normal kalp)', en: 'Idiopathic (normal heart)', items: ['focal', 'papillary', 'fascicular'] },
+  { id: 'scar', tr: 'Skar ilişkili', en: 'Scar-related', items: ['scar'] }
+].map((g) => Object.freeze({ ...g, items: Object.freeze([...g.items]) })));
 
 /*
  * Pace mapping panel (the Pace map tab): the unrolled left ventricle of
@@ -8,7 +15,8 @@ import { PMAP_TEXT } from './pmap-text.js';
  * and an optional match map, the twelve-lead comparison of the paced QRS
  * with the clinical template, and the controls (scenario, template, site,
  * output, coupling interval, rhythm, fused beat, the true source) with the
- * reading and its warnings.
+ * reading and its warnings. On wide screens the scenarios sit in a grouped
+ * list on the left (ep-grouped-list.js) in place of the scenario select.
  */
 
 const TEMPLATE_COLOR = '#22c55e';
@@ -30,7 +38,7 @@ export function createPaceMapPanel(doc, { getLang = () => 'tr', onOpenEam3d } = 
   const T = () => PMAP_TEXT[L()];
   const state = { scenario: 'focal', template: 'pvc', site: SCENARIOS.focal.start, output: 'threshold', ci: SCENARIOS.focal.coupling, mode: 'sinus', fusion: false, scoremap: false, truth: false, active: false };
 
-  const root = el('section', 'amap pmap', { 'data-pmap': '' });
+  const root = el('section', 'amap pmap amap-listed', { 'data-pmap': '' });
   const view = el('div', 'amap-view');
   const mapCanvas = el('canvas', 'amap-canvas pmap-canvas', { role: 'img', tabindex: '0', 'data-pmap-map': '' });
   const legend = el('div', 'amap-legend', { 'data-pmap-legend': '' });
@@ -58,9 +66,19 @@ export function createPaceMapPanel(doc, { getLang = () => 'tr', onOpenEam3d } = 
   const truth = el('p', 'amap-truth', { 'data-pmap-truth-text': '' });
   const limits = el('p', 'amap-note', { 'data-pmap-limits': '' });
   const source = el('p', 'amap-source');
-  side.append(heading, intro, field('scenario', scenarioSel), templateField, field('site', siteSel), field('output', outputSel), field('ci', ciSel), modeField,
+  const scenarioField = field('scenario', scenarioSel);
+  scenarioField.className = 'amap-field amap-scenario-field';
+  const scenarioList = createGroupedList(doc, {
+    groups: groupIds(PMAP_SCENARIO_GROUPS, Object.keys(SCENARIOS)),
+    className: 'amap-list',
+    listAttr: 'data-pmap-scenario-list',
+    itemAttr: 'data-pmap-scenario-item',
+    label: { tr: 'Pace map senaryoları', en: 'Pace map scenarios' },
+    onPick: (id) => setScenario(id)
+  });
+  side.append(heading, intro, scenarioField, templateField, field('site', siteSel), field('output', outputSel), field('ci', ciSel), modeField,
     toggles, verdict, warn, readout, lesson, truth, limits, source);
-  root.append(view, side);
+  root.append(scenarioList.element, view, side);
 
   const option = (value, text) => { const o = doc.createElement('option'); o.value = value; o.textContent = text; return o; };
   const scenario = () => SCENARIOS[state.scenario];
@@ -309,6 +327,7 @@ export function createPaceMapPanel(doc, { getLang = () => 'tr', onOpenEam3d } = 
     for (const span of side.querySelectorAll?.('[data-key]') || []) span.textContent = tt[span.dataset.key];
     scenarioSel.replaceChildren(...Object.keys(SCENARIOS).map((id) => option(id, tt.scenarios[id].name)));
     scenarioSel.value = state.scenario;
+    scenarioList.render({ lang: L(), name: (id) => tt.scenarios[id].name, active: state.scenario });
     templateSel.replaceChildren(...s.templates.map((x) => option(x.id, tt.templates[x.id])));
     templateSel.value = state.template;
     templateField.hidden = s.templates.length < 2;

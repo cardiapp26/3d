@@ -139,14 +139,20 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     await page.locator('[data-ep-pace-control=mode]').selectOption('incremental');
     await page.locator('[data-ep-pace-action=deliver]').click();
     assert.equal(await page.locator('[data-ep-pace] .ep-pace-compare').isHidden(), true, 'no stale comparison after an incremental delivery');
-    // A pacing-only case entered from Diagnosis shows no stale strip before the first delivery.
+    // A laboratory-only case entered from Diagnosis opens on its baseline strip (its first Diagnosis strip,
+    // sinus with a delta) and stays in the Maneuvers tab; a delivery replaces it with the paced recording.
     await page.locator('[data-ep-section=diagnosis]').click();
     await chooseCase('ap-left-manifest');
     await page.locator('[data-ep-section=maneuver]').click();
     assert.equal(await page.evaluate(() => window.epsLab.panel.getState().caseId), 'ap-left-manifest', 'case kept in the Maneuvers tab');
-    assert.equal(await page.locator('.egm-canvas').isHidden(), true, 'no strip before a delivery');
+    assert.equal(await page.locator('.egm-canvas').isVisible(), true, 'baseline strip before a delivery');
+    assert.equal(await page.evaluate(() => window.epsLab.panel.getState().clipId), 'ap-lm-sinus', 'baseline: sinus with pre-excitation');
+    assert.equal(await page.locator('[data-ep-lesson-item="ap-lm-sinus"]').getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-ep-lesson-item="ap-lm-sinus"]').click();
+    assert.equal(await page.evaluate(() => location.hash), '#/maneuver', 'the baseline stays in the Maneuvers tab');
     await page.locator('[data-ep-pace-action=deliver]').click();
     assert.equal(await page.locator('.egm-canvas').isVisible(), true, 'strip after the delivery');
+    assert.equal(await page.locator('[data-ep-lesson-item="ap-lm-sinus"]').getAttribute('aria-pressed'), 'false', 'the delivery replaces the baseline');
     // Handbook 5.1A, 5.5 (phase F18): comparison substrates. Latent left lateral: no delta from the HRA at S1 600,
     // a delta from CS 1-2; a right free wall pathway paced at Halo 5-6 is drawn on the right annulus with its own zone.
     assert.equal(await page.locator('[data-ep-pace-control=variant]').isVisible(), true, 'substrate choice for a pathway case');

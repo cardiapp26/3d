@@ -4,7 +4,7 @@
 // of the 3D zone arcs, the live tab, pharmacology strips and TR/EN.
 import assert from 'node:assert/strict';
 import { createEpPanel } from '../../src/eps/ep-panel.js';
-import { EP_RECORDING_IDS, epRecording } from '../../src/eps/ep-cases.js';
+import { EP_RECORDING_IDS, epRecording, epClips } from '../../src/eps/ep-cases.js';
 
 // createEpPanel against a minimal fake DOM.
 function fakeElement(tagName) {
@@ -99,7 +99,18 @@ const lessonList = lessonBox.children[0];
 assert.equal(lessonBox.attributes['data-layout'], 'list', 'maneuver tab: list layout');
 assert.equal(lessonList.hidden, false, 'recording list shown in Maneuvers');
 const listItems = lessonList.children.filter((n) => n.attributes['data-ep-lesson-item']);
-assert.equal(listItems.length, EP_RECORDING_IDS.filter((id) => epRecording(id).section === 'maneuver').length, 'every maneuver clip in the list');
+const maneuverIds = EP_RECORDING_IDS.filter((id) => epRecording(id).section === 'maneuver');
+const listedIds = listItems.map((n) => n.attributes['data-ep-lesson-item']);
+assert.ok(maneuverIds.every((id) => listedIds.includes(id)), 'every maneuver clip in the list');
+// The rest are baselines: the first Diagnosis strip of a laboratory-only case (no maneuver clip of its own).
+const baselines = listedIds.filter((id) => !maneuverIds.includes(id));
+assert.ok(baselines.length > 0, 'laboratory-only cases open on a baseline strip');
+for (const id of baselines) {
+  const rec = epRecording(id);
+  assert.equal(rec.section, 'diagnosis', `${id}: baseline from Diagnosis`);
+  assert.equal(epClips(rec.caseId, 'diagnosis')[0], id, `${id}: the case's first Diagnosis strip`);
+  assert.equal(epClips(rec.caseId, 'maneuver').length, 0, `${id}: only for a case without maneuver clips`);
+}
 assert.equal(listItems.filter((n) => n.attributes['aria-pressed'] === 'true').map((n) => n.attributes['data-ep-lesson-item']).join(), 'avnrt-typ-vop-noncapture', 'open clip pressed');
 assert.equal(lessonList.children[0].textContent, 'Tipik AVNRT (slow-fast)', 'first group names its case');
 const labItems = lessonList.children.filter((n) => n.attributes['data-ep-lesson-lab']);
