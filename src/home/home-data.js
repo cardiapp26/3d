@@ -75,6 +75,12 @@ export const HOME_MODULES = Object.freeze([
     points: [w('Provisional, DK crush, Mini-crush, Culotte ve TAP', 'Provisional, DK crush, Mini-crush, Culotte and TAP'), w('Stent içi End View ve lümen içi uçuş kamerası', 'Inside-stent End View and intraluminal fly-through'), w('Stent Boost ve yan yana katman karşılaştırması', 'Stent Boost and side-by-side layer comparison')]
   },
   {
+    id: 'angio-plaque', domain: 'cath', path: './angio/plaque/', thumb: 'angio-plaque', badge: 'new',
+    kicker: w('3B kalsifik plak modifikasyonu', '3D calcified plaque modification'),
+    name: w('Scoring & Cutting Balon', 'Scoring & Cutting Balloons'),
+    points: [w('Cutting mikro-bıçak, Helikal AngioSculpt, NC Scoring ve Standart NC', 'Cutting micro-blades, Helical AngioSculpt, NC Scoring and Plain NC'), w('3B lümen içi görünüm, uçuş kamerası ve stres-kırık haritası', '3D inside-lumen End View, fly-through and stress-fracture map'), w('Canlı OCT kesit, floroskopi dog-boning ve yan yana karşılaştırma', 'Live OCT cross-section, fluoroscopy dog-boning and side-by-side compare')]
+  },
+  {
     id: 'angio-sentinel', domain: 'cath', path: './angio/sentinel/', thumb: 'angio-sentinel', badge: 'new',
     kicker: w('Serebral emboli koruması', 'Cerebral embolic protection'),
     name: w('Sentinel Koruma', 'Sentinel Protection'),

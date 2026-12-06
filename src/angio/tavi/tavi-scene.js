@@ -77,7 +77,7 @@ function buildConductionLandmark(memSeptumMm, ppiLevel) {
 /**
  * Create the interactive 3D Heart Valves & TAVI Viewport.
  */
-export function createTaviScene({ container }) {
+export function createTaviScene({ container, onOrbitAngles } = {}) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#090e17');
 
@@ -96,6 +96,34 @@ export function createTaviScene({ container }) {
   controls.target.set(0, 6, 0);
   controls.minDistance = 4;
   controls.maxDistance = 160;
+
+  const DEG = Math.PI / 180;
+  const BASE_ELEV_DEG = 16; // Neutral cutaway elevation corresponding to CRA/CAU = 0°
+  let suppressEmit = false;
+  let userDragging = false;
+  let lastEmittedLao = null;
+  let lastEmittedCra = null;
+
+  controls.addEventListener('start', () => { userDragging = true; });
+  controls.addEventListener('end', () => { userDragging = false; });
+  controls.addEventListener('change', () => {
+    if (suppressEmit || !onOrbitAngles || cameraMode !== 'cutaway') return;
+    if (!userDragging) return;
+    const dx = camera.position.x - controls.target.x;
+    const dy = camera.position.y - controls.target.y;
+    const dz = camera.position.z - controls.target.z;
+    const horiz = Math.hypot(dx, dz);
+    if (horiz < 1) return;
+    const azDeg = Math.atan2(dx, dz) / DEG;
+    const elDeg = Math.atan2(dy, horiz) / DEG;
+    const laoRaoDeg = Math.max(-75, Math.min(75, Math.round(azDeg)));
+    const craCauDeg = Math.max(-45, Math.min(45, Math.round(elDeg - BASE_ELEV_DEG)));
+    if (laoRaoDeg !== lastEmittedLao || craCauDeg !== lastEmittedCra) {
+      lastEmittedLao = laoRaoDeg;
+      lastEmittedCra = craCauDeg;
+      onOrbitAngles({ laoRaoDeg, craCauDeg });
+    }
+  });
 
   const lighting = createStudioLighting({ scene, camera, renderer });
   scene.environmentIntensity = 0.42;
@@ -125,7 +153,28 @@ export function createTaviScene({ container }) {
   if (ro) ro.observe(container);
   resize();
 
+  function setProjectionAngles(laoRaoDeg, craCauDeg) {
+    if (cameraMode !== 'cutaway' || userDragging) return;
+    const dx = camera.position.x - controls.target.x;
+    const dy = camera.position.y - controls.target.y;
+    const dz = camera.position.z - controls.target.z;
+    const dist = Math.max(42, Math.min(130, Math.hypot(dx, dy, dz) || 96));
+    const az = Math.max(-75, Math.min(75, Number(laoRaoDeg) || 0)) * DEG;
+    const el = Math.max(-35, Math.min(68, (Number(craCauDeg) || 0) + BASE_ELEV_DEG)) * DEG;
+    suppressEmit = true;
+    camera.position.set(
+      controls.target.x + dist * Math.cos(el) * Math.sin(az),
+      controls.target.y + dist * Math.sin(el),
+      controls.target.z + dist * Math.cos(el) * Math.cos(az)
+    );
+    controls.update();
+    lastEmittedLao = Math.round(laoRaoDeg);
+    lastEmittedCra = Math.round(craCauDeg);
+    suppressEmit = false;
+  }
+
   function applyCameraMode(mode) {
+    suppressEmit = true;
     if (mode === 'inside-valve') {
       // Directly inside ascending aorta looking axially DOWN into the beating aortic valve & coronary ostia!
       camera.fov = 56;
@@ -145,14 +194,24 @@ export function createTaviScene({ container }) {
       controls.target.set(-2, -4, -6);
       controls.minDistance = 12;
     } else {
-      // Aortic Root Cutaway
+      // Aortic Root Cutaway (co-aligned with current LAO/RAO & CRA/CAU C-arm angles)
       camera.fov = 40;
-      camera.position.set(4, 46, 92);
       controls.target.set(0, 9, 0);
       controls.minDistance = 8;
+      const lao = currentState?.params?.laoRaoDeg ?? 12;
+      const cra = currentState?.params?.craCauDeg ?? -10;
+      const dist = 98;
+      const az = lao * DEG;
+      const el = Math.max(-35, Math.min(68, cra + BASE_ELEV_DEG)) * DEG;
+      camera.position.set(
+        dist * Math.cos(el) * Math.sin(az),
+        9 + dist * Math.sin(el),
+        dist * Math.cos(el) * Math.cos(az)
+      );
     }
     camera.updateProjectionMatrix();
     controls.update();
+    suppressEmit = false;
   }
 
   function rebuild() {
@@ -256,6 +315,7 @@ export function createTaviScene({ container }) {
   return {
     setState,
     setCameraMode,
+    setProjectionAngles,
     setOptions,
     resize,
     destroy() {

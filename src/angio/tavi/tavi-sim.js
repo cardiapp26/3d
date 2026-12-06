@@ -90,14 +90,19 @@ export function computeTaviState({
   memSeptumMm = 4.5,
   lcaHeightMm = 11.5,
   commissuralAligned = true,
-  laoRaoDeg = 12
+  laoRaoDeg = 12,
+  craCauDeg = null
 } = {}) {
   const n = TAVI_STEPS.length;
   const idx = Math.max(0, Math.min(n - 1, Math.floor(Number(stepIndex) || 0)));
   const step = TAVI_STEPS[idx];
   const platform = VALVE_PLATFORMS.find((v) => v.id === valveType) || VALVE_PLATFORMS[0];
   const morph = NATIVE_MORPHOLOGIES.find((m) => m.id === morphology) || NATIVE_MORPHOLOGIES[0];
-  const craCauDeg = taviCoplanarCraCauDeg(laoRaoDeg);
+  const clampedLao = Math.max(-75, Math.min(75, Number(laoRaoDeg) || 0));
+  const coplanarCraCauDeg = taviCoplanarCraCauDeg(Math.max(-50, Math.min(50, clampedLao)));
+  const resolvedCraCau = Number.isFinite(craCauDeg)
+    ? Math.max(-45, Math.min(45, Number(craCauDeg)))
+    : coplanarCraCauDeg;
 
   const deployed = idx >= 5;
   const rapidPacing = idx === 2 || idx === 4 || (idx === 5 && platform.id === 'bev');
@@ -130,8 +135,9 @@ export function computeTaviState({
       memSeptumMm: Number(memSeptumMm),
       lcaHeightMm: Number(lcaHeightMm),
       commissuralAligned: Boolean(commissuralAligned),
-      laoRaoDeg: Number(laoRaoDeg),
-      craCauDeg
+      laoRaoDeg: clampedLao,
+      craCauDeg: resolvedCraCau,
+      coplanarCraCauDeg
     },
     devices: {
       pigtailVisible: idx <= 6,

@@ -27,6 +27,7 @@ export default defineConfig({
         angioPhysiology: page('./angio/physiology/index.html'),
         angioIvus: page('./angio/ivus/index.html'),
         angioBifurcation: page('./angio/bifurcation/index.html'),
+        angioPlaque: page('./angio/plaque/index.html'),
         angioSentinel: page('./angio/sentinel/index.html'),
         angioTavi: page('./angio/tavi/index.html'),
         angioClosure: page('./angio/closure/index.html'),

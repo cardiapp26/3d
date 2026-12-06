@@ -21,6 +21,7 @@ export function createTaviPanel({ mount, getLang }) {
     lcaHeightMm: 11.5,
     commissuralAligned: true,
     laoRaoDeg: COPLANAR_PRESETS.coplanar.laoRaoDeg,
+    craCauDeg: null, // null = locked to coplanar S-curve; finite number = live 3D orbit tilt
     cameraMode: 'cutaway', // 'cutaway' | 'inside-valve' | 'lvot-view' | 'all-valves'
     showAllValves: false,
     showConduction: true,
@@ -108,7 +109,9 @@ export function createTaviPanel({ mount, getLang }) {
           <span class="tavi-pacing-badge" data-tavi="pacingBadge" hidden></span>
         </div>
 
-        <div class="tavi-canvas-wrap" data-tavi-3d></div>
+        <div class="tavi-canvas-wrap" data-tavi-3d>
+          <div class="tavi-3d-angle" data-tavi-3d-angle>LAO 12° · CAU 10°</div>
+        </div>
       </div>
 
       <div class="tavi-pane tavi-pane-fluoro">
@@ -171,7 +174,29 @@ export function createTaviPanel({ mount, getLang }) {
   const t = () => UI_TEXT[getLang()] || UI_TEXT.tr;
   const pick = (b) => (b ? (b[getLang()] || b.tr) : '');
 
-  scene3d = createTaviScene({ container: q('[data-tavi-3d]') });
+  function formatCarmAngle(laoRaoDeg, craCauDeg) {
+    const side = laoRaoDeg >= 0 ? 'LAO' : 'RAO';
+    const tilt = craCauDeg >= 0 ? 'CRA' : 'CAU';
+    return `${side} ${Math.round(Math.abs(laoRaoDeg))}° · ${tilt} ${Math.round(Math.abs(craCauDeg))}°`;
+  }
+
+  scene3d = createTaviScene({
+    container: q('[data-tavi-3d]'),
+    onOrbitAngles({ laoRaoDeg, craCauDeg }) {
+      uiState.laoRaoDeg = laoRaoDeg;
+      uiState.craCauDeg = craCauDeg;
+      const sim = computeTaviState(uiState);
+      fluoro.setState(sim);
+      const label = formatCarmAngle(sim.params.laoRaoDeg, sim.params.craCauDeg);
+      q('[data-val="carm"]').textContent = label;
+      const badge3d = q('[data-tavi-3d-angle]');
+      if (badge3d) badge3d.textContent = label;
+      q('[data-tavi-lao]').value = String(Math.max(-50, Math.min(50, Math.round(sim.params.laoRaoDeg))));
+      const onS = Math.abs(sim.params.craCauDeg - sim.params.coplanarCraCauDeg) <= 4;
+      q('[data-proj="coplanar"]').classList.toggle('active', onS && Math.abs(sim.params.laoRaoDeg - 12) <= 3);
+      q('[data-proj="overlap"]').classList.toggle('active', onS && Math.abs(sim.params.laoRaoDeg + 16) <= 3);
+    }
+  });
   fluoro = createTaviFluoro(q('[data-tavi-fluoro]'));
 
   function stopPlay() {
@@ -218,10 +243,14 @@ export function createTaviPanel({ mount, getLang }) {
     q('[data-val="depthMm"]').textContent = `${uiState.depthMm.toFixed(1)} mm`;
     q('[data-val="memSeptumMm"]').textContent = `${uiState.memSeptumMm.toFixed(1)} mm`;
     q('[data-val="lcaHeightMm"]').textContent = `${uiState.lcaHeightMm.toFixed(1)} mm`;
-    const side = sim.params.laoRaoDeg >= 0 ? 'LAO' : 'RAO';
-    const tilt = sim.params.craCauDeg >= 0 ? 'CRA' : 'CAU';
-    q('[data-val="carm"]').textContent = `${side} ${Math.round(Math.abs(sim.params.laoRaoDeg))}° · ${tilt} ${Math.round(Math.abs(sim.params.craCauDeg))}°`;
-    q('[data-tavi-lao]').value = String(uiState.laoRaoDeg);
+    const angleLabel = formatCarmAngle(sim.params.laoRaoDeg, sim.params.craCauDeg);
+    q('[data-val="carm"]').textContent = angleLabel;
+    const badge3d = q('[data-tavi-3d-angle]');
+    if (badge3d) {
+      badge3d.textContent = angleLabel;
+      badge3d.hidden = uiState.cameraMode !== 'cutaway';
+    }
+    q('[data-tavi-lao]').value = String(Math.max(-50, Math.min(50, Math.round(sim.params.laoRaoDeg))));
 
     // Risk cards
     const setRisk = (key, level, labelText) => {
@@ -261,8 +290,9 @@ export function createTaviPanel({ mount, getLang }) {
     q('[data-act="play"]').classList.toggle('active', uiState.playing);
 
     // Projection preset highlight
-    q('[data-proj="coplanar"]').classList.toggle('active', Math.abs(uiState.laoRaoDeg - 12) <= 3);
-    q('[data-proj="overlap"]').classList.toggle('active', Math.abs(uiState.laoRaoDeg + 16) <= 3);
+    const onS = Math.abs(sim.params.craCauDeg - sim.params.coplanarCraCauDeg) <= 4;
+    q('[data-proj="coplanar"]').classList.toggle('active', onS && Math.abs(sim.params.laoRaoDeg - 12) <= 3);
+    q('[data-proj="overlap"]').classList.toggle('active', onS && Math.abs(sim.params.laoRaoDeg + 16) <= 3);
   }
 
   function render() {
@@ -331,8 +361,11 @@ export function createTaviPanel({ mount, getLang }) {
     const platBtn = e.target.closest('[data-platform]');
     if (platBtn) {
       uiState.valveType = platBtn.dataset.platform;
-      // Switch to optimal default fluoroscopy view for each platform!
+      // Switch to optimal default fluoroscopy view for each platform and sync 3D orbit!
       uiState.laoRaoDeg = uiState.valveType === 'sev' ? COPLANAR_PRESETS.overlap.laoRaoDeg : COPLANAR_PRESETS.coplanar.laoRaoDeg;
+      uiState.craCauDeg = null;
+      const sim = computeTaviState(uiState);
+      scene3d.setProjectionAngles(sim.params.laoRaoDeg, sim.params.craCauDeg);
       render();
       return;
     }
@@ -367,6 +400,9 @@ export function createTaviPanel({ mount, getLang }) {
       const p = COPLANAR_PRESETS[projBtn.dataset.proj];
       if (p) {
         uiState.laoRaoDeg = p.laoRaoDeg;
+        uiState.craCauDeg = null;
+        const sim = computeTaviState(uiState);
+        scene3d.setProjectionAngles(sim.params.laoRaoDeg, sim.params.craCauDeg);
         syncSim();
       }
       return;
@@ -435,6 +471,9 @@ export function createTaviPanel({ mount, getLang }) {
       syncSim();
     } else if (e.target.matches('[data-tavi-lao]')) {
       uiState.laoRaoDeg = Number(e.target.value) || 0;
+      uiState.craCauDeg = null;
+      const sim = computeTaviState(uiState);
+      scene3d.setProjectionAngles(sim.params.laoRaoDeg, sim.params.craCauDeg);
       syncSim();
     } else if (e.target.matches('[data-param]')) {
       uiState[e.target.dataset.param] = Number(e.target.value);

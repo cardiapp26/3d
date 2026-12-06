@@ -204,32 +204,119 @@ export function createTaviFluoro(canvas) {
     ctx.stroke(root);
     ctx.restore();
 
-    // Coronary ostia and short proximal contrast columns.
+    // Vivid 3D-projected Left (LM -> LAD + D1 + LCx) and Right (RCA + AM) coronary arteries!
+    // Always clearly visible so coronary height & ostial clearance are readable at every C-arm angle.
     ctx.save();
-    ctx.strokeStyle = `rgba(36, 43, 49, ${contrast * 0.95})`;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    const ostia = [
-      [TAVI_CUSP_AZIMUTHS_DEG.LCC, state.params.lcaHeightMm, -1],
-      [TAVI_CUSP_AZIMUTHS_DEG.RCC, 14.2, 1]
+    const coroAlpha = state.devices.aortogramFlash ? 0.88 : 0.62;
+    const draw3dBranch = (pts3d, rStartPx, rEndPx, alpha) => {
+      const raw = pts3d.map((pt) => project(pt));
+      // Catmull-Rom subdivision for silky curved anatomical coronary silhouettes
+      const proj = [];
+      const sub = 6;
+      for (let s = 0; s < raw.length - 1; s++) {
+        const p0 = raw[Math.max(0, s - 1)];
+        const p1 = raw[s];
+        const p2 = raw[s + 1];
+        const p3 = raw[Math.min(raw.length - 1, s + 2)];
+        for (let k = 0; k < sub; k++) {
+          const t = k / sub;
+          const t2 = t * t;
+          const t3 = t2 * t;
+          proj.push([
+            0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+            0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+          ]);
+        }
+      }
+      proj.push(raw[raw.length - 1]);
+      // Soft radiographic penumbra + crisp contrast core
+      for (const pass of [{ mult: 1.55, a: alpha * 0.28 }, { mult: 1.0, a: alpha }]) {
+        ctx.strokeStyle = `rgba(22, 30, 38, ${pass.a})`;
+        for (let i = 0; i < proj.length - 1; i++) {
+          const u = i / Math.max(1, proj.length - 2);
+          ctx.lineWidth = Math.max(0.75 * dpr, (rStartPx + (rEndPx - rStartPx) * u) * pass.mult);
+          ctx.beginPath();
+          ctx.moveTo(proj[i][0], proj[i][1]);
+          ctx.lineTo(proj[i + 1][0], proj[i + 1][1]);
+          ctx.stroke();
+        }
+      }
+      return raw;
+    };
+
+    const lcaY = state.params.lcaHeightMm;
+    const lccA = TAVI_CUSP_AZIMUTHS_DEG.LCC;
+    const rccA = TAVI_CUSP_AZIMUTHS_DEG.RCC;
+
+    // Left Main stem arising from LCC sinus -> bifurcating into LAD & LCx
+    const lmPts = [0, 3.5, 7, 10.5].map((d) => radialPoint(lccA - 0.9 * d, lcaY - d * 0.14, 15.2 + d));
+    const lmEndA = lccA - 9.45;
+    const lmEndY = lcaY - 1.47;
+    const lmEndR = 25.7;
+    const ladPts = [
+      radialPoint(lmEndA, lmEndY, lmEndR),
+      radialPoint(lmEndA - 8, lmEndY - 5.5, lmEndR + 4.5),
+      radialPoint(lmEndA - 16, lmEndY - 13.5, lmEndR + 7.5),
+      radialPoint(lmEndA - 22, lmEndY - 22.5, lmEndR + 8.0),
+      radialPoint(lmEndA - 26, lmEndY - 31.0, lmEndR + 5.5)
     ];
-    for (const [angle, y, turn] of ostia) {
-      const [a, b, c, d] = [0, 5, 9, 15].map((distance) => project(radialPoint(
-        angle + turn * 0.018 * distance / DEG,
-        y - distance * (0.08 + 0.017 * distance),
-        15 + distance
-      )));
-      ctx.lineWidth = 2.1 * dpr;
+    const d1Pts = [
+      ladPts[1],
+      radialPoint(lmEndA - 2, lmEndY - 11.5, lmEndR + 9.5),
+      radialPoint(lmEndA + 4, lmEndY - 19.0, lmEndR + 12.0)
+    ];
+    const lcxPts = [
+      radialPoint(lmEndA, lmEndY, lmEndR),
+      radialPoint(lmEndA + 14, lmEndY - 4.5, lmEndR + 4.0),
+      radialPoint(lmEndA + 28, lmEndY - 11.5, lmEndR + 3.5),
+      radialPoint(lmEndA + 38, lmEndY - 19.5, lmEndR + 0.5)
+    ];
+
+    // Right Coronary Artery arising from RCC sinus -> C-shaped proximal/mid course + acute marginal
+    const rcaPts = [
+      radialPoint(rccA, 14.2, 15.2),
+      radialPoint(rccA + 8, 12.6, 20.5),
+      radialPoint(rccA + 18, 8.2, 25.2),
+      radialPoint(rccA + 28, 1.0, 27.5),
+      radialPoint(rccA + 34, -8.5, 26.8),
+      radialPoint(rccA + 36, -18.5, 23.0)
+    ];
+    const amPts = [
+      rcaPts[3],
+      radialPoint(rccA + 20, -4.5, 31.0),
+      radialPoint(rccA + 12, -11.5, 32.5)
+    ];
+
+    const lmProj = draw3dBranch(lmPts, 3.3 * dpr, 2.7 * dpr, coroAlpha);
+    draw3dBranch(ladPts, 2.5 * dpr, 1.0 * dpr, coroAlpha * 0.94);
+    draw3dBranch(d1Pts, 1.45 * dpr, 0.7 * dpr, coroAlpha * 0.80);
+    draw3dBranch(lcxPts, 2.2 * dpr, 0.9 * dpr, coroAlpha * 0.88);
+    const rcaProj = draw3dBranch(rcaPts, 2.8 * dpr, 1.15 * dpr, coroAlpha * 0.95);
+    draw3dBranch(amPts, 1.35 * dpr, 0.65 * dpr, coroAlpha * 0.78);
+
+    // Ostial markers + crisp LCA / RCA labels (auto-separated in Cusp Overlap so they never collide)
+    const lcaColor = state.risks.coroLevel === 'high' ? '#b41643' : (state.risks.coroLevel === 'moderate' ? '#985100' : '#12576f');
+    const ostiaClose = Math.hypot(lmProj[0][0] - rcaProj[0][0], lmProj[0][1] - rcaProj[0][1]) < 32 * dpr;
+    const drawOstiumTag = (pt, label, color, sideSign, dyExtra = 0) => {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.strokeStyle = '#edf1f3';
+      ctx.lineWidth = 1.1 * dpr;
       ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.bezierCurveTo(b[0], b[1], c[0], c[1], d[0], d[1]);
+      ctx.arc(pt[0], pt[1], 2.9 * dpr, 0, FULL_CIRCLE);
+      ctx.fill();
       ctx.stroke();
-      ctx.lineWidth = 0.95 * dpr;
-      ctx.beginPath();
-      ctx.moveTo((c[0] + d[0]) / 2, (c[1] + d[1]) / 2);
-      ctx.quadraticCurveTo(d[0], c[1], d[0] + (d[0] - a[0]) * 0.35, d[1] + 2 * scale);
-      ctx.stroke();
-    }
+      ctx.font = `800 ${9.5 * dpr}px ui-monospace, monospace`;
+      ctx.shadowColor = '#edf1f3';
+      ctx.shadowBlur = 3 * dpr;
+      ctx.textAlign = sideSign < 0 ? 'right' : 'left';
+      ctx.fillText(label, pt[0] + sideSign * 7 * dpr, pt[1] - 6 * dpr + dyExtra);
+      ctx.restore();
+    };
+    drawOstiumTag(lmProj[0], `LCA ${lcaY.toFixed(1)}mm`, lcaColor, lmProj[1][0] < lmProj[0][0] ? -1 : 1, ostiaClose ? 10 * dpr : 0);
+    drawOstiumTag(rcaProj[0], 'RCA', '#1e293b', rcaProj[1][0] < rcaProj[0][0] ? -1 : 1, ostiaClose ? -9 * dpr : 0);
     ctx.restore();
 
     if (state.devices.pigtailVisible) {
@@ -358,15 +445,28 @@ export function createTaviFluoro(canvas) {
       }
     }
 
-    // Basal ring, nadir labels, and the implantation-depth ruler.
+    // Basal ring (flat coplanar line on the S-curve; 3D ellipse when tilted CRA/CAU off-coplanar!), nadir labels & depth ruler.
+    const coplanarDelta = betaDeg - (state.params.coplanarCraCauDeg ?? taviCoplanarCraCauDeg(alphaDeg));
+    const isCoplanar = Math.abs(coplanarDelta) <= 3;
     ctx.save();
-    ctx.strokeStyle = '#116681';
-    ctx.lineWidth = 1.15 * dpr;
+    ctx.strokeStyle = isCoplanar ? '#116681' : '#b45309';
+    ctx.lineWidth = 1.2 * dpr;
     ctx.setLineDash([5 * dpr, 4 * dpr]);
-    ctx.beginPath();
-    ctx.moveTo(cx - 22 * scale, cy);
-    ctx.lineTo(cx + 22 * scale, cy);
-    ctx.stroke();
+    if (Math.abs(coplanarDelta) > 1.5) {
+      ctx.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const pt = project(radialPoint((i / 48) * 360, 0, 12.2));
+        if (i === 0) ctx.moveTo(pt[0], pt[1]);
+        else ctx.lineTo(pt[0], pt[1]);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(cx - 22 * scale, cy);
+      ctx.lineTo(cx + 22 * scale, cy);
+      ctx.stroke();
+    }
     ctx.setLineDash([]);
     ctx.font = `700 ${10 * dpr}px ui-monospace, monospace`;
     ctx.textAlign = 'right';
@@ -433,10 +533,12 @@ export function createTaviFluoro(canvas) {
       ctx.arc(mapX(pr.laoRaoDeg), mapY(pr.craCauDeg), 2.5 * dpr, 0, Math.PI * 2);
       ctx.fill();
     });
-    // Live C-arm dot
-    ctx.fillStyle = '#facc15';
+    // Live C-arm dot (clamped cleanly inside S-curve mini-box even when tilted far off-coplanar)
+    const dotA = Math.max(-50, Math.min(50, alphaDeg));
+    const dotB = Math.max(-38, Math.min(22, betaDeg));
+    ctx.fillStyle = isCoplanar ? '#facc15' : '#fb923c';
     ctx.beginPath();
-    ctx.arc(mapX(alphaDeg), mapY(betaDeg), 4.0 * dpr, 0, Math.PI * 2);
+    ctx.arc(mapX(dotA), mapY(dotB), 4.0 * dpr, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#cbd5e1';
@@ -444,17 +546,21 @@ export function createTaviFluoro(canvas) {
     ctx.fillText('S-CURVE (RAO ← → LAO)', bx + 8 * dpr, by + 11 * dpr);
     ctx.restore();
 
-    // Top-left Angulation HUD
+    // Top-left Angulation HUD (always displays live LAO/RAO + CRA/CAU + coplanar status)
     const side = alphaDeg >= 0 ? 'LAO' : 'RAO';
     const tilt = betaDeg >= 0 ? 'CRA' : 'CAU';
+    const coplanarTag = isCoplanar ? 'COPLANAR' : `OFF-S ${coplanarDelta > 0 ? '+' : ''}${Math.round(coplanarDelta)}°`;
     ctx.save();
-    ctx.fillStyle = '#18222c';
-    ctx.font = `800 ${11.5 * dpr}px ui-monospace, monospace`;
+    ctx.fillStyle = '#101a24';
+    ctx.font = `800 ${12 * dpr}px ui-monospace, monospace`;
     ctx.shadowColor = '#edf1f3';
     ctx.shadowBlur = 3 * dpr;
     ctx.fillText(`${side} ${Math.round(Math.abs(alphaDeg))}° · ${tilt} ${Math.round(Math.abs(betaDeg))}°`, 12 * dpr, 20 * dpr);
-    ctx.font = `700 ${10 * dpr}px ui-monospace, monospace`;
-    ctx.fillText(`DEPTH ${state.params.depthMm.toFixed(1)} mm · MS ${state.params.memSeptumMm.toFixed(1)} mm`, 12 * dpr, 35 * dpr);
+    ctx.font = `700 ${9.5 * dpr}px ui-monospace, monospace`;
+    ctx.fillStyle = isCoplanar ? '#0f5c73' : '#9a3412';
+    ctx.fillText(coplanarTag, 12 * dpr, 33 * dpr);
+    ctx.fillStyle = '#18222c';
+    ctx.fillText(`DEPTH ${state.params.depthMm.toFixed(1)} mm · MS ${state.params.memSeptumMm.toFixed(1)} mm`, 12 * dpr, 46 * dpr);
     ctx.restore();
   }
 
