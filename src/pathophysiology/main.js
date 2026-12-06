@@ -1,6 +1,8 @@
 // Cardiovascular Pathophysiology Studio: coordinator & navigation
 import { initialLanguage, rememberLanguage } from '../entry-language.js';
 import { mountSiteHeader } from '../site-header.js';
+import { makeCollapsibleList } from '../collapsible-list.js';
+import '../collapsible-list.css';
 import { PATHOPHYS_STATIONS, PATHOPHYS_GROUPS } from './pathophysiology-data.js';
 
 import { createPVLoopLab } from './pv-loop-lab.js';
@@ -189,9 +191,17 @@ function updateStaticText() {
   });
 }
 
+// The station list folds away like the section menus; folded, it names the open station.
+let navFold = null;
+
 function renderNav() {
-  const nav = document.querySelector('[data-pathophys-nav]');
-  if (!nav) return;
+  const host = document.querySelector('[data-pathophys-nav]');
+  if (!host) return;
+  navFold ??= makeCollapsibleList(document, host, {
+    key: 'pathophysiology-stations', label: { tr: 'İstasyonlar', en: 'Stations' }, getLang: () => lang,
+    current: () => host.querySelector('.pathophys-nav-item.active .nav-item-text')?.textContent || ''
+  });
+  const nav = navFold.body;
 
   nav.innerHTML = PATHOPHYS_GROUPS.map(group => `
     <p class="pathophys-nav-group">${group.label[lang]}</p>
@@ -212,6 +222,7 @@ function renderNav() {
       }
     });
   });
+  navFold.render();
 }
 
 function switchStation(stationId) {

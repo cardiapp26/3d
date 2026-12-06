@@ -1,5 +1,6 @@
 /* EP panel: section tabs, the lesson view (strip column beside the side
    column), the exercise panels, the 2D schematic and the full-screen strip. */
+@import '../collapsible-list.css';
 .egm-panel { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; gap: 8px; height: 100%; min-height: 0; }
 .egm-panel > :not(.ep-nav) { grid-column: 2; }
 /* Section menu (ep-section-nav.js): grouped tabs in a collapsible left column. */
@@ -175,6 +176,7 @@
 .amap-listed > .amap-list { min-height: 0; }
 @media (min-width: 1100px) {
   .amap.amap-listed { grid-template-columns: minmax(170px, 220px) minmax(0, 1fr) 360px; }
+  .amap.amap-listed:has(> [data-sublist-collapsed=true]) { grid-template-columns: auto minmax(0, 1fr) 360px; }
   .amap-listed .amap-scenario-field { display: none; }
 }
 @media (max-width: 1099px) { .amap-listed > .amap-list { display: none; } }
@@ -335,6 +337,8 @@
 .svt-recordings { min-width: 0; }
 .svt-recordings select { max-width: 100%; }
 .svt-recording-layout { display: grid; grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); gap: 14px; align-items: start; }
+/* Folded example list (collapsible-list.js): a slim strip, the recording takes the width. */
+@media (min-width: 761px) { .svt-recording-layout:has(> [data-sublist-collapsed=true]) { grid-template-columns: auto minmax(0, 1fr); } }
 .svt-recording-main { min-width: 0; }
 .svt-recording-main > .amap-field { display: none; }
 .svt-example-list { display: flex; flex-direction: column; gap: 2px; max-height: 78vh; overflow-y: auto; padding-right: 4px; position: sticky; top: 8px; }
@@ -583,6 +587,7 @@
 .ep-lesson-list[hidden] { display: none; }
 .ep-lesson-lab { color: var(--muted); font-style: italic; }
 .ep-lesson[data-layout=list] { grid-template-columns: minmax(190px, 240px) minmax(0, 1fr); gap: 14px; }
+@media (min-width: 901px) { .ep-lesson[data-layout=list]:has(> [data-sublist-collapsed=true]) { grid-template-columns: auto minmax(0, 1fr); } }
 .ep-lesson[data-layout=list] .ep-lesson-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px 14px; min-height: 0; min-width: 0; overflow-y: auto; padding-right: 2px; }
 .ep-lesson[data-layout=list] :is(.ep-lesson-read, .ep-lesson-labs) { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 @media (min-width: 1400px) {

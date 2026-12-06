@@ -50,6 +50,7 @@ header.site-header[data-site-page=eps] .site-header-actions kbd { background: #1
 .ep-live > .ep-live-case-list { min-height: 0; }
 @media (min-width: 1600px) {
   .ep-live { grid-template-columns: minmax(170px, 220px) minmax(0, 1fr) 340px; }
+  .ep-live:has(> [data-sublist-collapsed=true]) { grid-template-columns: auto minmax(0, 1fr) 340px; }
   .ep-live-console > .ep-case { display: none; }
 }
 @media (max-width: 1599px) { .ep-live > .ep-live-case-list { display: none; } }

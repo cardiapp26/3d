@@ -1,5 +1,6 @@
 // Interactive Guyton ECG Studio UI Panel Component
 import { createEcgLab } from './ecg-labs.js';
+import { makeCollapsibleList } from '../collapsible-list.js';
 import { createLessonExperiments } from './lesson-experiments.js';
 import { createAxisLab } from './axis-lab.js';
 import { createQrsVectorLab } from './qrs-vector-lab.js';
@@ -148,7 +149,6 @@ export function createGuytonEcgStudio({ mount, getLang = () => 'tr' }) {
 
     container.innerHTML = `
       <nav class="guyton-chapters" aria-label="${isTr ? 'Bölümler' : 'Chapters'}">
-        <p class="guyton-chapters-title">${isTr ? 'Bölümler' : 'Chapters'}</p>
         <div class="guyton-tabs" role="tablist" aria-orientation="vertical">
           ${navMarkup(lang, activeKey())}
         </div>
@@ -165,6 +165,11 @@ export function createGuytonEcgStudio({ mount, getLang = () => 'tr' }) {
         <div class="guyton-dynamic-view" id="guyton-view"></div>
       </div>
     `;
+
+    // The chapter list folds away like the section menus (collapsible-list.js); folded, it names the open chapter.
+    makeCollapsibleList(document, container.querySelector('.guyton-chapters'), {
+      key: 'ecg-chapters', label: { tr: 'Bölümler', en: 'Chapters' }, getLang, current: () => currentTitle
+    });
 
     const simMount = container.querySelector('#clinical-sim-mount');
     if (simMount) {

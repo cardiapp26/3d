@@ -49,14 +49,11 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   scrollbar-color: #334155 transparent;
 }
 
-.guyton-chapters-title {
-  margin: 0 0 8px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #64748b;
+/* Folded chapter list (collapsible-list.js): a slim strip, the lesson takes the width. */
+@media (min-width: 901px) {
+  .guyton-studio:has(> .guyton-chapters[data-sublist-collapsed=true]) { grid-template-columns: auto minmax(0, 1fr); }
 }
+.guyton-chapters .sublist-toggle { --muted: #64748b; --panel-2: #1e293b; --text: #e2e8f0; margin-bottom: 6px; }
 
 .guyton-tabs {
   display: flex;
@@ -537,7 +534,6 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 900px) {
   .guyton-studio { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .guyton-chapters { position: static; max-height: none; overflow: visible; }
-  .guyton-chapters-title { display: none; }
   .guyton-tabs { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
   .guyton-tabs::-webkit-scrollbar { display: none; }
   .guyton-tabs .guyton-tab-btn { width: auto; flex: 0 0 auto; white-space: nowrap; }

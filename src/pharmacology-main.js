@@ -18,6 +18,8 @@ import { createAnginaPanel } from './angina-panel.js';
 import { createAntihypertensiveLab } from './antihypertensive-lab.js';
 import { createVasoactivePanel } from './vasoactive-panel.js';
 import { createPressorLab } from './pressor-lab.js';
+import { makeCollapsibleList } from './collapsible-list.js';
+import './collapsible-list.css';
 import './pharmacology-page.css';
 
 const params = new URLSearchParams(location.search);
@@ -25,6 +27,7 @@ let lang = ['tr', 'en'].includes(params.get('lang')) ? params.get('lang') : init
 // Notes drawer (right edge), created once the header exists.
 let notes = null;
 let topicIndex = 0;
+let chapterFold = null;
 const WORDS = {
   tr: { title: 'Farmakoloji', eyebrow: 'KARDİYOVASKÜLER İLAÇ ATLASI', subtitle: 'Hedefi keşfet. Mekanizmayı anla. Güvenlik noktasını bul.', chapter: 'BÖLÜM', topics: 'Farmakoloji alt başlıkları', sourceNote: 'İki PDF, iki sunum ve çevrimiçi kaynak; kartlarda kaynak izi.', disclaimer: 'Eğitim amaçlıdır. Görseller ve eğriler şematik öğretim modelleridir; klinik yanıt, doz veya reçete önerisi değildir. Hasta bakımında güncel kılavuz ve ürün bilgisi gerekir.' },
   en: { title: 'Pharmacology', eyebrow: 'CARDIOVASCULAR DRUG ATLAS', subtitle: 'Explore the target. Understand the mechanism. Find the safety point.', chapter: 'CHAPTER', topics: 'Pharmacology topics', sourceNote: 'Two PDFs, two slide decks and online sources; references on each card.', disclaimer: 'For education. Visuals and curves are schematic teaching models, not clinical responses, doses or prescribing advice. Patient care requires current guidelines and product information.' }
@@ -66,8 +69,14 @@ function renderShell() {
   linkToLastRoute(document);
   text('[data-pharma-source-note]', w.sourceNote);
   text('[data-pharma-disclaimer]', w.disclaimer);
-  const nav = document.querySelector('[data-pharma-chapters]');
-  nav.setAttribute('aria-label', w.topics);
+  const host = document.querySelector('[data-pharma-chapters]');
+  host.setAttribute('aria-label', w.topics);
+  // The topic list folds away like the section menus; folded, it names the open topic.
+  chapterFold ??= makeCollapsibleList(document, host, {
+    key: 'pharmacology-topics', label: { tr: 'Konular', en: 'Topics' }, getLang: () => lang,
+    current: () => pharmaText(PHARMA_TOPICS[topicIndex].title, lang)
+  });
+  const nav = chapterFold.body;
   nav.replaceChildren(...PHARMA_TOPICS.map((topic, index) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -81,6 +90,7 @@ function renderShell() {
     button.addEventListener('click', () => selectTopic(index));
     return button;
   }));
+  chapterFold.render();
   for (const button of document.querySelectorAll('[data-pharma-lang]')) button.setAttribute('aria-pressed', String(button.dataset.pharmaLang === lang));
   renderHeading();
 }

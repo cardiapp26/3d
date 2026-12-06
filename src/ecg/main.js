@@ -3,6 +3,7 @@ import { mountSiteHeader } from '../site-header.js';
 import { createPersonalNotes } from '../personal-notes.js';
 import { linkToLastRoute } from '../entry-route.js';
 import { createGuytonEcgStudio } from './guyton-studio.js';
+import '../collapsible-list.css';
 import './guyton-studio.css';
 
 const params = new URLSearchParams(location.search);

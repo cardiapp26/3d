@@ -1,0 +1,30 @@
+/* Collapsible secondary list (collapsible-list.js): the toggle on top of a scenario, recording or
+   case list, styled like the EPS section menu toggle (eps/lesson.css .ep-nav-toggle). Colours come
+   from the page's own variables, with fallbacks for pages that do not define them. */
+[data-sublist] { min-width: 0; }
+.sublist-toggle {
+  display: flex; align-items: center; gap: 8px; width: 100%; flex: none; min-width: 0;
+  border: 0; border-radius: 6px; background: transparent; color: var(--muted, #81908b);
+  padding: 6px 8px; font: inherit; font-weight: 700; font-size: 11.5px; letter-spacing: .04em;
+  text-transform: uppercase; text-align: left; cursor: pointer;
+}
+.sublist-toggle:hover { background: var(--panel-2, rgba(127, 140, 160, .14)); color: inherit; }
+.sublist-toggle:focus-visible { outline: 2px solid var(--accent, #299f8a); outline-offset: 1px; }
+.sublist-icon::before { content: '\00AB'; font-size: 15px; line-height: 1; }
+.sublist-name { flex: none; }
+.sublist-current {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text, inherit); font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+.sublist-current::before { content: '\00B7'; margin-right: 6px; color: var(--muted, #81908b); }
+.sublist-current[hidden] { display: none; }
+.sublist-body { display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.sublist-body[hidden] { display: none; }
+[data-sublist-collapsed=true] .sublist-icon::before { content: '\2630'; }
+
+/* Wide screens: folded, the list is a slim vertical strip beside the content. */
+@media (min-width: 768px) {
+  [data-sublist-collapsed=true] { width: auto; overflow: visible; }
+  [data-sublist-collapsed=true] .sublist-toggle { writing-mode: vertical-rl; width: auto; padding: 10px 6px; max-height: 70vh; }
+  [data-sublist-collapsed=true] .sublist-current::before { margin: 0 0 6px; }
+}

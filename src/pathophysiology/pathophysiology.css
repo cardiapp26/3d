@@ -1473,3 +1473,15 @@ body.pathophys-app {
 .pathophys-pv-explain li[hidden] { display: none; }
 .pathophys-pv-explain .legend-color { transform: translateY(1px); }
 .pathophys-pv-look { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--border); }
+
+/* Station list folding (collapsible-list.js): folded on a wide screen, the sidebar is a slim strip and the station takes the width. */
+.pathophys-nav > .sublist-body { gap: 6px; }
+@media (min-width: 1025px) {
+  .pathophys-workspace:has(.pathophys-nav[data-sublist-collapsed=true]) { grid-template-columns: auto minmax(0, 1fr); }
+  .pathophys-sidebar:has(.pathophys-nav[data-sublist-collapsed=true]) { padding: 10px 6px; }
+  .pathophys-sidebar:has(.pathophys-nav[data-sublist-collapsed=true]) > :not(.pathophys-nav) { display: none; }
+}
+@media (max-width: 640px) {
+  .pathophys-app .pathophys-nav[data-sublist] { flex-direction: column; overflow: visible; padding: 0; }
+  .pathophys-app .pathophys-nav[data-sublist] > .sublist-body { flex-direction: row; overflow-x: auto; gap: 8px; padding: 5px 0 10px; }
+}

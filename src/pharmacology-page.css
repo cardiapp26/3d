@@ -53,3 +53,7 @@
 .pharma-main :is(.pharmaviz,.pharmaep,.coag,.diuretic,.hfpharma,.lipidlab,.lipidref,.anginalab) button:focus-visible{outline:3px solid var(--lab-gold);outline-offset:3px}
 @media(max-width:640px){.pharma-main :is(.pharmaviz,.pharmaep,.coag,.diuretic,.hfpharma,.lipidlab,.lipidref,.anginalab){padding:14px}}
 .pharma-main .pharma-visual-section{background:none;border:0;padding:0;margin:0}
+/* Topic list folding (collapsible-list.js): folded on a wide screen, the sidebar is a slim strip and the lesson takes the width. */
+.pharma-chapters>.sublist-body{gap:7px}.pharma-chapters .sublist-toggle{flex:none;max-width:none;width:100%;padding:8px 10px;border:0;background:transparent;box-shadow:none;color:#6a7e67;font-size:11px}.pharma-chapters .sublist-toggle:hover{background:#e2eadb}.pharma-chapters .sublist-current{color:#205e48}
+@media(min-width:641px){.pharma-workspace:has(.pharma-chapters[data-sublist-collapsed=true]){grid-template-columns:auto minmax(0,1fr)}.pharma-sidebar:has(.pharma-chapters[data-sublist-collapsed=true]){padding:18px 8px}.pharma-sidebar:has(.pharma-chapters[data-sublist-collapsed=true])>:not(.pharma-chapters){display:none}.pharma-chapters[data-sublist-collapsed=true]{margin-top:0}}
+@media(max-width:640px){.pharma-chapters{display:block}.pharma-chapters>.sublist-body{flex-direction:row;overflow:auto;padding-bottom:6px;gap:6px}}

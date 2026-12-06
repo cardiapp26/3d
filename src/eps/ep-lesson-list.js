@@ -5,6 +5,8 @@
 // ablation site in Treatment).
 // Phones keep the case select and the clip chips (the list is hidden there).
 
+import { makeCollapsibleList } from '../collapsible-list.js';
+
 const LAB_LABEL = Object.freeze({
   tr: 'Laboratuvar: kendin uygula ↓',
   en: 'Laboratory: run it yourself ↓'
@@ -29,6 +31,10 @@ export function createLessonList(doc, { onClip, onLab }) {
   // Built once per set of groups; later renders only update text and the pressed state, so focus stays put.
   let shape = '';
   let rows = [];
+  // Folds away like the section menu; the toggle names the list of the open tab.
+  let lang = 'tr';
+  const fold = makeCollapsibleList(doc, element, { key: 'ep-lessons', label: { tr: 'Kayıtlar', en: 'Recordings' }, getLang: () => lang,
+    current: () => rows.find((r) => r.node.getAttribute?.('aria-pressed') === 'true')?.node.textContent || '' });
 
   const button = (attr, value, onClick) => {
     const b = doc.createElement('button');
@@ -60,10 +66,11 @@ export function createLessonList(doc, { onClip, onLab }) {
         rows.push({ kind: 'lab', node: b, group });
       }
     }
-    element.replaceChildren(...nodes);
+    fold.body.replaceChildren(...nodes);
   }
 
-  function render({ groups, lang, section = 'maneuver', activeClip, activeCase }) {
+  function render({ groups, lang: nextLang, section = 'maneuver', activeClip, activeCase }) {
+    lang = nextLang === 'en' ? 'en' : 'tr';
     const en = lang === 'en';
     const next = groups.map((g) => `${g.caseId}:${g.clips.map((c) => c.id).join(',')}:${g.lab}`).join('|');
     if (next !== shape) { shape = next; build(groups); }
@@ -83,6 +90,7 @@ export function createLessonList(doc, { onClip, onLab }) {
         row.node.setAttribute('aria-pressed', String(!activeClip && row.group.caseId === activeCase));
       }
     }
+    fold.render();
   }
 
   return { element, render };

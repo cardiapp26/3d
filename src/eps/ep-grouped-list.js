@@ -1,6 +1,8 @@
 // A grouped side list of items (cases, scenarios), styled like the SVT tab's worked recordings
 // (svt-dx-recordings.js): a muted heading per group, one button per item, the active item pressed.
 // Used by the Live recording tab (ep-live-case-list.js) and the Activation mapping tab (amap-panel.js).
+// The list folds away like the section menu (collapsible-list.js).
+import { makeCollapsibleList } from '../collapsible-list.js';
 
 /**
  * Groups for the given ids: the named groups in order with only the ids present, empty groups
@@ -30,6 +32,8 @@ export function createGroupedList(doc, { groups, className, listAttr, itemAttr, 
   const element = doc.createElement('nav');
   element.className = `ep-lesson-list ${className}`;
   element.setAttribute(listAttr, '');
+  let lang = 'tr';
+  const fold = makeCollapsibleList(doc, element, { key: className.split(' ')[0], label, getLang: () => lang });
   const heads = [];
   const rows = [];
   const nodes = [];
@@ -48,9 +52,10 @@ export function createGroupedList(doc, { groups, className, listAttr, itemAttr, 
       nodes.push(b);
     }
   }
-  element.replaceChildren(...nodes);
+  fold.body.replaceChildren(...nodes);
 
-  function render({ lang, name, active }) {
+  function render({ lang: nextLang, name, active }) {
+    lang = nextLang === 'en' ? 'en' : 'tr';
     const en = lang === 'en';
     element.setAttribute('aria-label', en ? label.en : label.tr);
     for (const { node, group } of heads) node.textContent = en ? group.en : group.tr;
@@ -58,6 +63,7 @@ export function createGroupedList(doc, { groups, className, listAttr, itemAttr, 
       node.textContent = name(id);
       node.setAttribute('aria-pressed', String(id === active));
     }
+    fold.render();
   }
 
   return { element, render };

@@ -15,6 +15,7 @@ import { WCT_EXAMPLES, WCT_TEXT, wctRecording, wctMeasurements } from './wct-ent
 import { ATYPICAL_PHENOMENA_EXAMPLES, ATYPICAL_PHENOMENA_SOURCE, ATYPICAL_PHENOMENA_TEXT, atypicalPhenomenaRecording, atypicalPhenomenaMeasurements } from './atypical-ap-phenomena.js';
 import { createReadingStepper } from './ep-task-panel.js';
 import { READING_TEXT } from './ep-task-text.js';
+import { makeCollapsibleList } from '../collapsible-list.js';
 
 export const svtExampleRecording = (id) => epRecording(id) || avrtLocalizationRecording(id) || vExtraRecording(id) || standardEpsRecording(id) || ectorRecording(id) || apAblationRecording(id) || atRecording(id) || concealedRecording(id) || wctRecording(id) || atypicalPhenomenaRecording(id);
 
@@ -184,23 +185,28 @@ export function createSvtRecordings(doc, getLang, { groups = SVT_EXAMPLE_GROUPS,
   source.setAttribute('rel', 'noopener noreferrer');
   // Side list of examples (desktop); the select stays as the compact picker on phones.
   const list = el('nav', 'svt-example-list', 'data-svt-example-list');
-  const groupHeads = [];
   const items = new Map();
+  // Foldable like the section menu; folded, its toggle names the open example.
+  const { body: listBody } = makeCollapsibleList(doc, list, {
+    key: `${prefix}-examples`, label: { tr: 'Örnekler', en: 'Examples' }, getLang,
+    current: () => items.get(id)?.textContent || ''
+  });
+  const groupHeads = [];
   const links = [];
   for (const group of groups) {
-    const head = el('p', 'svt-example-group'); groupHeads.push([head, group]); list.append(head);
+    const head = el('p', 'svt-example-group'); groupHeads.push([head, group]); listBody.append(head);
     for (const [exampleId] of group.items) {
       const b = el('button', 'svt-example-item');
       b.type = 'button'; b.setAttribute(`data-${prefix}-example-item`, exampleId);
       b.addEventListener('click', () => choose(exampleId));
-      items.set(exampleId, b); list.append(b);
+      items.set(exampleId, b); listBody.append(b);
     }
     for (const link of group.links) {
       const b = el('button', 'svt-example-item svt-example-link');
       b.type = 'button'; b.setAttribute(`data-${prefix}-example-link`, link[0]);
       b.hidden = typeof onOpenClip !== 'function' || !epRecording(link[0]);
       b.addEventListener('click', () => onOpenClip?.(link[0]));
-      links.push([b, link]); list.append(b);
+      links.push([b, link]); listBody.append(b);
     }
   }
   const main = el('div', 'svt-recording-main');
