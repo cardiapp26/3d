@@ -3,18 +3,21 @@ const assert = require('node:assert/strict');
 (async()=>{const browser=await chromium.launch({headless:true,channel:'chrome'});try{
 const page=await browser.newPage({viewport:{width:1400,height:900}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto(`${process.env.EPS_URL || 'http://127.0.0.1:5173/eps'}/#/mapping`);await page.locator('[data-amap-map]').waitFor();
+// Wide screen: the scenarios in a grouped list on the left, the select hidden; the active one pressed.
+assert.equal(await page.locator('[data-amap-scenario-list]').isVisible(),true,'scenario list');assert.equal(await page.locator('[data-amap-scenario]').isVisible(),false,'select hidden beside the list');
+assert.equal(await page.locator('[data-amap-scenario-item]').count(),await page.locator('[data-amap-scenario] option').count(),'every scenario listed');assert.equal(await page.locator('[data-amap-scenario-item="focal-ra"]').getAttribute('aria-pressed'),'true');
 assert.equal(await page.locator('[data-amap-motion]').inputValue(),'live');assert.equal(await page.evaluate(()=>window.epsLab.panel.mapping.getState().playing),true,'live on opening');await page.locator('[data-amap-motion]').selectOption('lat');
 const map=page.locator('[data-amap-map]');await map.focus();await page.keyboard.press('ArrowRight');assert.match(await page.locator('[data-amap-point]').textContent(),/LAT/);
 await page.evaluate(()=>window.mappingOption = document.querySelector('[data-amap-reference] option'));
 await page.locator('[data-amap-play]').click();await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>window.mappingOption === document.querySelector('[data-amap-reference] option')),true,'playback preserves dropdown options');let state=await page.evaluate(()=>window.epsLab.panel.mapping.getState());assert.ok(state.playing && state.progress>0 && state.progress<100);
 await page.locator('[data-amap-play]').click();state=await page.evaluate(()=>window.epsLab.panel.mapping.getState());assert.equal(state.playing,false);
 await page.locator('[data-amap-full]').click();assert.equal(await page.locator('[data-amap-progress]').inputValue(),'100');
-await page.locator('[data-amap-scenario]').selectOption('slow-scar');await page.locator('[data-amap-play]').click();await page.locator('[data-amap-window]').selectOption('dePonti');assert.equal(await page.locator('[data-amap-play]').isDisabled(),true);assert.equal(await page.locator('[data-amap-play]').getAttribute('aria-pressed'),'false');
-await page.locator('[data-amap-scenario]').selectOption('focal-ra');await page.evaluate(()=>window.epsLab.setLang('en'));assert.match(await page.locator('[data-amap-play]').textContent(),/Play LAT/);
+await page.locator('[data-amap-scenario-item="slow-scar"]').click();await page.locator('[data-amap-play]').click();await page.locator('[data-amap-window]').selectOption('dePonti');assert.equal(await page.locator('[data-amap-play]').isDisabled(),true);assert.equal(await page.locator('[data-amap-play]').getAttribute('aria-pressed'),'false');
+await page.locator('[data-amap-scenario-item="focal-ra"]').click();await page.evaluate(()=>window.epsLab.setLang('en'));assert.match(await page.locator('[data-amap-play]').textContent(),/Play LAT/);
 await page.locator('[data-amap-play]').click();await page.locator('[data-ep-section=live]').click();assert.equal(await page.evaluate(()=>window.epsLab.panel.mapping.getState().playing),false);
-await page.locator('[data-ep-section=mapping]').click();await page.setViewportSize({width:390,height:844});await page.waitForTimeout(100);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'no horizontal overflow');
+await page.locator('[data-ep-section=mapping]').click();await page.setViewportSize({width:390,height:844});await page.waitForTimeout(100);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'no horizontal overflow');assert.equal(await page.locator('[data-amap-scenario-list]').isVisible(),false,'phone: no scenario list');assert.equal(await page.locator('[data-amap-scenario]').isVisible(),true,'phone: scenario select');
 await page.setViewportSize({width:1400,height:900});await page.waitForTimeout(100);
-await page.locator('[data-amap-scenario]').selectOption('flutter');
+await page.locator('[data-amap-scenario-item="flutter"]').click();
 await page.locator('[data-amap-motion]').selectOption('live');
 await page.waitForTimeout(100);
 assert.equal(await page.evaluate(()=>window.epsLab.panel.mapping.getState().playing),true);
@@ -29,13 +32,13 @@ const front=()=>page.evaluate(()=>{window.epsLab.panel.mapping.set({elapsed:60})
 const before=await front();assert.ok(before.length>0,'visible wavefront');
 await page.locator('[data-amap-reference]').selectOption('crista');await page.locator('[data-amap-artifact]').click();await page.locator('[data-amap-window]').selectOption('mgh');
 assert.deepEqual(await front(),before,'physical wavefront independent of LAT annotation and window');
-await page.locator('[data-amap-scenario]').selectOption('slow-scar');await page.locator('[data-amap-window]').selectOption('dePonti');assert.equal(await page.locator('[data-amap-play]').isDisabled(),false,'physical propagation works without LAT window');
+await page.locator('[data-amap-scenario-item="slow-scar"]').click();await page.locator('[data-amap-window]').selectOption('dePonti');assert.equal(await page.locator('[data-amap-play]').isDisabled(),false,'physical propagation works without LAT window');
 assert.match(await page.locator('[data-amap-live-status]').textContent(),/Focal/);
 await page.locator('[data-ep-section=live]').click();assert.equal(await page.evaluate(()=>window.epsLab.panel.mapping.getState().playing),false);
 await page.locator('[data-ep-section=mapping]').click();await page.locator('[data-amap-full]').click();assert.equal(await page.locator('[data-amap-motion]').inputValue(),'lat');
 // Roving catheter site selection (phase F38, Handbook 8.4B): card on the focal right atrial map only, traces per site, graded choice.
-await page.locator('[data-amap-scenario]').selectOption('slow-scar');assert.equal(await page.locator('[data-amap-roving]').isVisible(),false,'roving card only on its scenario');
-await page.locator('[data-amap-scenario]').selectOption('focal-ra');assert.equal(await page.locator('[data-amap-roving]').isVisible(),true);
+await page.locator('[data-amap-scenario-item="slow-scar"]').click();assert.equal(await page.locator('[data-amap-roving]').isVisible(),false,'roving card only on its scenario');
+await page.locator('[data-amap-scenario-item="focal-ra"]').click();assert.equal(await page.locator('[data-amap-roving]').isVisible(),true);
 assert.equal(await page.locator('[data-amap-site]').count(),4);assert.equal(await page.locator('[data-amap-site-verdict]').isVisible(),false,'no verdict before a choice');
 await page.locator('[data-amap-site="1"]').click();assert.equal(await page.locator('[data-amap-traces] polyline').count(),4,'P, Map D, Map P, Uni');assert.match(await page.locator('[data-amap-site-measure]').textContent(),/cavity potential/);
 await page.locator('[data-amap-site="4"]').click();await page.locator('[data-amap-choose]').click();

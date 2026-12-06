@@ -170,7 +170,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.equal(await page.locator('.ep-lesson').isHidden(), true);
     const red = () => page.evaluate(() => window.epsLab.panel.mapping.set({}).reading);
     assert.equal((await red()).redRegions, 1, 'focal map: one red region');
-    await page.locator('[data-amap-scenario]').selectOption('slow-scar');
+    await page.locator('[data-amap-scenario-item="slow-scar"]').click();
     assert.equal(await page.locator('[data-amap-verdict]').getAttribute('data-level'), 'impossible', 'Y > X verdict');
     assert.ok((await red()).redRegions > 1, 'misleading map across both atria');
     await page.locator('[data-amap-window]').selectOption('dePonti');

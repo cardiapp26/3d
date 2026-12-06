@@ -5,13 +5,21 @@ import {
 import { AMAP_TEXT } from './amap-text.js';
 import { createAtFourSteps } from './at-markowitz-guide.js';
 import { createRovingCard } from './amap-roving-card.js';
+import { createGroupedList, groupIds } from './ep-grouped-list.js';
+
+// Scenarios in a grouped list on the left (wide screens), as in the lesson tabs; the select stays on narrow ones.
+export const AMAP_SCENARIO_GROUPS = Object.freeze([
+  { id: 'focal', tr: 'Fokal atriyal taşikardi', en: 'Focal atrial tachycardia', items: ['focal-ra', 'focal-la', 'focal-cti-line', 'slow-scar'] },
+  { id: 'macro', tr: 'Makroreentri', en: 'Macroreentry', items: ['flutter'] }
+].map((g) => Object.freeze({ ...g, items: Object.freeze([...g.items]) })));
 
 /*
  * Activation mapping panel (the Mapping tab): the colour map of the
  * teaching grid (amap-model.js), a timeline of every sampled point over
  * three consecutive beats with the window on it, and the controls
  * (scenario, reference, window, mapped region, colour scale, a wrong point,
- * the true mechanism) with the reading.
+ * the true mechanism) with the reading. On wide screens the scenarios sit in a
+ * grouped list on the left (ep-grouped-list.js) in place of the scenario select.
  */
 
 const GUIDE = {
@@ -32,7 +40,7 @@ export function createMappingPanel(doc, { getLang = () => 'tr', onOpenEam3d } = 
   const T = () => AMAP_TEXT[L()];
   const state = { scenario: 'focal-ra', reference: 'cs-56', windowKind: 'symmetric', left: -165, width: 100, region: 'both', scale: 'even', artifact: false, truth: false, active: false, selected: null, progress: 0, playing: false, motion: 'live', speed: 0.15, elapsed: 0 };
 
-  const root = el('section', 'amap', { 'data-amap': '' });
+  const root = el('section', 'amap amap-listed', { 'data-amap': '' });
   const view = el('div', 'amap-view');
   const mapCanvas = el('canvas', 'amap-canvas', { role: 'img', tabindex: '0', 'data-amap-map': '' });
   const legend = el('div', 'amap-legend', { 'data-amap-legend': '' });
@@ -137,10 +145,20 @@ export function createMappingPanel(doc, { getLang = () => 'tr', onOpenEam3d } = 
   const lesson = el('p', 'amap-lesson', { 'data-amap-lesson': '' });
   const truth = el('p', 'amap-truth', { 'data-amap-truth-text': '' });
   const source = el('p', 'amap-source');
+  const scenarioField = field('scenario', scenarioSel);
+  scenarioField.className = 'amap-field amap-scenario-field';
+  const scenarioList = createGroupedList(doc, {
+    groups: groupIds(AMAP_SCENARIO_GROUPS, Object.keys(SCENARIOS)),
+    className: 'amap-list',
+    listAttr: 'data-amap-scenario-list',
+    itemAttr: 'data-amap-scenario-item',
+    label: { tr: 'Haritalama senaryoları', en: 'Mapping scenarios' },
+    onPick: (id) => setScenario(id)
+  });
   side.append(heading, intro,
-    field('scenario', scenarioSel), field('reference', referenceSel), field('window', windowSel), manual,
+    scenarioField, field('reference', referenceSel), field('window', windowSel), manual,
     field('region', regionSel), field('scale', scaleSel), toggles, warn, verdict, readout, lesson, truth, source);
-  root.append(view, side);
+  root.append(scenarioList.element, view, side);
 
   const option = (value, text) => { const o = doc.createElement('option'); o.value = value; o.textContent = text; return o; };
   const refName = (id) => { const l = REFERENCES[id].label; return typeof l === 'string' ? l : l[L()]; };
@@ -416,6 +434,7 @@ export function createMappingPanel(doc, { getLang = () => 'tr', onOpenEam3d } = 
     for (const span of side.querySelectorAll?.('[data-key]') || []) span.textContent = t[span.dataset.key];
     scenarioSel.replaceChildren(...Object.keys(SCENARIOS).map((id) => option(id, t.scenarios[id].name)));
     scenarioSel.value = state.scenario;
+    scenarioList.render({ lang: L(), name: (id) => t.scenarios[id].name, active: state.scenario });
     referenceSel.replaceChildren(...Object.keys(REFERENCES).map((id) => option(id, refName(id))));
     referenceSel.value = state.reference;
     windowSel.replaceChildren(...Object.keys(t.windows).map((id) => option(id, t.windows[id])));
