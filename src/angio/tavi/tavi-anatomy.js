@@ -139,6 +139,8 @@ export function buildAorticRootShell(cutOpen, lcaHeightMm, riskLevel, { yMax = 4
   const intima = softTissue('#743037', 0.93, 0.13, 0.36);
   const adventitia = softTissue('#995359', 0.64, 0.22, 0.62);
   const section = softTissue('#bf8179', 1.16, 0.16, 0.48);
+  // Wall layers the cutaway view may clip; coronary trunks use their own materials and stay whole.
+  for (const material of [intima, adventitia, section]) material.userData.rootWall = true;
   const indices = [];
   const stride = angles.length;
   for (let i = 0; i < levels.length - 1; i++) {

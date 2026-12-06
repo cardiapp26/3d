@@ -10,6 +10,9 @@ import { buildOtherThreeValves } from './tavi-adjacent-valves.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildAorticRootShell, buildNativeLeaflets } from './tavi-anatomy.js';
 import { buildProcedureHardware, buildTaviProsthesis } from './tavi-device.js';
+import {
+  taviCraCauFromViewElevationDeg, taviLaoRaoFromViewAzimuthDeg, taviViewAzimuthDeg, taviViewElevationDeg
+} from './tavi-fluoro.js';
 
 function disposeGroup(group) {
   while (group.children.length) {
@@ -85,6 +88,7 @@ export function createTaviScene({ container, onOrbitAngles } = {}) {
   camera.position.set(0, 10, 68);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.localClippingEnabled = true;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -98,7 +102,17 @@ export function createTaviScene({ container, onOrbitAngles } = {}) {
   controls.maxDistance = 160;
 
   const DEG = Math.PI / 180;
-  const BASE_ELEV_DEG = 16; // Neutral cutaway elevation corresponding to CRA/CAU = 0°
+  // The cutaway camera shares the fluoroscopy detector geometry (tavi-fluoro.js): same root-local viewing
+  // azimuth and the same elevation relative to the annular plane, so both panes show one projection.
+  const viewPosition = (laoRaoDeg, craCauDeg, dist) => {
+    const lao = Math.max(-75, Math.min(75, Number(laoRaoDeg) || 0));
+    const az = taviViewAzimuthDeg(lao) * DEG;
+    const el = Math.max(-35, Math.min(68, taviViewElevationDeg(lao, Number(craCauDeg) || 0))) * DEG;
+    return new THREE.Vector3(dist * Math.cos(el) * Math.sin(az), dist * Math.sin(el), dist * Math.cos(el) * Math.cos(az));
+  };
+  // Cutaway: clip the near half of the root wall (coronary trunks stay) so the window always faces the viewer.
+  const cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+  const cutNormal = new THREE.Vector3();
   let suppressEmit = false;
   let userDragging = false;
   let lastEmittedLao = null;
@@ -116,8 +130,8 @@ export function createTaviScene({ container, onOrbitAngles } = {}) {
     if (horiz < 1) return;
     const azDeg = Math.atan2(dx, dz) / DEG;
     const elDeg = Math.atan2(dy, horiz) / DEG;
-    const laoRaoDeg = Math.max(-75, Math.min(75, Math.round(azDeg)));
-    const craCauDeg = Math.max(-45, Math.min(45, Math.round(elDeg - BASE_ELEV_DEG)));
+    const laoRaoDeg = Math.max(-75, Math.min(75, Math.round(taviLaoRaoFromViewAzimuthDeg(azDeg))));
+    const craCauDeg = Math.max(-45, Math.min(45, Math.round(taviCraCauFromViewElevationDeg(laoRaoDeg, elDeg))));
     if (laoRaoDeg !== lastEmittedLao || craCauDeg !== lastEmittedCra) {
       lastEmittedLao = laoRaoDeg;
       lastEmittedCra = craCauDeg;
@@ -159,14 +173,8 @@ export function createTaviScene({ container, onOrbitAngles } = {}) {
     const dy = camera.position.y - controls.target.y;
     const dz = camera.position.z - controls.target.z;
     const dist = Math.max(42, Math.min(130, Math.hypot(dx, dy, dz) || 96));
-    const az = Math.max(-75, Math.min(75, Number(laoRaoDeg) || 0)) * DEG;
-    const el = Math.max(-35, Math.min(68, (Number(craCauDeg) || 0) + BASE_ELEV_DEG)) * DEG;
     suppressEmit = true;
-    camera.position.set(
-      controls.target.x + dist * Math.cos(el) * Math.sin(az),
-      controls.target.y + dist * Math.sin(el),
-      controls.target.z + dist * Math.cos(el) * Math.cos(az)
-    );
+    camera.position.copy(controls.target).add(viewPosition(laoRaoDeg, craCauDeg, dist));
     controls.update();
     lastEmittedLao = Math.round(laoRaoDeg);
     lastEmittedCra = Math.round(craCauDeg);
@@ -200,14 +208,7 @@ export function createTaviScene({ container, onOrbitAngles } = {}) {
       controls.minDistance = 8;
       const lao = currentState?.params?.laoRaoDeg ?? 12;
       const cra = currentState?.params?.craCauDeg ?? -10;
-      const dist = 98;
-      const az = lao * DEG;
-      const el = Math.max(-35, Math.min(68, cra + BASE_ELEV_DEG)) * DEG;
-      camera.position.set(
-        dist * Math.cos(el) * Math.sin(az),
-        9 + dist * Math.sin(el),
-        dist * Math.cos(el) * Math.cos(az)
-      );
+      camera.position.copy(controls.target).add(viewPosition(lao, cra, 98));
     }
     camera.updateProjectionMatrix();
     controls.update();
@@ -219,10 +220,15 @@ export function createTaviScene({ container, onOrbitAngles } = {}) {
     animRefs = { nativeMovers: [], taviLeaflets: [], avLeaves: [], pvLeaves: [] };
     if (!currentState) return;
 
-    const cutOpen = cameraMode === 'cutaway' || cameraMode === 'all-valves';
-    root.add(buildAorticRootShell(cutOpen, currentState.params.lcaHeightMm, currentState.risks.coroLevel, {
-      yMax: cameraMode === 'all-valves' ? 15 : 46
-    }));
+    // All-valves keeps its fixed surgical window; the cutaway clips a view-facing window instead.
+    const shell = buildAorticRootShell(cameraMode === 'all-valves', currentState.params.lcaHeightMm,
+      currentState.risks.coroLevel, { yMax: cameraMode === 'all-valves' ? 15 : 46 });
+    if (cameraMode === 'cutaway') {
+      shell.traverse((obj) => {
+        if (obj.material?.userData?.rootWall) obj.material.clippingPlanes = [cutPlane];
+      });
+    }
+    root.add(shell);
 
     if (showConduction) {
       root.add(buildConductionLandmark(currentState.params.memSeptumMm, currentState.risks.ppiLevel));
@@ -284,6 +290,8 @@ export function createTaviScene({ container, onOrbitAngles } = {}) {
     if (destroyed) return;
     rafId = requestAnimationFrame(animate);
     controls.update();
+    cutNormal.subVectors(controls.target, camera.position).setY(0);
+    if (cutNormal.lengthSq() > 1e-6) cutPlane.setFromNormalAndCoplanarPoint(cutNormal.normalize(), controls.target);
 
     if (beatRunning) {
       const rapid = currentState?.devices?.rapidPacing;

@@ -39,7 +39,10 @@ import {
   evaluateTaviRisks
 } from '../src/angio/tavi/tavi-sim.js';
 
-import { taviDetectorAzimuthDeg } from '../src/angio/tavi/tavi-fluoro.js';
+import {
+  taviCraCauFromViewElevationDeg, taviDetectorAzimuthDeg, taviLaoRaoFromViewAzimuthDeg,
+  taviViewAzimuthDeg, taviViewElevationDeg
+} from '../src/angio/tavi/tavi-fluoro.js';
 import { getTaviFrame } from '../src/angio/tavi/tavi-frame.js';
 
 import { CLOSURE_DEVICES } from '../src/angio/closure/closure-data.js';
@@ -150,6 +153,17 @@ const { coplanar, overlap } = COPLANAR_PRESETS;
 assert.ok(cuspX('NCC', coplanar) < cuspX('RCC', coplanar) && cuspX('RCC', coplanar) < cuspX('LCC', coplanar));
 assert.ok(Math.abs(cuspX('RCC', overlap) - cuspX('LCC', overlap)) < 1e-10);
 assert.ok(cuspX('NCC', overlap) < 0 && cuspX('RCC', overlap) > 0);
+// The 3D cutaway camera must see the same projection as the fluoro detector (cusps and ostia).
+for (let lao = -60; lao <= 60; lao += 4) {
+  const az = taviViewAzimuthDeg(lao) * Math.PI / 180;
+  for (const id of ['NCC', 'RCC', 'LCC']) {
+    const theta = TAVI_CUSP_AZIMUTHS_DEG[id] * Math.PI / 180;
+    const camX = Math.cos(theta) * Math.cos(az) - Math.sin(theta) * Math.sin(az);
+    assert.ok(Math.abs(camX - cuspX(id, { laoRaoDeg: lao })) < 1e-9, `3D/fluoro ${id} @ ${lao}`);
+  }
+  assert.ok(Math.abs(taviLaoRaoFromViewAzimuthDeg(taviViewAzimuthDeg(lao)) - lao) < 1e-9);
+  assert.ok(Math.abs(taviCraCauFromViewElevationDeg(lao, taviViewElevationDeg(lao, -12)) + 12) < 1e-9);
+}
 
 const positioned = getTaviFrame(computeTaviState({ stepIndex: 3, valveType: 'sev' }));
 const partiallyReleased = getTaviFrame(computeTaviState({ stepIndex: 4, valveType: 'sev' }));

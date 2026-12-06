@@ -13,6 +13,27 @@ export function taviDetectorAzimuthDeg(laoRaoDeg) {
   return 290 - (laoRaoDeg + 16);
 }
 
+const wrap180 = (deg) => ((deg + 180) % 360 + 360) % 360 - 180;
+
+// Orbit azimuth (atan2(x, z), degrees) of a Three.js camera that sees the same projection as the detector.
+// Root-local azimuth of the viewer is detectorAzimuth + 90°, a camera at orbit azimuth az sits at 90° - az.
+export function taviViewAzimuthDeg(laoRaoDeg) {
+  return wrap180(-taviDetectorAzimuthDeg(laoRaoDeg));
+}
+
+export function taviLaoRaoFromViewAzimuthDeg(azDeg) {
+  return wrap180(azDeg + taviDetectorAzimuthDeg(0));
+}
+
+// Elevation of the view above the annular plane: 0° on the coplanar S-curve (annulus edge-on).
+export function taviViewElevationDeg(laoRaoDeg, craCauDeg) {
+  return craCauDeg - taviCoplanarCraCauDeg(laoRaoDeg);
+}
+
+export function taviCraCauFromViewElevationDeg(laoRaoDeg, elevationDeg) {
+  return elevationDeg + taviCoplanarCraCauDeg(laoRaoDeg);
+}
+
 function radialPoint(angle, y, radius) {
   return [radius * Math.cos(angle * DEG), y, radius * Math.sin(angle * DEG)];
 }
@@ -82,7 +103,7 @@ function paintDetector(ctx, w, h) {
 function makeProjection(state, cx, cy, scale) {
   // Frame coordinates are annulus-local. On the S-curve the annulus is viewed edge-on.
   const yaw = taviDetectorAzimuthDeg(state.params.laoRaoDeg) * DEG;
-  const pitch = (state.params.craCauDeg - taviCoplanarCraCauDeg(state.params.laoRaoDeg)) * DEG;
+  const pitch = taviViewElevationDeg(state.params.laoRaoDeg, state.params.craCauDeg) * DEG;
   const cosYaw = Math.cos(yaw);
   const sinYaw = Math.sin(yaw);
   const cosPitch = Math.cos(pitch);
