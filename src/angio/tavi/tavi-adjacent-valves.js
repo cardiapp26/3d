@@ -59,24 +59,70 @@ function makeValve({ rx, rz, saddle, angles, tint, pulmonary = false }) {
   return { group, leaves };
 }
 
+// Root-local frame shared with tavi-anatomy.js and tavi-fluoro.js (cusps RCC -10°, NCC 110°, LCC 230°):
+// azimuth 0° is anterior, 90° patient right, 180° posterior, 270° patient left; +y runs up the root axis.
+const DEG = Math.PI / 180;
+const horizontal = (deg) => new THREE.Vector3(Math.cos(deg * DEG), 0, Math.sin(deg * DEG));
+const RIGHT = horizontal(90);
+const POSTERIOR = horizontal(180);
+const LEFT = horizontal(270);
+const UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Place a valve at a root-local azimuth / radius / height. Its local +y (atrial or arterial side) points along
+ * `axis`, and its local annulus direction `refAngle` (radians) faces `facing` (projected onto the annular plane).
+ */
+function placeValve(group, { azimuthDeg, radius, y, axis, refAngle, facing }) {
+  group.position.copy(horizontal(azimuthDeg).multiplyScalar(radius)).setY(y);
+  const yAxis = axis.clone().normalize();
+  const u = facing.clone().projectOnPlane(yAxis).normalize();
+  const w = u.clone().cross(yAxis);
+  const xAxis = u.clone().multiplyScalar(Math.cos(refAngle)).addScaledVector(w, -Math.sin(refAngle));
+  const zAxis = u.clone().multiplyScalar(Math.sin(refAngle)).addScaledVector(w, Math.cos(refAngle));
+  group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
+  group.updateMatrixWorld(true);
+}
+
+const towardRoot = (azimuthDeg) => horizontal(azimuthDeg + 180);
+const axisOf = (...terms) => terms.reduce((sum, [v, k]) => sum.addScaledVector(v, k), new THREE.Vector3());
+
 export function buildOtherThreeValves() {
   const tau = Math.PI * 2;
-  const mitral = makeValve({ rx: 12.8, rz: 10.6, saddle: 1.8, angles: [-1.2, 1.75, tau - 1.2], tint: '#7baabe' });
-  mitral.group.position.set(-14.5, -9.5, -20.5);
-  mitral.group.rotation.set(0.25, 0, -0.18);
-  const tricuspid = makeValve({ rx: 14, rz: 12.5, saddle: 1.1, angles: [-1.65, 0.72, 2.83, tau - 1.65], tint: '#79a898' });
-  tricuspid.group.position.set(16.5, -10.5, -15.5);
-  tricuspid.group.rotation.set(0.22, 0, 0.22);
+  // Mitral: posterior-left, below the root, in fibrous continuity with the LCC/NCC. Anterior leaflet faces the root,
+  // inflow (local +y, left atrial side) tilts posterior-superior so the leaflets open toward the anterolateral apex.
+  const mitralAngles = [-1.2, 1.75, tau - 1.2];
+  const mitral = makeValve({ rx: 12.8, rz: 10.6, saddle: 1.8, angles: mitralAngles, tint: '#7baabe' });
+  placeValve(mitral.group, {
+    azimuthDeg: 195, radius: 25.5, y: -8,
+    axis: axisOf([UP, 1], [POSTERIOR, 0.45], [RIGHT, 0.15]),
+    refAngle: (mitralAngles[0] + mitralAngles[1]) / 2, facing: towardRoot(195)
+  });
+  // Tricuspid: right, anterior and inferior; the septal leaflet faces the membranous septum (RCC/NCC commissure).
+  const tricuspidAngles = [-1.65, 0.72, 2.83, tau - 1.65];
+  const tricuspid = makeValve({ rx: 14, rz: 12.5, saddle: 1.1, angles: tricuspidAngles, tint: '#79a898' });
+  placeValve(tricuspid.group, {
+    azimuthDeg: 80, radius: 29, y: -12,
+    axis: axisOf([UP, 1], [RIGHT, 0.4], [POSTERIOR, 0.15]),
+    refAngle: (tricuspidAngles[2] + tricuspidAngles[3]) / 2, facing: towardRoot(80)
+  });
+  // Pulmonary: anterior-left and ~1 cm higher; the trunk runs up, back and to the left.
   const pulmonary = makeValve({ rx: 10.2, rz: 10.6, saddle: 0.25, angles: [0, tau / 3, 2 * tau / 3, tau], tint: '#a59bb8', pulmonary: true });
-  pulmonary.group.position.set(-18.8, 5.2, 17.5);
-  pulmonary.group.rotation.set(0.55, 0, 0.35);
+  placeValve(pulmonary.group, {
+    azimuthDeg: -40, radius: 30, y: 10,
+    axis: axisOf([UP, 1], [POSTERIOR, 0.55], [LEFT, 0.35]),
+    refAngle: 0, facing: towardRoot(-40)
+  });
 
+  // Aorto-mitral curtain: from the NCC/LCC sinuses (below their commissure at ~170°) to the anterior mitral hinge.
+  const [hingeStart, hingeEnd] = [mitralAngles[0] + 0.35, mitralAngles[1] - 0.35];
+  const hingeAt = (b) => mitral.group.localToWorld(new THREE.Vector3(12.8 * Math.cos(b), 1.8 * Math.cos(2 * b), 10.6 * Math.sin(b)));
+  const rootAt = (a) => new THREE.Vector3(12.2 * Math.cos(a), 0, 12.2 * Math.sin(a));
+  const [rootStart, rootEnd] = [140 * DEG, 205 * DEG];
+  // Run the hinge in the same spatial direction as the root arc so the curtain never twists.
+  const sameWay = hingeAt(hingeStart).distanceTo(rootAt(rootStart)) <= hingeAt(hingeEnd).distanceTo(rootAt(rootStart));
   const curtain = surface(24, 8, (u, v) => {
-    const a = Math.PI * (1.12 + u * 0.41);
-    const b = 0.35 + u * 1.35;
-    const root = new THREE.Vector3(12.2 * Math.cos(a), 0, 12.2 * Math.sin(a));
-    const hinge = mitral.group.localToWorld(new THREE.Vector3(12.8 * Math.cos(b), 1.8 * Math.cos(2 * b), 10.6 * Math.sin(b)));
-    return root.lerp(hinge, v);
+    const b = sameWay ? hingeStart + (hingeEnd - hingeStart) * u : hingeEnd + (hingeStart - hingeEnd) * u;
+    return rootAt(rootStart + (rootEnd - rootStart) * u).lerp(hingeAt(b), v);
   });
   const group = new THREE.Group();
   group.add(mitral.group, tricuspid.group, pulmonary.group, new THREE.Mesh(curtain,
