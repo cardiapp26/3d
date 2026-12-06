@@ -8,13 +8,25 @@ const { chromium, devices } = require(process.env.PLAYWRIGHT_MODULE || '/Users/y
 const assert = require('node:assert/strict');
 const APP = (process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, '');
 
-// Leaf elements outside the screen with no horizontally scrolling ancestor.
+// Leaf elements outside the screen with no horizontally scrolling ancestor. The part an ancestor clips
+// (overflow hidden or clip, an SVG viewport) is not drawn, so only the visible part is measured: a
+// decorative SVG shape larger than its clipped figure is not a cut control.
 const cutControls = (page) => page.evaluate(() => {
   const W = innerWidth, out = [];
+  const visibleBox = (e) => {
+    let { left, right, width, height } = e.getBoundingClientRect();
+    for (let n = e.parentElement; n && n !== document.documentElement; n = n.parentElement) {
+      if (!/(hidden|clip)/.test(getComputedStyle(n).overflowX)) continue;
+      const c = n.getBoundingClientRect();
+      left = Math.max(left, c.left); right = Math.min(right, c.right);
+    }
+    return { left, right, width: right - left, height };
+  };
   for (const e of document.querySelectorAll('body *')) {
     if (e.closest('.notes-drawer,.site-header')) continue;
-    const r = e.getBoundingClientRect();
-    if (r.width < 3 || r.height < 3 || e.children.length) continue;
+    if (e.children.length) continue;
+    const r = visibleBox(e);
+    if (r.width < 3 || r.height < 3) continue;
     if (!(r.right > W + 2 || r.left < -2)) continue;
     let scrolls = false;
     for (let n = e.parentElement; n && n !== document.documentElement; n = n.parentElement) if (/(auto|scroll)/.test(getComputedStyle(n).overflowX)) { scrolls = true; break; }
@@ -48,16 +60,20 @@ async function tapVesselShowsCard(page, path, structure, hit, card, anatomy) {
 }
 
 // Carotid detector (fluoroscopy canvas): tap the middle of a projected vessel from the panel's hit regions.
+// Only the stenosis view draws the simulated detector with hit regions; the other views show the 3D atlas
+// and leave selection to the schematic (carotid-panel.js useAtlas).
 async function tapDetectorShowsCard(page) {
   await page.goto(`${APP}/angio/carotid/?lang=tr`, { waitUntil: 'networkidle' });
+  await page.locator('[data-view-tab="stenosis"]').click();
+  await page.waitForTimeout(300);
   const canvas = page.locator('[data-carotid-fluo]');
   await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
-  const region = await page.evaluate(() => window.carotidAngio.getHitRegions().find((r) => r.id === 'rcca'));
+  const region = await page.evaluate(() => window.carotidAngio.getHitRegions().find((r) => r.id === 'stenosis-cca'));
   const p = region.points[Math.floor(region.points.length / 2)];
   await page.touchscreen.tap(box.x + p.x * box.width / 540, box.y + p.y * box.height / 440);
   await page.waitForTimeout(250);
-  assert.equal(await page.locator('[data-detail-id]').getAttribute('data-detail-id'), 'rcca', 'detector tap selects the vessel');
+  assert.equal(await page.locator('[data-detail-id]').getAttribute('data-detail-id'), 'stenosis-cca', 'detector tap selects the vessel');
   await cardOnScreen(page, '/angio/carotid/', '.detail-card', 'detector');
 }
 
