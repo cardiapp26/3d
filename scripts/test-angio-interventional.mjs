@@ -28,6 +28,7 @@ import {
 import {
   FOUR_VALVE_NOTES,
   NATIVE_MORPHOLOGIES,
+  TAVI_CUSP_AZIMUTHS_DEG,
   TAVI_STEPS,
   VALVE_PLATFORMS
 } from '../src/angio/tavi/tavi-data.js';
@@ -37,6 +38,9 @@ import {
   computeTaviState,
   evaluateTaviRisks
 } from '../src/angio/tavi/tavi-sim.js';
+
+import { taviDetectorAzimuthDeg } from '../src/angio/tavi/tavi-fluoro.js';
+import { getTaviFrame } from '../src/angio/tavi/tavi-frame.js';
 
 import { CLOSURE_DEVICES } from '../src/angio/closure/closure-data.js';
 import { computeClosureState } from '../src/angio/closure/closure-sim.js';
@@ -129,6 +133,29 @@ const postTavi = computeTaviState({ stepIndex: 7, valveType: 'bev' });
 assert.ok(postTavi.risks.meanGradientMmHg < 15 && preTavi.risks.meanGradientMmHg > 45, 'TAVI relieves transvalvular gradient');
 assert.ok(postTavi.risks.avaCm2 > 1.8 && preTavi.risks.avaCm2 < 0.9, 'TAVI restores aortic valve area');
 assert.equal(computeTaviState({ stepIndex: 4, valveType: 'bev' }).devices.rapidPacing, true, 'Rapid pacing active at deployment');
+
+// Both viewports use the same millimetre coordinates throughout deployment.
+assert.equal(getTaviFrame(preTavi).segments.length, 0);
+for (const platform of VALVE_PLATFORMS) {
+  for (const depthMm of [0, 3, 8]) {
+    const frame = getTaviFrame(computeTaviState({ stepIndex: 7, valveType: platform.id, depthMm }));
+    const levels = frame.segments.flat().map(point => point[1]);
+    assert.equal(Math.min(...levels) + depthMm, 0);
+    assert.equal(Math.max(...levels), platform.frameHeightMm - depthMm);
+  }
+}
+const cuspX = (id, preset) => Math.cos(
+  (TAVI_CUSP_AZIMUTHS_DEG[id] - taviDetectorAzimuthDeg(preset.laoRaoDeg)) * Math.PI / 180);
+const { coplanar, overlap } = COPLANAR_PRESETS;
+assert.ok(cuspX('NCC', coplanar) < cuspX('RCC', coplanar) && cuspX('RCC', coplanar) < cuspX('LCC', coplanar));
+assert.ok(Math.abs(cuspX('RCC', overlap) - cuspX('LCC', overlap)) < 1e-10);
+assert.ok(cuspX('NCC', overlap) < 0 && cuspX('RCC', overlap) > 0);
+
+const positioned = getTaviFrame(computeTaviState({ stepIndex: 3, valveType: 'sev' }));
+const partiallyReleased = getTaviFrame(computeTaviState({ stepIndex: 4, valveType: 'sev' }));
+assert.equal(positioned.radiusAt(0), positioned.radiusAt(1), 'SEV stays crimped in capsule');
+assert.ok(partiallyReleased.radiusAt(0) > positioned.radiusAt(0), 'SEV inflow expands first');
+assert.equal(partiallyReleased.radiusAt(1), positioned.radiusAt(1), 'SEV outflow still constrained');
 
 // --- 4. VASCULAR CLOSURE DEVICES ---
 assert.equal(CLOSURE_DEVICES.length, 5, '5 vascular closure modes (ProGlide, Pre-close, Angio-Seal, MANTA, Figure-of-8)');

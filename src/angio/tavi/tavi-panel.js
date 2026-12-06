@@ -454,6 +454,7 @@ export function createTaviPanel({ mount, getLang }) {
     getState: () => ({ ...uiState }),
     setCameraMode(mode) {
       uiState.cameraMode = mode;
+      if (mode === 'all-valves') uiState.showAllValves = true;
       scene3d.setCameraMode(mode);
       render();
     },

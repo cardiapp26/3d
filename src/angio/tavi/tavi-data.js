@@ -3,6 +3,8 @@
 
 const w = (tr, en) => Object.freeze({ tr, en });
 
+export const TAVI_CUSP_AZIMUTHS_DEG = Object.freeze({ NCC: 110, RCC: -10, LCC: 230 });
+
 export const SHELL_TEXT = Object.freeze({
   tr: {
     title: 'Cardia · Kalp Kapakları & TAVI 3B İşlem Simülatörü',
