@@ -64,8 +64,11 @@ assert.ok(byClass('ep-endpoint').textContent.includes('indüklenememesi'), 'endp
 // Diagnosis: numbered cases, neutral title, evidence toggle.
 tabOf(tabs, 'diagnosis').listeners.click();
 assert.equal(panel.getState().section, 'diagnosis');
-assert.equal(lessonBox.attributes['data-layout'], 'columns', 'diagnosis keeps the strip and side columns');
-assert.equal(lessonBox.children[0].hidden, true, 'no recording list outside Maneuvers');
+// Diagnosis uses the grouped list too, with its groups numbered so the list does not name the mechanism.
+assert.equal(lessonBox.attributes['data-layout'], 'list', 'diagnosis tab: list layout');
+assert.equal(lessonBox.children[0].hidden, false, 'recording list shown in Diagnosis');
+assert.equal(lessonBox.children[0].children[0].textContent, 'Olgu 01', 'diagnosis groups are numbered, not named');
+assert.equal(lessonBox.children[0].children.filter((n) => n.attributes['data-ep-lesson-lab']).length, 0, 'no laboratory entry in Diagnosis');
 assert.equal(title.textContent, 'Taşikardi kaydı (mekanizma gizli)', 'mechanism hidden');
 const caseSelect = byClass('ep-case').children[1];
 assert.ok(caseSelect.children.every((o) => /^Olgu \d\d$/.test(o.textContent)), 'diagnosis cases are numbered, not named');
