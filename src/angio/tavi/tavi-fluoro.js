@@ -98,11 +98,14 @@ function makeProjection(state, cx, cy, scale) {
 }
 
 function rootOutline(project) {
-  // Annulus, sinus bulge, sinotubular junction, and the curved ascending aorta.
+  // LVOT -> Annulus (y=0) -> Sinuses of Valsalva -> STJ (y=21) -> Ascending aorta coaxial with the THV frame.
+  // Radii match tavi-anatomy.js so both BEV (18 mm) and SEV (45 mm, outflow r=13.5 mm) stay strictly inside the vessel
+  // across every LAO/RAO C-arm angle along the S-curve.
   const sections = [
-    [0, 0, 0, 12.2], [0, 2, 0, 13.1], [0, 5, 0, 15.4], [0, 9, 0, 16.9],
-    [0, 13, 0, 16.3], [0, 17, 0, 14.9], [0, 21, 0, 13.3], [0.7, 25, -1, 13.5],
-    [2, 31, -2, 14.1], [3.6, 37, -4, 14.6], [5, 43, -6, 14.8], [5, 50, -8, 15.4]
+    [0, -9, 0, 12.8], [0, -4, 0, 12.4],
+    [0, 0, 0, 12.3], [0, 2, 0, 13.2], [0, 5, 0, 15.5], [0, 9, 0, 17.0],
+    [0, 13, 0, 16.4], [0, 17, 0, 15.1], [0, 21, 0, 13.9], [0, 26, 0, 14.3],
+    [0, 32, 0, 14.8], [0, 38, 0, 15.1], [0, 44, 0, 15.4], [0.6, 51, -0.8, 15.8]
   ];
   const left = [];
   const right = [];

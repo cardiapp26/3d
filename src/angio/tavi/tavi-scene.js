@@ -162,7 +162,7 @@ export function createTaviScene({ container }) {
 
     const cutOpen = cameraMode === 'cutaway' || cameraMode === 'all-valves';
     root.add(buildAorticRootShell(cutOpen, currentState.params.lcaHeightMm, currentState.risks.coroLevel, {
-      yMax: cameraMode === 'all-valves' ? 15 : 40
+      yMax: cameraMode === 'all-valves' ? 15 : 46
     }));
 
     if (showConduction) {
