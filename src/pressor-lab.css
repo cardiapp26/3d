@@ -1,0 +1,57 @@
+.pressor{display:grid;gap:14px;padding:22px;border:1px solid #d9d2c6;border-radius:16px;background:#fcfaf6;color:#35302e;--tone:.5}
+.pressor h2{margin:4px 0 0;font-size:22px;letter-spacing:0}
+.pressor-eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:#8a5a3a}
+.pressor-intro,.pressor-shock-detail{margin:0;color:#5a524d;max-width:74ch}
+.pressor-shock-detail{font-size:14px}
+.pressor-controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.pressor-field,.pressor-toggle{display:flex;gap:6px;align-items:center;font-size:14px}
+.pressor select{font:inherit;font-size:14px;padding:5px 8px;border:1px solid #cfc4b4;border-radius:8px;background:#fff}
+.pressor button{font:inherit;font-size:14px;padding:6px 12px;border:1px solid #cfc4b4;border-radius:999px;background:#fff;color:#35302e;cursor:pointer}
+.pressor button:hover{border-color:#8a5a3a}
+.pressor button:focus-visible,.pressor select:focus-visible,.pressor input:focus-visible{outline:3px solid #d3953f;outline-offset:2px}
+.pressor-layout{display:grid;grid-template-columns:minmax(240px,1fr) minmax(320px,2fr);gap:14px;align-items:start}
+.pressor-drugs{display:grid;gap:8px;padding:12px;border-radius:12px;background:#f4efe7}
+.pressor-drug-list{display:grid;gap:6px}
+.pressor-drug{display:grid;gap:4px;padding:6px 8px;border-radius:10px;background:#fff;border:1px solid #e6ded2}
+.pressor-drug.is-on{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.pressor-drug-toggle{justify-self:start;border:none;padding:2px 0;background:none;font-weight:600}
+.pressor-drug.is-on .pressor-drug-toggle{color:var(--accent)}
+.pressor-dose{display:flex;gap:8px;align-items:center}
+.pressor-dose input{flex:1;min-width:90px;accent-color:var(--accent)}
+.pressor-dose output{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
+.pressor-drug-label{font-size:11px;color:#8a8077}
+.pressor-stage{display:grid;gap:10px}
+.pressor-scene,.pressor-wave{width:100%;height:auto;display:block;background:#f6f1ea;border-radius:12px}
+.pressor-artery{stroke:color-mix(in srgb,#b5452f calc(var(--tone)*100%),#c98f7a);transition:stroke-width .5s ease}
+.pressor-particle{fill:#b5452f}
+.pressor-heart-body{fill:#b5452f;fill-opacity:.85}
+.pressor-heart-label{fill:#35302e;font-size:13px;font-weight:700}
+.pressor-scene text{font-size:12px;fill:#6b625b}
+.pressor-wave-grid line{stroke:#ded5c8}
+.pressor-wave-grid line.is-target{stroke:#527354;stroke-dasharray:5 4}
+.pressor-wave-grid text{font-size:11px;fill:#8a8077}
+.pressor-wave-ghost{stroke:#a9a097;stroke-width:2;stroke-dasharray:6 5}
+.pressor-wave-trace{stroke:#b5452f;stroke-width:3}
+.pressor-wave-map{stroke:#2f5a3e;stroke-width:1.5;stroke-dasharray:3 3}
+.pressor-wave-map-label{font-size:12px;font-weight:700;fill:#2f5a3e}
+.pressor-wave-dot{fill:#fff;stroke:#b5452f;stroke-width:3}
+.pressor-receptors{display:grid;gap:6px}
+.pressor-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 14px}
+.pressor-bar{display:flex;gap:8px;align-items:center;font-size:13px}
+.pressor-bar span{min-width:52px;font-weight:700;color:#5a524d}
+.pressor-bar-track{flex:1;height:10px;border-radius:999px;background:#eae2d6;overflow:hidden}
+.pressor-bar-track i{display:block;height:100%;background:#b5452f;transition:width .4s ease}
+.pressor-measures{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0}
+.pressor-measures div{padding:8px 10px;border-radius:10px;background:#fff;border:1px solid #e6ded2}
+.pressor-measures dt{font-size:12px;color:#8a8077}
+.pressor-measures dd{margin:2px 0 0;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.pressor-measures dd span{font-size:12px;font-weight:400;color:#a79d93}
+.pressor-flags{margin:0;padding:8px 12px;border-radius:10px;background:#fbe9e4;color:#8d2f1e;font-weight:600}
+.pressor-notes{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;color:#453f3b}
+.pressor-notes em{display:block;font-style:normal;font-size:13px;color:#6b625b}
+.pressor-notes span{font-size:12px;color:#8a8077}
+.pressor-sources{font-size:13px;color:#5a524d}
+.pressor-sources ol{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}
+.pressor-caveat{color:#7a716a}
+@media (max-width:860px){.pressor-layout{grid-template-columns:1fr}.pressor{padding:14px}}
+@media (prefers-reduced-motion:reduce){.pressor-particle{display:none}}

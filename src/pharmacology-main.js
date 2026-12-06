@@ -7,6 +7,7 @@ import { pharmaText } from './pharmacology-model.js';
 import { createPharmacologyPanel } from './pharmacology-panel.js';
 import { createPharmacologyVisual } from './pharmacology-visual.js';
 import { createPharmacologyElectrophysiology } from './pharmacology-electrophysiology.js';
+import { createActionPotentialLab } from './ap-lab.js';
 import { createCoagulationPanel } from './coagulation-panel.js';
 import { createDiureticsPanel } from './diuretics-panel.js';
 import { createHeartFailurePharmacology } from './heart-failure-pharmacology.js';
@@ -16,6 +17,7 @@ import { createLipoproteinTraffic } from './lipoprotein-traffic.js';
 import { createAnginaPanel } from './angina-panel.js';
 import { createAntihypertensiveLab } from './antihypertensive-lab.js';
 import { createVasoactivePanel } from './vasoactive-panel.js';
+import { createPressorLab } from './pressor-lab.js';
 import './pharmacology-page.css';
 
 const params = new URLSearchParams(location.search);
@@ -29,6 +31,7 @@ const WORDS = {
 };
 const text = (selector, value) => { document.querySelector(selector).textContent = value; };
 const visual = createPharmacologyVisual({ mount: document.querySelector('[data-pharma-visual]'), getLang: () => lang });
+const apLab = createActionPotentialLab({ mount: document.querySelector('[data-pharma-aplab]'), getLang: () => lang });
 const electrical = createPharmacologyElectrophysiology({ mount: document.querySelector('[data-pharma-electrical]'), getLang: () => lang });
 const coagulation = createCoagulationPanel({ mount: document.querySelector('[data-pharma-coagulation]'), getLang: () => lang });
 const diuretics = createDiureticsPanel({ mount: document.querySelector('[data-pharma-diuretics]'), getLang: () => lang });
@@ -39,6 +42,7 @@ const lipidReference = createLipidReference({ mount: document.querySelector('[da
 const angina = createAnginaPanel({ mount: document.querySelector('[data-pharma-angina]'), getLang: () => lang });
 const antihypertensive = createAntihypertensiveLab({ mount: document.querySelector('[data-pharma-antihypertensive]'), getLang: () => lang });
 const vasoactive = createVasoactivePanel({ mount: document.querySelector('[data-pharma-vasoactive]'), getLang: () => lang });
+const pressor = createPressorLab({ mount: document.querySelector('[data-pharma-pressor]'), getLang: () => lang });
 const panel = createPharmacologyPanel({
   mount: document.querySelector('[data-pharma-panel]'), getLang: () => lang,
   showTopicNav: false, onTopic: index => selectTopic(index),
@@ -96,6 +100,7 @@ function selectTopic(index, updateUrl = true) {
   // One lab per chapter: the target overview belongs to principles, the EP lab to antiarrhythmics.
   document.querySelector('[data-pharma-visual]').hidden = PHARMA_TOPICS[index].id !== 'principles';
   document.querySelector('[data-pharma-electrical]').hidden = PHARMA_TOPICS[index].id !== 'antiarrhythmics';
+  document.querySelector('[data-pharma-aplab]').hidden = PHARMA_TOPICS[index].id !== 'antiarrhythmics';
   panel.setTopic(index);
   visual.setTopic(PHARMA_TOPICS[index].id);
   document.querySelector('[data-pharma-coagulation]').hidden = PHARMA_TOPICS[index].id !== 'antithrombotics';
@@ -107,6 +112,7 @@ function selectTopic(index, updateUrl = true) {
   document.querySelector('[data-pharma-angina]').hidden = PHARMA_TOPICS[index].id !== 'antianginals';
   document.querySelector('[data-pharma-antihypertensive]').hidden = PHARMA_TOPICS[index].id !== 'antihypertensives';
   document.querySelector('[data-pharma-vasoactive]').hidden = PHARMA_TOPICS[index].id !== 'vasoactive';
+  document.querySelector('[data-pharma-pressor]').hidden = PHARMA_TOPICS[index].id !== 'vasoactive';
   document.querySelector('[data-pharma-panel]').hidden = PHARMA_TOPICS[index].id === 'vasoactive';
   if (updateUrl) history.replaceState(null, '', `#/${PHARMA_TOPICS[index].id}`);
 }
@@ -130,6 +136,7 @@ document.querySelectorAll('[data-pharma-lang]').forEach(button => button.addEven
   panel.refresh();
   visual.refresh();
   electrical.refresh();
+  apLab.refresh();
   coagulation.refresh();
   diuretics.refresh();
   heartFailure.refresh();
@@ -138,6 +145,7 @@ document.querySelectorAll('[data-pharma-lang]').forEach(button => button.addEven
   lipidReference.refresh();
   angina.refresh();
   vasoactive.refresh();
+  pressor.refresh();
   antihypertensive.refresh();
 }));
 window.addEventListener('hashchange', followHash);

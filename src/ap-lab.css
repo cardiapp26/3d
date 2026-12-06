@@ -1,0 +1,56 @@
+.aplab{display:grid;gap:14px;padding:22px;border:1px solid #d6e0cc;border-radius:16px;background:#fbfcf7;color:#2f3a2d}
+.aplab h2{margin:4px 0 0;font-size:22px;letter-spacing:0}
+.aplab-eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:#527354}
+.aplab-intro{margin:0;color:#4d5a49;max-width:72ch}
+.aplab-controls,.aplab-player{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.aplab-cells{display:flex;flex-wrap:wrap;gap:6px}
+.aplab button{font:inherit;font-size:14px;padding:6px 12px;border:1px solid #b9c8b1;border-radius:999px;background:#fff;color:#2f3a2d;cursor:pointer}
+.aplab button:hover{border-color:#527354}
+.aplab button[aria-pressed=true]{background:#2f5a3e;border-color:#2f5a3e;color:#fff}
+.aplab button:focus-visible,.aplab select:focus-visible,.aplab input:focus-visible{outline:3px solid #d3953f;outline-offset:2px}
+.aplab-field{display:flex;gap:6px;align-items:center;font-size:14px;color:#4d5a49}
+.aplab select{font:inherit;font-size:14px;padding:5px 8px;border:1px solid #b9c8b1;border-radius:8px;background:#fff}
+.aplab-drugs{display:grid;gap:8px;padding:12px;border-radius:12px;background:#f1f4ea}
+.aplab-drug-head{display:flex;justify-content:space-between;align-items:center}
+.aplab-drug-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 14px}
+.aplab-class{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.aplab-class-name{flex-basis:100%;font-size:12px;font-weight:700;color:#62735d}
+.aplab-class button{font-size:13px;padding:4px 10px}
+.aplab-rate{display:flex;gap:8px;align-items:center;font-size:14px}
+.aplab-rate input{width:180px;accent-color:#2f5a3e}
+.aplab-rate output{min-width:64px;font-variant-numeric:tabular-nums;font-weight:700}
+.aplab-chart,.aplab-currents{width:100%;height:auto;display:block;background:#f4f5ec;border-radius:14px}
+.aplab-grid line{stroke:#d9e1d2}
+.aplab-grid text,.aplab-currents text,.aplab-mini-svg text{font-size:12px;fill:#62735d}
+.aplab-ghost{fill:none;stroke:#9aa596;stroke-width:2;stroke-dasharray:6 5}
+.aplab-trace{fill:none;stroke:#b5452f;stroke-width:3;stroke-linejoin:round}
+.aplab-erp rect{fill:#d3953f;fill-opacity:.13}
+.aplab-erp text{font-size:12px;fill:#9a6a24;font-weight:700}
+.aplab-threshold{stroke:#527354;stroke-dasharray:3 4}
+.aplab-phases circle{fill:#fff;stroke:#527354;stroke-width:2}
+.aplab-phases text{font-size:12px;font-weight:700;fill:#2f5a3e}
+.aplab-pen{stroke:#b5452f;stroke-opacity:.35;stroke-width:2}
+.aplab-dot{fill:#fff;stroke:#b5452f;stroke-width:3}
+.aplab-legend text{font-size:12px;fill:#4d5a49}
+.aplab-trigger circle{fill:none;stroke:#9aa596;stroke-width:2;stroke-dasharray:3 3}
+.aplab-trigger circle.is-hit{stroke:#b5452f;stroke-dasharray:none;stroke-width:3}
+.aplab-trigger-line{stroke:#b5452f;stroke-opacity:.4;stroke-dasharray:2 4}
+.aplab-currents rect{fill:#2f5a3e}
+.aplab-currents .aplab-cur-ina,.aplab-currents .aplab-cur-ical,.aplab-currents .aplab-cur-if,.aplab-currents .aplab-cur-icat{fill:#b5452f}
+.aplab-measures{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:0}
+.aplab-measures div{padding:8px 10px;border-radius:10px;background:#fff;border:1px solid #e0e7d8}
+.aplab-measures dt{font-size:12px;color:#62735d}
+.aplab-measures dd{margin:2px 0 0;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.aplab-measures dd span{font-size:12px;font-weight:400;color:#8a9586}
+.aplab-flags{margin:0;padding:8px 12px;border-radius:10px;background:#fbe9e4;color:#8d2f1e;font-weight:600}
+.aplab-minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.aplab-minis figure{margin:0;padding:10px;border-radius:12px;background:#f4f5ec}
+.aplab-minis figcaption{font-size:13px;font-weight:700;color:#4d5a49;margin-bottom:4px}
+.aplab-mini-svg{width:100%;height:auto;display:block}
+.aplab-mini-svg .aplab-axis{fill:none;stroke:#9eae95}
+.aplab-mini-svg .aplab-now{stroke:#d3953f;stroke-width:2;stroke-dasharray:4 3}
+.aplab-notes{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14px;color:#3d4a39}
+.aplab-sources{font-size:13px;color:#4d5a49}
+.aplab-sources ol{margin:6px 0 0;padding-left:20px}
+.aplab-caveat{color:#6c7868}
+@media (max-width:700px){.aplab{padding:14px}.aplab-rate input{width:120px}}
