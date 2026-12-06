@@ -488,7 +488,9 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   // The strip column (case, clips, view bar, canvas) fills the screen; the
   // interactive panels (task, source region, maneuver, pharmacology, pacing,
   // PVI) and the reading sit beside it, so a delivered maneuver's recording
-  // stays in view next to its controls. The lesson content sits in one box
+  // stays in view next to its controls. In the Maneuvers tab the pacing laboratory (stimulator settings
+  // and pace buttons together) leads the laboratories, then the maneuver and the drug challenge,
+  // as in the live console. The lesson content sits in one box
   // so the live laboratory can replace it as a whole.
   const stripCol = el('div', 'ep-strip');
   stripCol.append(caseRow, title, row, viewBar, canvas, ladderCanvas, inspect, measures);
@@ -501,7 +503,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   practiceBack.setAttribute('data-ep-practice-back', '');
   practiceBack.addEventListener('click', () => { showView(state.practice === 'ves' ? 'ves' : 'svt'); notifySection(); });
   practiceBar.append(practiceBack);
-  sideCol.append(practiceBar, taskPanel.element, originPanel.element, simPanel.element, pharmaPanel.element, pacingPanel.element, pviPanel.element, apPanel.element, atGuide.element, evidenceBtn, result, impulse.element, text, card, compareBox, schematic.element, zoneLine, mapBox, compare, endpoint, sources);
+  sideCol.append(practiceBar, taskPanel.element, originPanel.element, pacingPanel.element, simPanel.element, pharmaPanel.element, pviPanel.element, apPanel.element, atGuide.element, evidenceBtn, result, impulse.element, text, card, compareBox, schematic.element, zoneLine, mapBox, compare, endpoint, sources);
   // Maneuvers tab: a grouped list of the recordings on the left (as in the SVT tab) and one reading
   // column (heart, strip, text, then the laboratories). Other lesson tabs keep strip and side columns:
   // the body box is transparent to their grid (lesson.css).
@@ -509,7 +511,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     onClip: (id) => { setClip(id); if (typeof onScenario === 'function') onScenario(id); },
     onLab: (caseId) => {
       if (caseId !== state.caseId) setCase(caseId);
-      const lab = [simPanel, pacingPanel, pharmaPanel].map((p) => p.element).find((node) => !node.hidden);
+      const lab = [pacingPanel, simPanel, pharmaPanel].map((p) => p.element).find((node) => !node.hidden);
       lab?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     }
   });
