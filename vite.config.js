@@ -25,6 +25,10 @@ export default defineConfig({
         angio3d: page('./angio/3d/index.html'),
         angioPhysiology: page('./angio/physiology/index.html'),
         angioIvus: page('./angio/ivus/index.html'),
+        angioBifurcation: page('./angio/bifurcation/index.html'),
+        angioSentinel: page('./angio/sentinel/index.html'),
+        angioTavi: page('./angio/tavi/index.html'),
+        angioClosure: page('./angio/closure/index.html'),
         angioCarotid: page('./angio/carotid/index.html'),
         angioPeripheral: page('./angio/peripheral/index.html')
       },

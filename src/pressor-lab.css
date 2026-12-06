@@ -1,57 +1,121 @@
 .pressor{display:grid;gap:14px;padding:22px;border:1px solid #d9d2c6;border-radius:16px;background:#fcfaf6;color:#35302e;--tone:.5}
 .pressor h2{margin:4px 0 0;font-size:22px;letter-spacing:0}
 .pressor-eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:#8a5a3a}
-.pressor-intro,.pressor-shock-detail{margin:0;color:#5a524d;max-width:74ch}
-.pressor-shock-detail{font-size:14px}
+.pressor-intro,.pressor-shock-detail{margin:0;color:#5a524d;max-width:78ch}
+.pressor-shock-detail{font-size:14px;padding:8px 12px;border-radius:10px;background:#f4efe7;border-left:3px solid #8a5a3a}
 .pressor-controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .pressor-field,.pressor-toggle{display:flex;gap:6px;align-items:center;font-size:14px}
 .pressor select{font:inherit;font-size:14px;padding:5px 8px;border:1px solid #cfc4b4;border-radius:8px;background:#fff}
 .pressor button{font:inherit;font-size:14px;padding:6px 12px;border:1px solid #cfc4b4;border-radius:999px;background:#fff;color:#35302e;cursor:pointer}
 .pressor button:hover{border-color:#8a5a3a}
 .pressor button:focus-visible,.pressor select:focus-visible,.pressor input:focus-visible{outline:3px solid #d3953f;outline-offset:2px}
-.pressor-layout{display:grid;grid-template-columns:minmax(240px,1fr) minmax(320px,2fr);gap:14px;align-items:start}
+
+.pressor-layout{display:grid;grid-template-columns:minmax(250px,1fr) minmax(380px,2.15fr);gap:14px;align-items:start}
 .pressor-drugs{display:grid;gap:8px;padding:12px;border-radius:12px;background:#f4efe7}
 .pressor-drug-list{display:grid;gap:6px}
-.pressor-drug{display:grid;gap:4px;padding:6px 8px;border-radius:10px;background:#fff;border:1px solid #e6ded2}
+.pressor-drug{display:grid;gap:4px;padding:7px 9px;border-radius:10px;background:#fff;border:1px solid #e6ded2;transition:border-color .15s ease}
 .pressor-drug.is-on{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
-.pressor-drug-toggle{justify-self:start;border:none;padding:2px 0;background:none;font-weight:600}
+.pressor-drug-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pressor-drug-toggle{justify-self:start;border:none;padding:2px 0;background:none;font-weight:700;border-radius:4px}
 .pressor-drug.is-on .pressor-drug-toggle{color:var(--accent)}
+.pressor-drug-cat{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#f2ece2;color:#6e635a;white-space:nowrap}
+.pressor-drug.is-on .pressor-drug-cat{background:color-mix(in srgb,var(--accent) 14%,#fff);color:var(--accent)}
 .pressor-dose{display:flex;gap:8px;align-items:center}
 .pressor-dose input{flex:1;min-width:90px;accent-color:var(--accent)}
-.pressor-dose output{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
+.pressor-dose output{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;min-width:98px;text-align:right}
 .pressor-drug-label{font-size:11px;color:#8a8077}
+
 .pressor-stage{display:grid;gap:10px}
-.pressor-scene,.pressor-wave{width:100%;height:auto;display:block;background:#f6f1ea;border-radius:12px}
-.pressor-artery{stroke:color-mix(in srgb,#b5452f calc(var(--tone)*100%),#c98f7a);transition:stroke-width .5s ease}
-.pressor-particle{fill:#b5452f}
-.pressor-heart-body{fill:#b5452f;fill-opacity:.85}
-.pressor-heart-label{fill:#35302e;font-size:13px;font-weight:700}
-.pressor-scene text{font-size:12px;fill:#6b625b}
+.pressor-scene,.pressor-wave{width:100%;height:auto;display:block;background:#f6f1ea;border-radius:14px;border:1px solid #e4dccf}
+
+/* Anatomical Closed-Loop Cardiovascular Scene Styles */
+.pl-zone-caption{font-size:9.5px;font-weight:800;letter-spacing:.08em;fill:#7a6c5d}
+.pl-chamber-tag{font-size:9px;font-weight:800;fill:#fff;pointer-events:none}
+.pl-lv-tag{fill:#6e1d11}
+.pl-artery-outer{stroke:#e4cfc2;transition:stroke-width .45s ease}
+.pressor-artery{stroke:color-mix(in srgb,#b5452f calc(var(--tone)*100%),#cc7a63);transition:stroke-width .45s ease}
+.pl-venous-outer{stroke:#cfdce8;transition:stroke-width .45s ease}
+.pl-venous-lumen{stroke:#4e7096;transition:stroke-width .45s ease}
+.pressor-particle{fill:#fff3ef;stroke:#8c2415;stroke-width:1.2}
+.pl-venous-particle{fill:#dce9f7;stroke:#2c4869;stroke-width:1}
+.pl-media-ring{fill:#d98a73;fill-opacity:.58;stroke:#a84934;stroke-width:2;transition:all .4s ease}
+.pl-lumen-circle{fill:#b5452f;fill-opacity:.88;stroke:#782416;stroke-width:1.6;transition:r .4s ease}
+.pl-arrow-in{fill:none;stroke:#94402a;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pressor-heart-label{fill:#8c2d1d;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.pressor-scene-co{fill:#35302e;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.pl-heart-sub{fill:#6b625b;font-size:10px;font-weight:600;font-variant-numeric:tabular-nums}
+.pressor-scene-svr{fill:#35302e;font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.pl-tone-sub{fill:#7a6c5d;font-size:9.5px;font-weight:600}
+
+/* End-organ perfusion tint states */
+.pl-organ-card[data-perf="good"] .pl-cap-fill{fill:#e4f1e6;stroke:#528761;stroke-width:1.4}
+.pl-organ-card[data-perf="good"] .pl-cap-lines{stroke:#b84c37}
+.pl-organ-card[data-perf="good"] .pl-perf-status{fill:#26633c}
+.pl-organ-card[data-perf="border"] .pl-cap-fill{fill:#fbf1dc;stroke:#c08a2f;stroke-width:1.4}
+.pl-organ-card[data-perf="border"] .pl-cap-lines{stroke:#b76e2c}
+.pl-organ-card[data-perf="border"] .pl-perf-status{fill:#8f5c14}
+.pl-organ-card[data-perf="poor"] .pl-cap-fill{fill:#f6e2e2;stroke:#b53838;stroke-width:1.5}
+.pl-organ-card[data-perf="poor"] .pl-cap-lines{stroke:#6c4f6b}
+.pl-organ-card[data-perf="poor"] .pl-perf-status{fill:#9e2626}
+.pl-perf-status{font-size:11px;font-weight:800}
+.pl-perf-sub{font-size:10px;font-weight:600;fill:#5f564f;font-variant-numeric:tabular-nums}
+
+/* Top Congestion Pill & SCAI Shock Stage Bar */
+.pl-congestion-pill{fill:#e6f0e6;stroke:#97ba9d;stroke-width:1.2}
+.pl-congestion-pill[data-cong="lv"]{fill:#fbe8e1;stroke:#d17b60}
+.pl-congestion-pill[data-cong="rv"]{fill:#e4edf7;stroke:#628ab5}
+.pl-congestion-pill[data-cong="biventricular"]{fill:#f8dfde;stroke:#bd4b4b}
+.pl-congestion-text{font-size:10.5px;font-weight:800;fill:#35302e}
+.pl-scai-label{font-size:10px;font-weight:800;letter-spacing:.08em;fill:#7a6c5d}
+.pl-scai-strip g rect{fill:#ece5da;stroke:#d6cbba;stroke-width:1}
+.pl-scai-strip g text{font-size:11px;font-weight:800;fill:#7a6c5d}
+.pl-scai-strip [data-scai="A"].is-active rect{fill:#2f6b48;stroke:#2f6b48}
+.pl-scai-strip [data-scai="B"].is-active rect{fill:#b7791f;stroke:#b7791f}
+.pl-scai-strip [data-scai="C"].is-active rect{fill:#c05621;stroke:#c05621}
+.pl-scai-strip [data-scai="D"].is-active rect{fill:#b83227;stroke:#b83227}
+.pl-scai-strip [data-scai="E"].is-active rect{fill:#741b27;stroke:#741b27}
+.pl-scai-strip g.is-active text{fill:#ffffff}
+
+/* Bottom ACC 2025 Invasive Telemetry Strip */
+.pl-chip rect{fill:#ffffff;stroke:#dfd6c8;stroke-width:1.1}
+.pl-chip.is-warn rect{fill:#fdf0ec;stroke:#cc543d;stroke-width:1.5}
+.pl-chip-k{font-size:9px;font-weight:700;fill:#7a6c5d}
+.pl-chip-v{font-size:12px;font-weight:800;fill:#2e2927;font-variant-numeric:tabular-nums}
+.pl-chip.is-warn .pl-chip-v{fill:#9e2a1b}
+
+/* Arterial Waveform */
 .pressor-wave-grid line{stroke:#ded5c8}
-.pressor-wave-grid line.is-target{stroke:#527354;stroke-dasharray:5 4}
+.pressor-wave-grid line.is-target{stroke:#3e7049;stroke-width:1.4;stroke-dasharray:5 4}
 .pressor-wave-grid text{font-size:11px;fill:#8a8077}
-.pressor-wave-ghost{stroke:#a9a097;stroke-width:2;stroke-dasharray:6 5}
-.pressor-wave-trace{stroke:#b5452f;stroke-width:3}
+.pressor-wave-ghost{stroke:#a9a097;stroke-width:1.8;stroke-dasharray:6 5}
+.pressor-wave-trace{stroke:#b5452f;stroke-width:2.8}
 .pressor-wave-map{stroke:#2f5a3e;stroke-width:1.5;stroke-dasharray:3 3}
-.pressor-wave-map-label{font-size:12px;font-weight:700;fill:#2f5a3e}
+.pressor-wave-map-label{font-size:11.5px;font-weight:700;fill:#2f5a3e}
+.pl-wave-bp-badge{font-size:11.5px;font-weight:800;fill:#35302e;font-variant-numeric:tabular-nums}
 .pressor-wave-dot{fill:#fff;stroke:#b5452f;stroke-width:3}
+
 .pressor-receptors{display:grid;gap:6px}
-.pressor-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 14px}
-.pressor-bar{display:flex;gap:8px;align-items:center;font-size:13px}
-.pressor-bar span{min-width:52px;font-weight:700;color:#5a524d}
+.pressor-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:6px 14px}
+.pressor-bar{display:flex;gap:8px;align-items:center;font-size:12.5px}
+.pressor-bar span{min-width:66px;font-weight:700;color:#5a524d}
 .pressor-bar-track{flex:1;height:10px;border-radius:999px;background:#eae2d6;overflow:hidden}
 .pressor-bar-track i{display:block;height:100%;background:#b5452f;transition:width .4s ease}
-.pressor-measures{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0}
+
+.pressor-measures{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:8px;margin:0}
 .pressor-measures div{padding:8px 10px;border-radius:10px;background:#fff;border:1px solid #e6ded2}
-.pressor-measures dt{font-size:12px;color:#8a8077}
-.pressor-measures dd{margin:2px 0 0;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
-.pressor-measures dd span{font-size:12px;font-weight:400;color:#a79d93}
-.pressor-flags{margin:0;padding:8px 12px;border-radius:10px;background:#fbe9e4;color:#8d2f1e;font-weight:600}
+.pressor-measures div.is-warn{background:#fdf2ef;border-color:#d46a55}
+.pressor-measures dt{font-size:11.5px;color:#8a8077;font-weight:600}
+.pressor-measures dd{margin:2px 0 0;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.pressor-measures div.is-warn dd{color:#9e2a1b}
+.pressor-measures dd span{font-size:11.5px;font-weight:400;color:#a79d93}
+
+.pressor-flags{margin:0;padding:10px 13px;border-radius:10px;background:#fbe9e4;border:1px solid #e2a495;color:#8d2f1e;font-size:13.5px;font-weight:600;line-height:1.45}
 .pressor-notes{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px;color:#453f3b}
 .pressor-notes em{display:block;font-style:normal;font-size:13px;color:#6b625b}
 .pressor-notes span{font-size:12px;color:#8a8077}
 .pressor-sources{font-size:13px;color:#5a524d}
 .pressor-sources ol{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}
 .pressor-caveat{color:#7a716a}
+
 @media (max-width:860px){.pressor-layout{grid-template-columns:1fr}.pressor{padding:14px}}
-@media (prefers-reduced-motion:reduce){.pressor-particle{display:none}}
+@media (prefers-reduced-motion:reduce){.pressor-particle,.pl-venous-particle{display:none}}

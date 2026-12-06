@@ -25,6 +25,10 @@ export const SITE_MODULES = Object.freeze([
       { id: 'angio-transseptal', page: 'angio-3d', path: './angio/3d/', mode: 'transseptal', label: word('Transseptal geçiş ve septostomi', 'Transseptal access and septostomy') },
       { id: 'angio-physiology', path: './angio/physiology/', label: word('Koroner fizyoloji', 'Coronary physiology') },
       { id: 'angio-ivus', path: './angio/ivus/', label: word('Koroner IVUS', 'Coronary IVUS') },
+      { id: 'angio-bifurcation', path: './angio/bifurcation/', label: word('Bifurkasyon PCI', 'Bifurcation PCI') },
+      { id: 'angio-sentinel', path: './angio/sentinel/', label: word('Sentinel koruma', 'Sentinel protection') },
+      { id: 'angio-tavi', path: './angio/tavi/', label: word('Kapaklar ve TAVI', 'Valves and TAVI') },
+      { id: 'angio-closure', path: './angio/closure/', label: word('Vasküler kapama', 'Vascular closure') },
       { id: 'angio-carotid', path: './angio/carotid/', label: word('Karotis', 'Carotid') },
       { id: 'angio-peripheral', path: './angio/peripheral/', label: word('Periferik', 'Peripheral') }
     ]
@@ -52,6 +56,10 @@ export const SITE_BADGES = Object.freeze({
   'angio-3d': word('KORONER ANJİYOGRAFİ', 'CORONARY ANGIOGRAPHY'),
   'angio-physiology': word('KORONER FİZYOLOJİ', 'CORONARY PHYSIOLOGY'),
   'angio-ivus': word('KORONER IVUS', 'CORONARY IVUS'),
+  'angio-bifurcation': word('BIFURKASYON PCI', 'BIFURCATION PCI'),
+  'angio-sentinel': word('SENTINEL KORUMA', 'SENTINEL PROTECTION'),
+  'angio-tavi': word('KAPAKLAR VE TAVI', 'VALVES & TAVI'),
+  'angio-closure': word('VASKÜLER KAPAMA', 'VASCULAR CLOSURE'),
   'angio-carotid': word('KAROTİS ANJİYOGRAFİ', 'CAROTID ANGIOGRAPHY'),
   'angio-peripheral': word('PERİFERİK ANJİYOGRAFİ', 'PERIPHERAL ANGIOGRAPHY'),
   ecg: word('EKG FİZYOLOJİSİ', 'ECG PHYSIOLOGY'),

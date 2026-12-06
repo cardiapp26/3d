@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="app-version" content="1.17.0" />
+    <meta name="app-build" content="v17" />
+    <meta name="theme-color" content="#070a0f" />
+    <title>Cardia · Kalp Kapakları & TAVI 3B İşlem Simülatörü</title>
+  </head>
+  <body class="angio-app tavi-app" data-cardia-root="../../">
+    <header class="site-header" data-site-page="angio-tavi">
+      <div class="site-header-actions">
+        <div class="ecg-lang" role="group" aria-label="Dil / Language">
+          <button type="button" data-tavi-lang="tr">TR</button>
+          <button type="button" data-tavi-lang="en">EN</button>
+        </div>
+      </div>
+    </header>
+    <main class="angio-workspace tavi-workspace" data-tavi-root></main>
+    <footer class="ecg-footer" data-tavi-disclaimer></footer>
+    <script type="module" src="../../src/angio/tavi/main.js"></script>
+  </body>
+</html>

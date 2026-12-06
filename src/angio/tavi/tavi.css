@@ -1,0 +1,467 @@
+/* Heart Valves & TAVI 3D Procedure Studio */
+.tavi-workspace [hidden] { display: none !important; }
+
+.tavi-hero {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(17, 24, 39, 0.78));
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.tavi-hero-text { max-width: 740px; }
+
+.tavi-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #38bdf8;
+  margin-bottom: 4px;
+}
+
+.tavi-title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.tavi-lead {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.tavi-morph-box {
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tavi-mini-ctrl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.tavi-mini-ctrl select {
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.tavi-morph-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+.tavi-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.tavi-param-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.tavi-slider-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.tavi-slider-pill > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tavi-slider-pill input[type="range"] {
+  width: 82px;
+  accent-color: #38bdf8;
+}
+
+.tavi-slider-pill strong {
+  color: #f8fafc;
+  font-size: 12px;
+  min-width: 48px;
+}
+
+.tavi-risk-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.tavi-risk-card {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tavi-risk-card span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.tavi-risk-card strong {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.tavi-risk-card[data-level="low"] { border-color: rgba(16, 185, 129, 0.45); }
+.tavi-risk-card[data-level="low"] strong { color: #34d399; }
+.tavi-risk-card[data-level="moderate"] { border-color: rgba(245, 158, 11, 0.5); }
+.tavi-risk-card[data-level="moderate"] strong { color: #fbbf24; }
+.tavi-risk-card[data-level="high"] { border-color: rgba(244, 63, 94, 0.55); background: rgba(136, 19, 55, 0.22); }
+.tavi-risk-card[data-level="high"] strong { color: #fb7185; }
+
+.tavi-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.tavi-stage[data-expanded="3d"] { grid-template-columns: 1fr; }
+.tavi-stage[data-expanded="3d"] .tavi-pane-fluoro { display: none; }
+.tavi-stage[data-expanded="fluoro"] { grid-template-columns: 1fr; }
+.tavi-stage[data-expanded="fluoro"] .tavi-pane-3d { display: none; }
+
+.tavi-pane {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.tavi-pane-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  background: rgba(10, 15, 28, 0.72);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.tavi-pane-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #7dd3fc;
+}
+
+.tavi-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tavi-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(30, 41, 59, 0.72);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tavi-pill.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+.tavi-layer-bar,
+.tavi-scurve-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: rgba(15, 23, 42, 0.65);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.tavi-scurve-bar input[type="range"] {
+  flex: 1;
+  min-width: 110px;
+  accent-color: #38bdf8;
+}
+
+.tavi-scurve-bar strong {
+  font-family: ui-monospace, monospace;
+  color: #38bdf8;
+  font-size: 12px;
+}
+
+.tavi-pacing-badge {
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.25);
+  border: 1px solid #f43f5e;
+  color: #fecdd3;
+  font-size: 11px;
+  font-weight: 800;
+  animation: taviPulse 0.7s infinite alternate;
+}
+
+@keyframes taviPulse {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+.tavi-canvas-wrap {
+  height: 420px;
+  width: 100%;
+  background: #090e17;
+}
+
+.tavi-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.tavi-timeline {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  margin-bottom: 16px;
+}
+
+.tavi-scrubber-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tavi-scrubber {
+  width: 100%;
+  accent-color: #38bdf8;
+}
+
+.tavi-step-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tavi-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.72);
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tavi-dot.done { border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
+.tavi-dot.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+
+.tavi-step-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+}
+
+.tavi-step-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.tavi-step-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  color: #38bdf8;
+  letter-spacing: 0.08em;
+}
+
+.tavi-plat-summary {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.tavi-step-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.tavi-step-note {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+
+.tavi-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.tavi-primary-btn {
+  padding: 8px 16px;
+  border-radius: 9px;
+  border: 1px solid #38bdf8;
+  background: linear-gradient(135deg, #0284c7, #0d9488);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+}
+
+.tavi-all-steps {
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+}
+
+.tavi-all-steps li button {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(15, 23, 42, 0.6);
+  color: #cbd5e1;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tavi-all-steps li.active button {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.tavi-all-steps li button strong { font-size: 12.5px; color: #f8fafc; }
+.tavi-all-steps li button span { font-size: 11.5px; color: #94a3b8; line-height: 1.4; }
+
+.tavi-valves-strip {
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.tavi-valves-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.tavi-valves-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tavi-valve-card {
+  padding: 12px;
+  border-radius: 11px;
+  background: rgba(9, 14, 23, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+.tavi-valve-card h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tavi-valve-card h3 i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.tavi-valve-card p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #94a3b8;
+}
+
+@media (max-width: 960px) {
+  .tavi-stage,
+  .tavi-step-grid,
+  .tavi-risk-row,
+  .tavi-valves-grid {
+    grid-template-columns: 1fr;
+  }
+  .tavi-canvas-wrap {
+    height: 320px;
+  }
+}

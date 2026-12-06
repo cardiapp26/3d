@@ -63,6 +63,30 @@ export const HOME_MODULES = Object.freeze([
     points: [w('FFR, iFR ve geri çekme (PPG)', 'FFR, iFR and pullback (PPG)'), w('Termodilüsyon: CFR, IMR, Rμ', 'Thermodilution: CFR, IMR, Rμ'), w('Anjiyografik sensör görünümü', 'Angiographic sensor view')]
   },
   {
+    id: 'angio-bifurcation', domain: 'cath', path: './angio/bifurcation/', thumb: 'angio-bifurcation', badge: 'new',
+    kicker: w('3B koroner bifurkasyon PCI', '3D coronary bifurcation PCI'),
+    name: w('Bifurkasyon Stentleme', 'Bifurcation Stenting'),
+    points: [w('Provisional, DK crush, Mini-crush, Culotte ve TAP', 'Provisional, DK crush, Mini-crush, Culotte and TAP'), w('Stent içi End View ve lümen içi uçuş kamerası', 'Inside-stent End View and intraluminal fly-through'), w('Stent Boost ve yan yana katman karşılaştırması', 'Stent Boost and side-by-side layer comparison')]
+  },
+  {
+    id: 'angio-sentinel', domain: 'cath', path: './angio/sentinel/', thumb: 'angio-sentinel', badge: 'new',
+    kicker: w('Serebral emboli koruması', 'Cerebral embolic protection'),
+    name: w('Sentinel Koruma', 'Sentinel Protection'),
+    points: [w('Tip I-III ve Bovin arkta çift filtre yerleştirme', 'Dual filter deployment in Type I-III and Bovine arches'), w('Senkronize 3B elcik (Slider 1, Knob 2, Slider 3)', 'Synchronized 3D handle (Slider 1, Knob 2, Slider 3)'), w('TAVI debris yakalanması ve steril masa incelemesi', 'TAVI debris capture and back-table filter inspection')]
+  },
+  {
+    id: 'angio-tavi', domain: 'cath', path: './angio/tavi/', thumb: 'angio-tavi', badge: 'new',
+    kicker: w('Yapısal kalp ve 4 kapak', 'Structural heart and 4 valves'),
+    name: w('Kapaklar ve TAVI', 'Valves and TAVI'),
+    points: [w('BEV ve SEV protez, 3-Kasp Koplanar ve Kasp Örtüşme S-eğrisi', 'BEV and SEV valves, 3-Cusp Coplanar and Cusp-Overlap S-curve'), w('Membranöz septum, His/LBB ileti ve koroner risk hesabı', 'Membranous septum, His/LBB conduction and coronary risk'), w('Protez içi kamera, 4 kapak ve aortik-mitral perde', 'Inside-prosthesis camera, 4 valves and aortic-mitral curtain')]
+  },
+  {
+    id: 'angio-closure', domain: 'cath', path: './angio/closure/', thumb: 'angio-closure', badge: 'new',
+    kicker: w('Femoral erişim ve hemostaz', 'Femoral access and hemostasis'),
+    name: w('Vasküler Kapama', 'Vascular Closure'),
+    points: [w('ProGlide, TAVI Pre-close, Angio-Seal, MANTA ve Figure-of-8', 'ProGlide, TAVI Pre-close, Angio-Seal, MANTA and Figure-of-8'), w('Senkronize 3B kasık içi, damar içi kamera ve elcik kontrolü', 'Synchronized 3D groin, inside-artery camera and handpiece'), w('17 etkileşimli hata senaryosu ve kurtarma rehberi', '17 interactive complication scenarios and bailout guide')]
+  },
+  {
     id: 'angio-carotid', domain: 'cath', path: './angio/carotid/', thumb: 'angio-carotid',
     kicker: w('Ark, boyun ve Willis', 'Arch, neck and Willis'),
     name: w('Karotis Anjiyografi', 'Carotid Angiography'),

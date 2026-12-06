@@ -1,0 +1,437 @@
+/* Vascular Closure Devices Studio */
+.clo-workspace [hidden] { display: none !important; }
+
+.clo-hero {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(17, 24, 39, 0.78));
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.clo-hero-text { max-width: 760px; }
+
+.clo-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #38bdf8;
+  margin-bottom: 4px;
+}
+
+.clo-title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.clo-lead {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.clo-safe-pill {
+  max-width: 340px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.34);
+  color: #a7f3d0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.clo-dev-badge {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  color: #7dd3fc;
+}
+
+.clo-phase-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.clo-phase-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.7);
+  color: #94a3b8;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clo-phase-pill.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+.clo-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.clo-stage[data-expanded="inside"] { grid-template-columns: 1fr; }
+.clo-stage[data-expanded="inside"] .clo-pane-hands { display: none; }
+.clo-stage[data-expanded="hands"] { grid-template-columns: 1fr; }
+.clo-stage[data-expanded="hands"] .clo-pane-inside { display: none; }
+
+.clo-pane {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.clo-pane-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  background: rgba(10, 15, 28, 0.72);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.clo-pane-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #7dd3fc;
+}
+
+.clo-pills,
+.clo-pane-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.clo-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(30, 41, 59, 0.72);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clo-pill.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+
+.clo-bleed-bar {
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 800;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.clo-bleed-bar[data-state="active"] {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
+.clo-bleed-bar[data-state="stopped"] {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.clo-canvas-wrap {
+  height: 410px;
+  width: 100%;
+  background: #090e17;
+}
+
+.clo-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.clo-hi-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(9, 14, 23, 0.9);
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.clo-hi-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+.clo-hi-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.clo-hi-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(30, 41, 59, 0.65);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clo-hi-chip.active {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: #f59e0b;
+  color: #fef3c7;
+}
+
+.clo-dev-summary {
+  padding: 8px 12px;
+  background: rgba(9, 14, 23, 0.9);
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #94a3b8;
+}
+
+/* MISTAKE DIAGNOSTIC CARD */
+.clo-mistake-banner {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(136, 19, 55, 0.36), rgba(69, 10, 10, 0.42));
+  border: 1px solid rgba(244, 63, 94, 0.65);
+}
+
+.clo-mistake-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #fda4af;
+  margin-bottom: 4px;
+}
+
+.clo-mistake-title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #fff1f2;
+}
+
+.clo-mistake-body {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #fecdd3;
+}
+
+.clo-mistake-bailout {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.clo-mistake-undo {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #fb7185;
+  background: rgba(225, 29, 72, 0.35);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* TIMELINE */
+.clo-timeline {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.clo-scrubber-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.clo-scrubber {
+  width: 100%;
+  accent-color: #38bdf8;
+}
+
+.clo-step-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.clo-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.72);
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.clo-dot.has-mistake {
+  border-color: rgba(244, 63, 94, 0.55);
+}
+
+.clo-dot.done { border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
+.clo-dot.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+
+.clo-step-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+}
+
+.clo-step-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  color: #38bdf8;
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+}
+
+.clo-step-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.clo-step-note {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+
+.clo-mistake-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.clo-mistake-btn {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(244, 63, 94, 0.48);
+  background: rgba(136, 19, 55, 0.24);
+  color: #fda4af;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clo-mistake-btn:hover,
+.clo-mistake-btn.active {
+  background: rgba(225, 29, 72, 0.42);
+  color: #ffffff;
+}
+
+.clo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.clo-primary-btn {
+  padding: 8px 16px;
+  border-radius: 9px;
+  border: 1px solid #38bdf8;
+  background: linear-gradient(135deg, #0284c7, #0d9488);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+}
+
+.clo-primary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.clo-all-steps {
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+}
+
+.clo-all-steps li button {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(15, 23, 42, 0.6);
+  color: #cbd5e1;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.clo-all-steps li.active button {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.clo-all-steps li button strong { font-size: 12.5px; color: #f8fafc; }
+.clo-all-steps li button span { font-size: 11.5px; color: #94a3b8; line-height: 1.4; }
+
+@media (max-width: 960px) {
+  .clo-stage,
+  .clo-step-grid {
+    grid-template-columns: 1fr;
+  }
+  .clo-canvas-wrap {
+    height: 320px;
+  }
+}

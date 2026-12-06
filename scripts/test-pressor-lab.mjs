@@ -114,4 +114,16 @@ assert.ok(wave.every(p => p >= state.diastolic - 1 && p <= state.systolic + 1), 
 assert.ok(wave.indexOf(Math.max(...wave)) < 35, 'peak falls in systole');
 assert.equal(BASELINE.svr, 1300, 'baseline is not mutated by a run');
 
+// ACC 2025 (Sinha et al., JACC 2025) invasive shock indices & phenotypes:
+const cs = run([], { shock: 'cardiogenic' }).before;
+assert.ok(cs.cpo < 0.65 && cs.pcwp > 15, `cardiogenic baseline low CPO (${cs.cpo.toFixed(2)}) & LV congestion (PCWP ${cs.pcwp.toFixed(1)})`);
+assert.equal(cs.congestion, 'lv', 'LV-dominant congestion in classic cardiogenic shock');
+const rv = run([], { shock: 'cs_rv' }).before;
+assert.equal(rv.congestion, 'rv', 'RV-dominant congestion when RAP > 15 & PCWP <= 15');
+assert.ok(rv.rapPcwpRatio > 0.6 && rv.papi < 1.2, 'RV shock exhibits high RAP/PCWP and low PAPi');
+const normoCs = run([['dobutamine', 8]], { shock: 'cs_normotensive' });
+assert.ok(normoCs.before.map >= 62 && normoCs.after.co > normoCs.before.co, 'normotensive CS responds to inodilator');
+const levo = run([['levosimendan', 0.15]], { shock: 'cardiogenic' });
+assert.ok(levo.after.co > levo.before.co && levo.after.svr < levo.before.svr, 'levosimendan raises CO while unloading SVR');
+
 console.log('pressor-lab: ok');
