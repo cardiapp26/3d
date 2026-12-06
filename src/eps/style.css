@@ -138,6 +138,11 @@ header.site-header[data-site-page=eps] .site-header-actions kbd { background: #1
 .ep-pace-result { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: #9fd8ff; }
 .ep-pace-note { margin: 2px 0 0; font-size: 11px; color: var(--muted); }
 .ep-live-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; }
+/* Pacing buttons of the stimulator: two even columns under the settings. */
+.ep-live-stim > .ep-pace-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ep-live-stim > .ep-pace-actions > button { line-height: 1.25; }
+/* Output and sensing: a part of the stimulator below its pacing buttons. */
+.ep-live-stim > .ep-live-output { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
 .ep-live-casebar { margin: 0; }
 .ep-live-shock { border-color: var(--danger); color: var(--danger); }
 .ep-live-rf[aria-pressed=true] { background: var(--danger); color: #fff; }

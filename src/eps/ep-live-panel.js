@@ -97,7 +97,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const quizResult = el('p', 'ep-pace-result', { 'aria-live': 'polite' });
   quiz.append(quizQ, quizChoices, quizResult);
   const hintsBox = el('ul', 'ep-live-hints', { 'data-ep-live-hint-list': '' });
-  // Practical cards before a run: preparation, sedation, PVS (ep-live-prep-ui.js, Handbook 1.2B, 2.1C, ch. 7).
+  // Reading cards for before a run: preparation, sedation, PVS (ep-live-prep-ui.js, Handbook 1.2B, 2.1C, ch. 7); they close the console.
   const prep = createPrepCards(doc, { el, text: () => T().prep });
   const canvas = el('canvas', 'ep-live-canvas', { role: 'img' });
   const bar = el('div', 'ep-view');
@@ -150,7 +150,8 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   // Output, threshold test, pacing mode, step direction and long-short preset (ep-live-output-ui.js, Handbook 1.4A, 2.7C).
   const output = createOutputBox(doc, { el, option: (v, txt) => option(v, txt), text: () => T().out, sites: () => T().sites, heart: () => heart, now: () => simNow, site: () => siteSel.value,
     s1: () => Number(inputs.s1.value), wake: () => { if (!state.running) freeze(false); }, stopAll: () => stopAllPacing(), setExtras: ({ s2, s3 }) => { inputs.s2.value = String(s2); inputs.s3.value = String(s3); } });
-  stimBox.append(stimTitle, grid, output.element, actions, hint, progList, progSum);
+  // The pacing buttons sit right under the settings they use; output and sensing (threshold, mode) follow them.
+  stimBox.append(stimTitle, grid, actions, hint, progList, progSum, output.element);
   // Drugs and the coach's notes on each run.
   const drugBox = el('section', 'ep-pace ep-live-drugs');
   const drugTitle = el('h4', 'ep-pace-title');
@@ -177,13 +178,15 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const guide = createGuideBox(doc, { el, text: T, heart: () => heart, now: () => simNow, caseId: () => state.caseId, wake: () => { if (!state.running) freeze(false); } });
   // Induced VT: 12-lead snapshot, V1 terminal name and comparison with the clinical VT (ep-live-vt12.js, Handbook 7.3).
   const vt12 = createVt12Box(doc, { lang: L, text: () => T().vt12, read: () => ({ vtActive: heart.status().vtActive, rr: liveIntervals(heart.events(simNow - 2500, simNow)).rr }) });
-  // Workstation layout: the monitor fills the screen; case, stimulator, maneuvers, protocols and RF sit in the console beside it.
+  // Workstation layout: the monitor fills the screen; the console beside it starts with the case and the
+  // stimulator (settings and pacing buttons together), then maneuvers, drugs, protocols and RF; the reading cards
+  // (preparation, sedation, PVS) close it.
   const monitor = el('div', 'ep-live-monitor');
   // LAO view of the right atrium: the flutter circuit with lead II in the same colours.
   const circuitView = createFlutterView(doc, { text: () => ({ ...T().circuit, sites: T().sites }) });
   monitor.append(bar, tools, canvas, ladderCanvas, readout, info);
   const deck = el('aside', 'ep-live-console');
-  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, prep.element, stimBox, drugBox, manBox, protocols.element, guide.element, vt12.element, ablation.element);
+  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, stimBox, manBox, drugBox, protocols.element, guide.element, ablation.element, vt12.element, prep.element);
   root.append(monitor, deck);
 
   const spanMs = () => {
