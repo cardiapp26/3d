@@ -456,6 +456,9 @@ export function createPlaqueScene({ container, compact = false }) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
+  renderer.domElement.style.display = 'block';
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
   container.appendChild(renderer.domElement);
 
   const labelOverlay = compact ? null : createLabelOverlay(container);
@@ -501,9 +504,9 @@ export function createPlaqueScene({ container, compact = false }) {
 
   function applyCamera() {
     if (cameraMode === 'end-view') {
-      // Look from the unobstructed distal side (+X) straight back down the lumen into the 3 blades / helical wires!
+      // Dead-center coaxial view from the unobstructed distal side (+X) looking back into the lumen
       camera.fov = 44;
-      camera.position.set(12.2, 0.15, 0.25);
+      camera.position.set(12.2, 0.02, 0.02);
       controls.target.set(0, 0, 0);
     } else if (cameraMode === 'fly-through') {
       camera.fov = 62;

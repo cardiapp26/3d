@@ -105,7 +105,8 @@
 .plq-fly-bar input { flex: 1; }
 
 .plq-canvas-wrap { position: relative; height: 420px; width: 100%; background: #090e17; }
-.plq-right-wrap canvas { display: block; width: 100%; height: 100%; }
+.plq-canvas-wrap canvas,
+.plq-cmp-viewport canvas { display: block; width: 100%; height: 100%; }
 
 .plq-legend {
   display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 12px;
