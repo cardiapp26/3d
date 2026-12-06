@@ -35,6 +35,7 @@ import { entrainmentAt } from './ep-flutter-circuit.js';
 import { createVt12Box } from './ep-live-vt12.js';
 import { createAblationBox } from './ep-live-ablation-ui.js';
 import { createPrepCards } from './ep-live-prep-ui.js';
+import { createLiveCaseList } from './ep-live-case-list.js';
 
 const PX_PER_MM = 3.78;            // CSS pixels per millimetre (96 dpi)
 const STOP_CHECK_MS = 3000, INDUCED_RR_MS = 520;   // a rate above about 115/min 3 s after pacing stopped
@@ -178,16 +179,18 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const guide = createGuideBox(doc, { el, text: T, heart: () => heart, now: () => simNow, caseId: () => state.caseId, wake: () => { if (!state.running) freeze(false); } });
   // Induced VT: 12-lead snapshot, V1 terminal name and comparison with the clinical VT (ep-live-vt12.js, Handbook 7.3).
   const vt12 = createVt12Box(doc, { lang: L, text: () => T().vt12, read: () => ({ vtActive: heart.status().vtActive, rr: liveIntervals(heart.events(simNow - 2500, simNow)).rr }) });
-  // Workstation layout: the monitor fills the screen; the console beside it starts with the case and the
-  // stimulator (settings and pacing buttons together), then maneuvers, drugs, protocols and RF; the reading cards
-  // (preparation, sedation, PVS) close it.
+  // Workstation layout: the case list on the left (wide screens), the monitor in the middle; the console beside it
+  // starts with the case and the stimulator (settings and pacing buttons together), then maneuvers, drugs,
+  // protocols and RF; the reading cards (preparation, sedation, PVS) close it.
   const monitor = el('div', 'ep-live-monitor');
   // LAO view of the right atrium: the flutter circuit with lead II in the same colours.
   const circuitView = createFlutterView(doc, { text: () => ({ ...T().circuit, sites: T().sites }) });
   monitor.append(bar, tools, canvas, ladderCanvas, readout, info);
   const deck = el('aside', 'ep-live-console');
   deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, stimBox, manBox, drugBox, protocols.element, guide.element, ablation.element, vt12.element, prep.element);
-  root.append(monitor, deck);
+  // Cases in a grouped list on the left, as in the Diagnosis, Maneuvers and Treatment tabs (ep-live-case-list.js).
+  const caseList = createLiveCaseList(doc, { ids: Object.keys(LIVE_CASES), onCase: (id) => setCase(id) });
+  root.append(caseList.element, monitor, deck);
 
   const spanMs = () => {
     const plot = Math.max(200, (canvas.clientWidth || 800) - 64);
@@ -630,6 +633,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     open3dBtn.textContent = lang === 'en' ? '3D map' : '3B harita';
     caseSelect.replaceChildren(...(state.hidden ? [option('hidden', t.hidden)] : []), ...Object.keys(LIVE_CASES).map((id) => option(id, caseText(id).name)));
     caseSelect.value = state.hidden ? 'hidden' : state.caseId;
+    caseList.render({ lang, name: (id) => caseText(id).name, active: state.hidden ? null : state.caseId });
     renderQuiz(); vt12.render(); prep.render();
     ablation.render();
     renderManeuver();

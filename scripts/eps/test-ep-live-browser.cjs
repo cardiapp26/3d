@@ -114,7 +114,20 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
 
     // Freeze to step deterministically; S1 600 × 8 + S2 370 from HRA induces AVNRT.
     await page.locator('[data-ep-live-run]').click();
-    await page.locator('[data-ep-live-case]').selectOption('avnrt-typical');
+    // At 1400 px the monitor keeps its width: the case select, no list. From 1600 px the cases sit in a
+    // grouped list on the left (ep-live-case-list.js) and the select is hidden.
+    assert.equal(await page.locator('[data-ep-live-case-list]').isVisible(), false, 'no case list at 1400 px');
+    assert.equal(await page.locator('[data-ep-live-case]').isVisible(), true, 'case select at 1400 px');
+    await page.setViewportSize({ width: 1700, height: 900 });
+    assert.equal(await page.locator('[data-ep-live-case-list]').isVisible(), true, 'grouped case list shown from 1600 px');
+    assert.equal(await page.locator('[data-ep-live-case]').isVisible(), false, 'case select hidden beside the list');
+    assert.equal(await page.locator('[data-ep-live-case-item]').count(), await page.locator('[data-ep-live-case] option').count(), 'every case listed');
+    const wide = await page.evaluate(() => ({ list: document.querySelector('[data-ep-live-case-list]').getBoundingClientRect(), canvas: document.querySelector('.ep-live-canvas').getBoundingClientRect() }));
+    assert.ok(wide.list.right <= wide.canvas.left && wide.canvas.width >= 820, `list left of a wide monitor ${JSON.stringify(wide)}`);
+    await page.locator('[data-ep-live-case-item="avnrt-typical"]').click();
+    assert.equal(await page.locator('[data-ep-live-case-item="avnrt-typical"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-ep-live-case]').inputValue(), 'avnrt-typical', 'list and select agree');
+    await page.setViewportSize({ width: 1400, height: 900 });
     await page.locator('[data-ep-live-stim=s1]').fill('600');
     await page.locator('[data-ep-live-stim=s2]').fill('370');
     await page.locator('[data-ep-live-action=pace]').click();   // resumes the sweep
@@ -149,6 +162,7 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     // Hidden case: the name is withheld until the diagnosis is answered; hints follow.
     await page.evaluate(() => window.epsLab.live.setCase('flutter-cti', { hidden: true }));
     assert.equal(await page.locator('[data-ep-live-case]').inputValue(), 'hidden', 'name hidden');
+    assert.equal(await page.locator('[data-ep-live-case-item][aria-pressed=true]').count(), 0, 'the list does not mark a hidden case');
     assert.equal(await page.locator('[data-ep-live-ladder]').isDisabled(), true, 'ladder locked during a hidden case');
     assert.equal(await page.locator('[data-ep-live-links]').isDisabled(), false, 'activations still joined on the channels (no conduction lines)');
     await page.locator('[data-ep-live-diagnose]').click();

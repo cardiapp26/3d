@@ -45,10 +45,10 @@ function fakeElement(tagName) {
 }
 const panel = createLivePanel({ createElement: fakeElement }, { getLang: () => 'tr' });
 const classes = panel.element.children.map((c) => c.className);
-assert.deepEqual(classes, ['ep-live-monitor', 'ep-live-console'], 'monitor and console columns');
-const monitor = panel.element.children[0];
+assert.deepEqual(classes, ['ep-lesson-list ep-live-case-list', 'ep-live-monitor', 'ep-live-console'], 'case list (wide screens), monitor and console columns');
+const monitor = panel.element.children[1];
 assert.ok(monitor.children.some((c) => c.tagName === 'canvas'), 'canvas in the monitor');
-const deck = panel.element.children[1];
+const deck = panel.element.children[2];
 for (const cls of ['ep-live-stim', 'ep-live-maneuvers', 'ep-live-protocols', 'ep-live-ablation']) {
   assert.ok(deck.children.some((c) => c.className.split(' ').includes(cls)), `${cls} in the console`);
 }
