@@ -504,7 +504,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   practiceBack.addEventListener('click', () => { showView(state.practice === 'ves' ? 'ves' : 'svt'); notifySection(); });
   practiceBar.append(practiceBack);
   sideCol.append(practiceBar, taskPanel.element, originPanel.element, pacingPanel.element, simPanel.element, pharmaPanel.element, pviPanel.element, apPanel.element, atGuide.element, evidenceBtn, result, impulse.element, text, card, compareBox, schematic.element, zoneLine, mapBox, compare, endpoint, sources);
-  // Maneuvers and Treatment tabs: a grouped list of the recordings on the left (as in the SVT tab) and one reading
+  // Diagnosis, Maneuvers and Treatment tabs: a grouped list of the recordings on the left (as in the SVT tab) and one reading
   // column (heart, strip, text, then the laboratories). Other lesson tabs keep strip and side columns:
   // the body box is transparent to their grid (lesson.css).
   const lessonList = createLessonList(doc, {
@@ -733,20 +733,24 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
 
   // Each list tab's laboratories: a group ends with a lab entry when its case has one.
   const LIST_LABS = Object.freeze({
+    diagnosis: () => false,
     maneuver: (caseId) => simPanel.supports(caseId) || pacingPanel.supports(caseId) || pharmaPanel.supports(caseId),
     treatment: (caseId) => pviPanel.supports(caseId) || caseId.startsWith('ap-')
   });
 
-  /** Maneuvers and Treatment tabs (outside a practice view): the grouped list layout; other tabs keep the two columns. */
+  /** Diagnosis, Maneuvers and Treatment tabs (outside a practice view): the grouped list layout; other tabs keep the two columns. */
   function renderLessonList() {
     const hasLab = LIST_LABS[state.section];
     const listMode = Boolean(hasLab) && !state.practice;
     lessonBox.setAttribute('data-layout', listMode ? 'list' : 'columns');
     lessonList.element.hidden = !listMode;
     if (!listMode) return;
-    const groups = EP_CASES.filter((c) => inSection(c.id, state.section)).map((c) => ({
+    // As in the case select, diagnosis numbers its cases so the group names do not give the answer away.
+    const groups = EP_CASES.filter((c) => inSection(c.id, state.section)).map((c, i) => ({
       caseId: c.id,
-      name: pick(EP_CASE_TEXT[c.id], lang).name,
+      name: state.section === 'diagnosis'
+        ? `${EP_TEXT[lang].caseLabel} ${String(i + 1).padStart(2, '0')}`
+        : pick(EP_CASE_TEXT[c.id], lang).name,
       clips: clipsOf(c.id, state.section).map((id) => ({ id, label: clipLabel(id) })),
       lab: hasLab(c.id)
     }));

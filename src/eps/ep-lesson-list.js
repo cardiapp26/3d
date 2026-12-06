@@ -1,4 +1,4 @@
-// Maneuvers and Treatment tabs: the recordings in a grouped side list, as in the SVT tab's
+// Diagnosis, Maneuvers and Treatment tabs: the recordings in a grouped side list, as in the SVT tab's
 // worked recordings (svt-dx-recordings.js). One group per case; each group lists
 // the case's clips of that tab and ends with an entry that leads to the case's
 // laboratory (atrial pacing, run the maneuver yourself, drug challenge; PVI or
@@ -10,6 +10,7 @@ const LAB_LABEL = Object.freeze({
   en: 'Laboratory: run it yourself ↓'
 });
 const LIST_LABEL = Object.freeze({
+  diagnosis: Object.freeze({ tr: 'Tanı', en: 'Diagnosis' }),
   maneuver: Object.freeze({ tr: 'Manevralar', en: 'Maneuvers' }),
   treatment: Object.freeze({ tr: 'Tedavi', en: 'Treatment' })
 });
