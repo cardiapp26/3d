@@ -3,6 +3,13 @@ import { SEGMENTS } from './pmap-model.js';
 import { COLORS } from './amap-model.js';
 import { SMAP_TEXT } from './smap-text.js';
 import { PMAP_TEXT } from './pmap-text.js';
+import { createGroupedList, groupIds } from './ep-grouped-list.js';
+
+// Scenarios in a grouped list on the left (wide screens), as in the Mapping and Pace map tabs; the select stays on narrow ones.
+export const SMAP_SCENARIO_GROUPS = Object.freeze([
+  { id: 'ischemic', tr: 'İskemik', en: 'Ischemic', items: ['ischemic'] },
+  { id: 'nonischemic', tr: 'Non-iskemik', en: 'Non-ischemic', items: ['nicm'] }
+].map((g) => Object.freeze({ ...g, items: Object.freeze([...g.items]) })));
 
 /*
  * Substrate mapping panel (the Substrate tab): the unrolled left ventricle
@@ -13,7 +20,8 @@ import { PMAP_TEXT } from './pmap-text.js';
  * or RV pacing, or, during the VT, the VT QRS beside the QRS while
  * entraining from the catheter. The side column holds the controls, the
  * reading (EGM kind or the entrainment class with its intervals), the
- * strategy outcome and the lesson.
+ * strategy outcome and the lesson. On wide screens the scenarios sit in a
+ * grouped list on the left (ep-grouped-list.js) in place of the scenario select.
  */
 
 const BG = '#0b101b', GRID_TEXT = '#9fabc7', SCAR_GREY = '#55534d';
@@ -41,7 +49,7 @@ export function createSubstratePanel(doc, { getLang = () => 'tr', onOpenEam3d } 
   const T = () => SMAP_TEXT[L()];
   const state = { scenario: 'ischemic', map: 'bipolar', scarCut: 0.5, normalCut: 1.5, rhythm: 'sinus', strategy: 'none', site: SCENARIOS.ischemic.start, tags: false, truth: false, active: false };
 
-  const root = el('section', 'amap pmap smap', { 'data-smap': '' });
+  const root = el('section', 'amap pmap smap amap-listed', { 'data-smap': '' });
   const view = el('div', 'amap-view');
   const mapCanvas = el('canvas', 'amap-canvas pmap-canvas', { role: 'img', tabindex: '0', 'data-smap-map': '' });
   const legend = el('div', 'amap-legend', { 'data-smap-legend': '' });
@@ -69,9 +77,19 @@ export function createSubstratePanel(doc, { getLang = () => 'tr', onOpenEam3d } 
   const lesson = el('p', 'amap-lesson', { 'data-smap-lesson': '' });
   const truth = el('p', 'amap-truth', { 'data-smap-truth-text': '' });
   const source = el('p', 'amap-source');
-  side.append(heading, intro, field('scenario', scenarioSel), field('map', mapSel), scarField, normalField, field('rhythm', rhythmSel), field('site', siteSel),
+  const scenarioField = field('scenario', scenarioSel);
+  scenarioField.className = 'amap-field amap-scenario-field';
+  const scenarioList = createGroupedList(doc, {
+    groups: groupIds(SMAP_SCENARIO_GROUPS, Object.keys(SCENARIOS)),
+    className: 'amap-list',
+    listAttr: 'data-smap-scenario-list',
+    itemAttr: 'data-smap-scenario-item',
+    label: { tr: 'Substrat senaryoları', en: 'Substrate scenarios' },
+    onPick: (id) => setScenario(id)
+  });
+  side.append(heading, intro, scenarioField, field('map', mapSel), scarField, normalField, field('rhythm', rhythmSel), field('site', siteSel),
     toggles, verdict, readout, strategyField, strategyNote, strategyReadout, lesson, truth, source);
-  root.append(view, side);
+  root.append(scenarioList.element, view, side);
 
   const option = (value, text) => { const o = doc.createElement('option'); o.value = value; o.textContent = text; return o; };
   const scenario = () => SCENARIOS[state.scenario];
@@ -419,6 +437,7 @@ export function createSubstratePanel(doc, { getLang = () => 'tr', onOpenEam3d } 
     for (const span of side.querySelectorAll?.('[data-key]') || []) span.textContent = tt[span.dataset.key];
     scenarioSel.replaceChildren(...Object.keys(SCENARIOS).map((id) => option(id, tt.scenarios[id].name)));
     scenarioSel.value = state.scenario;
+    scenarioList.render({ lang: L(), name: (id) => tt.scenarios[id].name, active: state.scenario });
     mapSel.replaceChildren(...Object.keys(tt.maps).map((id) => option(id, tt.maps[id])));
     mapSel.value = state.map;
     scarSel.replaceChildren(...CUTOFFS.scar.map((v) => option(String(v), `${v} mV`)));
