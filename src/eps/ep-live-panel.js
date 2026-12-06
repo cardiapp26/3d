@@ -16,6 +16,7 @@ import { drawEgm, timeAtX, channelAtY } from './ep-egm.js';
 import { withStimArtifacts } from './ep-waveform.js';
 import { EP_CHANNELS } from './ep-cases.js';
 import { LIVE_CASES, LIVE_CHANNELS, LIVE_SITES, DRUGS, RF_LESION_MS, createLiveHeart, planTrain, liveIntervals, readBolus } from './ep-live-model.js';
+import { LIVE_AUTO_INTERVALS, liveCalipers } from './ep-live-intervals.js';
 import { notesAfterRun, noteForDrug, addNotes } from './ep-live-coach.js';
 import { LIVE_TEXT, LIVE_CASE_TEXT } from './ep-live-text.js';
 import {
@@ -40,10 +41,12 @@ import { createLiveCaseList } from './ep-live-case-list.js';
 const PX_PER_MM = 3.78;            // CSS pixels per millimetre (96 dpi)
 const STOP_CHECK_MS = 3000, INDUCED_RR_MS = 520;   // a rate above about 115/min 3 s after pacing stopped
 const SPEEDS = [25, 50, 100], RATES = [0.25, 0.5, 1, 2, 4];   // sweep (mm/s) and playback speed
-const REVIEW_MS = 30000;           // frozen history that can be scrolled back
+const REVIEW_MS = 30000;           // frozen history that can be scrolled back (30 s)
 const KEEP_MS = 45000;             // event memory kept by the model
 const CONT_AHEAD_MS = 2000;        // continuous pacing: stimuli scheduled this far ahead
 const GAINS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];   // display gain steps per channel
+const AUTO_LABEL = Object.freeze({ hv: 'HV', ah: 'AH', va: 'VA', rr: 'RR', pp: 'PP' });
+const readAutoIntervals = () => Object.fromEntries(LIVE_AUTO_INTERVALS.map((k) => [k, readFlag(`auto-${k}`, globalThis.localStorage, k === 'hv')]));
 const CHANNEL_LABEL = Object.fromEntries(EP_CHANNELS.map((ch) => [ch.id, ch.label]));
 const DRUG_IDS = Object.keys(DRUGS), noDrugs = () => Object.fromEntries(DRUG_IDS.map((d) => [d, false]));
 const BOLUS_READ_MS = 1500;   // the bolus is read this long after its effect is over
@@ -62,7 +65,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const L = () => (getLang() === 'en' ? 'en' : 'tr');
   const T = () => LIVE_TEXT[L()];
   const caseText = (id) => LIVE_CASE_TEXT[id][L()];
-  const state = { caseId: 'avnrt-typical', active: false, running: true, speed: 25, rate: 1, back: 0, frozenAt: null, pauseAt: null, caliperOn: false, caliper: noCaliper(), status: '', waves: readFlag('waves'), ladder: readFlag('ladder'), links: readFlag('links'), circuit: false,
+  const state = { caseId: 'avnrt-typical', active: false, running: true, speed: 25, rate: 1, back: 0, frozenAt: null, pauseAt: null, caliperOn: false, caliper: noCaliper(), status: '', waves: readFlag('waves'), ladder: readFlag('ladder'), links: readFlag('links'), circuit: false, autoIntervals: readAutoIntervals(),
     hidden: false, quizOpen: false, answer: null, showHints: false,
     maneuver: null, maneuverText: '',
     prog: null, progRows: [], progSummary: null, cont: null, gains: {}, gainCh: 'all', caliperCh: null, drugs: noDrugs(), coach: [], bolus: null };
@@ -121,7 +124,16 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const gainDown = el('button', '', { type: 'button', 'data-ep-live-gain': 'down' });
   const gainVal = el('output', 'ep-live-gain-val', { 'data-ep-live-gain-val': '' });
   const gainUp = el('button', '', { type: 'button', 'data-ep-live-gain': 'up' });
-  tools.append(gainLabel, gainSel, gainDown, gainVal, gainUp);
+  const autoSep = el('span', 'ep-live-sep', { 'aria-hidden': 'true' });
+  const autoLabel = el('span');
+  const autoGroup = el('span', 'ep-live-auto-group', { role: 'group', 'data-ep-live-auto-group': '' });
+  const autoBtns = Object.fromEntries(LIVE_AUTO_INTERVALS.map((k) => {
+    const b = el('button', '', { type: 'button', 'data-ep-live-auto': k });
+    b.textContent = AUTO_LABEL[k];
+    autoGroup.append(b);
+    return [k, b];
+  }));
+  tools.append(gainLabel, gainSel, gainDown, gainVal, gainUp, autoSep, autoLabel, autoGroup);
   // Ladder diagram under the strip, on the same time axis.
   const ladderCanvas = el('canvas', 'ep-live-ladder', { role: 'img', 'data-ep-live-ladder-canvas': '' });
   const readout = el('p', 'ep-live-readout', { 'data-ep-live-intervals': '' });
@@ -390,14 +402,39 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     if (state.prog) finishProgrammed('stopped');
   }
 
-  // ---- Review page by page and display gain ----
+  // ---- Review page by page, arrow keys, drag/wheel and display gain ----
+  const maxBack = () => {
+    const refEnd = state.running ? simNow : state.frozenAt;
+    return Math.max(0, Math.min(REVIEW_MS, Math.round(refEnd - spanMs())));
+  };
+  function syncReviewBar() {
+    const t = T();
+    const oldest = maxBack();
+    if (!state.running && state.back > oldest) state.back = oldest;
+    review.disabled = state.running;
+    review.max = String(oldest);
+    review.value = String(Math.max(0, oldest - state.back));
+    pageBtns[0].disabled = pageBtns[1].disabled = !state.running && (oldest === 0 || state.back >= oldest);
+    pageBtns[2].disabled = pageBtns[3].disabled = state.running || state.back === 0;
+    pageAt.textContent = state.running ? '' : t.pageAt(state.back / 1000);
+    canvas.classList?.toggle('is-pannable', !state.running && !state.caliperOn);
+  }
+  function setBack(ms, { autoFreeze = false } = {}) {
+    if (state.running) {
+      if (!autoFreeze) return;
+      freeze(true);
+    }
+    const oldest = maxBack();
+    state.back = Math.round(Math.max(0, Math.min(oldest, ms)));
+    state.caliper = noCaliper();
+    syncReviewBar();
+    draw();
+  }
   function page(dir) {
     if (state.running) freeze(true);
-    const span = spanMs(), oldest = Math.max(0, Math.min(REVIEW_MS, state.frozenAt - span));
+    const span = spanMs(), oldest = maxBack();
     const to = dir === 'first' ? oldest : dir === 'last' ? 0 : state.back + (dir === 'prev' ? span : -span);
-    state.back = Math.round(Math.max(0, Math.min(oldest, to)));
-    state.caliper = noCaliper();
-    render();
+    setBack(to);
   }
   const gainOf = (ch) => state.gains[ch] ?? 1;
   function stepGain(dir) {
@@ -460,8 +497,60 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   gainSel.addEventListener('change', () => { state.gainCh = gainSel.value; render(); });
   gainDown.addEventListener('click', () => stepGain(-1));
   gainUp.addEventListener('click', () => stepGain(1));
+  for (const k of LIVE_AUTO_INTERVALS) {
+    autoBtns[k].addEventListener('click', () => {
+      state.autoIntervals = { ...state.autoIntervals, [k]: !state.autoIntervals[k] };
+      writeFlag(`auto-${k}`, state.autoIntervals[k]);
+      render();
+    });
+  }
   speedSel.addEventListener('change', () => { state.speed = Number(speedSel.value) || 25; render(); });
-  review.addEventListener('input', () => { state.back = Number(review.value); state.caliper = noCaliper(); draw(); });
+  review.addEventListener('input', () => {
+    const oldest = maxBack();
+    setBack(oldest - Number(review.value));
+  });
+  const EDIT_FIELD = 'textarea, select, input:not([type=range]), [contenteditable=""], [contenteditable="true"]';
+  doc.addEventListener?.('keydown', (event) => {
+    if (!state.active || state.running || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target?.closest?.(EDIT_FIELD)) return;
+    const step = event.shiftKey ? spanMs() : Math.max(200, spanMs() * 0.25);
+    if (event.key === 'ArrowLeft') { event.preventDefault(); setBack(state.back + step); }
+    else if (event.key === 'ArrowRight') { event.preventDefault(); setBack(state.back - step); }
+    else if (event.key === 'Home') { event.preventDefault(); setBack(maxBack()); }
+    else if (event.key === 'End') { event.preventDefault(); setBack(0); }
+  });
+  canvas.addEventListener?.('wheel', (event) => {
+    const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    if (state.running && !horizontal) return;
+    const delta = horizontal ? event.deltaX : event.deltaY;
+    if (!delta) return;
+    event.preventDefault();
+    const pxPerMs = drawn?.plotW ? drawn.plotW / Math.max(1, drawn.to - drawn.from) : 0.25;
+    setBack(state.back - delta / Math.max(0.05, pxPerMs), { autoFreeze: true });
+  }, { passive: false });
+  let panStart = null, panned = false;
+  canvas.addEventListener?.('pointerdown', (event) => {
+    if (state.running || state.caliperOn || !drawn || event.button !== 0) return;
+    const rect = canvas.getBoundingClientRect();
+    if (event.clientX - rect.left < drawn.plotLeft) return;
+    panStart = { x: event.clientX, back: state.back, msPerPx: (drawn.to - drawn.from) / Math.max(1, drawn.plotW) };
+    panned = false;
+    canvas.setPointerCapture?.(event.pointerId);
+    canvas.classList?.add('is-panning');
+  });
+  canvas.addEventListener?.('pointermove', (event) => {
+    if (!panStart) return;
+    const dx = event.clientX - panStart.x;
+    if (Math.abs(dx) > 3) panned = true;
+    if (panned) setBack(panStart.back + dx * panStart.msPerPx);
+  });
+  const endPan = () => {
+    if (!panStart) return;
+    panStart = null;
+    canvas.classList?.remove('is-panning');
+  };
+  canvas.addEventListener?.('pointerup', endPan);
+  canvas.addEventListener?.('pointercancel', endPan);
   calBtn.addEventListener('click', () => { state.caliperOn = !state.caliperOn; state.caliper = noCaliper(); render(); });
   wavesBtn.addEventListener('click', () => { state.waves = !state.waves; writeFlag('waves', state.waves); render(); });
   ladderBtn.addEventListener('click', () => { state.ladder = !state.ladder; writeFlag('ladder', state.ladder); render(); });
@@ -493,6 +582,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   manButtons.forEach((b, i) => b.addEventListener('click', () => startManeuver(['his-pvc', 'v-od', 'a-od'][i])));
   rateSel.addEventListener('change', () => { state.rate = Number(rateSel.value) || 1; });
   canvas.addEventListener('click', (event) => {
+    if (panned) { panned = false; return; }
     if (!drawn) return;
     const rect = canvas.getBoundingClientRect();
     // A click on a channel name picks that channel for the gain keys.
@@ -560,7 +650,8 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
       links = shiftLinks(stripLinks(raw, ladder), -from);
       if (locked) links = { ...links, conduction: [] };
     }
-    drawn = drawEgm(canvas, { id: 'live', channels: LIVE_CHANNELS, windowMs: span, t0: from, events, calipers: [], markers: [] }, { lang: getLang(), channels: LIVE_CHANNELS, caliper: local, waves: state.waves, links, linkStyles: LADDER_STYLE, gains: state.gains, clip: true }) || drawn;
+    const autoCals = liveCalipers(events, state.autoIntervals, { from: 0, to: span });
+    drawn = drawEgm(canvas, { id: 'live', channels: LIVE_CHANNELS, windowMs: span, t0: from, events, calipers: autoCals, markers: [] }, { lang: getLang(), channels: LIVE_CHANNELS, caliper: local, waves: state.waves, links, linkStyles: LADDER_STYLE, gains: state.gains, clip: true }) || drawn;
     const ladderOn = state.ladder && !locked;
     ladderCanvas.hidden = !ladderOn;
     // Built on the absolute event times (a His names its junctional A by absolute time).
@@ -651,13 +742,10 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     speedSel.setAttribute('aria-label', t.speed);
     runBtn.textContent = state.running ? t.run : t.resume;
     runBtn.setAttribute('aria-pressed', String(!state.running));
-    review.disabled = state.running;
-    review.value = String(state.back);
     review.setAttribute('aria-label', t.review);
     const pageText = { first: ['«', t.pageFirst], prev: ['‹', t.pagePrev], next: ['›', t.pageNext], last: ['»', t.pageLast] };
     for (const b of pageBtns) { const [sym, name] = pageText[b.getAttribute('data-ep-live-page')]; b.textContent = sym; b.title = name; b.setAttribute('aria-label', name); }
-    pageBtns[2].disabled = pageBtns[3].disabled = state.running || state.back === 0;
-    pageAt.textContent = state.running ? '' : t.pageAt(state.back / 1000);
+    syncReviewBar();
     gainLabel.textContent = t.gain;
     gainLabel.title = t.gainHint;
     gainSel.replaceChildren(option('all', t.gainAll), ...LIVE_CHANNELS.map((ch) => option(ch, CHANNEL_LABEL[ch] || ch)));
@@ -667,6 +755,10 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     gainUp.textContent = '+'; gainUp.setAttribute('aria-label', t.gainUp);
     const shownGain = state.gainCh === 'all' ? (new Set(LIVE_CHANNELS.map(gainOf)).size === 1 ? gainOf(LIVE_CHANNELS[0]) : null) : gainOf(state.gainCh);
     gainVal.textContent = shownGain == null ? '×…' : `×${shownGain}`;
+    autoLabel.textContent = t.autoIntervals;
+    autoLabel.title = t.autoIntervalsHint;
+    autoGroup.setAttribute('aria-label', t.autoIntervals);
+    for (const k of LIVE_AUTO_INTERVALS) autoBtns[k].setAttribute('aria-pressed', String(Boolean(state.autoIntervals[k])));
     calBtn.textContent = t.calipers;
     calBtn.setAttribute('aria-pressed', String(state.caliperOn));
     wavesBtn.textContent = t.waves;
@@ -713,7 +805,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     render,
     setActive(flag) {
       state.active = Boolean(flag);
-      if (state.active) { state.waves = readFlag('waves'); state.ladder = readFlag('ladder'); state.links = readFlag('links'); }   // the lesson strips may have changed the shared choices
+      if (state.active) { state.waves = readFlag('waves'); state.ladder = readFlag('ladder'); state.links = readFlag('links'); state.autoIntervals = readAutoIntervals(); }   // the lesson strips may have changed the shared choices
       root.hidden = !state.active;
       lastWall = null;
       if (state.active) { render(); if (state.running) loop(); } else cancelFrame(raf);
@@ -722,7 +814,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     advance(ms) {
       // In 100 ms slices, as the animation loop does (maneuvers check the strip between slices).
       for (let done = 0; done < ms; done += 100) advance(Math.min(100, ms - done));
-      if (!state.running) { state.frozenAt = simNow; state.back = 0; }
+      if (!state.running) { state.frozenAt = simNow; state.back = 0; syncReviewBar(); }
       draw();
     },
     maneuverText: () => state.maneuverText,
@@ -737,7 +829,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     output: () => output.state(),
     ablation: () => ablation.state(),
     getState: () => ({ caseId: state.caseId, hidden: state.hidden, answer: state.answer, running: state.running, speed: state.speed, now: simNow, rfOn: ablation.state().rfOn, caliper: state.caliperOn ? { ...state.caliper, ch: state.caliperCh, amp: caliperAmp() } : null, waves: state.waves, ladder: state.ladder, links: state.links,
-      back: state.back, gains: { ...state.gains }, gainCh: state.gainCh }),
+      autoIntervals: { ...state.autoIntervals }, back: state.back, maxBack: maxBack(), gains: { ...state.gains }, gainCh: state.gainCh }),
     status: () => heart.status(),
     intervals: () => liveIntervals(heart.events(viewEnd() - 2500, viewEnd())),
     setCase

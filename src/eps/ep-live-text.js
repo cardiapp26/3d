@@ -394,6 +394,7 @@ export const LIVE_TEXT = {
       bolusAvBlock: (n) => `Geçici AV blok${n.pause != null ? `: en uzun RR ${n.pause} ms` : ''}; sinüs P dalgaları sürer. Aksesuar yol bulgusu yok: ne preeksitasyon arttı ne de taşikardi vardı.`
     },
     gain: 'Kazanç', gainAll: 'Tüm kanallar', gainDown: 'Kazancı azalt', gainUp: 'Kazancı artır', gainHint: 'Kanal adına tıklayınca kazanç o kanala geçer.',
+    autoIntervals: 'Oto aralık', autoIntervalsHint: 'Şeritte otomatik gösterilecek aralık ölçümlerini seçin.',
     pageFirst: 'En eski sayfa', pagePrev: 'Önceki sayfa', pageNext: 'Sonraki sayfa', pageLast: 'Şimdiki sayfa',
     pageAt: (s) => (s ? `${s.toFixed(1)} s geride` : 'şimdi'),
     amp: (ch, v) => (v >= 5 ? `${ch} tepe-tepe ≥ 5 mV (satürasyon)` : `${ch} tepe-tepe ${v.toFixed(2)} mV`),
@@ -420,7 +421,7 @@ export const LIVE_TEXT = {
       sp: 'Lezyon: yavaş yol ablate edildi. Aynı A1A2 dekrementini tekrarlayın: sıçrama kaybolmalı ve blok öncekinden daha kısa S2\'de olmalı (hızlı yol ERP\'si kısalır, el kitabı 8.3C).', 'sp-modified': 'Lezyon: yavaş yol modifiye edildi. Artık sıçrama sürebilir; echo ve AVNRT aranır, gerekirse izoproterenol altında (el kitabı 8.3C). Aynı yere ikinci bir lezyon kalan yavaş yolu da kaldırır.', 'av-block': 'Lezyon: düğüm düzeyinde tam AV blok. His\'ten dar QRS\'li kavşak kaçış ritmi (yaklaşık 40/dk, HV sinüsteki gibi), atriyumla dissosiye; yukarıdaki blok geriye iletimi de keser. Kaçış güvenilmez: yedek RV pacing hazır tutulur.', ap: 'Lezyon: aksesuar yol ablate edildi.',
       cti: 'Lezyon: CTI bloğu oluştu.', focus: 'Lezyon: odak ablate edildi.', isthmus: 'Lezyon: VT istmusu ablate edildi.', none: 'Lezyon: bu bölgede hedef doku yok; etki olmadı.'
     },
-    intervals: 'Son atım', none: 'yok', frozen: 'Donduruldu: geri sarmak için kaydırın; ölçüm için Kaliper.',
+    intervals: 'Son atım', none: 'yok', frozen: 'Donduruldu: sol/sağ yön tuşları, kaydırıcı ya da sürükleme ile 30 sn geriye gidin; ölçüm için Kaliper.',
     hint: 'Uyarı dizisi şimdiden 300 ms sonra başlar. Ekstrastimulus 0 ise kullanılmaz. Otomatik dekrement son ekstrastimulusu her dizide kısaltır; dizi son spontan atıma senkron başlar.',
     rate: 'Oynatma hızı',
     maneuvers: 'Manevralar', hisPvc: 'His-refrakter PVC', vOverdrive: 'V overdrive (TCL − 30)', aOverdrive: 'Atriyal overdrive (TCL − 20)',
@@ -542,6 +543,7 @@ export const LIVE_TEXT = {
       bolusAvBlock: (n) => `Transient AV block${n.pause != null ? `: longest RR ${n.pause} ms` : ''}; the sinus P waves go on. No sign of an accessory pathway: neither more pre-excitation nor a tachycardia.`
     },
     gain: 'Gain', gainAll: 'All channels', gainDown: 'Lower gain', gainUp: 'Raise gain', gainHint: 'Click a channel name to adjust its gain.',
+    autoIntervals: 'Auto intervals', autoIntervalsHint: 'Choose which automatic interval brackets appear on the strip.',
     pageFirst: 'Oldest page', pagePrev: 'Previous page', pageNext: 'Next page', pageLast: 'Current page',
     pageAt: (s) => (s ? `${s.toFixed(1)} s back` : 'now'),
     amp: (ch, v) => (v >= 5 ? `${ch} peak-to-peak ≥ 5 mV (saturated)` : `${ch} peak-to-peak ${v.toFixed(2)} mV`),
@@ -567,7 +569,7 @@ export const LIVE_TEXT = {
       sp: 'Lesion: slow pathway ablated. Repeat the same A1A2 decrement: the jump should be gone and block should come at a shorter S2 than before (the fast pathway ERP shortens, Handbook 8.3C).', 'sp-modified': 'Lesion: slow pathway modified. A residual jump may persist; look for echoes and AVNRT, on isoproterenol if needed (Handbook 8.3C). A second lesion here removes the remaining slow pathway.', 'av-block': 'Lesion: complete AV block at the node. A narrow junctional escape from the His (about 40/min, HV as in sinus), dissociated from the atria; the block above it also stops retrograde conduction. The escape is unreliable: keep backup RV pacing ready.', ap: 'Lesion: accessory pathway ablated.',
       cti: 'Lesion: CTI block.', focus: 'Lesion: focus ablated.', isthmus: 'Lesion: VT isthmus ablated.', none: 'Lesion: no target tissue here; no effect.'
     },
-    intervals: 'Last beat', none: 'n/a', frozen: 'Frozen: scroll back with the slider; measure with Calipers.',
+    intervals: 'Last beat', none: 'n/a', frozen: 'Frozen: use left/right arrow keys, slider or drag to scroll back up to 30 s; measure with Calipers.',
     hint: 'A train starts 300 ms from now. An extrastimulus of 0 is off. Auto decrement shortens the last extrastimulus each drive; each drive starts in step with the last spontaneous beat.',
     rate: 'Playback',
     maneuvers: 'Maneuvers', hisPvc: 'His-refractory PVC', vOverdrive: 'V overdrive (TCL − 30)', aOverdrive: 'Atrial overdrive (TCL − 20)',

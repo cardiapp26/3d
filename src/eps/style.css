@@ -43,6 +43,8 @@ header.site-header[data-site-page=eps] .site-header-actions kbd { background: #1
 .ep-live { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px; height: 100%; min-height: 0; }
 .ep-live-monitor { display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; }
 .ep-live-canvas { display: block; width: 100%; flex: 1 1 auto; min-height: 320px; border-radius: 6px; background: #0b101b; border: 1px solid var(--line); }
+.ep-live-canvas.is-pannable { cursor: grab; }
+.ep-live-canvas.is-panning { cursor: grabbing; }
 .ep-live-ladder { display: block; width: 100%; height: 120px; flex: none; border-radius: 6px; background: #0b101b; border: 1px solid var(--line); }
 .ep-live-console { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; padding-right: 2px; }
 /* Wide screens (1600 px and up): the cases in a grouped list on the left (ep-live-case-list.js) replace the
@@ -65,6 +67,9 @@ header.site-header[data-site-page=eps] .site-header-actions kbd { background: #1
 .ep-live-info { margin: 0; font: 12px var(--mono); color: var(--muted); min-height: 1.3em; }
 .ep-live-tools { gap: 4px; color: var(--muted); }
 .ep-live-tools select { max-width: 10rem; }
+.ep-live-sep { width: 1px; height: 16px; background: var(--line); margin: 0 4px; }
+.ep-live-auto-group { display: inline-flex; align-items: center; gap: 3px; }
+.ep-live-auto-group button { padding: 3px 7px; font: 600 11px var(--mono); }
 .ep-live-gain-val, .ep-live-page-at { font: 12px var(--mono); color: #c8d9f0; min-width: 3.4em; text-align: center; }
 
 /* Flutter circuit, LAO view in the console (ep-flutter-view.js): limb colours shared by the ring, the wake, lead II and the legend */
