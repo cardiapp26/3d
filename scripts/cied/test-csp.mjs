@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { CASES, CASE_PARAMS, DEFAULTS, normalize, sanitizeParams, simulate, thresholdSweep, programmedSweep, evidence } from '../../src/eps/csp/csp-model.mjs';
+import { CASES, CASE_PARAMS, DEFAULTS, normalize, sanitizeParams, simulate, thresholdSweep, programmedSweep, evidence } from '../../src/cied/csp/csp-model.mjs';
 
 let passed = 0;
 function test(name, fn) { fn(); passed++; console.log(`PASS ${name}`); }

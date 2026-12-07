@@ -1,6 +1,6 @@
-// Animated lead rotation (src/eps/csp/csp-spin.mjs): duration, eased depth, phase, pacing pause.
+// Animated lead rotation (src/cied/csp/csp-spin.mjs): duration, eased depth, phase, pacing pause.
 import assert from 'node:assert/strict';
-import { createSpin, advanceSpin, displayDepth, phaseOf, progressOf, pacingPaused, TURN_MS, RAPID_TURN_MS } from '../../src/eps/csp/csp-spin.mjs';
+import { createSpin, advanceSpin, displayDepth, phaseOf, progressOf, pacingPaused, TURN_MS, RAPID_TURN_MS } from '../../src/cied/csp/csp-spin.mjs';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log(`PASS ${name}`); };

@@ -2,7 +2,7 @@
 // Strategy:
 //   - Fixed names: revalidate online, same-build cache fallback offline
 //   - Vite content-hashed assets: cache-first
-//   - Every page (3D lesson pages, EPS, pharmacology, ECG, angiography, echo):
+//   - Every page (3D lesson pages, EPS, CIED, pharmacology, ECG, angiography, echo):
 //     an offline navigation falls back to the shell of its own page
 const VERSION = 'v17';
 const CACHE = `cardia-${VERSION}`;
@@ -12,6 +12,8 @@ const CORE = [
   './index.html',
   './eps/',
   './eps/index.html',
+  './cied/',
+  './cied/index.html',
   './pharmacology/',
   './pharmacology/index.html',
   './pathophysiology/',
@@ -21,11 +23,12 @@ const CORE = [
   './cardiac-mr/index.html',
   './ct/index.html',
   './eps/anatomy/index.html',
+  './cied/anatomy/index.html',
   './angio/3d/index.html'
 ];
 
 /** Keep navigation fallbacks inside the page that owns the requested path (deepest page first). */
-const PAGES = ['eps/anatomy', 'hemo/pvloop', 'angio/3d', 'angio/physiology', 'angio/ivus', 'angio/bifurcation', 'angio/plaque', 'angio/sentinel', 'angio/tavi', 'angio/closure', 'angio/carotid', 'angio/peripheral', 'cardiac-mr', 'ct', 'exam', 'hemo', 'eps', 'pharmacology', 'pathophysiology', 'ecg', 'angio', 'echo'];
+const PAGES = ['eps/anatomy', 'cied/anatomy', 'hemo/pvloop', 'angio/3d', 'angio/physiology', 'angio/ivus', 'angio/bifurcation', 'angio/plaque', 'angio/sentinel', 'angio/tavi', 'angio/closure', 'angio/carotid', 'angio/peripheral', 'cardiac-mr', 'ct', 'exam', 'hemo', 'eps', 'cied', 'pharmacology', 'pathophysiology', 'ecg', 'angio', 'echo'];
 const shellFor = (pathname) => {
   const page = PAGES.find(prefix => new RegExp(`^/${prefix}(/|$)`).test(pathname));
   return page ? `./${page}/index.html` : './index.html';

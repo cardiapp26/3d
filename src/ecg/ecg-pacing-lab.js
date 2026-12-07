@@ -1,7 +1,7 @@
 /**
  * Chapter lab "Pacing": the NBG code, AAI / VVI / DDD on a 10 s strip with the device's marker
  * channel, three malfunctions, and the paced QRS by lead position (ecg-pacing-model.js). The CSP /
- * LBBAP implant itself lives on the EPS page; this lab is about reading paced ECGs.
+ * LBBAP implant itself lives on the CIED page (src/cied/); this lab is about reading paced ECGs.
  */
 import { simulatePacing, renderStrip, pacedBeat, pacedMeasures, MODES, FAULTS, SITES, NBG, DEVICE } from './ecg-pacing-model.js';
 import { fitCanvas, drawPaper, drawCalibration, drawTrace, label, el, segmented, PAPER } from './ecg-paper.js';

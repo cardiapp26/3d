@@ -1,7 +1,7 @@
 /** Fluoroscopy for the CSP implant console. Preferred: live fluoroscopy of a real chest CT at any
  * C-arm angle (csp-ct-xray.mjs), sheath and lead placed in that heart. Until the CT is ready (or
  * without WebGL2), RAO 30 and LAO 40 are the app's 3D atlas under fluoroscopy
- * (scripts/eps/render-csp-fluoro.cjs, csp-xray.mjs); without images, schematic drawings stand in.
+ * (scripts/cied/render-csp-fluoro.cjs, csp-xray.mjs); without images, schematic drawings stand in.
  * RAO 30: the His-apex line, where the lead tip is dragged to choose the septal level.
  * LAO 40: the septum seen end-on, the sheath angle to it and the lead going into it.
  * Septal section (instructor): the lead depth against the septal thickness and the left bundle.

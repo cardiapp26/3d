@@ -12,7 +12,7 @@
   color: var(--csp-text); background: var(--csp-bg); font: 13px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
   padding: 18px 20px 24px; max-width: 1800px; margin: auto;
 }
-/* The EPS page fixes the body to the viewport; the CSP lab is long, so it lets the page grow and
+/* A page that fixes the body to the viewport lets it grow while the CSP lab (a long page) is open;
    the site footer (disclaimer) goes below the content instead of over it. */
 body:has(.csp-lab:not([hidden])) { height: auto; min-height: 100dvh; background: #0e1116; }
 body:has(.csp-lab:not([hidden])) .app-workspace { overflow: visible; }

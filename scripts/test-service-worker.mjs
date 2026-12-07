@@ -73,6 +73,9 @@ assert.equal(await (await request('/eps/?lang=en', 'navigate')).text(), `fresh:$
 assert.equal(await (await request('/eps', 'navigate')).text(), `fresh:${origin}/eps/index.html`);
 assert.equal(await (await request('/epsilon', 'navigate')).text(), `fresh:${origin}/index.html`, 'prefix match stops at the path segment');
 assert.ok((await request('/eps/', 'navigate')).ok, 'EPS page precached at install');
+assert.equal(await (await request('/cied/?lang=en', 'navigate')).text(), `fresh:${origin}/cied/index.html`, 'CIED shell for CIED paths');
+assert.equal(await (await request('/cied/anatomy/', 'navigate')).text(), `fresh:${origin}/cied/anatomy/index.html`, 'CIED 3D lesson shell before the CIED page shell');
+assert.ok((await request('/cied/', 'navigate')).ok, 'CIED page precached at install');
 assert.equal(await (await request('/pharmacology/?lang=en', 'navigate')).text(), `fresh:${origin}/pharmacology/index.html`, 'pharmacology offline shell');
 assert.equal(await (await request('/pharmacology', 'navigate')).text(), `fresh:${origin}/pharmacology/index.html`);
 assert.equal(await (await request('/pharmacology-extra', 'navigate')).text(), `fresh:${origin}/index.html`, 'pharmacology prefix stops at path segment');

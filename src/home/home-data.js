@@ -144,13 +144,19 @@ export const HOME_MODULES = Object.freeze([
     id: 'eps', domain: 'rhythm', path: './eps/', thumb: 'eps',
     kicker: w('Elektrofizyoloji laboratuvarı', 'Electrophysiology lab'),
     name: w('EPS Laboratuvarı', 'EPS Laboratory'),
-    points: [w('Canlı intrakardiyak kayıt', 'Live intracardiac recording'), w('Programlı uyarı ve manevralar', 'Programmed stimulation and maneuvers'), w('Haritalama, ablasyon, CSP/LBBAP', 'Mapping, ablation, CSP/LBBAP')]
+    points: [w('Canlı intrakardiyak kayıt', 'Live intracardiac recording'), w('Programlı uyarı ve manevralar', 'Programmed stimulation and maneuvers'), w('Haritalama, ablasyon ve lokalizasyon', 'Mapping, ablation and localization')]
   },
   {
     id: 'ep-anatomy', domain: 'rhythm', path: './eps/anatomy/', thumb: 'ep-anatomy', badge: '3d',
     kicker: w('Girişimsel EP anatomisi', 'Interventional EP anatomy'),
     name: w('3B EP Anatomisi', '3D EP Anatomy'),
-    points: [w('Koch üçgeni ve ablasyon anatomisi', 'Koch triangle and ablation anatomy'), w('Kalp pili elektrotları, Bachmann', 'Pacemaker leads, Bachmann')]
+    points: [w('Koch üçgeni ve ablasyon anatomisi', 'Koch triangle and ablation anatomy'), w('CTI, yavaş yol ve PVI ablasyon hatları', 'CTI, slow pathway and PVI ablation lines')]
+  },
+  {
+    id: 'cied', domain: 'rhythm', path: './cied/', thumb: 'cied', badge: 'new',
+    kicker: w('Kardiyak implante edilebilir elektronik cihazlar', 'Cardiac implantable electronic devices'),
+    name: w('CIED: Kalp Pili ve Cihazlar', 'CIED: Pacemakers and Devices'),
+    points: [w('CSP / LBBAP implantasyon konsolu', 'CSP / LBBAP implant console'), w('3B kalp pili elektrotları ve Bachmann pacing', '3D pacemaker leads and Bachmann pacing'), w('Pacing EKG’si: kod, mod, arıza', 'Paced ECG: code, modes, malfunction')]
   },
   {
     id: 'pharmacology', domain: 'drugs', path: './pharmacology/', thumb: 'pharmacology',

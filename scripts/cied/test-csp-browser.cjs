@@ -1,8 +1,9 @@
-// CSP / LBBAP laboratory inside the EPS page (#/csp): the implant console (sheath torque, RAO drag,
+// CSP / LBBAP laboratory on the CIED page (cied/#/csp; the old EPS #/csp address redirects here): the implant console (sheath torque, RAO drag,
 // turns from the keyboard, live threshold test, acceptance) and the kept analysis, blind and log pages.
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || '/Users/yh/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const assert=require('node:assert/strict');
-const APP=(process.env.EPS_URL || `${(process.env.APP_URL || 'http://127.0.0.1:5173').replace(/\/$/, '')}/eps`).replace(/\/$/, '');
+const BASE=(process.env.APP_URL || 'http://127.0.0.1:5173').replace(/\/$/, '');
+const APP=(process.env.CIED_URL || `${BASE}/cied`).replace(/\/$/, '');
 (async()=>{
  const browser=await chromium.launch({headless:true,channel:'chrome'});
  try {
@@ -10,8 +11,8 @@ const APP=(process.env.EPS_URL || `${(process.env.APP_URL || 'http://127.0.0.1:5
   await page.goto(`${APP}/?lang=tr#/csp`);await page.evaluate(()=>localStorage.removeItem('cardia.csp.prototype.history.v1'));await page.reload();await page.locator('[data-csp]').waitFor({state:'visible'});
   const csp=fn=>page.evaluate(fn);
   const set=async(key,value)=>page.locator(`[data-csp-control=${key}]`).evaluate((n,v)=>{n.value=String(v);n.dispatchEvent(new Event(n.tagName==='SELECT'?'change':'input',{bubbles:true}));},value);
-  const state=()=>csp(()=>{const s=window.epsLab.panel.csp.getState();delete s.liveTime;return s;});
-  const capture=()=>csp(()=>window.epsLab.panel.csp.getResult().capture.type);
+  const state=()=>csp(()=>{const s=window.ciedLab.panel.csp.getState();delete s.liveTime;return s;});
+  const capture=()=>csp(()=>window.ciedLab.panel.csp.getResult().capture.type);
   const criterion=id=>page.locator(`[data-csp-criterion=${id}]`).getAttribute('data-status');
 
   // 1. Start on the free wall: wide QRS and the guidance to torque counter-clockwise.
@@ -22,10 +23,10 @@ const APP=(process.env.EPS_URL || `${(process.env.APP_URL || 'http://127.0.0.1:5
   // 2. RAO: drag the tip along the His-apex line to about 30 % (21 mm from the His).
   await page.locator('[data-csp-anatomy]').scrollIntoViewIfNeeded();const box=await page.locator('[data-csp-anatomy]').boundingBox();
   // RAO is live fluoroscopy of the real chest CT: the drag targets are septal sites of that heart projected at RAO 30.
-  await page.waitForFunction(()=>window.epsLab.panel.csp.getState().ctFluoro==='ready',null,{timeout:60000});
+  await page.waitForFunction(()=>window.ciedLab.panel.csp.getState().ctFluoro==='ready',null,{timeout:60000});
   assert.equal((await state()).carm,-30,'RAO preset is a C-arm angle');
   assert.equal(await page.locator('[data-csp-carm]').isVisible(),true,'C-arm slider shown with CT fluoroscopy');
-  const sites=await page.evaluate(async()=>{const x=await import('/src/eps/csp/csp-ct-xray.mjs');return Object.fromEntries([.3,.45,.6].map(l=>[l,x.project(-30,x.septalSite(l).rv)]));});
+  const sites=await page.evaluate(async()=>{const x=await import('/src/cied/csp/csp-ct-xray.mjs');return Object.fromEntries([.3,.45,.6].map(l=>[l,x.project(-30,x.septalSite(l).rv)]));});
   const at=f=>[box.x+box.width*sites[f][0],box.y+box.height*sites[f][1]];
   await page.mouse.move(...at(.6));await page.mouse.down();await page.mouse.move(...at(.45),{steps:4});await page.mouse.move(...at(.3),{steps:4});await page.mouse.up();
   assert.ok(Math.abs((await state()).procedure.level-.3)<.03,'dragged level');
@@ -48,7 +49,7 @@ const APP=(process.env.EPS_URL || `${(process.env.APP_URL || 'http://127.0.0.1:5
   assert.match(await page.locator('[data-csp-guide]').textContent(),/pacing duraklatıldı/);
   for(let i=0;i<7;i++)await page.keyboard.press('r');
   assert.equal((await state()).spin.queued,7,'seven turns wait in the queue');
-  await csp(()=>window.epsLab.panel.csp.tick(8*1000+1000));
+  await csp(()=>window.ciedLab.panel.csp.tick(8*1000+1000));
   assert.equal((await state()).spin.active,false);assert.equal((await state()).spin.queued,0);
   assert.equal((await state()).procedure.turns,8);assert.equal(await capture(),'nonselective');
   assert.equal(await criterion('v6Rwpt'),'met');assert.equal(await criterion('interpeak'),'met');assert.equal(await criterion('transition'),'untested');
@@ -58,11 +59,11 @@ const APP=(process.env.EPS_URL || `${(process.env.APP_URL || 'http://127.0.0.1:5
   assert.equal((await state()).trend.length,8,'one trend point per turn');
   assert.equal(await page.locator('[data-csp-coach-item=runThreshold]').count(),1,'coaching asks for the threshold test');
   assert.ok((await page.locator('[data-csp-trends]').boundingBox()).height>100,'trend charts drawn');
-  const t0=await csp(()=>window.epsLab.panel.csp.getState().liveTime);await page.waitForTimeout(300);
-  assert.ok(await csp(()=>window.epsLab.panel.csp.getState().liveTime)>t0,'live sweep runs');
+  const t0=await csp(()=>window.ciedLab.panel.csp.getState().liveTime);await page.waitForTimeout(300);
+  assert.ok(await csp(()=>window.ciedLab.panel.csp.getState().liveTime)>t0,'live sweep runs');
   // 4. Live threshold test (fast-forwarded), then accept.
-  await page.locator('[data-csp-test=threshold]').click();await csp(()=>window.epsLab.panel.csp.tick(60000));
-  assert.equal(await csp(()=>window.epsLab.panel.csp.getTest().done),true);
+  await page.locator('[data-csp-test=threshold]').click();await csp(()=>window.ciedLab.panel.csp.tick(60000));
+  assert.equal(await csp(()=>window.ciedLab.panel.csp.getTest().done),true);
   assert.equal(await criterion('transition'),'met');assert.match(await page.locator('[data-csp-log]').textContent(),/Eşik testi bitti/);
   await page.locator('[data-csp-accept]').click();
   assert.match(await page.locator('[data-csp-summary]').textContent(),/Sol dal alanı pacing/);
@@ -81,16 +82,16 @@ const APP=(process.env.EPS_URL || `${(process.env.APP_URL || 'http://127.0.0.1:5
   await page.locator('[data-csp-q1=conduction]').click();await page.locator('[data-csp-q2=keep]').click();await page.locator('[data-csp-clinic-check]').click();
   assert.match(await page.locator('[data-csp-clinic-feedback]').textContent(),/Doğru|Yanlış/);
   // 5. Freeze stops the sweep; a hidden panel stops it too.
-  await page.locator('[data-csp-play]').click();const frozen=await csp(()=>window.epsLab.panel.csp.getState().liveTime);
-  await page.waitForTimeout(150);assert.equal(await csp(()=>window.epsLab.panel.csp.getState().liveTime),frozen,'freeze');
+  await page.locator('[data-csp-play]').click();const frozen=await csp(()=>window.ciedLab.panel.csp.getState().liveTime);
+  await page.waitForTimeout(150);assert.equal(await csp(()=>window.ciedLab.panel.csp.getState().liveTime),frozen,'freeze');
   await page.locator('[data-csp-play]').click();
-  await csp(()=>window.epsLab.panel.csp.setActive(false));const paused=await csp(()=>window.epsLab.panel.csp.getState().liveTime);
-  await page.waitForTimeout(150);assert.equal(await csp(()=>window.epsLab.panel.csp.getState().liveTime),paused,'hidden panel stops animation');await csp(()=>window.epsLab.panel.csp.setActive(true));
+  await csp(()=>window.ciedLab.panel.csp.setActive(false));const paused=await csp(()=>window.ciedLab.panel.csp.getState().liveTime);
+  await page.waitForTimeout(150);assert.equal(await csp(()=>window.ciedLab.panel.csp.getState().liveTime),paused,'hidden panel stops animation');await csp(()=>window.ciedLab.panel.csp.setActive(true));
 
   // 6. Analysis: output transitions, pinned reference, threshold rows, calipers.
   await page.locator('[data-csp-page=analysis]').click();
-  await page.locator('[data-csp-reference]').click();const ref=await csp(()=>window.epsLab.panel.csp.getReference().leads.V6);
-  await set('output',.7);assert.equal(await capture(),'selective');assert.deepEqual(await csp(()=>window.epsLab.panel.csp.getReference().leads.V6),ref,'pinned reference survives settings');
+  await page.locator('[data-csp-reference]').click();const ref=await csp(()=>window.ciedLab.panel.csp.getReference().leads.V6);
+  await set('output',.7);assert.equal(await capture(),'selective');assert.deepEqual(await csp(()=>window.ciedLab.panel.csp.getReference().leads.V6),ref,'pinned reference survives settings');
   await set('output',.1);assert.equal(await capture(),'none');await set('output',2);
   await set('pulseWidth',.2);assert.equal((await state()).pulseWidth,.2);await set('pulseWidth',.4);
   await page.locator('[data-csp-test=sweep]').click();assert.equal(await page.locator('[data-csp-row]').count(),33);
@@ -115,27 +116,27 @@ const APP=(process.env.EPS_URL || `${(process.env.APP_URL || 'http://127.0.0.1:5
   await page.locator('[data-csp-reveal]').click();
   await page.locator('[data-csp-page=implant]').click();assert.equal(await page.locator('[data-csp-truth]').isVisible(),true,'revealed truth on the implant page');
   await page.locator('[data-csp-page=quiz]').click();await page.locator('[data-csp-reveal]').click();
-  await page.getByRole('button',{name:'Clear test',exact:true}).click();assert.equal((await state()).ui.revealed,false);assert.equal((await state()).ui.answer,null);assert.deepEqual((await state()).ui.marks,[]);assert.equal((await state()).s2,null);assert.equal(await csp(()=>window.epsLab.panel.csp.getReference()),null);
+  await page.getByRole('button',{name:'Clear test',exact:true}).click();assert.equal((await state()).ui.revealed,false);assert.equal((await state()).ui.answer,null);assert.deepEqual((await state()).ui.marks,[]);assert.equal((await state()).s2,null);assert.equal(await csp(()=>window.ciedLab.panel.csp.getReference()),null);
 
   // 9. Case log survives a reload; perforation warns.
-  await page.locator('[data-csp-page=history]').click();await page.locator('[data-csp-save]').click();assert.equal(await csp(()=>window.epsLab.panel.csp.getHistory().length),1);
-  await page.reload();await page.locator('[data-csp]').waitFor({state:'visible'});assert.equal(await csp(()=>window.epsLab.panel.csp.getHistory().length),1);
+  await page.locator('[data-csp-page=history]').click();await page.locator('[data-csp-save]').click();assert.equal(await csp(()=>window.ciedLab.panel.csp.getHistory().length),1);
+  await page.reload();await page.locator('[data-csp]').waitFor({state:'visible'});assert.equal(await csp(()=>window.ciedLab.panel.csp.getHistory().length),1);
   await set('angle',8);await set('depth',1.1);assert.equal(await capture(),'perforation');assert.notEqual(await page.locator('[data-csp-warning]').textContent(),'');
   assert.match(await page.locator('[data-csp-guide]').textContent(),/Perforasyon|Perforation/);
 
   // 9b. Trap case: LBB threshold above the muscle threshold refuses acceptance until the output margin is set.
   await page.locator('[data-csp-page=implant]').click();await set('caseId','lbbHigh');
-  await csp(()=>{const p=window.epsLab.panel.csp;for(let i=0;i<10;i++)p.act({type:'torque',delta:5});p.act({type:'site',level:.3});for(let i=0;i<8;i++)p.act({type:'rotate',turns:1});});
-  await page.locator('[data-csp-test=threshold]').click();await csp(()=>window.epsLab.panel.csp.tick(60000));
+  await csp(()=>{const p=window.ciedLab.panel.csp;for(let i=0;i<10;i++)p.act({type:'torque',delta:5});p.act({type:'site',level:.3});for(let i=0;i<8;i++)p.act({type:'rotate',turns:1});});
+  await page.locator('[data-csp-test=threshold]').click();await csp(()=>window.ciedLab.panel.csp.tick(60000));
   assert.match(await page.locator('[data-csp-log]').textContent(),/nonselektif → LV septal/);
   await page.locator('[data-csp-accept]').click();assert.match(await page.locator('[data-csp-log]').textContent(),/çıkış eşiğin 2 katından az/);
   await set('output',3.5);await page.locator('[data-csp-accept]').click();assert.match(await page.locator('[data-csp-summary]').textContent(),/Sol dal alanı pacing/);
-  await csp(()=>window.epsLab.panel.csp.loadCase('random',7));const seeded=(await state()).procedure;assert.equal(seeded.seed,7);assert.ok(seeded.params&&seeded.anatomy);
+  await csp(()=>window.ciedLab.panel.csp.loadCase('random',7));const seeded=(await state()).procedure;assert.equal(seeded.seed,7);assert.ok(seeded.params&&seeded.anatomy);
   await page.locator('[data-csp-reseed]').click();assert.notEqual((await state()).procedure.seed,7,'a new patient has a new seed');
   // 9c. Fusion: the coaching flags it until the pacing rate rises; the bump case logs the complication.
   await set('caseId','fusion');assert.equal(await page.locator('[data-csp-coach-item=fusion]').count(),1);assert.match(await page.locator('[data-csp-guide]').textContent(),/Füzyon/);
   await set('rate',110);assert.equal((await state()).rate,110);assert.equal(await page.locator('[data-csp-coach-item=fusion]').count(),0,'rate 110 removes fusion');
-  await set('caseId','bump');await csp(()=>{const p=window.epsLab.panel.csp;for(let i=0;i<10;i++)p.act({type:'torque',delta:5});p.act({type:'site',level:.2});p.act({type:'rotate',turns:1});});
+  await set('caseId','bump');await csp(()=>{const p=window.ciedLab.panel.csp;for(let i=0;i<10;i++)p.act({type:'torque',delta:5});p.act({type:'site',level:.2});p.act({type:'rotate',turns:1});});
   assert.match(await page.locator('[data-csp-log]').textContent(),/sağ dal travması/);assert.equal(await page.locator('[data-csp-coach-item=bumped]').count(),1);
   await page.locator('[data-csp-pacing]').click();assert.match(await page.locator('[data-csp-guide]').textContent(),/Pacing’i aç/);await page.locator('[data-csp-pacing]').click();
 
@@ -157,9 +158,14 @@ const APP=(process.env.EPS_URL || `${(process.env.APP_URL || 'http://127.0.0.1:5
   // 10. Phone width, direct route, storage failure.
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.locator('[data-csp]').evaluate(n=>n.scrollWidth<=n.clientWidth+1),true,'mobile no horizontal overflow in the CSP panel');
-  assert.equal(await csp(()=>window.epsLab.panel.getActiveView()),'csp','direct #/csp route');
+  assert.equal(await csp(()=>window.ciedLab.panel.getActiveView()),'csp','direct #/csp route');
+  // Old EPS address of the lab and old 3D lesson links land on the CIED pages.
+  await page.goto(`${BASE}/eps/?lang=en#/csp`);await page.waitForURL(/\/cied\/\?lang=en#\/csp$/);await page.locator('[data-csp]').waitFor({state:'visible'});
+  assert.equal(await csp(()=>window.ciedLab.getLang()),'en','redirect keeps the language');
+  assert.equal(await page.locator('.site-module[aria-current=page]').getAttribute('data-site-link'),'cied','CIED lit in the module menu');
+  await page.goto(`${BASE}/eps/anatomy/#/mode/pacemaker`);await page.waitForURL(/\/cied\/anatomy\/#\/mode\/pacemaker/,{timeout:30000});
   await page.evaluate(async()=>{
-   const { createCspPanel } = await import('/src/eps/csp/csp-panel.mjs');
+   const { createCspPanel } = await import('/src/cied/csp/csp-panel.mjs');
    window.testStorage=createCspPanel(document,{getLang:()=> 'en',storage:{getItem(){throw new Error('blocked');},setItem(){throw new Error('quota');}}});
    document.body.append(window.testStorage.element);window.testStorage.setActive(true);
    window.testStorage.element.querySelector('[data-csp-page=history]').click();window.testStorage.element.querySelector('[data-csp-save]').click();
@@ -167,6 +173,6 @@ const APP=(process.env.EPS_URL || `${(process.env.APP_URL || 'http://127.0.0.1:5
   assert.equal(await csp(()=>window.testStorage.getHistory().length),1,'storage failure keeps session record');
   assert.match(await csp(()=>window.testStorage.element.textContent),/Persistent storage unavailable/);
   assert.deepEqual(errors,[]);
-  console.log('PASS csp-browser (EPS #/csp): free-wall start, sheath torque, RAO drag, keyboard turns, live criteria, live threshold test, accept summary, freeze and hidden stop; analysis transitions, reference, rows, calipers, TR/EN, S1-S2, blind reveal, history reload/failure, perforation, 390px layout; no page errors');
+  console.log('PASS csp-browser (CIED #/csp, EPS #/csp and 3D pacemaker redirects): free-wall start, sheath torque, RAO drag, keyboard turns, live criteria, live threshold test, accept summary, freeze and hidden stop; analysis transitions, reference, rows, calipers, TR/EN, S1-S2, blind reveal, history reload/failure, perforation, 390px layout; no page errors');
  } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

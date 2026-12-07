@@ -1,0 +1,64 @@
+/* CIED page (cardiac implantable electronic devices): graphite device-lab workstation. The
+   section menu (cied-nav.js) sits in a collapsible left column beside the open section; the
+   sections bring their own styles (csp/csp.css). */
+@import '../collapsible-list.css';
+:root {
+  --bg: #0e1116;
+  --panel: #151a21;
+  --panel-2: #1b212a;
+  --line: #2a323d;
+  --text: #e4e9f0;
+  --muted: #8d99a8;
+  --accent: #5aa9e6;
+  --accent-ink: #061220;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+  font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* Header: shared Cardia header (src/site-header.css) in the page's graphite. */
+.site-header[data-site-page=cied] {
+  --site-bg: #12171e; --site-line: #2a323d; --site-text: #e4e9f0; --site-muted: #8d99a8;
+  --site-link: #b9c4d2; --site-hover: #1f2731; --site-active: #5aa9e6; --site-on-active: #061220;
+  --site-control: #1b212a; --site-control-line: #36414f;
+}
+.app-shortcuts { font: 11px var(--mono); color: #7a8696; }
+.app-workspace { flex: 1 0 auto; min-height: 0; padding: 8px; }
+.app-footer { border-top: 1px solid var(--line); padding: 6px 16px; background: var(--panel); }
+.app-footer p { margin: 0; font-size: 11px; color: var(--muted); }
+
+/* Panel: menu column beside the open section. */
+.cied-panel { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; }
+.cied-content { min-width: 0; }
+.cied-nav { position: sticky; top: calc(var(--site-header-h, 96px) + 8px); display: flex; flex-direction: column; gap: 6px; width: 200px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 6px; }
+.cied-nav[data-sublist-collapsed=true] { width: auto; }
+.cied-nav .sublist-body { gap: 10px; }
+.cied-nav-group { display: flex; flex-direction: column; gap: 2px; }
+.cied-nav-label { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 2px 8px 3px; }
+.cied-nav-tab, .cied-nav-3d, .cied-nav-link { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; text-align: left; white-space: normal;
+  border: 0; border-radius: 6px; background: transparent; color: inherit; padding: 6px 8px; font-weight: 600; font-size: 12.5px; line-height: 1.3; cursor: pointer; text-decoration: none; }
+.cied-nav-tab:hover, .cied-nav-3d:hover, .cied-nav-link:hover { background: var(--panel-2); }
+.cied-nav-tab[aria-current=page] { background: var(--accent); color: var(--accent-ink); }
+.cied-nav-3d, .cied-nav-link { color: var(--muted); }
+.cied-nav-3d::after, .cied-nav-link::after { flex: none; font-size: 10px; font-weight: 800; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; opacity: .8; }
+.cied-nav-3d::after { content: '3D'; }
+.cied-nav-link::after { content: '\2197'; }
+
+/* Phones and narrow tablets: the menu sits above the section, groups side by side. */
+@media (max-width: 767px) {
+  .cied-panel { grid-template-columns: minmax(0, 1fr); }
+  .cied-nav { position: static; width: auto; }
+  .cied-nav .sublist-body { flex-direction: row; flex-wrap: wrap; gap: 8px 12px; }
+  .cied-nav-group { flex: 1 1 150px; }
+  .cied-nav-tab, .cied-nav-3d, .cied-nav-link { min-height: 36px; }
+  .app-shortcuts { display: none; }
+}

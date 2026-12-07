@@ -1,13 +1,13 @@
-// CSP implant procedure (src/eps/csp/csp-procedure.mjs) and live recorder (csp-live.mjs):
+// CSP implant procedure (src/cied/csp/csp-procedure.mjs) and live recorder (csp-live.mjs):
 // site, sheath and turns map onto the signal model; the criteria read the recording.
 import assert from 'node:assert/strict';
-import { simulate } from '../../src/eps/csp/csp-model.mjs';
-import { initialProcedure, act, modelOf, stageOf, criteria, confirmation, acceptCheck, guidance, startThreshold, thresholdBeat, testFromRows, lbbThresholdOf, summary, offsetOf, thicknessOf, fromModel, rapidAllowed, anatomyOf, relAngle, depthRatio, nextTurnRatio, timingReadable, septalPosOf, ANATOMY, CUTOFFS, HEARTS, NEXT_TURN_MAX } from '../../src/eps/csp/csp-procedure.mjs';
-import { programmedSweep, thresholdSweep } from '../../src/eps/csp/csp-model.mjs';
-import { coaching } from '../../src/eps/csp/csp-coaching.mjs';
-import { CONSOLE_TEXT } from '../../src/eps/csp/csp-console-text.mjs';
-import { trendPoint, pushTrend, trendDelta } from '../../src/eps/csp/csp-trends.mjs';
-import { createRecorder, advance, beatFromResult, atrialAt } from '../../src/eps/csp/csp-live.mjs';
+import { simulate } from '../../src/cied/csp/csp-model.mjs';
+import { initialProcedure, act, modelOf, stageOf, criteria, confirmation, acceptCheck, guidance, startThreshold, thresholdBeat, testFromRows, lbbThresholdOf, summary, offsetOf, thicknessOf, fromModel, rapidAllowed, anatomyOf, relAngle, depthRatio, nextTurnRatio, timingReadable, septalPosOf, ANATOMY, CUTOFFS, HEARTS, NEXT_TURN_MAX } from '../../src/cied/csp/csp-procedure.mjs';
+import { programmedSweep, thresholdSweep } from '../../src/cied/csp/csp-model.mjs';
+import { coaching } from '../../src/cied/csp/csp-coaching.mjs';
+import { CONSOLE_TEXT } from '../../src/cied/csp/csp-console-text.mjs';
+import { trendPoint, pushTrend, trendDelta } from '../../src/cied/csp/csp-trends.mjs';
+import { createRecorder, advance, beatFromResult, atrialAt } from '../../src/cied/csp/csp-live.mjs';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log(`PASS ${name}`); };

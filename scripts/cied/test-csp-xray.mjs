@@ -1,10 +1,10 @@
-// CSP lead on the atlas fluoroscopy (src/eps/csp/csp-xray.mjs, csp-atlas-geometry.mjs): projection,
+// CSP lead on the atlas fluoroscopy (src/cied/csp/csp-xray.mjs, csp-atlas-geometry.mjs): projection,
 // septal sites, sheath turning in LAO, depth into the wall, RAO drag back to a level.
 import assert from 'node:assert/strict';
-import { project, septalSite, leadPose, levelAtImage, landmarksOn, VIEWS } from '../../src/eps/csp/csp-xray.mjs';
-import { ATLAS_GEOMETRY, ATLAS_MM_PER_UNIT } from '../../src/eps/csp/csp-atlas-geometry.mjs';
-import * as ct from '../../src/eps/csp/csp-ct-xray.mjs';
-import { CT_GEOMETRY } from '../../src/eps/csp/csp-ct-geometry.mjs';
+import { project, septalSite, leadPose, levelAtImage, landmarksOn, VIEWS } from '../../src/cied/csp/csp-xray.mjs';
+import { ATLAS_GEOMETRY, ATLAS_MM_PER_UNIT } from '../../src/cied/csp/csp-atlas-geometry.mjs';
+import * as ct from '../../src/cied/csp/csp-ct-xray.mjs';
+import { CT_GEOMETRY } from '../../src/cied/csp/csp-ct-geometry.mjs';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log(`PASS ${name}`); };

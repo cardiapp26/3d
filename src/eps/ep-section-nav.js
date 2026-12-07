@@ -9,8 +9,9 @@ const STORE_KEY = 'cardia.eps.nav';
 /**
  * Groups in display order, in learning order: fundamentals (conduction system and its 3D
  * anatomy, how an electrogram is recorded, reading it, the standard EP study), then the
- * tachycardia work-up (maneuvers, the one place they are taught, then algorithms, cases, treatment, the live lab), mapping,
- * localization and pacing. Sections are ids of EP_VIEWS; 3D lessons by mode id, placed
+ * tachycardia work-up (maneuvers, the one place they are taught, then algorithms, cases, treatment, the live lab), mapping
+ * and localization. Pacemaker and device content (CSP / LBBAP, lead and Bachmann pacing lessons)
+ * lives on the CIED page (src/cied/). Sections are ids of EP_VIEWS; 3D lessons by mode id, placed
  * after the section named in lessonsAfter (else at the end of the group).
  */
 export const EP_NAV_GROUPS = Object.freeze([
@@ -21,14 +22,7 @@ export const EP_NAV_GROUPS = Object.freeze([
   },
   { id: 'cases', label: word('Tanı ve vaka', 'Diagnosis and cases'), sections: ['maneuver', 'svt', 'wct', 'diagnosis', 'treatment', 'live'] },
   { id: 'mapping', label: word('Haritalama', 'Mapping'), sections: ['mapbasics', 'mapping', 'pacemap', 'substrate', 'afmap', 'eam3d'] },
-  { id: 'localization', label: word('Lokalizasyon', 'Localization'), sections: ['wpw', 'ves'] },
-  {
-    id: 'pacing', label: word('Pacing ve kalp pili', 'Pacing and devices'), sections: ['csp'],
-    lessons: [
-      { mode: 'pacemaker', label: word('Kalp pili elektrotları', 'Pacemaker leads') },
-      { mode: 'bachmann', label: word('Bachmann demeti ve pacing', 'Bachmann bundle and pacing') }
-    ]
-  }
+  { id: 'localization', label: word('Lokalizasyon', 'Localization'), sections: ['wpw', 'ves'] }
 ]);
 
 const TEXT = {

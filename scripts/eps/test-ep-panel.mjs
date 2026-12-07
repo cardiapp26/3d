@@ -48,12 +48,13 @@ const tabOf = (list, id) => list.children.find((b) => b.attributes['data-ep-sect
 const row = byClass('egm-scenarios');
 const text = byClass('egm-text');
 const title = byClass('egm-title');
-assert.equal(tabs.children.length, 19, 'three lesson sections, live recording, mapping, pace map, substrate, mapping basics, AF mapping, EGM basics, standard EPS, SVT, wide QRS, WPW, VES localization, EGM recording, CSP / LBBAP, conduction system and 3D map tabs');
-assert.deepEqual(tabGroups.map((g) => g.attributes['data-ep-group']), ['foundations', 'cases', 'mapping', 'localization', 'pacing'], 'five section groups in learning order');
+assert.equal(tabs.children.length, 18, 'three lesson sections, live recording, mapping, pace map, substrate, mapping basics, AF mapping, EGM basics, standard EPS, SVT, wide QRS, WPW, VES localization, EGM recording, conduction system and 3D map tabs (CSP / LBBAP moved to the CIED page)');
+assert.equal(tabOf(tabs, 'csp'), undefined, 'no CSP / LBBAP tab on the EPS page');
+assert.deepEqual(tabGroups.map((g) => g.attributes['data-ep-group']), ['foundations', 'cases', 'mapping', 'localization'], 'four section groups in learning order (pacing and devices moved to the CIED page)');
 const navOrder = (g) => g.children.filter((c) => c.attributes?.['data-ep-section'] || c.attributes?.['data-ep-lesson']).map((c) => c.attributes['data-ep-section'] || `3d:${c.attributes['data-ep-lesson']}`);
 assert.deepEqual(navOrder(tabGroups[0]), ['conduction', '3d:ablation', 'recording', 'basics', 'stdeps'], 'foundations: conduction system, its 3D anatomy, recording, EGM basics, standard EPS');
 assert.deepEqual(navOrder(tabGroups[1]), ['maneuver', 'svt', 'wct', 'diagnosis', 'treatment', 'live'], 'tachycardia work-up: maneuvers, algorithms, cases, treatment, live lab');
-assert.deepEqual(tabGroups.flatMap((g) => g.children.filter((c) => c.tagName === 'a').map((a) => a.attributes.href)), ['./anatomy/#/mode/ablation', './anatomy/#/mode/pacemaker', './anatomy/#/mode/bachmann'], '3D EP anatomy lessons in the foundations and pacing groups');
+assert.deepEqual(tabGroups.flatMap((g) => g.children.filter((c) => c.tagName === 'a').map((a) => a.attributes.href)), ['./anatomy/#/mode/ablation'], 'only the 3D EP anatomy lesson stays in the EPS menu (device lessons live on the CIED page)');
 
 // Lesson entry: the legacy scenario ids open the treatment clips.
 panel.openLesson('sinus');

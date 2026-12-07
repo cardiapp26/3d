@@ -1,10 +1,10 @@
-// CSP case finish (src/eps/csp/csp-finish.mjs) and fluoroscopy screening (csp-fluoro.mjs):
+// CSP case finish (src/cied/csp/csp-finish.mjs) and fluoroscopy screening (csp-fluoro.mjs):
 // score items, follow-up clinic determinism and decisions, pulsed screening with last image hold.
 import assert from 'node:assert/strict';
-import { simulate } from '../../src/eps/csp/csp-model.mjs';
-import { initialProcedure, act, modelOf, criteria, acceptCheck, startThreshold, thresholdBeat, anatomyOf } from '../../src/eps/csp/csp-procedure.mjs';
-import { scoreCase, followUp, gradeFollowUp, FLUORO_LIMIT_S } from '../../src/eps/csp/csp-finish.mjs';
-import { createFluoroState, tickFluoro, moved, puff, isLive, contrastOf, clockOf, FPS } from '../../src/eps/csp/csp-fluoro.mjs';
+import { simulate } from '../../src/cied/csp/csp-model.mjs';
+import { initialProcedure, act, modelOf, criteria, acceptCheck, startThreshold, thresholdBeat, anatomyOf } from '../../src/cied/csp/csp-procedure.mjs';
+import { scoreCase, followUp, gradeFollowUp, FLUORO_LIMIT_S } from '../../src/cied/csp/csp-finish.mjs';
+import { createFluoroState, tickFluoro, moved, puff, isLive, contrastOf, clockOf, FPS } from '../../src/cied/csp/csp-fluoro.mjs';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log(`PASS ${name}`); };

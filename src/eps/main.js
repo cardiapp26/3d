@@ -12,7 +12,6 @@ import { createPersonalNotes } from '../personal-notes.js';
 import './lesson.css';
 import './ves-loc.css';
 import './recording.css';
-import './csp/csp.css';
 import './conduction.css';
 import './eam3d.css';
 import './eam3d-rf.css';
@@ -21,6 +20,12 @@ import { createEpPanel, EP_VIEWS } from './ep-panel.js';
 import { initialLanguage, rememberLanguage } from '../entry-language.js';
 import { linkToLastRoute } from '../entry-route.js';
 import { registerOffline } from './offline.js';
+import { movedSectionHref } from './moved-sections.js';
+
+// Sections that moved to another page (CSP / LBBAP went to the CIED page): old links and
+// bookmarks land there before anything is built here.
+const moved = movedSectionHref(location.hash, location.search);
+if (moved) location.replace(moved);
 
 let lang = resolveLang(location.search, initialLanguage());
 // Notes drawer (right edge), created once the header exists.
@@ -41,6 +46,8 @@ const live = panel.live;
 
 /** Open the tab or the recording the address names (an unknown clip leaves the lessons open). */
 function followHash() {
+  const away = movedSectionHref(location.hash, location.search);
+  if (away) { location.replace(away); return; }
   const clip = clipFromHash(location.hash);
   if (!clip) { panel.showView(viewFromHash(location.hash, EP_VIEWS)); return; }
   panel.showView(panel.getActiveView() === 'live' ? 'treatment' : panel.getActiveView());
@@ -94,7 +101,6 @@ function spaceTarget() {
     return live.element.querySelector('[data-ep-live-run]');
   }
   if (view === 'recording') return panel.recording.element.querySelector('[data-recording-play]');
-  if (view === 'csp') return panel.csp.element.querySelector('[data-csp-play]');
   if (view === 'conduction') return panel.conduction.element.querySelector('[data-cond-play]');
   // 3D map: RF on the ablation card, otherwise the run / freeze button.
   if (view === 'eam3d') return panel.eam3d.spaceTarget?.() || panel.eam3d.element.querySelector('[data-eam3d-run]');

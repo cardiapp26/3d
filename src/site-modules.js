@@ -43,9 +43,15 @@ export const SITE_MODULES = Object.freeze([
   { id: 'ecg', path: './ecg/', label: word('EKG', 'ECG') },
   {
     id: 'eps', path: './eps/', label: word('EPS', 'EPS'),
-    title: word('EPS laboratuvarı: canlı kayıt, vakalar, haritalama, pacing ve 3D EP anatomisi', 'EPS laboratory: live recording, cases, mapping, pacing and 3D EP anatomy'),
+    title: word('EPS laboratuvarı: canlı kayıt, vakalar, haritalama, lokalizasyon ve 3D EP anatomisi', 'EPS laboratory: live recording, cases, mapping, localization and 3D EP anatomy'),
     // The 3D EP anatomy lessons open from the laboratory's section menu (src/eps/ep-section-nav.js).
     aliases: ['ep-anatomy']
+  },
+  {
+    id: 'cied', path: './cied/', label: word('CIED', 'CIED'),
+    title: word('Kardiyak implante edilebilir elektronik cihazlar: kalp pili, CSP / LBBAP implantasyonu ve 3D elektrot anatomisi', 'Cardiac implantable electronic devices: pacemakers, CSP / LBBAP implantation and 3D lead anatomy'),
+    // The 3D device lessons open from the page's section menu (src/cied/cied-nav.js).
+    aliases: ['cied-anatomy']
   },
   { id: 'pharmacology', path: './pharmacology/', label: word('Farmakoloji', 'Pharmacology') }
 ]);
@@ -74,5 +80,7 @@ export const SITE_BADGES = Object.freeze({
   ecg: word('EKG FİZYOLOJİSİ', 'ECG PHYSIOLOGY'),
   eps: word('ELEKTROFİZYOLOJİ', 'ELECTROPHYSIOLOGY'),
   'ep-anatomy': word('ELEKTROFİZYOLOJİ', 'ELECTROPHYSIOLOGY'),
+  cied: word('KARDİYAK İMPLANTE EDİLEBİLİR ELEKTRONİK CİHAZLAR', 'CARDIAC IMPLANTABLE ELECTRONIC DEVICES'),
+  'cied-anatomy': word('KARDİYAK İMPLANTE EDİLEBİLİR ELEKTRONİK CİHAZLAR', 'CARDIAC IMPLANTABLE ELECTRONIC DEVICES'),
   pharmacology: word('KARDİYOVASKÜLER FARMAKOLOJİ', 'CARDIOVASCULAR PHARMACOLOGY')
 });

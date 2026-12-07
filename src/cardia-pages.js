@@ -7,7 +7,9 @@ export const CARDIA_PAGES = Object.freeze({
   anatomy: { path: './', groups: [['modeGroupAnatomy', ['anatomy', 'atria', 'ra', 'rv', 'lv', 'defects']]] },
   exam: { path: './exam/', groups: [['modeGroupExam', ['exam']]] },
   hemo: { path: './hemo/', groups: [['modeGroupHemodynamics', ['cath']]] },
-  'ep-anatomy': { path: './eps/anatomy/', groups: [['modeGroupEp', ['ablation', 'pacemaker', 'bachmann']]] },
+  'ep-anatomy': { path: './eps/anatomy/', groups: [['modeGroupEp', ['ablation']]] },
+  // Device lessons (pacemaker leads, Bachmann bundle pacing) belong to the CIED module.
+  'cied-anatomy': { path: './cied/anatomy/', groups: [['modeGroupCied', ['pacemaker', 'bachmann']]] },
   'angio-3d': { path: './angio/3d/', groups: [['modeGroupIntervention', ['angiography', 'transseptal']]] }
 });
 
