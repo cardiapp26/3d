@@ -4,7 +4,8 @@
 // the main examination panel. No DOM access, so it is unit tested under Node.
 
 import { CYCLE_SYNC as S, phaseToTime, timeToPhase } from './cardiac-cycle.js';
-import { FINDINGS, heartSoundEvents, murmurEnvelope } from './exam-findings.js';
+import { FINDINGS } from './exam-findings.js';
+import { heartSoundEvents, murmurEnvelope } from './exam-phono.js';
 import { physiologyOf } from './exam-physiology.js';
 
 const LIT_WINDOW = 0.09;      // a sound label stays lit this long (fraction of the cycle) after the cursor

@@ -5,7 +5,7 @@
 // the first enable (which must come from a user gesture, autoplay rules).
 
 import { phaseToTime, timeToPhase } from './cardiac-cycle.js';
-import { heartSoundEvents, murmurEnvelope } from './exam-findings.js';
+import { heartSoundEvents, murmurEnvelope } from './exam-phono.js';
 
 const LOOKAHEAD_SEC = 0.35;     // schedule this far ahead of the audio clock
 const TICK_MS = 90;             // scheduler period

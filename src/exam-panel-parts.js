@@ -7,7 +7,8 @@
 import { CYCLE_SYNC as S, phaseToTime, timeToPhase } from './cardiac-cycle.js';
 import { ecgSample } from './ecg-trace.js';
 import { MANEUVERS, MANEUVER_IDS, maneuverSpans, physiologyOf } from './exam-physiology.js';
-import { FINDINGS, heartSoundEvents, matchesExpected, murmurEnvelope, respond } from './exam-findings.js';
+import { FINDINGS, matchesExpected, respond } from './exam-findings.js';
+import { heartSoundEvents, murmurEnvelope } from './exam-phono.js';
 
 export const TEXT = {
   tr: {
