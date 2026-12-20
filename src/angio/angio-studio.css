@@ -822,3 +822,12 @@
 .angio-viewbar .angio-seg button:hover, .angio-viewbar .angio-console-toggle:hover { background: #283240; color: #fff; }
 .angio-viewbar .angio-seg button.active { background: #2b3442; color: #f6b13b; box-shadow: inset 0 0 0 1px #f6b13b; }
 .angio-viewbar .angio-console-toggle[aria-pressed=true] { color: #f6b13b; border-color: #f6b13b; background: #1d2530; }
+
+/* Schematic fluoroscopy controls: catheter route and hold contrast (angio-fluoro-controls.js). */
+.angio-fluoro-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}

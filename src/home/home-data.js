@@ -54,13 +54,25 @@ export const HOME_MODULES = Object.freeze([
     id: 'angio', domain: 'cath', path: './angio/', thumb: 'angio',
     kicker: w('Koroner anjiyografi', 'Coronary angiography'),
     name: w('Koroner Anjiyografi', 'Coronary Angiography'),
-    points: [w('LAO/RAO, kraniyal ve kaudal projeksiyonlar', 'LAO/RAO, cranial and caudal projections'), w('Kontrast enjeksiyonu ve skopi', 'Contrast injection and fluoroscopy')]
+    points: [w('LAO/RAO, kraniyal ve kaudal projeksiyonlar', 'LAO/RAO, cranial and caudal projections'), w('Kontrast enjeksiyonu ve skopi', 'Contrast injection and fluoroscopy'), w('Gizli lezyon vakaları ve kontrastlı sine görünümü', 'Hidden-lesion cases and the cine view with contrast')]
+  },
+  {
+    id: 'angio-quick', domain: 'cath', path: './angio/quick/', thumb: 'angio-quick', badge: 'new',
+    kicker: w('İki projeksiyonda lezyonu bul', 'Find the lesion in two views'),
+    name: w('Hızlı Anjiyo', 'Quick Angio'),
+    points: [w('10 turluk oturum, üç seviye ve günün oturumu', 'Ten-round sessions, three levels and a daily session'), w('Segment ve darlık derecesini seç, anında geri bildirim', 'Pick the segment and stenosis grade, instant feedback'), w('Hangi projeksiyon neden daha iyi gösterir', 'Which projection shows it better, and why')]
   },
   {
     id: 'angio-3d', domain: 'cath', path: './angio/3d/', thumb: 'angio-3d', badge: '3d',
     kicker: w('Koroner ağaç', 'Coronary tree'),
     name: w('3B Koroner Anatomi', '3D Coronary Anatomy'),
     points: [w('Segmentler ve dominans', 'Segments and dominance'), w('Projeksiyonla örtüşme ve kısalma', 'Overlap and foreshortening by projection')]
+  },
+  {
+    id: 'angio-virtual', domain: 'cath', path: './angio/virtual/', thumb: 'angio-virtual', badge: 'new',
+    kicker: w('Prosedürel koroner anatomi', 'Procedural coronary anatomy'),
+    name: w('Sanal Koroner', 'Virtual Coronary'),
+    points: [w('3B koroner ağaç ve aynı açıda sine yan yana', '3D coronary tree beside the cine at the same angles'), w('Her seyirde dominans, sol ana koroner ve dallar değişir', 'Each course changes dominance, the left main and the branches'), w('Lezyon yerleştir; kısalma ve üst üste binmeyi oku', 'Place lesions and read foreshortening and overlap')]
   },
   {
     id: 'angio-physiology', domain: 'cath', path: './angio/physiology/', thumb: 'angio-physiology', badge: 'new',
@@ -156,7 +168,7 @@ export const HOME_MODULES = Object.freeze([
     id: 'cied', domain: 'rhythm', path: './cied/', thumb: 'cied', badge: 'new',
     kicker: w('Kardiyak implante edilebilir elektronik cihazlar', 'Cardiac implantable electronic devices'),
     name: w('CIED: Kalp Pili ve Cihazlar', 'CIED: Pacemakers and Devices'),
-    points: [w('CSP / LBBAP implantasyon konsolu', 'CSP / LBBAP implant console'), w('3B kalp pili elektrotları ve Bachmann pacing', '3D pacemaker leads and Bachmann pacing'), w('Pacing EKG’si: kod, mod, arıza', 'Paced ECG: code, modes, malfunction')]
+    points: [w('CSP / LBBAP implantasyon konsolu', 'CSP / LBBAP implant console'), w('Cihaz kontrol konsolu: eşik, algılama, pil ve 10 gizli vaka', 'Device follow-up console: threshold, sensing, battery and 10 hidden cases'), w('3B elektrotlar, Bachmann pacing ve pacing EKG’si', '3D leads, Bachmann pacing and paced ECG')]
   },
   {
     id: 'pharmacology', domain: 'drugs', path: './pharmacology/', thumb: 'pharmacology',

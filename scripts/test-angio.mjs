@@ -70,7 +70,10 @@ import {
 import { buildCarmSvg } from '../src/angio/carm-model.js';
 
 // Test Coronary Systems
-assert.equal(CORONARY_SYSTEMS.length, 5, '5 arterial and bypass systems (LCA, RCA, LIMA, SVG-OM, SVG-PDA)');
+// 'both' (LCA + RCA together on the fluoroscopy console) was added in ef09301 after this test was written.
+assert.deepEqual(CORONARY_SYSTEMS.map(s => s.id), ['left', 'right', 'both', 'lima', 'svg-om', 'svg-pda'], 'six systems: LCA, RCA, both natives, LIMA, SVG-OM, SVG-PDA');
+assert.deepEqual(CORONARY_VESSEL_TREES.both.map(v => v.id), [...CORONARY_VESSEL_TREES.left, ...CORONARY_VESSEL_TREES.right].map(v => v.id), "'both' tree is the LCA tree followed by the RCA tree");
+assert.ok(CORONARY_SYSTEMS.every(s => Array.isArray(CORONARY_VESSEL_TREES[s.id]) && CORONARY_VESSEL_TREES[s.id].length > 0), 'every system has a vessel tree');
 assert.ok(CORONARY_SYSTEMS.some(s => s.id === 'left' && s.nameTr.includes('Sol Koroner')));
 assert.ok(CORONARY_SYSTEMS.some(s => s.id === 'right' && s.nameTr.includes('Sağ Koroner')));
 
@@ -131,4 +134,4 @@ assert.ok(carmSvg.includes('<svg') && carmSvg.includes('</svg>'), 'buildCarmSvg 
 assert.ok(carmSvg.includes('LAO 45°') && carmSvg.includes('CAU 35°'), 'buildCarmSvg includes exact angle labels');
 assert.ok(carmSvg.includes('DETEKTÖR') && carmSvg.includes('TÜP'), 'buildCarmSvg includes detector and tube elements');
 
-console.log('PASS: All Angiography projection angles, spherical trigonometry, 5 coronary systems, 15+ standard views, 3D vessel trees, foreshortening metrics, and C-arm gantry checks passed.');
+console.log('PASS: All Angiography projection angles, spherical trigonometry, 6 coronary systems, 15+ standard views, 3D vessel trees, foreshortening metrics, and C-arm gantry checks passed.');

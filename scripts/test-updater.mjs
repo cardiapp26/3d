@@ -27,7 +27,7 @@ assert.equal(indexContent.match(/name=["']app-version["']\s+content=["']([^'"]+)
 assert.equal(indexContent.match(/name=["']app-build["']\s+content=["']([^'"]+)["']/)?.[1], versionData.build, 'HTML and worker cache revision agree');
 assert.match(indexContent, /<noscript>/);
 // Every page entry carries the release stamp.
-for (const page of ['hemo', 'exam', 'eps/anatomy', 'cied/anatomy', 'cied', 'angio/3d', 'angio/physiology', 'angio/ivus', 'angio/carotid', 'angio/peripheral', 'cardiac-mr', 'ct', 'ecg', 'eps', 'echo', 'angio', 'pharmacology', 'pathophysiology']) {
+for (const page of ['hemo', 'exam', 'eps/anatomy', 'cied/anatomy', 'cied', 'angio/3d', 'angio/virtual', 'angio/quick', 'angio/physiology', 'angio/ivus', 'angio/carotid', 'angio/peripheral', 'cardiac-mr', 'ct', 'ecg', 'eps', 'echo', 'angio', 'pharmacology', 'pathophysiology']) {
   const file = path.resolve(page, 'index.html');
   if (!fs.existsSync(file)) continue;
   const html = fs.readFileSync(file, 'utf8');

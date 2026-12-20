@@ -1,0 +1,105 @@
+/* Hidden-lesion case panel (angio studio). Dark cath-lab palette as angio-studio.css. */
+.angio-case-panel {
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: #e2e8f0;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.angio-case-panel h4 { margin: 6px 0; font-size: 13px; color: #f8fafc; }
+.angio-case-panel h5 { margin: 8px 0 4px; font-size: 12px; color: #cbd5e1; text-transform: uppercase; }
+.angio-case-panel p { margin: 4px 0; line-height: 1.45; }
+
+.angio-case-panel button {
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.9);
+  color: #e2e8f0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.angio-case-panel button:hover { border-color: #38bdf8; }
+.angio-case-panel .angio-case-primary { background: rgba(14, 165, 233, 0.25); border-color: #38bdf8; color: #f0f9ff; }
+
+.angio-case-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 6px;
+}
+
+.angio-case-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.angio-case-item span { font-weight: 500; color: #94a3b8; font-size: 11px; }
+.angio-case-item[data-difficulty="intermediate"] { border-left: 3px solid #eab308; }
+.angio-case-item[data-difficulty="beginner"] { border-left: 3px solid #10b981; }
+.angio-case-item[data-difficulty="advanced"] { border-left: 3px solid #f97316; }
+.angio-case-item .angio-case-badge { color: #a7f3d0; font-weight: 700; }
+
+.angio-case-views b { margin-right: 6px; padding: 1px 6px; border-radius: 4px; background: rgba(148, 163, 184, 0.18); }
+.angio-case-views b.is-ok { background: rgba(16, 185, 129, 0.25); color: #a7f3d0; }
+.angio-case-hint, .angio-case-note { color: #94a3b8; font-size: 11px; }
+
+.angio-case-form { border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 8px; padding: 8px; margin: 8px 0; min-width: 0; }
+.angio-case-form legend { padding: 0 4px; font-weight: 800; color: #cbd5e1; }
+.angio-case-normal { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-bottom: 6px; }
+
+.angio-case-finding {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: end;
+  margin-bottom: 6px;
+}
+
+.angio-case-finding label { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 11px; color: #94a3b8; }
+.angio-case-finding select {
+  min-height: 32px;
+  width: 100%;
+  min-width: 0;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.95);
+  color: #f8fafc;
+  font-size: 12px;
+}
+
+.angio-case-error { color: #fca5a5; font-weight: 700; }
+.angio-case-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+.angio-case-score { font-size: 14px; }
+.angio-case-score strong { font-size: 20px; color: #38bdf8; }
+.angio-case-checks, .angio-case-reveal ul { margin: 4px 0; padding-left: 18px; }
+
+.angio-case-reveal {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-top: 6px;
+}
+
+.angio-case-reveal header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.angio-case-reveal header strong { color: #fca5a5; }
+.angio-case-reveal header span { color: #94a3b8; }
+
+@media (max-width: 540px) {
+  .angio-case-finding { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .angio-case-finding .angio-case-remove { grid-column: 1 / -1; }
+}
