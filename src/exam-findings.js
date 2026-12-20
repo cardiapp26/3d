@@ -117,7 +117,7 @@ export const FINDINGS = Object.freeze({
     label: { en: 'Aortic regurgitation', tr: 'Aort yetersizliği' },
     kind: 'diastolic', side: 'left', area: 'erb', radiation: { en: 'Left sternal border; sitting up, leaning forward, held expiration', tr: 'Sol sternal kenar; oturur, öne eğilmiş, ekspiryumda nefes tutarak' },
     shape: 'early-diastolic', grade: 2, pitch: 'high', sounds: [],
-    sensitivity: { afterload: 0.9, preload: 0.2, hr: -0.3 },
+    sensitivity: { afterload: 0.9, preload: 0.2, hr: -0.3, baseProximity: 0.5 },
     expected: { handgrip: '+', squat: '+', arterial_occlusion: '+', amyl_nitrite: '-', valsalva_strain: '-', stand: '-', phenylephrine: '+', inspiration: '0' },
     teaching: {
       en: 'A high-pitched decrescendo diastolic murmur that grows with the aorta-to-LV diastolic gradient: handgrip, squatting and arterial occlusion raise it, amyl nitrite lowers it. Best heard with the diaphragm, patient sitting forward in held expiration.',
@@ -215,12 +215,11 @@ export function responseScore(findingId, physio) {
 }
 
 /**
- * Response of a finding to a maneuver.
+ * Response of a finding to a physiologic state (a maneuver, or a composed bedside state).
  * @returns {{ score: number, direction: '+'|'-'|'0', grade: number, lvotGradient: number|null, clickPhase: number|null }}
  */
-export function respond(findingId, maneuverId, level = 1) {
+export function respondTo(findingId, physio) {
   const finding = FINDINGS[findingId];
-  const physio = physiologyOf(maneuverId, level);
   const score = responseScore(findingId, physio);
   const direction = score > RESPONSE_THRESHOLD ? '+' : score < -RESPONSE_THRESHOLD ? '-' : '0';
   // Levine grade moves about one step per 0.5 of score, within 1..6.
@@ -234,6 +233,9 @@ export function respond(findingId, maneuverId, level = 1) {
     physio
   };
 }
+
+/** Response of a finding to a maneuver alone. */
+export const respond = (findingId, maneuverId, level = 1) => respondTo(findingId, physiologyOf(maneuverId, level));
 
 /** Whether a computed direction matches the textbook entry (null when untested). */
 export function matchesExpected(findingId, maneuverId, direction) {
