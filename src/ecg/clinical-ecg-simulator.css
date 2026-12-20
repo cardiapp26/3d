@@ -1308,3 +1308,11 @@
 @container (max-width: 1000px) {
   .clin-stage-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Interval caliper readout under the live monitor strip */
+.clin-caliper-readout {
+  min-height: 1.4em;
+  padding: 4px 2px 0;
+  font: 700 12px ui-monospace, SFMono-Regular, monospace;
+  color: #2563eb;
+}

@@ -2,6 +2,10 @@
 // Combines ECGSweep live-tracing calibrated monitor + ECGLens 3D-Heart Conduction Scrubber,
 // 38-Condition & Pharmacology Library, and Premium Lead-Selection & Missed/Flagged Study Hub.
 import { sinusActivation } from './ecg-sinus-activation.js';
+import { noCaliper, placeCaliper, caliperReadout, caliperStraddles, timeAtX, drawCaliperMarks, STRIP_X0 } from './ecg-caliper.js';
+import { beatPhaseAt, sinusPCentrePhase } from './ecg-sim-ladder-model.js';
+import { drawSimLadder } from './ecg-sim-ladder-draw.js';
+import { NSR_ID, GHOST_LABELS, ghostAvailable, ghostTiming, ghostMvAt, ghostLegendText, drawGhostTrace } from './ecg-ghost-trace.js';
 
 export const CONDUCTION_STAGES = [
   { id: 'sa', startMs: 0, endMs: 35, color: '#fbbf24', wave: 'P Başlangıcı', tr: 'SA Düğümü', en: 'SA Node', vel: '0.05 m/s', descTr: 'Sağ atriyum üst-arka duvarında (SVC-RA bileşkesi) spontan faz-4 depolarizasyon ile uyarının doğuşu.', descEn: 'Spontaneous phase-4 pacemaker depolarization at the superior posterolateral RA (SVC-RA junction).' },
@@ -21,15 +25,15 @@ const STAGE_BY_ID = Object.fromEntries(CONDUCTION_STAGES.map(stg => [stg.id, stg
  * 0.48). Rhythms without an organized sinus P (AF, flutter, AVNRT, VT, complete
  * block) have no SA-node or atrial-spread stage; VF and torsades have none.
  */
-export function conductionTimeline(cond) {
+export function conductionTimeline(cond, rrSec = 60 / (cond.hr || 72)) {
   const m = cond.morph || {};
-  const prShift = ((m.prMs || cond.pr || 160) - 160) / 1000;
-  const pCenter = Math.max(0.08, 0.16 - prShift * 0.45);
+  const pCenter = sinusPCentrePhase(cond, rrSec);
+  const pOn = pCenter - 0.05, pOff = pCenter + 0.05;   // pOn below 0: the P starts at the end of the previous slot
   const halfQrs = Math.max(0.04, (0.04 * (cond.qrs || 90)) / 90);
   const qOn = 0.30 - halfQrs, qOff = 0.30 + halfQrs;
   const tEnd = Math.min(0.78, Math.max(0.5, 0.30 + (0.28 * (cond.qt || 400)) / 400));
   const atrial = m.afib ? 'fibrillation' : m.flutter ? 'flutter' : (m.chb || m.avnrt || m.vt) ? 'none' : 'sinus';
-  return { pOn: pCenter - 0.05, pOff: pCenter + 0.05, hisOn: qOn - 0.012, qOn, qOff, tEnd, atrial, chaotic: Boolean(m.vfib || m.torsades), dropped: b => (m.mobitz1 && b % 4 === 3) || (m.mobitz2 && b % 3 === 2) };
+  return { pOn, pOff, hisOn: qOn - 0.012, qOn, qOff, tEnd, atrial, chaotic: Boolean(m.vfib || m.torsades), dropped: b => (m.mobitz1 && b % 4 === 3) || (m.mobitz2 && b % 3 === 2) };
 }
 
 /** Stage (CONDUCTION_STAGES id, or 'fibrillation' / 'flutter' for disorganized atria) and scrubber ms at a beat phase. */
@@ -42,9 +46,11 @@ export function conductionAt(tl, phase, beatIdx = 0) {
   if (ventricular && phase >= tl.qOn && phase < tl.qOff) return { id: 'purkinje', ms: lin(tl.qOn + 0.3 * (tl.qOff - tl.qOn), tl.qOff, 255, 320) };
   if (ventricular && phase >= tl.qOff && phase < tl.tEnd) return { id: 'repol', ms: lin(tl.qOff, tl.tEnd, 320, 860) };
   if (tl.atrial === 'sinus') {
-    if (phase >= tl.pOn && phase < tl.pOn + 0.012) return { id: 'sa', ms: lin(tl.pOn, tl.pOn + 0.012, 0, 35) };
-    if (phase >= tl.pOn + 0.012 && phase < tl.pOff) return { id: 'atria', ms: lin(tl.pOn + 0.012, tl.pOff, 35, 115) };
-    if (phase >= tl.pOff && phase < tl.hisOn) return { id: 'avn', ms: lin(tl.pOff, tl.hisOn, 115, 205) };
+    const ph = phase - 1 >= tl.pOn ? phase - 1 : phase;   // the next beat's P, when it starts in this slot
+    const linP = (a, b, m0, m1) => m0 + ((ph - a) / Math.max(1e-6, b - a)) * (m1 - m0);
+    if (ph >= tl.pOn && ph < tl.pOn + 0.012) return { id: 'sa', ms: linP(tl.pOn, tl.pOn + 0.012, 0, 35) };
+    if (ph >= tl.pOn + 0.012 && ph < tl.pOff) return { id: 'atria', ms: linP(tl.pOn + 0.012, tl.pOff, 35, 115) };
+    if (ph >= tl.pOff && ph < tl.hisOn) return { id: 'avn', ms: linP(tl.pOff, tl.hisOn, 115, 205) };
     return { id: null, ms: null };
   }
   if (tl.atrial === 'fibrillation' || tl.atrial === 'flutter') return { id: tl.atrial, ms: null };
@@ -168,7 +174,7 @@ export const CLINICAL_CONDITIONS = [
     tr: 'Atriyal Flutter (2:1 AV İletim · ~150/dk)', en: 'Atrial Flutter with 2:1 AV Conduction (~150 bpm)',
     hr: 150, pr: 0, qrs: 88, qt: 310, axis: 60, culprit: 'None',
     affectedLeads: ['II', 'III', 'aVF', 'V1'], reciprocalLeads: [],
-    morph: { flutter: true },
+    morph: { flutter: true, flutterWaves: 2 },
     pearlTr: 'Kavotriküspit istmus (CTI) makro-reentrisi (~300/dk atriyal hız). İnferior derivasyonlarda (II, III, aVF) testere dişi (F) dalgaları ve V1’de pozitif F dalgaları. ~150/dk sabit dar QRS taşikardide ilk akla gelmelidir!',
     pearlEn: 'Cavotricuspid isthmus macro-reentry (~300 bpm atrial rate) with sawtooth flutter (F) waves in II, III, aVF and 2:1 conduction yielding a fixed ~150 bpm ventricular rate.'
   },
@@ -266,12 +272,12 @@ export const CLINICAL_CONDITIONS = [
   },
   {
     id: 'lafb_ashman', cat: 'conduction', color: '#34d399',
-    tr: 'Sol Anterior Hemiblok (LAFB) & Ashman Fenomeni', en: 'LAFB (qR in I/aVL, rS in II/III/aVF) & Ashman',
+    tr: 'Sol Anterior Hemiblok (LAFB)', en: 'LAFB (qR in I/aVL, rS in II/III/aVF)',
     hr: 76, pr: 160, qrs: 104, qt: 385, axis: -55, culprit: 'None',
     affectedLeads: ['I', 'aVL', 'II', 'III', 'aVF'], reciprocalLeads: [],
     morph: { lafb: true },
-    pearlTr: 'LAFB: Sol aks sapması (−45° ile −90°), I ve aVL’de qR, II, III, aVF’de derin rS (SIII > SII). Ashman Fenomeni ise uzun R-R sonrası gelen erken vurunun sağ dalın refrakter periyoduna denk gelerek RBBB aberasyonu göstermesidir.',
-    pearlEn: 'LAFB produces left axis deviation (−45° to −90°) with qR in I/aVL and rS in II/III/aVF. Ashman phenomenon produces RBBB aberrancy following a long-short RR cycle.'
+    pearlTr: 'LAFB: Sol aks sapması (−45° ile −90°), I ve aVL’de qR, II, III, aVF’de derin rS (SIII > SII). Ashman fenomeni bu izde gösterilmez; ayrı Ashman laboratuvarında anlatılır.',
+    pearlEn: 'LAFB produces left axis deviation (−45° to −90°) with qR in I/aVL and rS in II/III/aVF. The Ashman phenomenon is not drawn on this trace; see the separate Ashman lab.'
   },
 
   // 4. CHANNELOPATHIES & GENETIC (Phase 0–4 Cardiac Ion Channelopathies Atlas)
@@ -984,6 +990,28 @@ function saveStudyState(st) {
   } catch (_) {}
 }
 
+const gaussMv = (x, mu, s, a) => a * Math.exp(-0.5 * Math.pow((x - mu) / s, 2));
+
+// Sinus or ectopic atrial P wave of one beat slot (mV); phase may run below 0 for the next beat's P.
+function sinusPMv(m, lead, phase, beatIndex, pCenter) {
+  let pPol = lead === 'aVR' ? -1 : lead === 'V1' ? 0.4 : 1;
+  let pAmp = 0.13;
+  if (m.focalAt) pPol = ['II', 'III', 'aVF'].includes(lead) ? -0.9 : lead === 'aVR' ? 0.6 : 0.5;   // low atrial focus: P negative inferiorly
+  if (m.mat) {   // at least three P-wave shapes from beat to beat
+    const k = beatIndex % 3;
+    pAmp = [0.13, 0.07, 0.18][k];
+    if (k === 1 && ['II', 'III', 'aVF'].includes(lead)) pPol = -pPol;
+  }
+  const pMu = m.mobitz1 ? Math.max(0.05, 0.17 - (beatIndex % 4) * 0.035) : pCenter;
+  const biphasic = lead === 'V1' ? gaussMv(phase, pMu + 0.022, 0.018, -0.07) : 0;
+  return gaussMv(phase, pMu, 0.024, pAmp * pPol) + biphasic;
+}
+
+const isPvcSlot = (m, b) => Boolean((m.bigeminy && b % 2 === 1) || (m.couplet && [3, 4].includes(b % 7)));
+
+// Start of the next beat's P inside this slot (long PR or fast rate). A PVC slot has no P of its own.
+const nextBeatPMv = (m, lead, phase, beatIndex, pCenter) => (isPvcSlot(m, beatIndex + 1) ? 0 : sinusPMv(m, lead, phase - 1, beatIndex + 1, pCenter));
+
 // Synthesize single-cycle voltage (mV) for any lead and clinical condition at phase t in [0, 1)
 export function sampleConditionLeadMv(cond, lead, phase, beatIndex = 0, hrOverride = null) {
   const m = cond.morph || {};
@@ -1019,8 +1047,7 @@ export function sampleConditionLeadMv(cond, lead, phase, beatIndex = 0, hrOverri
   let v = 0;
 
   // 1. Atrial activity (P wave or Flutter or Fibrillation)
-  const prShift = ((m.prMs || cond.pr || 160) - 160) / 1000;
-  const pCenter = Math.max(0.08, 0.16 - prShift * 0.45);
+  const pCenter = sinusPCentrePhase(cond, 60 / hr);
 
   if (m.afib) {
     // Integer harmonics (5 and 8 cycles per beat) ensure C-infinity phase continuity across every beat boundary
@@ -1038,29 +1065,15 @@ export function sampleConditionLeadMv(cond, lead, phase, beatIndex = 0, hrOverri
     const pPol = lead === 'aVR' ? -1 : 1;
     v += gauss(pPhase, 0.2, 0.025, 0.14 * pPol);
   } else if (!m.avnrt && !m.vt) {
-    let pPol = lead === 'aVR' ? -1 : lead === 'V1' ? 0.4 : 1;
-    let pAmp = 0.13;
-    if (m.focalAt) pPol = ['II', 'III', 'aVF'].includes(lead) ? -0.9 : lead === 'aVR' ? 0.6 : 0.5;   // low atrial focus: P negative inferiorly
-    if (m.mat) {   // at least three P-wave shapes from beat to beat
-      const k = beatIndex % 3;
-      pAmp = [0.13, 0.07, 0.18][k];
-      if (k === 1 && ['II', 'III', 'aVF'].includes(lead)) pPol = -pPol;
-    }
-    let pMu = pCenter;
-    if (m.mobitz1) {
-      const cycle = beatIndex % 4;
-      pMu = Math.max(0.05, 0.17 - cycle * 0.035);
-    }
-    v += gauss(phase, pMu, 0.024, pAmp * pPol);
-    if (lead === 'V1') v += gauss(phase, pMu + 0.022, 0.018, -0.07);
+    // A long PR or a fast rate puts the P of the next beat at the end of this slot.
+    v += sinusPMv(m, lead, phase, beatIndex, pCenter) + nextBeatPMv(m, lead, phase, beatIndex, pCenter);
   }
 
   // Premature ventricular complexes: bigeminy (every other beat) or a couplet (two in a row in seven).
   // Outflow-tract origin: wide, inferior axis, LBBB-like in V1, with a discordant T wave.
-  const pvc = (m.bigeminy && beatIndex % 2 === 1) || (m.couplet && [3, 4].includes(beatIndex % 7));
-  if (pvc) {
+  if (isPvcSlot(m, beatIndex)) {
     const pol = ['II', 'III', 'aVF', 'V5', 'V6'].includes(lead) ? 1 : lead === 'aVR' || lead === 'aVL' || lead === 'V1' || lead === 'V2' ? -1 : 0.4;
-    return gauss(phase, 0.27, 0.034, 1.05 * pol) + gauss(phase, 0.52, 0.06, -0.34 * pol);
+    return gauss(phase, 0.27, 0.034, 1.05 * pol) + gauss(phase, 0.52, 0.06, -0.34 * pol) + nextBeatPMv(m, lead, phase, beatIndex, pCenter);
   }
 
   // Dropped QRS check for Mobitz I (every 4th beat) or Mobitz II (every 3rd beat)
@@ -2400,6 +2413,7 @@ export function createClinicalEcgSimulator({ mount, getLang = () => 'tr', initia
     activeLead: 'II',
     running: true,
     blindMode: false, // "Read It Yourself" (ECGSweep feature)
+    ghostOn: false, // grey dashed NSR reference under the live trace (ecg-ghost-trace.js)
     soundOn: false,
     paperSpeed: 25, // 25 or 50 mm/s
     hrOverride: null,
@@ -2461,9 +2475,42 @@ export function createClinicalEcgSimulator({ mount, getLang = () => 'tr', initia
   let gameTickAccum = 0;
   let audioCtx = null;
   let lastBeepBeat = -1;
+  // Interval caliper of the live monitor (usable only while frozen); model in ecg-caliper.js.
+  let caliper = noCaliper();
+  let caliperKey = '';
 
   function getActiveCondition() {
     return CLINICAL_CONDITIONS.find(c => c.id === st.condId) || CLINICAL_CONDITIONS[0];
+  }
+
+  function caliperGeom(W) {
+    return { sweepSec, spanSec: st.paperSpeed === 50 ? 3.2 : 6.0, x0: STRIP_X0, usableW: W - 56, running: st.running };
+  }
+
+  // Points belong to one trace: drop them on resume or when the condition, lead, mode, speed or rate changes.
+  function syncCaliper() {
+    const key = [st.mode, st.condId, st.activeLead, st.paperSpeed, st.hrOverride].join('|');
+    if (st.running || key !== caliperKey) caliper = noCaliper();
+    caliperKey = key;
+  }
+
+  // Blind mode hides the rhythm id from the ghost, or a disabled button would name NSR.
+  const ghostCondId = () => (st.blindMode ? null : st.condId);
+
+  // Ghost NSR toggle: simulator mode only; disabled while the active rhythm already is NSR.
+  function ghostButtonHtml(isTr) {
+    const avail = ghostAvailable({ mode: st.mode, condId: ghostCondId() });
+    if (!avail.visible) return '';
+    const labels = isTr ? GHOST_LABELS.tr : GHOST_LABELS.en;
+    const attrs = avail.enabled ? '' : ` disabled title="${labels.disabledTip}"`;
+    return `<button type="button" class="clin-tool-btn ${st.ghostOn && avail.enabled ? 'active' : ''}" data-sim-ghost="true" aria-pressed="${st.ghostOn && avail.enabled}"${attrs}>${st.ghostOn && avail.enabled ? labels.on : labels.off}</button>`;
+  }
+
+  function updateCaliperReadout(geom) {
+    const out = root.querySelector('#clin-caliper-readout');
+    if (!out) return;
+    const text = st.running ? '' : caliperReadout(caliper, { paperSpeed: st.paperSpeed, lang: getLang(), straddles: caliperStraddles(caliper, geom) }).text;
+    if (out.textContent !== text) out.textContent = text;
   }
 
   // The beat's activation on the 3D atlas heart (ecg-ashman-atlas.js, sinus origin). three.js
@@ -2492,7 +2539,7 @@ export function createClinicalEcgSimulator({ mount, getLang = () => 'tr', initia
       return;
     }
     if (activationAtlas.element.parentElement !== mount) { mount.replaceChildren(activationAtlas.element); force = true; }
-    const cond = getActiveCondition(), tl = conductionTimeline(cond), m = cond.morph || {}, isTr = getLang() === 'tr';
+    const cond = getActiveCondition(), tl = conductionTimeline(cond, 60 / (st.hrOverride || cond.hr || 72)), m = cond.morph || {}, isTr = getLang() === 'tr';
     const key = `${st.conductionMs}|${cond.id}|${getLang()}`;
     if (!force && key === activationKey) return;
     activationKey = key;
@@ -2736,15 +2783,7 @@ export function createClinicalEcgSimulator({ mount, getLang = () => 'tr', initia
 
   // Smooth C-infinity monotonic beat-phase mapper for regular & irregular (AFib/MAT) rhythms
   function mapContinuousBeatPhase(tSec, rrSec, isIrregular) {
-    const safeT = Math.max(0, tSec);
-    const baseU = safeT / rrSec;
-    // Strictly positive derivative du/d(baseU) = 1 + 0.238*cos(1.7*baseU) - 0.261*sin(2.9*baseU - 0.5) > 0.50
-    const u = isIrregular
-      ? baseU + 0.14 * Math.sin(baseU * 1.7) + 0.09 * Math.cos(baseU * 2.9 - 0.5)
-      : baseU;
-    const beatIdx = Math.floor(u);
-    const phase = u - beatIdx;
-    return { beatIdx, phase };
+    return beatPhaseAt(tSec, rrSec, isIrregular);
   }
 
   // Peak-preserving sub-pixel supersampler (prevents R-wave vertical bobbing & baseline shimmer)
@@ -3111,6 +3150,21 @@ export function createClinicalEcgSimulator({ mount, getLang = () => 'tr', initia
     const usableW = W - 56;
     const dtPx = speedFactor / usableW;
     const sweepHeadX = 44 + ((sweepSec % speedFactor) / speedFactor) * usableW;
+    syncCaliper();
+    const geom = caliperGeom(W);
+    if (st.ghostOn && st.mode === 'simulator') {
+      const nsrCond = CLINICAL_CONDITIONS.find(c => c.id === NSR_ID);
+      const ghostAvail = ghostAvailable({ mode: st.mode, condId: ghostCondId() });
+      if (nsrCond && ghostAvail.enabled) {
+        const timing = ghostTiming(cond, rrSec);
+        const ghostDeps = { nsrCond, lead: st.activeLead, timing, sampler: sampleConditionLeadMv, phaseMapper: mapContinuousBeatPhase };
+        drawGhostTrace(ctx, {
+          xFrom: 44, xTo: W - 12, step: 0.75, yMid, pxPerMv,
+          mvAt: t => ghostMvAt(t, ghostDeps), timeAt: x => timeAtX(x, geom),
+          legend: { xRight: W - 12, y: 36, text: ghostLegendText(getLang(), timing.fixedRate && !st.blindMode) }   // blind: the fixed-rate note would hint at a chaotic rhythm
+        });
+      }
+    }
     ctx.strokeStyle = '#111827';
     ctx.lineWidth = 2.25;
     ctx.beginPath();
@@ -3121,9 +3175,7 @@ export function createClinicalEcgSimulator({ mount, getLang = () => 'tr', initia
         penDown = false;
         continue;
       }
-      const relSec = ((x - 44) / usableW) * speedFactor;
-      const sampleSec = Math.floor(sweepSec / speedFactor) * speedFactor + relSec - (x > sweepHeadX ? speedFactor : 0);
-      const safeSec = Math.max(0, sampleSec);
+      const safeSec = timeAtX(x, geom); // same time axis as the caliper
       let mv = sampleSmoothLeadMv(cond, st.activeLead, safeSec, dtPx, rrSec, hr);
       if (st.noiseLevel > 0) {
         // Spatially locked to sampleSec so already-drawn trace never vibrates on paper
@@ -3138,6 +3190,10 @@ export function createClinicalEcgSimulator({ mount, getLang = () => 'tr', initia
       }
     }
     ctx.stroke();
+    if (!st.running) drawCaliperMarks(ctx, caliper, geom, 28, H - 30);
+    updateCaliperReadout(geom);
+    const ladderCanvas = root.querySelector('#clin-sim-ladder');
+    if (ladderCanvas) drawSimLadder(ladderCanvas, { cond, rrSec, geom, lang: getLang(), blind: st.blindMode });
 
     if (st.running) {
       ctx.fillStyle = '#10b981';
@@ -3149,7 +3205,7 @@ export function createClinicalEcgSimulator({ mount, getLang = () => 'tr', initia
     // Conduction band under the trace: each column shows the stage of the same
     // instant as the trace above it (same time axis, same beat-phase mapper).
     const bandY = H - 24;
-    const tl = conductionTimeline(cond);
+    const tl = conductionTimeline(cond, rrSec);
     const isIrreg = Boolean(cond.morph?.irregular);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.06)';
     ctx.fillRect(44, bandY, W - 56, 14);
@@ -3221,7 +3277,7 @@ export function createClinicalEcgSimulator({ mount, getLang = () => 'tr', initia
         playQrsBeep();
       }
       const { beatIdx: nowBeat, phase: nowPhase } = mapContinuousBeatPhase(sweepSec, rrSec, Boolean(cond.morph?.irregular));
-      const now = conductionAt(conductionTimeline(cond), nowPhase, nowBeat);
+      const now = conductionAt(conductionTimeline(cond, rrSec), nowPhase, nowBeat);
       if (now.ms !== null) st.conductionMs = Math.round(now.ms);
       const scrubInput = root.querySelector('#clin-conduction-slider');
       const scrubLabel = root.querySelector('#clin-conduction-ms-val');
@@ -3982,12 +4038,15 @@ export function createClinicalEcgSimulator({ mount, getLang = () => 'tr', initia
                   <button type="button" class="clin-tool-btn ${st.blindMode ? 'blind-active' : ''}" data-sim-blind="true">
                     ${st.blindMode ? (isTr ? '👁️ Çözümü Göster (Show Answer)' : '👁️ Show The Answer') : (isTr ? '🙈 Kendin Oku (Read It Yourself)' : '🙈 Read It Yourself')}
                   </button>
+                  ${ghostButtonHtml(isTr)}
                 </div>
               </div>
 
               <div class="clin-canvas-box">
                 <canvas id="clin-sim-canvas" width="760" height="310"></canvas>
+                ${st.mode === 'simulator' ? `<canvas id="clin-sim-ladder" width="760" height="104" role="img" aria-label="${isTr ? 'Merdiven diyagramı: A, AV, V satırları' : 'Ladder diagram: A, AV, V rows'}"></canvas>` : ''}
               </div>
+              ${st.mode === 'simulator' ? '<div id="clin-caliper-readout" class="clin-caliper-readout" aria-live="polite"></div>' : ''}
 
               <!-- Interactive Sliders & Lead Selector -->
               <div class="clin-controls-bar">
@@ -4572,6 +4631,20 @@ export function createClinicalEcgSimulator({ mount, getLang = () => 'tr', initia
       });
     });
 
+    // Caliper: a tap or click on the frozen strip places a point
+    const simCanvas = root.querySelector('#clin-sim-canvas');
+    simCanvas?.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      if (st.mode !== 'simulator' || st.running) return;
+      const rect = simCanvas.getBoundingClientRect();
+      const W = Number(simCanvas.dataset.logicalW || 760);
+      const x = (e.clientX - rect.left) * (W / (rect.width || W));
+      if (x < STRIP_X0 || x >= W - 12) return;
+      syncCaliper();
+      caliper = placeCaliper(caliper, timeAtX(x, caliperGeom(W)));
+      renderCanvasFrame();
+    });
+
     // Toolbar controls
     root.querySelector('[data-sim-toggle-run]')?.addEventListener('click', () => {
       st.running = !st.running;
@@ -4590,6 +4663,11 @@ export function createClinicalEcgSimulator({ mount, getLang = () => 'tr', initia
 
     root.querySelector('[data-sim-blind]')?.addEventListener('click', () => {
       st.blindMode = !st.blindMode;
+      render();
+    });
+
+    root.querySelector('[data-sim-ghost]')?.addEventListener('click', () => {
+      st.ghostOn = !st.ghostOn;
       render();
     });
 
