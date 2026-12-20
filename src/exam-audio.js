@@ -18,7 +18,7 @@ const DEFAULT_THUMP_HZ = 55;
 const THUMP_HZ = { S1: 52, A2: 64, P2: 68, S3: 40, S4: 44, OS: 70, C: 70, EC: 70 };
 
 /** Filter per murmur pitch; unknown pitches use 'medium'. */
-export const PITCH_FILTERS = Object.freeze({
+const PITCH_FILTERS = Object.freeze({
   low: { type: 'lowpass', frequency: 150, Q: 0.7 },
   rumble: { type: 'lowpass', frequency: 150, Q: 0.7 },
   medium: { type: 'bandpass', frequency: 250, Q: 1.2 },

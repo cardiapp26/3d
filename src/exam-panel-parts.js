@@ -86,10 +86,10 @@ export const TEXT = {
   }
 };
 
-export const ARROWS = Object.freeze({ '+': '↑', '-': '↓', '0': '↔' });
+const ARROWS = Object.freeze({ '+': '↑', '-': '↓', '0': '↔' });
 export const GAUGE_MAX = 120;            // mmHg, right end of the LVOT gauge
-export const LEVEL_STEP = 0.02;          // maneuver level quantum for resampling
-export const PHONO_BEATS = 2;            // the strip always shows two beats
+const LEVEL_STEP = 0.02;          // maneuver level quantum for resampling
+const PHONO_BEATS = 2;            // the strip always shows two beats
 const NORMAL_SOUNDS = new Set(['S1', 'A2', 'P2']);
 
 export const normLang = lang => (lang === 'en' ? 'en' : 'tr');
@@ -102,7 +102,7 @@ export const fmtNum = (v, lang, digits = 1) => {
 export const quantizeLevel = level => Math.round(Math.max(0, Math.min(1, level)) / LEVEL_STEP) * LEVEL_STEP;
 
 /** Direction code as display text: arrow, or timing words for duration findings (MVP). */
-export function directionText(code, duration, lang) {
+function directionText(code, duration, lang) {
   return duration ? TEXT[normLang(lang)].durDir[code] || code : ARROWS[code] || code;
 }
 

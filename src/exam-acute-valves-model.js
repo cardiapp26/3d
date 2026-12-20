@@ -7,8 +7,8 @@ import { CYCLE_SYNC as S, phaseToTime, timeToPhase } from './cardiac-cycle.js';
 import { FINDINGS, heartSoundEvents, murmurEnvelope } from './exam-findings.js';
 import { physiologyOf } from './exam-physiology.js';
 
-export const LIT_WINDOW = 0.09;      // a sound label stays lit this long (fraction of the cycle) after the cursor
-export const SEGMENT_TAIL = 0.03;    // a murmur label stays lit this long after the murmur ends
+const LIT_WINDOW = 0.09;      // a sound label stays lit this long (fraction of the cycle) after the cursor
+const SEGMENT_TAIL = 0.03;    // a murmur label stays lit this long after the murmur ends
 const MURMUR_EPS = 0.004;
 
 const note = (en, tr) => ({ en, tr });
@@ -68,7 +68,7 @@ const pick = (text, lang) => (text ? text[normLang(lang)] || text.en : '');
 const frac = v => ((v % 1) + 1) % 1;
 
 /** Real-time fraction of the cycle at S1; strips start here. */
-export const s1Offset = bpm => phaseToTime(S.avClosed, bpm > 0 ? bpm : 72);
+const s1Offset = bpm => phaseToTime(S.avClosed, bpm > 0 ? bpm : 72);
 
 /** Cursor position (0..1 from S1) for a phase on the shared cardiac clock. */
 export function cursorX(phase, bpm) {

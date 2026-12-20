@@ -10,7 +10,7 @@ import { lvotGradient, physiologyOf } from './exam-physiology.js';
 // Lembo et al., N Engl J Med 1988;318:1572-8 (50 patients with systolic
 // murmurs), where the study reports it.
 
-export const RESPONSE_THRESHOLD = 0.12;   // |score| below this reads as unchanged
+const RESPONSE_THRESHOLD = 0.12;   // |score| below this reads as unchanged
 
 export const AUSCULTATION_AREAS = Object.freeze({
   aortic: { label: { en: 'Aortic area (2nd right intercostal space)', tr: 'Aort odağı (sağ 2. interkostal aralık)' }, short: 'A' },
