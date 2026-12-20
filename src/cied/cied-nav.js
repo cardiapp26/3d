@@ -13,7 +13,7 @@ const word = (tr, en) => ({ tr, en });
  */
 export const CIED_NAV_GROUPS = Object.freeze([
   {
-    id: 'implant', label: word('İmplantasyon ve pacing', 'Implantation and pacing'), sections: ['csp'],
+    id: 'implant', label: word('İmplantasyon ve pacing', 'Implantation and pacing'), sections: ['csp', 'followup'],
     lessons: [
       { mode: 'pacemaker', label: word('Kalp pili elektrotları', 'Pacemaker leads') },
       { mode: 'bachmann', label: word('Bachmann demeti ve pacing', 'Bachmann bundle and pacing') }
@@ -29,7 +29,8 @@ export const CIED_NAV_GROUPS = Object.freeze([
 
 /** Labels of the section tabs. */
 export const CIED_SECTION_LABELS = Object.freeze({
-  csp: word('CSP / LBBAP', 'CSP / LBBAP')
+  csp: word('CSP / LBBAP', 'CSP / LBBAP'),
+  followup: word('Cihaz kontrolü', 'Device follow-up')
 });
 
 const TEXT = {
