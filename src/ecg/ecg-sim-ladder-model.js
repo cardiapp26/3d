@@ -4,15 +4,19 @@
 // beat-phase mapping as the trace turns those phases into strip seconds, so the
 // ladder shows what the trace draws.
 
-export const QRS_PHASE = 0.30, PVC_PHASE = 0.27, DELTA_PHASE = 0.268, AVNRT_RETRO_PHASE = 0.326;
+export const QRS_PHASE = 0.30, DELTA_PHASE = 0.268, AVNRT_RETRO_PHASE = 0.326;
 export const CHB_ATRIAL_RATIO = 1.73, CHB_P_PHASE = 0.2, FLUTTER_MIN_FR_SEC = 0.10;
 
-const DEFAULT_PR_MS = 160;
+const DEFAULT_PR_MS = 160, MS_PER_SEC = 1000;
 // P onset to QRS onset equals the rhythm's PR in ms: onsets lie half a wave before each peak.
 const QRS_ONSET_PHASE = 0.26, WPW_ONSET_PHASE = 0.225, P_HALF_WIDTH = 0.05, P_CENTRE_MIN = -0.15;
-const MOBITZ1_CYCLE = 4, MOBITZ1_BASE = 0.17, MOBITZ1_STEP = 0.035, MOBITZ1_MIN = 0.05;
+// Wenckebach PR of each beat in the 4:3 cycle (ms): it lengthens by smaller steps; the last P is blocked.
+const MOBITZ1_PR_MS = Object.freeze([180, 240, 280, 310]), MOBITZ1_CYCLE = MOBITZ1_PR_MS.length;
 const MOBITZ2_CYCLE = 3;
-const COUPLET_CYCLE = 7, COUPLET_SLOTS = [3, 4];
+// Phase of each PVC peak in its own slot. Negative: the beat is premature and starts in the previous slot.
+// The coupling interval is 0.6 R-R (QRS_PHASE - 1 + 0.6); the second beat of a couplet follows 0.6 R-R later.
+const PVC_EARLY_PHASE = -0.10, PVC_SECOND_PHASE = -0.50;
+const COUPLET_CYCLE = 7, COUPLET_PHASES = Object.freeze({ 3: PVC_EARLY_PHASE, 4: PVC_SECOND_PHASE });
 const DEFAULT_FLUTTER_WAVES = 4;
 const BISECT_STEPS = 48, BISECT_MARGIN = 0.25;
 
@@ -46,7 +50,7 @@ export function timeAtBeatPhase(u, rrSec, irregular) {
 /** { ok: true } or { ok: false, reason } for rhythms the ladder cannot show faithfully. */
 export function ladderSupport(cond) {
   const m = cond.morph || {};
-  if (m.vfib || m.torsades) return Object.freeze({ ok: false, reason: 'chaotic' });
+  if (m.vfib || m.torsades || m.asystole) return Object.freeze({ ok: false, reason: 'chaotic' });
   if (m.flutter && !m.flutterWaves) return Object.freeze({ ok: false, reason: 'flutterUnmatched' });
   return Object.freeze({ ok: true });
 }
@@ -57,12 +61,32 @@ export function ladderSupport(cond) {
  */
 export function sinusPCentrePhase(cond, rrSec) {
   const m = cond.morph || {};
-  const prSec = (m.prMs || cond.pr || DEFAULT_PR_MS) / 1000;
-  const onset = m.wpw ? WPW_ONSET_PHASE : QRS_ONSET_PHASE;
-  return Math.max(P_CENTRE_MIN, onset + P_HALF_WIDTH - prSec / rrSec);
+  return pCentreForPr(m, m.prMs || cond.pr || DEFAULT_PR_MS, rrSec);
 }
 
-const isPvcSlot = (m, b) => Boolean((m.bigeminy && b % 2 === 1) || (m.couplet && COUPLET_SLOTS.includes(b % COUPLET_CYCLE)));
+const qrsOnsetPhase = (m) => (m.wpw ? WPW_ONSET_PHASE : QRS_ONSET_PHASE);
+
+function pCentreForPr(m, prMs, rrSec) {
+  return Math.max(P_CENTRE_MIN, qrsOnsetPhase(m) + P_HALF_WIDTH - prMs / MS_PER_SEC / rrSec);
+}
+
+/** P peak phase of beat slot b: the same for every beat, except in Mobitz I where the PR grows. */
+export function atrialPCentrePhase(cond, b, rrSec) {
+  const m = cond.morph || {};
+  return m.mobitz1 ? pCentreForPr(m, MOBITZ1_PR_MS[b % MOBITZ1_CYCLE], rrSec) : sinusPCentrePhase(cond, rrSec);
+}
+
+/** PR (ms) that the trace draws. At fast rates the P cannot start earlier, so it is shorter than the rhythm's PR. */
+export function drawnPrMs(cond, rrSec) {
+  const onset = qrsOnsetPhase(cond.morph || {}) + P_HALF_WIDTH;
+  return Math.round((onset - sinusPCentrePhase(cond, rrSec)) * rrSec * MS_PER_SEC);
+}
+
+/** Phase of the PVC peak of slot b, shared by the trace, the band and the ladder; null when the slot has no PVC. */
+export function pvcCentrePhase(m, b) {
+  if (m.bigeminy && b % 2 === 1) return PVC_EARLY_PHASE;
+  return m.couplet ? COUPLET_PHASES[b % COUPLET_CYCLE] ?? null : null;
+}
 const isDroppedSlot = (m, b) => Boolean(
   (m.mobitz1 && b % MOBITZ1_CYCLE === MOBITZ1_CYCLE - 1)
   || (m.mobitz2 && b % MOBITZ2_CYCLE === MOBITZ2_CYCLE - 1)
@@ -95,9 +119,7 @@ function flutterSlot(m, b, rrSec) {
 }
 
 function pSlot(cond, m, b, rrSec) {
-  const centre = m.mobitz1
-    ? Math.max(MOBITZ1_MIN, MOBITZ1_BASE - (b % MOBITZ1_CYCLE) * MOBITZ1_STEP)
-    : sinusPCentrePhase(cond, rrSec);
+  const centre = atrialPCentrePhase(cond, b, rrSec);
   const origin = m.focalAt || m.mat ? 'ectopic' : 'sinus';
   if (isDroppedSlot(m, b)) return slotOut([atrialEv(b + centre, 'p', origin, 'blocked')], []);
   const deltaU = m.wpw ? b + DELTA_PHASE : undefined;
@@ -107,7 +129,8 @@ function pSlot(cond, m, b, rrSec) {
 /** Raw events of beat slot b (phases, not seconds), in the sampler's rule order. */
 function slotEvents(cond, b, rrSec) {
   const m = cond.morph || {};
-  if (isPvcSlot(m, b)) return slotOut([], [ventricularEv(b + PVC_PHASE, 'ectopic')]);
+  const pvcPhase = pvcCentrePhase(m, b);
+  if (pvcPhase !== null) return slotOut([], [ventricularEv(b + pvcPhase, 'ectopic')]);
   if (m.afib) return slotOut([], [ventricularEv(b + QRS_PHASE, m.regularEscape ? 'escape' : 'af')]);
   if (m.flutter) return flutterSlot(m, b, rrSec);
   if (m.chb) return chbSlot(b);

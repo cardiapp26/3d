@@ -135,7 +135,7 @@ test('clinical simulator: the conditions added from the gap analysis exist and d
   const range = (id, lead, beat = 0, from = 0, to = 1) => { let hi = -9, lo = 9; for (let p = from; p < to; p += .002) { const v = sampleConditionLeadMv(cond(id), lead, p, beat); hi = Math.max(hi, v); lo = Math.min(lo, v); } return { hi, lo }; };
   assert.ok(range('rvh', 'V1').hi > .8 && range('rvh', 'V6').lo < -.6, 'RVH: tall R V1, deep S V6');
   assert.ok(range('amyloid', 'II').hi < range('normal_sinus', 'II').hi / 2, 'amyloid: low voltage');
-  assert.ok(range('pvc_bigeminy', 'II', 1).hi > range('pvc_bigeminy', 'II', 0).hi, 'bigeminy: the odd beat is the PVC');
+  assert.ok(range('pvc_bigeminy', 'II', 0, .8, 1).hi > range('pvc_bigeminy', 'II', 0, .25, .35).hi && range('pvc_bigeminy', 'II', 1, .25, .35).hi < .05, 'bigeminy: an early PVC, then a pause');
   assert.ok(range('avb_high_grade', 'V5', 1, .25, .35).hi < .2 && range('avb_high_grade', 'V5', 0, .25, .35).hi > .5, '3:1 block drops two QRS of three');
   assert.ok(range('apical_hcm', 'V4', 0, .4, .7).lo < -.7, 'apical HCM: giant negative T');
   assert.ok(range('hypothermia', 'II', 0, .32, .35).hi > .2, 'Osborn J wave');

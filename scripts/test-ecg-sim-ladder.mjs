@@ -56,7 +56,8 @@ for (const id of ['normal_sinus', 'avb_1', 'sss_pccd_af_scn5a', 'wpw']) {
   const c = cond('pvc_bigeminy'), FAST_HR = 150, P_PHASE = 0.91;   // P centre is -0.09 at this rate
   const mv = (slot) => sampleConditionLeadMv(c, 'II', P_PHASE, slot, FAST_HR);
   assert.ok(mv(1) > 0.08, 'end of the PVC slot: P of the next sinus beat');
-  assert.ok(Math.abs(mv(0)) < 0.03, 'end of the sinus slot: no P before the PVC');
+  // The end of the sinus slot holds the early PVC and nothing else: a P there would add to the PVC peak.
+  near(mv(0), 1.05 * Math.exp(-0.5 * ((P_PHASE - 0.9) / 0.034) ** 2), 0.02, 'PVC alone, no P under it');
 }
 
 // 4. Mobitz I over slots 0 to 11.
@@ -65,7 +66,14 @@ const mob1 = ladderOf(mob1c, 0, 12 * rrOf(mob1c) - 0.001);
 assert.equal(mob1.atrial.filter((a) => a.fate === 'conducted').length, 9);
 assert.equal(mob1.atrial.filter((a) => a.fate === 'blocked').length, 3);
 const mob1Pr = prsMs(mob1);
-[134.5, 170.7, 206.9].forEach((pr, i) => near(mob1Pr[i], pr, 0.2, `mobitz_1 PR ${i}`));
+[180, 240, 280].forEach((pr, i) => near(mob1Pr[i], pr - 0.01 * rrOf(mob1c) * MS, 0.2, `mobitz_1 PR ${i}`));
+// The PR is in ms, so a faster rate does not shrink it, and the trace draws each P at the ladder P.
+for (const hr of [58, 80]) {
+  const rr = 60 / hr, L = buildSimLadder(mob1c, { rrSec: rr, fromSec: 4 * rr, toSec: 12 * rr });
+  near(Math.min(...prsMs(L)), 180 - 0.01 * rr * MS, 0.5, `mobitz_1 shortest PR at ${hr}`);
+  const mvAt = (t) => { const { beatIdx, phase } = beatPhaseAt(t, rr, false); return sampleConditionLeadMv(mob1c, 'II', phase, beatIdx, hr); };
+  for (const a of L.atrial.slice(1, -1)) assert.ok(mvAt(a.t) > 0.08 && mvAt(a.t) > mvAt(a.t - 0.03) - 0.02, `mobitz_1 P drawn at ${a.t.toFixed(2)} (${hr}/min)`);
+}
 assert.equal(mob1.atrial.filter((a) => a.fate === 'blocked').every((a) => a.vIndex === undefined), true);
 assert.equal(beatPhaseAt(mob1.atrial.filter((a) => a.fate === 'blocked')[0].t, rrOf(mob1c), false).beatIdx, 3);
 
@@ -126,14 +134,24 @@ for (const hr of [150, 180, 185, 210]) {
   assert.equal(fast.atrial.filter((a) => a.fate === 'conducted').length >= linked.length, true);
 }
 
-// 11. PVC bigeminy: ectopic beats in odd slots with no P.
-const bgc = cond('pvc_bigeminy');
-const bg = ladderOf(bgc);
-const slotOf = (e) => beatPhaseAt(e.t, rrOf(bgc), false).beatIdx;
-bg.ventricular.forEach((v) => assert.equal(v.origin, slotOf(v) % 2 === 1 ? 'ectopic' : 'conducted'));
-assert.ok(bg.atrial.every((a) => slotOf(a) % 2 === 0), 'no P in a PVC slot');
-assert.ok(bg.ventricular.some((v) => v.origin === 'ectopic'));
-bg.ventricular.filter((v) => v.origin === 'ectopic').forEach((v) => near(beatPhaseAt(v.t, rrOf(bgc), false).phase, 0.27, 1e-9, 'PVC phase'));
+// 11. PVCs are premature: coupling 0.6 R-R, full compensatory pause, no P, and the trace peaks where the ladder says.
+for (const [id, sinusGap] of [['pvc_bigeminy', 2], ['pvc_couplet', 3]]) {
+  const c = cond(id), rr = rrOf(c), L = ladderOf(c, 0, 15 * rr);
+  const V = L.ventricular, firsts = V.map((v, i) => i).filter((i) => i > 0 && V[i].origin === 'ectopic' && V[i - 1].origin === 'conducted');
+  assert.ok(firsts.length >= 2, `${id}: PVCs present`);
+  for (const i of firsts) {
+    near((V[i].t - V[i - 1].t) / rr, 0.6, 1e-9, `${id} coupling`);
+    const nextSinus = V.slice(i).find((v) => v.origin === 'conducted');
+    if (nextSinus) near((nextSinus.t - V[i - 1].t) / rr, sinusGap, 1e-9, `${id} compensatory pause`);
+  }
+  if (id === 'pvc_couplet') for (const i of firsts) near((V[i + 1].t - V[i].t) / rr, 0.6, 1e-9, 'couplet interval');
+  assert.equal(L.atrial.length, V.filter((v) => v.origin === 'conducted').length + (L.atrial.at(-1).t > V.at(-1).t ? 1 : 0), `${id}: only sinus beats have a P`);
+  const mvAt = (t) => { const { beatIdx, phase } = beatPhaseAt(t, rr, false); return sampleConditionLeadMv(c, 'II', phase, beatIdx); };
+  for (const v of V.filter((e) => e.origin === 'ectopic' && e.t < 14 * rr)) {
+    assert.ok(mvAt(v.t) > 0.9 && mvAt(v.t) > mvAt(v.t - 0.04) && mvAt(v.t) > mvAt(v.t + 0.04), `${id}: trace peak at the ladder PVC`);
+  }
+  for (let k = 1; k < 14; k++) near(mvAt(k * rr - 1e-6), mvAt(k * rr + 1e-6), 0.002, `${id}: no jump at slot ${k}`);
+}
 
 // 12. WPW: delta wave precedes the QRS.
 const wpw = ladderOf(cond('wpw'));
@@ -178,7 +196,8 @@ const peakMv = (c, slot) => {
   for (let p = QRS_FROM; p <= QRS_TO + 1e-9; p += PHASE_STEP) peak = Math.max(peak, Math.abs(sampleConditionLeadMv(c, 'V5', p, slot)));
   return peak;
 };
-for (const c of SUPPORTED) {
+const hasPvc = (c) => Boolean(c.morph?.bigeminy || c.morph?.couplet);
+for (const c of SUPPORTED.filter((x) => !hasPvc(x))) {
   const rr = rrOf(c), irr = Boolean(c.morph?.irregular);
   const L = ladderOf(c);
   const withV = new Set(L.ventricular.map((v) => beatPhaseAt(v.t, rr, irr).beatIdx));
@@ -186,6 +205,18 @@ for (const c of SUPPORTED) {
     const peak = peakMv(c, slot);
     if (withV.has(slot)) assert.ok(peak > QRS_MIN_MV, `${c.id} slot ${slot} has a V event but peak ${peak.toFixed(3)} mV`);
     else assert.ok(peak < QUIET_MAX_MV, `${c.id} slot ${slot} has no V event but peak ${peak.toFixed(3)} mV`);
+  }
+}
+
+// 14b. The same parity for PVC rhythms, whose early beats lie outside the fixed slot window: every V event
+// has a QRS-sized deflection, and no such deflection exists away from a V event.
+const QRS_REACH_RR = 0.12, PVC_T_MAX_MV = 0.4;
+for (const c of SUPPORTED.filter(hasPvc)) {
+  const rr = rrOf(c), V = ladderOf(c).ventricular.map((v) => v.t);
+  const mvAt = (t) => { const { beatIdx, phase } = beatPhaseAt(t, rr, false); return Math.abs(sampleConditionLeadMv(c, 'V5', phase, beatIdx)); };
+  for (const t of V) assert.ok(mvAt(t) > PVC_T_MAX_MV, `${c.id}: QRS drawn at the V event ${t.toFixed(2)}`);
+  for (let t = V[0]; t < V.at(-1); t += 0.002) {
+    if (V.every((x) => Math.abs(x - t) > QRS_REACH_RR * rr)) assert.ok(mvAt(t) < PVC_T_MAX_MV, `${c.id}: QRS-sized deflection without a V event at ${t.toFixed(2)}`);
   }
 }
 

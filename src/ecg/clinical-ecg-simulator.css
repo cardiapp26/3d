@@ -262,6 +262,14 @@
   flex-wrap: wrap;
 }
 
+.clin-mi-note {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.85;
+}
+
 .clin-tool-btn {
   padding: 5px 10px;
   border-radius: 7px;

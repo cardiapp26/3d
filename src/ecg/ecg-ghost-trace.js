@@ -44,7 +44,7 @@ export function ghostAvailable({ mode, condId }) {
 }
 
 /**
- * Timing of the ghost for the active rhythm. Chaotic rhythms (VF, torsades) have no beat grid,
+ * Timing of the ghost for the active rhythm. Rhythms without beats (VF, torsades, asystole) have no beat grid,
  * so the ghost runs at a fixed regular rate instead.
  * @param {object} cond active rhythm
  * @param {number} rrSec active RR interval in seconds
@@ -52,7 +52,7 @@ export function ghostAvailable({ mode, condId }) {
  */
 export function ghostTiming(cond, rrSec) {
   const morph = (cond && cond.morph) || {};
-  if (morph.vfib || morph.torsades) {
+  if (morph.vfib || morph.torsades || morph.asystole) {
     return Object.freeze({ rrSec: NSR_RR_SEC, irregular: false, fixedRate: true });
   }
   return Object.freeze({ rrSec, irregular: Boolean(morph.irregular), fixedRate: false });
