@@ -4,6 +4,7 @@ import { CALIPER_SNAP_MS, noCaliper, snapTime, placeCaliper, moveCaliper, calipe
 import { buildLadder, inferLadderEvents, drawLadder, LADDER_STYLE } from './ep-ladder.js';
 import { stripLinks } from './ep-strip-links.js';
 import { createImpulseView } from './ep-impulse-view.js';
+import { createNodalSchematic, nodalPresetFor } from './ep-nodal-schematic.js';
 import { EP_CLIP_TEXT } from './ep-case-text.js';
 import { AVRT_LOCALIZATIONS, AVRT_LOCALIZATION_SOURCE, avrtLocalizationRecording, V_EXTRA_LOCALIZATIONS, vExtraRecording, vExtraMeasurements } from './svt-avrt-localizations.js';
 import { STANDARD_EPS_EXAMPLES, STANDARD_EPS_TEXT, standardEpsRecording, standardEpsMeasurements } from './eps-standard-recordings.js';
@@ -168,6 +169,7 @@ export function createSvtRecordings(doc, getLang, { groups = SVT_EXAMPLE_GROUPS,
   const answerHidden = () => readingOn && !reading.isDone();
   // The heart that follows the impulse shares the strip cursor: its playback moves the cursor, a click on the strip moves the heart.
   const impulse = createImpulseView(doc, { getLang, onTime: (ms) => { if (caliperOn) return; cursorMs = ms; draw(); showInspect(); } });
+  const nodalSchematic = createNodalSchematic(doc);
   let impulseFor = null;
   const scroll = el('div', 'svt-recording-scroll');
   const strip = el('canvas', 'svt-recording-strip', 'data-svt-strip');
@@ -212,7 +214,7 @@ export function createSvtRecordings(doc, getLang, { groups = SVT_EXAMPLE_GROUPS,
   const main = el('div', 'svt-recording-main');
   const layout = el('div', 'svt-recording-layout');
   label.append(labelText, select); scroll.append(strip, ladderCanvas);
-  main.append(label, controls, reading.element, impulse.element, scroll, inspect, readout, interpretation, stages, legend, source, note);
+  main.append(label, controls, reading.element, impulse.element, nodalSchematic.element, scroll, inspect, readout, interpretation, stages, legend, source, note);
   layout.append(list, main);
   root.append(title, layout);
   select.value = id;
@@ -338,6 +340,7 @@ export function createSvtRecordings(doc, getLang, { groups = SVT_EXAMPLE_GROUPS,
     impulse.element.hidden = !flags.impulse || hideAnswer;
     if (!flags.impulse || hideAnswer) impulse.pause();
     if (impulseFor !== id) { impulseFor = id; impulse.show({ recording, ladder, mechanism, pathwayZone }); } else impulse.render();
+    nodalSchematic.update(hideAnswer ? null : nodalPresetFor({ id, caseId: recording.caseId, mechanism }), en ? 'en' : 'tr');
     root.setAttribute('data-recording', id);
     strip.setAttribute('aria-label', `${options[examples.findIndex((e) => e[0] === id)].textContent}: ${channels.join(', ')}`);
     ladderCanvas.setAttribute('aria-label', en ? 'A, AV and V conduction ladder' : 'A, AV ve V iletim ladder diyagramı');

@@ -32,6 +32,7 @@ import { readFlag, writeFlag } from './view-prefs.js';
 import { buildLadder, drawLadder, LADDER_STYLE } from './ep-ladder.js';
 import { stripLinks, shiftLinks } from './ep-strip-links.js';
 import { createFlutterView } from './ep-flutter-view.js';
+import { createNodalSchematic, nodalPresetFor } from './ep-nodal-schematic.js';
 import { entrainmentAt } from './ep-flutter-circuit.js';
 import { createVt12Box } from './ep-live-vt12.js';
 import { createAblationBox } from './ep-live-ablation-ui.js';
@@ -197,9 +198,10 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
   const monitor = el('div', 'ep-live-monitor');
   // LAO view of the right atrium: the flutter circuit with lead II in the same colours.
   const circuitView = createFlutterView(doc, { text: () => ({ ...T().circuit, sites: T().sites }) });
+  const nodalSchematic = createNodalSchematic(doc);
   monitor.append(bar, tools, canvas, ladderCanvas, readout, info);
   const deck = el('aside', 'ep-live-console');
-  deck.append(caseRow, caseBar, circuitView.element, quiz, hintsBox, stimBox, manBox, drugBox, protocols.element, guide.element, ablation.element, vt12.element, prep.element);
+  deck.append(caseRow, caseBar, circuitView.element, nodalSchematic.element, quiz, hintsBox, stimBox, manBox, drugBox, protocols.element, guide.element, ablation.element, vt12.element, prep.element);
   // Cases in a grouped list on the left, as in the Diagnosis, Maneuvers and Treatment tabs (ep-live-case-list.js).
   const caseList = createLiveCaseList(doc, { ids: Object.keys(LIVE_CASES), onCase: (id) => setCase(id) });
   root.append(caseList.element, monitor, deck);
@@ -776,6 +778,7 @@ export function createLivePanel(doc, { getLang = () => 'tr', onOpenEam3d } = {})
     circuitBtn.title = circuitBtn.disabled ? t.ladderLocked : t.circuitHint;
     circuitBtn.setAttribute('aria-pressed', String(state.circuit && !circuitBtn.disabled));
     circuitView.render();
+    nodalSchematic.update(state.hidden && !state.answer ? null : nodalPresetFor({ caseId: state.caseId }), lang);
     stimTitle.textContent = t.stim;
     for (const [span, key] of fieldLabels) span.textContent = t[key] || key;
     paceBtn.textContent = t.pace; burstBtn.textContent = t.burst; rampBtn.textContent = t.ramp; pausePaceBtn.textContent = t.pacePause; stopBtn.textContent = t.stop; shockBtn.textContent = t.shock; shockBtn.title = t.prep.shockTip;

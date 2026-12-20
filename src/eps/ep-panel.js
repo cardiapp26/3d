@@ -16,6 +16,7 @@ import { createEpFullscreen } from './ep-fullscreen.js';
 import { createLivePanel } from './ep-live-panel.js';
 import { CALIPER_SNAP_MS, noCaliper, snapTime, placeCaliper, moveCaliper, caliperText } from './ep-user-caliper.js';
 import { createSchematic } from './ep-schematic.js';
+import { createNodalSchematic, nodalPresetFor } from './ep-nodal-schematic.js';
 import { readFlag, writeFlag } from './view-prefs.js';
 import { buildLadder, drawLadder, inferLadderEvents, LADDER_STYLE } from './ep-ladder.js';
 import { createImpulseView } from './ep-impulse-view.js';
@@ -476,6 +477,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   const endpoint = el('p', 'ep-endpoint');
   const sources = el('p', 'ep-sources');
   const schematic = createSchematic(doc);
+  const nodalSchematic = createNodalSchematic(doc);
   // The strip column (case, clips, view bar, canvas) fills the screen; the
   // interactive panels (task, source region, maneuver, pharmacology, pacing,
   // PVI) and the reading sit beside it, so a delivered maneuver's recording
@@ -498,7 +500,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   practiceBack.setAttribute('data-ep-practice-back', '');
   practiceBack.addEventListener('click', () => { showView(state.practice === 'ves' ? 'ves' : 'svt'); notifySection(); });
   practiceBar.append(practiceBack);
-  sideCol.append(practiceBar, taskPanel.element, originPanel.element, atGuide.element, evidenceBtn, result, impulse.element, text, card, compareBox, schematic.element, zoneLine, mapBox, compare, endpoint, sources);
+  sideCol.append(practiceBar, taskPanel.element, originPanel.element, atGuide.element, evidenceBtn, result, impulse.element, text, card, compareBox, schematic.element, nodalSchematic.element, zoneLine, mapBox, compare, endpoint, sources);
   // Diagnosis, Maneuvers and Treatment tabs: a grouped list of the recordings on the left (as in the SVT tab), a reading
   // column (heart, strip, text) and, on wide screens, the laboratories in a right column (below the reading on narrower
   // ones). Other lesson tabs keep strip and side columns: the body boxes are transparent to their grid (lesson.css).
@@ -950,6 +952,12 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     const circuit = state.sim?.lab === 'pacing' ? pacing?.circuit || null : revealed ? recording?.circuit || null : null;
     const originMark = diagnosis && state.origin ? originPanel.getScene()?.origin || null : null;
     schematic.update({ zone: zoneId && EP_ZONE_TEXT[zoneId] ? zoneId : null, halo: Boolean(zoneId) && halo, circuit, paths: pacing?.paths || [], origin: originMark }, lang);
+    const nodalPreset = ap || origin || state.origin || pharma ? null
+      : task ? (taskPanel.isAnswered() ? nodalPresetFor({ caseId: state.sim?.caseId }) : null)
+        : !revealed ? null
+          : variantZone !== undefined ? (variantZone ? nodalPresetFor({ caseId: state.sim?.choices?.variant }) : null)
+            : nodalPresetFor({ id: state.sim ? '' : state.clipId, caseId: state.caseId, mechanism: currentCase()?.mechanism, maneuver: recording?.maneuver, variant: state.sim?.choices?.variant });
+    nodalSchematic.update(nodalPreset, lang);
     // Annotated comparison card (focal AT against AVNRT/AVRT, antidromic AVRT against VT).
     const cmp = revealed && !state.sim && EP_COMPARE[state.clipId];
     compareBox.replaceChildren();
@@ -1061,6 +1069,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     openEam3d,
     getActiveView: currentView,
     schematic,
+    nodalSchematic,
     live: livePanel,
     mapping: mappingPanel,
     pacemap: paceMapPanel,

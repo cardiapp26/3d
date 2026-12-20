@@ -60,7 +60,9 @@ export function peakToPeak(recording, channelId, a, b) {
   const step = Math.max(0.5, (hi - lo) / 8000);
   const times = [];
   for (let t = lo; t <= hi; t += step) times.push(t);
-  for (const e of channelEvents(recording, channelId)) for (const t of wavePeaks(e)) if (t >= lo && t <= hi) times.push(t);
+  for (const e of channelEvents(recording, channelId)) {
+    for (const t of wavePeaks(e, channelId, recording.t0 || 0)) if (t >= lo && t <= hi) times.push(t);
+  }
   let min = Infinity, max = -Infinity;
   for (const t of times) { const v = egmSample(recording, channelId, t); if (v < min) min = v; if (v > max) max = v; }
   return Math.round((max - min) * 100) / 100;

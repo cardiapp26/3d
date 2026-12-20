@@ -610,3 +610,54 @@
   .ep-lesson[data-layout=list] .egm-canvas { height: 60vh; }
 }
 @media (max-width: 760px) { .ep-lesson[data-layout=list] .ep-side > .impulse-view { grid-template-columns: minmax(0, 1fr); } }
+
+/* Standardized AV nodal anatomy & circuit schematic (ep-nodal-schematic.js). */
+.ep-nodal-schematic { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--panel); display: grid; gap: 8px; min-width: 0; }
+.ep-nodal-schematic[hidden] { display: none; }
+.ep-nodal-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ep-nodal-kicker { font-size: 10.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #7dd3fc; }
+.ep-nodal-title { font-size: 13.5px; color: #f1f5f9; }
+.ep-nodal-compare { display: flex; flex-wrap: wrap; gap: 6px; }
+.ep-nodal-compare[hidden] { display: none; }
+.ep-nodal-svg { display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto; border-radius: 6px; background: #0b101b; border: 1px solid rgba(148, 163, 184, 0.22); overflow: hidden; }
+.ep-nodal-schematic figcaption { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+.avn-halo-bg { fill: rgba(56, 189, 248, 0.14); }
+.avn-halo-stripe { stroke: rgba(125, 211, 252, 0.34); stroke-width: 2; }
+.avn-halo { stroke: none; }
+.avn-core { fill: rgba(11, 16, 27, 0.72); stroke: #cbd5e1; stroke-width: 1.45; stroke-linejoin: round; stroke-linecap: round; }
+.avn-annulus { fill: none; stroke: #94a3b8; stroke-width: 1.6; stroke-linecap: round; }
+.avn-his-branch { fill: none; stroke: #cbd5e1; stroke-width: 1.6; stroke-linecap: round; }
+.avn-chamber { fill: #cbd5e1; font: 600 10.5px sans-serif; text-anchor: middle; }
+.avn-node-lbl { fill: #e2e8f0; font: 700 11px sans-serif; text-anchor: middle; }
+.avn-cn-lbl { font-size: 12px; fill: #f8fafc; }
+.avn-leader { stroke: #94a3b8; stroke-width: 1; }
+.avn-path-lbl { font: 700 11.5px sans-serif; }
+.avn-lbl-fp { fill: #38bdf8; }
+.avn-lbl-sp { fill: #fb7185; }
+.avn-atrial-a { fill: #f8fafc; font: 700 13px sans-serif; text-anchor: middle; }
+.avn-fp-line { fill: none; stroke: #38bdf8; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.avn-fp-dash { fill: none; stroke: #38bdf8; stroke-width: 2; stroke-dasharray: 4 3; stroke-linecap: round; }
+.avn-sp-line { fill: none; stroke: #f43f5e; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.avn-sp-dash { fill: none; stroke: #fb7185; stroke-width: 2; stroke-dasharray: 4 3; stroke-linecap: round; }
+.avn-sp-idle { fill: none; stroke: rgba(244, 63, 94, 0.36); stroke-width: 1.6; stroke-dasharray: 3 3; }
+.avn-his-arrow { fill: none; stroke: #e2e8f0; stroke-width: 1.9; stroke-linecap: round; }
+.avn-stim-line { fill: none; stroke: #e2e8f0; stroke-width: 1.8; stroke-linecap: round; }
+.avn-pulse { fill: none; stroke: #f8fafc; stroke-width: 2.1; stroke-linecap: square; stroke-linejoin: miter; }
+.avn-head-blue { fill: #38bdf8; }
+.avn-head-red { fill: #f43f5e; }
+.avn-head-ink { fill: #e2e8f0; }
+.avn-block line { stroke: #f87171; stroke-width: 2.2; stroke-linecap: round; }
+.avn-block-blue line { stroke: #38bdf8; stroke-width: 2.2; stroke-linecap: round; }
+.avn-cnvp-tube { fill: none; stroke: rgba(148, 163, 184, 0.45); stroke-width: 6.5; stroke-linecap: round; }
+.avn-cnvp-dash { fill: none; stroke: #f43f5e; stroke-width: 2.1; stroke-dasharray: 5 3.5; stroke-linecap: round; }
+.avn-cnvp-active { fill: none; stroke: #f43f5e; stroke-width: 2.4; stroke-linecap: round; }
+.avn-cnvp-lbl { fill: #fda4af; font: 700 11.5px sans-serif; text-anchor: middle; }
+.avn-tva-lbl { fill: #cbd5e1; font: 700 11px sans-serif; text-anchor: middle; }
+.avn-reset-badge { fill: #fde047; font: 700 11px var(--mono); text-anchor: middle; }
+.avn-focus { fill: rgba(251, 191, 36, 0.32); stroke: #fbbf24; stroke-width: 2; }
+.avn-abl-sp { fill: none; stroke: #fbbf24; stroke-width: 3.6; }
+.avn-abl-cnvp { fill: none; stroke: #38bdf8; stroke-width: 3.6; }
+.avn-abl-cn { fill: none; stroke: #f87171; stroke-width: 3.6; }
+.avn-his-box rect { fill: #1d63b8; stroke: #93c5fd; stroke-width: 1.2; }
+.avn-his-box text { fill: #ffffff; font: 700 11.5px sans-serif; text-anchor: middle; }
+.avn-leg-txt { fill: #cbd5e1; font: 600 10.5px sans-serif; }

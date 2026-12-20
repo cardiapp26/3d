@@ -71,7 +71,7 @@ function apZoneOf({ pathwayZone, ladder, id = '' }) {
   if (AP_ZONES.includes(pathwayZone)) return pathwayZone;
   if (/right-(lateral|posterolateral)/.test(id)) return 'right-free-wall';
   if (/(^|-)ph-|para-?his|superior/.test(id)) return 'superior-paraseptal';
-  if (/(^|-)ips|midseptal|posterior-?septal|pjrt|paraseptal/.test(id)) return 'inferior-paraseptal';
+  if (/(^|-)ips|midseptal|posterior-?septal|pjrt|paraseptal|cnvp/.test(id)) return 'inferior-paraseptal';
   if (ladder.atria.some((a) => a.origin === 'ap-ps')) return 'inferior-paraseptal';
   return 'left-free-wall';
 }
