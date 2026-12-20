@@ -24,8 +24,21 @@ export const AUSCULTATION_AREAS = Object.freeze({
   mitral: { label: { en: 'Mitral area (apex, 5th intercostal space, midclavicular line)', tr: 'Mitral odak (apeks, 5. interkostal aralık, midklaviküler hat)' }, short: 'M' }
 });
 
+// Sites outside the precordium that some murmurs radiate to. Kept apart from
+// the five areas because those also drive the 3D markers on the chest plane.
+const RADIATION_SITES = Object.freeze({
+  axilla: { label: { en: 'Left axilla (5th intercostal space, midaxillary line)', tr: 'Sol aksilla (5. interkostal aralık, orta aksiller hat)' }, short: 'Ax' },
+  carotid: { label: { en: 'Carotid arteries (neck)', tr: 'Karotis arterler (boyun)' }, short: 'C' }
+});
+
+/** Every place the stethoscope can be put. */
+export const LISTENING_SITES = Object.freeze({ ...AUSCULTATION_AREAS, ...RADIATION_SITES });
+
 const f = (id, def) => Object.freeze({ id, sounds: [], expected: {}, ...def });
 
+// area: where the murmur is loudest; radiatesTo: other listening sites it
+// reaches (the `radiation` text in structured form, plus the aortic area for
+// chronic AR); localized: heard nowhere but at `area`.
 // expected: '+' louder (or longer for MVP), '-' softer (or shorter), '0' unchanged;
 // an array lists acceptable textbook answers; missing = not a standard test.
 export const FINDINGS = Object.freeze({
@@ -40,7 +53,7 @@ export const FINDINGS = Object.freeze({
   }),
   hocm: f('hocm', {
     label: { en: 'Hypertrophic obstructive cardiomyopathy (dynamic LVOT obstruction)', tr: 'Hipertrofik obstrüktif kardiyomiyopati (dinamik LVOT obstrüksiyonu)' },
-    kind: 'systolic', side: 'left', area: 'erb', radiation: { en: 'Lower left sternal border and apex; little radiation to the carotids', tr: 'Sol alt sternal kenar ve apeks; karotislere az yayılır' },
+    kind: 'systolic', side: 'left', area: 'erb', radiatesTo: ['tricuspid', 'mitral'], radiation: { en: 'Lower left sternal border and apex; little radiation to the carotids', tr: 'Sol alt sternal kenar ve apeks; karotislere az yayılır' },
     shape: 'ejection', peak: 0.72, grade: 3, pitch: 'medium', sounds: ['S4'],
     lvot: { restGradient: 40 },
     sensitivity: { lvSize: -1.1, afterload: -0.6, contractility: 0.6, rightReturn: -0.4 },
@@ -59,7 +72,7 @@ export const FINDINGS = Object.freeze({
   }),
   aortic_stenosis: f('aortic_stenosis', {
     label: { en: 'Aortic stenosis', tr: 'Aort darlığı' },
-    kind: 'systolic', side: 'left', area: 'aortic', radiation: { en: 'Both carotids; often to the apex (Gallavardin)', tr: 'Her iki karotise; sıklıkla apekse (Gallavardin)' },
+    kind: 'systolic', side: 'left', area: 'aortic', radiatesTo: ['carotid', 'mitral'], radiation: { en: 'Both carotids; often to the apex (Gallavardin)', tr: 'Her iki karotise; sıklıkla apekse (Gallavardin)' },
     shape: 'ejection', peak: 0.74, grade: 3, pitch: 'harsh', sounds: ['S4', 'soft_A2'],
     sensitivity: { preload: 0.9, contractility: 0.5, afterload: -0.3, rightReturn: -0.25 },
     expected: { valsalva_strain: '-', stand: '-', squat: '+', leg_raise: ['+', '0'], handgrip: ['-', '0'], arterial_occlusion: ['-', '0'], amyl_nitrite: ['+', '0'], post_pvc: '+', inspiration: '-' },
@@ -70,7 +83,7 @@ export const FINDINGS = Object.freeze({
   }),
   mitral_regurgitation: f('mitral_regurgitation', {
     label: { en: 'Mitral regurgitation (primary)', tr: 'Mitral yetersizliği (primer)' },
-    kind: 'systolic', side: 'left', area: 'mitral', radiation: { en: 'Left axilla', tr: 'Sol aksilla' },
+    kind: 'systolic', side: 'left', area: 'mitral', radiatesTo: ['axilla'], radiation: { en: 'Left axilla', tr: 'Sol aksilla' },
     shape: 'holosystolic', grade: 3, pitch: 'blowing', sounds: ['S3'],
     sensitivity: { afterload: 0.9, preload: 0.3, rightReturn: -0.3 },
     // Lembo Table 1: stand and squat responses of MR were varied (40/30/30%).
@@ -87,7 +100,7 @@ export const FINDINGS = Object.freeze({
   }),
   vsd: f('vsd', {
     label: { en: 'Ventricular septal defect (restrictive)', tr: 'Ventriküler septal defekt (restriktif)' },
-    kind: 'systolic', side: 'left', area: 'tricuspid', radiation: { en: 'Across the precordium; often a thrill', tr: 'Prekordiyum boyunca; sıklıkla tril' },
+    kind: 'systolic', side: 'left', area: 'tricuspid', radiatesTo: ['aortic', 'pulmonic', 'erb', 'mitral'], radiation: { en: 'Across the precordium; often a thrill', tr: 'Prekordiyum boyunca; sıklıkla tril' },
     shape: 'holosystolic', grade: 4, pitch: 'harsh',
     sensitivity: { afterload: 0.9, preload: 0.6, rightReturn: -0.3 },
     expected: { handgrip: '+', arterial_occlusion: '+', amyl_nitrite: '-', squat: '+', valsalva_strain: '-', inspiration: '-' },
@@ -103,7 +116,7 @@ export const FINDINGS = Object.freeze({
   }),
   mvp: f('mvp', {
     label: { en: 'Mitral valve prolapse (click and late systolic murmur)', tr: 'Mitral kapak prolapsusu (klik ve geç sistolik üfürüm)' },
-    kind: 'systolic', side: 'left', area: 'mitral', radiation: { en: 'Apex, sometimes axilla', tr: 'Apeks, bazen aksilla' },
+    kind: 'systolic', side: 'left', area: 'mitral', radiatesTo: ['axilla'], radiation: { en: 'Apex, sometimes axilla', tr: 'Apeks, bazen aksilla' },
     shape: 'late-systolic', grade: 2, pitch: 'medium', sounds: ['click'],
     metric: 'duration',
     sensitivity: { lvSize: -1.0 },
@@ -115,7 +128,7 @@ export const FINDINGS = Object.freeze({
   }),
   aortic_regurgitation: f('aortic_regurgitation', {
     label: { en: 'Aortic regurgitation', tr: 'Aort yetersizliği' },
-    kind: 'diastolic', side: 'left', area: 'erb', radiation: { en: 'Left sternal border; sitting up, leaning forward, held expiration', tr: 'Sol sternal kenar; oturur, öne eğilmiş, ekspiryumda nefes tutarak' },
+    kind: 'diastolic', side: 'left', area: 'erb', radiatesTo: ['aortic', 'tricuspid'], radiation: { en: 'Left sternal border; sitting up, leaning forward, held expiration', tr: 'Sol sternal kenar; oturur, öne eğilmiş, ekspiryumda nefes tutarak' },
     shape: 'early-diastolic', grade: 2, pitch: 'high', sounds: [],
     sensitivity: { afterload: 0.9, preload: 0.2, hr: -0.3, baseProximity: 0.5 },
     expected: { handgrip: '+', squat: '+', arterial_occlusion: '+', amyl_nitrite: '-', valsalva_strain: '-', stand: '-', phenylephrine: '+', inspiration: '0' },
@@ -126,7 +139,7 @@ export const FINDINGS = Object.freeze({
   }),
   mitral_stenosis: f('mitral_stenosis', {
     label: { en: 'Mitral stenosis', tr: 'Mitral darlığı' },
-    kind: 'diastolic', side: 'left', area: 'mitral', radiation: { en: 'Localized to the apex', tr: 'Apekste lokalize' },
+    kind: 'diastolic', side: 'left', area: 'mitral', localized: true, radiation: { en: 'Localized to the apex', tr: 'Apekste lokalize' },
     shape: 'rumble', grade: 2, pitch: 'low', sounds: ['loud_S1', 'opening_snap', 'loud_P2'],
     sensitivity: { hr: 0.3, preload: 0.4, contractility: 0.5, proximity: 1.0 },
     expected: { left_lateral: '+', exercise: '+', amyl_nitrite: '+', valsalva_strain: '-', stand: '-', squat: '+', leg_raise: '+', inspiration: '0' },
@@ -147,7 +160,7 @@ export const FINDINGS = Object.freeze({
   }),
   acute_aortic_regurgitation: f('acute_aortic_regurgitation', {
     label: { en: 'Acute severe aortic regurgitation (e.g. endocarditis, aortic dissection)', tr: 'Akut ciddi aort yetersizliği (ör. endokardit, aort diseksiyonu)' },
-    kind: 'diastolic', side: 'left', area: 'erb', radiation: { en: 'Left sternal border; often faint, peripheral signs of chronic AR are absent', tr: 'Sol sternal kenar; çoğu zaman hafif, kronik AY\'nin periferik bulguları yoktur' },
+    kind: 'diastolic', side: 'left', area: 'erb', radiatesTo: ['tricuspid'], radiation: { en: 'Left sternal border; often faint, peripheral signs of chronic AR are absent', tr: 'Sol sternal kenar; çoğu zaman hafif, kronik AY\'nin periferik bulguları yoktur' },
     shape: 'short-early-diastolic', span: 0.18, grade: 2, pitch: 'medium', flowGrade: 1.5, sounds: ['soft_S1', 'soft_A2', 'loud_P2', 'S3'],
     sensitivity: { afterload: 0.6, preload: 0.2 },
     teaching: {

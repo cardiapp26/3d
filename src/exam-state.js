@@ -3,13 +3,14 @@
 // split out. The panel, the sound and the strips are meant to read only this,
 // so they change together. Pure and deterministic, no DOM access.
 //
-// areaId and piece are validated and passed through; they do not change
-// audibility yet. All magnitudes are teaching weights, not measurements. The
-// S2 split values await expert review.
+// The listening site and the chest piece change only what is heard (gain and
+// audible), not the physiology, the grade or the envelope. All magnitudes are
+// teaching weights, not measurements. The S2 split values await expert review.
 
+import { areaGain, murmurAudibility, soundAudibility } from './exam-audibility.js';
 import { CHEST_PIECES, POSITIONS, RESPIRATIONS, composePhysio } from './exam-bedside.js';
 import { phaseToTime } from './cardiac-cycle.js';
-import { AUSCULTATION_AREAS, FINDINGS, respondTo } from './exam-findings.js';
+import { FINDINGS, LISTENING_SITES, respondTo } from './exam-findings.js';
 import { heartSoundEvents, murmurEnvelope } from './exam-phono.js';
 import { MANEUVERS } from './exam-physiology.js';
 
@@ -41,7 +42,7 @@ function resolveInput(raw) {
     warnings,
     input: {
       lesionId,
-      areaId: pick('areaId', AUSCULTATION_AREAS, FINDINGS[lesionId].area),
+      areaId: pick('areaId', LISTENING_SITES, FINDINGS[lesionId].area),
       piece: pick('piece', CHEST_PIECES, 'diaphragm'),
       position: pick('position', POSITIONS, 'supine'),
       respiration: pick('respiration', RESPIRATIONS, 'normal'),
@@ -81,12 +82,14 @@ function s2State(events, bpm) {
 /**
  * @param {{ lesionId?: string, areaId?: string, piece?: string, position?: string, respiration?: string,
  *   maneuverId?: string, level?: number, bpm?: number, rhythm?: string }} raw
- * @returns {object} frozen { input, physio, murmur, sounds, s2, warnings }. `input` holds the effective
- *   values; `warnings` lists { axis, code } with code 'invalid' or 'overridden' (replaced by the maneuver).
+ * @returns {object} frozen { input, physio, murmur, areaGain, sounds, s2, warnings }. `input` holds the
+ *   effective values; `grade` and `envelope` are the murmur at its source, `gain` (0..1) and `audible` what
+ *   reaches the ear at this site with this chest piece; `areaGain` is the murmur gain of every site;
+ *   `warnings` lists { axis, code } with code 'invalid' or 'overridden' (replaced by the maneuver).
  */
 export function examState(raw = {}) {
   const { input, warnings } = resolveInput(raw);
-  const { lesionId, maneuverId, level, bpm, rhythm } = input;
+  const { lesionId, areaId, piece, maneuverId, level, bpm, rhythm } = input;
   const { overridden, physio: composed, respiration, position } = composePhysio({
     maneuverId, level, respiration: input.respiration, position: input.position
   });
@@ -98,9 +101,11 @@ export function examState(raw = {}) {
     physio,
     murmur: Object.freeze({
       score, direction, grade, lvotGradient, clickPhase,
+      ...murmurAudibility(lesionId, grade, areaId, piece),
       envelope: u => murmurEnvelope(lesionId, u, physio, { rhythm })
     }),
-    sounds: Object.freeze(events.map(event => Object.freeze({ ...event }))),
+    areaGain: Object.freeze(Object.fromEntries(Object.keys(LISTENING_SITES).map(id => [id, areaGain(lesionId, id)]))),
+    sounds: Object.freeze(events.map(event => Object.freeze({ ...event, ...soundAudibility(event, areaId, piece) }))),
     s2: Object.freeze(s2State(events, bpm)),
     warnings: Object.freeze([...warnings, ...overridden.map(axis => Object.freeze({ axis, code: 'overridden' }))])
   });

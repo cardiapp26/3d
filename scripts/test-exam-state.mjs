@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { CHEST_PIECES, POSITIONS, RESPIRATIONS, composePhysio } from '../src/exam-bedside.js';
-import { FINDINGS, FINDING_IDS, respond } from '../src/exam-findings.js';
+import { areaGain, pieceGain } from '../src/exam-audibility.js';
+import { AUSCULTATION_AREAS, FINDINGS, FINDING_IDS, LISTENING_SITES, respond } from '../src/exam-findings.js';
 import { phaseToTime } from '../src/cardiac-cycle.js';
 import { heartSoundEvents, murmurEnvelope } from '../src/exam-phono.js';
 import { MANEUVER_IDS, physiologyOf } from '../src/exam-physiology.js';
@@ -96,6 +97,68 @@ for (const respiration of Object.keys(RESPIRATIONS)) {
   assert.equal(at('P2') > at('A2') + 1e-9, split.order === 'A2P2', `${respiration}: P2 position matches s2.order`);
 }
 
+// Listening sites: the five classic areas plus the two radiation sites; 3D markers keep the five
+const SITES = ['aortic', 'pulmonic', 'erb', 'tricuspid', 'mitral', 'axilla', 'carotid'];
+assert.deepEqual(Object.keys(LISTENING_SITES), SITES);
+assert.equal(Object.keys(AUSCULTATION_AREAS).length, 5);
+for (const [id, site] of Object.entries(LISTENING_SITES)) assert.ok(site.label.tr && site.label.en && site.short, id);
+
+// Every finding: loudest at its own area, valid radiation sites, gains within 0..1
+for (const lesionId of FINDING_IDS) {
+  const finding = FINDINGS[lesionId];
+  const s = examState({ lesionId });
+  assert.deepEqual(Object.keys(s.areaGain), SITES, lesionId);
+  assert.equal(s.areaGain[finding.area], 1, `${lesionId}: full gain at its own area`);
+  for (const site of SITES) if (site !== finding.area) assert.ok(s.areaGain[site] >= 0 && s.areaGain[site] < 1, `${lesionId}/${site}`);
+  for (const site of finding.radiatesTo || []) assert.ok(SITES.includes(site) && site !== finding.area, `${lesionId} radiates to ${site}`);
+  assert.ok(!(finding.localized && finding.radiatesTo), `${lesionId}: localized findings do not radiate`);
+  assert.equal(s.murmur.audible, finding.grade > 0, `${lesionId}: heard at its own area at rest`);
+}
+
+// Where each murmur is heard at rest, with the better chest piece
+const heardAt = (lesionId, extra = {}) => SITES.filter(areaId => examState({ lesionId, areaId, ...extra }).murmur.audible);
+assert.ok(heardAt('aortic_stenosis').includes('carotid') && heardAt('aortic_stenosis').includes('mitral'), 'AS: carotids and apex');
+assert.ok(!heardAt('aortic_stenosis').includes('axilla'));
+assert.ok(heardAt('mitral_regurgitation').includes('axilla') && !heardAt('mitral_regurgitation').includes('carotid'), 'MR: axilla, not carotids');
+assert.ok(!heardAt('hocm').includes('carotid'), 'HOCM: not at the carotids, unlike AS');
+assert.deepEqual(heardAt('mitral_stenosis', { piece: 'bell' }), ['mitral'], 'MS: apex only');
+assert.deepEqual(heardAt('mitral_stenosis', { piece: 'bell', position: 'left-lateral', maneuverId: 'exercise' }), ['mitral'], 'MS: apex only, even when loud');
+assert.deepEqual(heardAt('vsd'), ['aortic', 'pulmonic', 'erb', 'tricuspid', 'mitral'], 'VSD: across the precordium');
+assert.deepEqual(heardAt('innocent'), ['erb'], 'innocent: does not radiate');
+assert.deepEqual(heardAt('normal'), []);
+
+// A louder murmur is heard further away: TR reaches the neighbouring area in inspiration
+assert.ok(!heardAt('tricuspid_regurgitation').includes('erb'));
+assert.ok(heardAt('tricuspid_regurgitation', { respiration: 'insp-hold' }).includes('erb'));
+
+// Chest piece: rumble and S3/S4 need the bell, high-pitched AR and S2 the diaphragm
+const gainOf = (lesionId, piece) => examState({ lesionId, piece }).murmur.gain;
+assert.ok(gainOf('mitral_stenosis', 'diaphragm') <= 0.5 * gainOf('mitral_stenosis', 'bell'), 'MS: much softer with the diaphragm');
+assert.ok(gainOf('aortic_regurgitation', 'bell') <= 0.5 * gainOf('aortic_regurgitation', 'diaphragm'), 'AR: much softer with the bell');
+const sound = (label, options) => examState(options).sounds.find(x => x.label === label);
+for (const [label, lesionId] of [['S3', 'mitral_regurgitation'], ['S4', 'aortic_stenosis']]) {
+  const at = piece => sound(label, { lesionId, areaId: 'mitral', piece }).gain;
+  assert.ok(at('bell') > at('diaphragm'), `${label}: bell`);
+  assert.equal(sound(label, { lesionId, areaId: 'aortic', piece: 'bell' }).audible, false, `${label}: not at the base`);
+}
+assert.ok(sound('A2', { piece: 'diaphragm' }).gain > sound('A2', { piece: 'bell' }).gain);
+
+// P2 is a pulmonic-area sound unless it is loud; S1 and A2 are heard over the whole precordium
+assert.equal(sound('P2', { areaId: 'pulmonic' }).audible, true);
+assert.equal(sound('P2', { areaId: 'mitral' }).audible, false, 'normal P2 not heard at the apex');
+assert.equal(sound('P2', { lesionId: 'mitral_stenosis', areaId: 'mitral' }).audible, true, 'loud P2 reaches the apex');
+for (const areaId of Object.keys(AUSCULTATION_AREAS)) for (const label of ['S1', 'A2']) assert.equal(sound(label, { areaId }).audible, true, `${label} at ${areaId}`);
+
+// Site and chest piece change what is heard, never the physiology or the lesion's own grade
+for (const areaId of SITES) for (const piece of Object.keys(CHEST_PIECES)) {
+  const [a, b] = [examState({ lesionId: 'hocm', areaId, piece }), examState({ lesionId: 'hocm' })];
+  assert.deepEqual([a.physio, a.murmur.grade, a.murmur.score, a.s2], [b.physio, b.murmur.grade, b.murmur.score, b.s2]);
+  for (const s of a.sounds) assert.ok(s.gain >= 0 && s.gain <= 1 && typeof s.audible === 'boolean', `${s.label} at ${areaId}`);
+}
+assert.throws(() => areaGain('nope', 'mitral'), /finding/);
+assert.throws(() => areaGain('hocm', 'nope'), /site/);
+assert.throws(() => pieceGain('low', 'nope'), /chest piece/);
+
 // Invalid input falls back to defaults and says so; missing input is silent
 assert.deepEqual(codes(examState()), []);
 const bad = examState({ lesionId: 'nope', areaId: 'toString', piece: 'x', position: 'x', respiration: 'x', maneuverId: 'constructor', level: NaN, bpm: -5 });
@@ -104,4 +167,4 @@ assert.deepEqual(plain({ ...bad, warnings: [] }), plain(examState()));
 assert.equal(examState({ lesionId: 'aortic_stenosis' }).input.areaId, 'aortic', 'default area is where the finding is best heard');
 assert.equal(examState({ bpm: 500 }).input.bpm, 200, 'rate is limited to the range of the cardiac clock');
 
-console.log('PASS: examination state (axes, maneuver parity, S2 split, overrides, invalid input)');
+console.log('PASS: examination state (axes, maneuver parity, S2 split, overrides, sites, chest piece, invalid input)');
