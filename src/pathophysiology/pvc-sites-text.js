@@ -13,7 +13,7 @@ export const PVC_TEXT = {
   tr: {
     clock: 'VES yayılımı', figure: '3B kalp · çıkış bölgesi ve frontal vektör', strip: 'VES’in 12 derivasyonu ve ritim şeridi · 25 mm/sn · 5 mm/mV',
     groups: { outflow: 'Çıkış yolu', base: 'Bazal, septal ve inferior', cavity: 'Papiller kas, bant ve fasikül' },
-    map: { oblique: '3B şema · Frontal eksen sabit', view: 'Önden görünüm', deep: 'Kesik çizgi: ön duvarın arkasında', pvc: 'VES', sinus: 'sinüs', blocked: 'iletilmeyen P' },
+    map: { view: 'Önden görünüm', deep: 'Kesik çizgi: ön duvarın arkasında', pvc: 'VES', sinus: 'sinüs', blocked: 'iletilmeyen P' },
     legend: [['#ffe08a', 'Uyarı cephesi'], ['#dd5148', 'Yeni uyarılmış kas'], ['#7fe3b4', 'Vektör derivasyona yaklaşıyor'], ['#ffa294', 'Vektör derivasyondan uzaklaşıyor']],
     columns: ['Çıkış bölgesi', 'Eksen (II / III)', 'DI', 'V1', 'Prekordiyal geçiş', 'V6 R/S', 'QRS süresi'],
     cases: cases('tr'), options: VES_TEXT.tr.options, v1First: 'V1', concordant: 'Yok (negatif konkordans)',
@@ -29,7 +29,7 @@ export const PVC_TEXT = {
   en: {
     clock: 'PVC spread', figure: '3D heart · site of origin and frontal vector', strip: '12 leads of the PVC and rhythm strip · 25 mm/s · 5 mm/mV',
     groups: { outflow: 'Outflow tract', base: 'Basal, septal and inferior', cavity: 'Papillary muscle, band and fascicle' },
-    map: { oblique: '3D schematic · Fixed frontal axis', view: 'Frontal view', deep: 'Dashed: behind the front wall', pvc: 'PVC', sinus: 'sinus', blocked: 'blocked P' },
+    map: { view: 'Frontal view', deep: 'Dashed: behind the front wall', pvc: 'PVC', sinus: 'sinus', blocked: 'blocked P' },
     legend: [['#ffe08a', 'Wavefront'], ['#dd5148', 'Muscle just activated'], ['#7fe3b4', 'Vector moves towards the lead'], ['#ffa294', 'Vector moves away from the lead']],
     columns: ['Site of origin', 'Axis (II / III)', 'I', 'V1', 'Precordial transition', 'V6 R/S', 'QRS duration'],
     cases: cases('en'), options: VES_TEXT.en.options, v1First: 'V1', concordant: 'None (negative concordance)',

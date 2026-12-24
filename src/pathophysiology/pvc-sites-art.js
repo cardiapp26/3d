@@ -84,15 +84,15 @@ export function pvcMapArt(id, site, t) {
   const label = (x, y, text) => `<text x="${x}" y="${y}">${text}</text>`;
   return `${defs(id)}
     <rect width="${width}" height="${height}" rx="12" fill="url(#${id}-bg)"/>
-    <g data-anterior>${behind(id)}</g>
-    <g data-shell="url(#${id}-front)" clip-path="url(#${id}-front)" stroke-width="1">${meshMarkup(FRONT)}</g>
-    <g data-anterior>${surface(id)}
-    <g clip-path="url(#${id}-front)">${inside}</g></g>
+    ${behind(id)}
+    <g clip-path="url(#${id}-front)" stroke-width="1">${meshMarkup(FRONT)}</g>
+    ${surface(id)}
+    <g clip-path="url(#${id}-front)">${inside}</g>
     ${sites(site)}
-    <g data-anterior fill="#fbeedd" font-size="11.5" font-weight="650" text-anchor="middle" ${halo}>
+    <g fill="#fbeedd" font-size="11.5" font-weight="650" text-anchor="middle" ${halo}>
       ${label(135, 44, 'SVC')}${label(226, 74, 'Ao')}${label(352, 62, 'PA')}${label(130, 200, 'RA')}${label(396, 116, 'LAA')}${label(226, 254, 'RV')}${label(420, 278, 'LV')}${label(374, 270, 'LAD')}</g>
     ${dial(id, pvcAxis(site))}
-    <g fill="#cfe6df" font-size="11" font-weight="650">${`<text data-oblique style="display:none" x="510" y="20" text-anchor="end">${t.map.oblique}</text><text data-front-caption x="510" y="20" text-anchor="end">${t.map.view}</text>`}<text x="510" y="388" text-anchor="end">${t.map.deep}</text></g>`;
+    <g fill="#cfe6df" font-size="11" font-weight="650"><text x="510" y="20" text-anchor="end">${t.map.view}</text><text x="510" y="388" text-anchor="end">${t.map.deep}</text></g>`;
 }
 
 const RIPPLE_MS = 190;

@@ -54,10 +54,53 @@ async function checkStation(page, { id, num, first, cases, cells, ecgs = cases }
   assert.equal(seen.size, ecgs, `${id}: number of different ECGs`);
 }
 
+// The PVC heart while the atlas loads, without the atlas, and after the station closes.
+async function checkAtlasStates(browser, url) {
+  const open = async handler => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 950 } }), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route('**/cardiovascular.glb', handler);
+    await page.goto(`${url}/pathophysiology/?lang=tr`, { waitUntil: 'load' });
+    await page.click('[data-station="pvc-sites"]');
+    return { page, errors };
+  };
+  let release;
+  const held = new Promise(done => { release = done; });
+  const slow = await open(async route => { await held; await route.continue(); });
+  await slow.page.waitForSelector('.pvc-stage canvas');
+  await slow.page.click('.pvc-tools [data-visual-action="reset"]');
+  await slow.page.press('.pvc-stage canvas', 'Home');
+  release();
+  await slow.page.waitForSelector('.pvc-stage[data-ready="true"]');
+  const canvas = await slow.page.$('.pvc-stage canvas');
+  assert.equal(await canvas.getAttribute('role'), 'img');
+  await slow.page.click('[data-station="flutter-af"]');
+  assert.ok(await canvas.evaluate(node => node.getContext('webgl2').isContextLost()), 'closing the station frees its WebGL context');
+  assert.deepEqual(slow.errors, []);
+
+  const flat = await open(route => route.abort());
+  const map = flat.page.locator('[data-rl-map]');
+  await map.locator('[data-rl-cell]').first().waitFor({ state: 'attached' });
+  assert.equal(await flat.page.locator('.pvc-stage').count(), 0);
+  assert.equal(await map.getAttribute('aria-hidden'), null, 'the 2D diagram is not hidden from screen readers');
+  await flat.page.click('.rl-figures figure:first-child [data-visual-action="plus"]');
+  assert.notEqual(await map.getAttribute('viewBox'), '0 0 520 400', 'the 2D diagram zooms');
+  await flat.page.click('.rl-figures figure:first-child [data-visual-action="reset"]');
+  await map.locator('[data-rl-site="crux"]').click();
+  assert.equal(await flat.page.getAttribute('[data-rl]', 'data-rl-current'), 'crux');
+  await seek(flat.page, .35);
+  const before = await fills(flat.page);
+  await seek(flat.page, .505);
+  assert.notEqual(await fills(flat.page), before, 'the 2D wave moves with the clock');
+  assert.deepEqual(flat.errors, []);
+  await Promise.all([slow.page.close(), flat.page.close()]);
+}
+
 (async () => {
   const app = await startApp();
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });
   try {
+    const atlasStates = checkAtlasStates(browser, app.url).then(() => null, error => error);
     const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -84,6 +127,13 @@ async function checkStation(page, { id, num, first, cases, cells, ecgs = cases }
     const coords = value => value.match(/-?[0-9.]+/g).map(Number);
     const end = coords(await face.getAttribute('transform'));
     assert.ok(coords(front).every((x,i)=>Math.abs(x-end[i])<.01), '360 degree orbit returns to start');
+    // Arrow keys move the viewer: from higher up, a focus on the near wall sits lower on the screen.
+    const nearSite = map.locator('[data-rl-site=moderator]'), height = async () => coords(await nearSite.getAttribute('transform'))[1];
+    const level = await height();
+    await canvas.press('ArrowUp');
+    assert.ok(await height() > level, 'ArrowUp raises the viewpoint');
+    await canvas.press('ArrowDown');
+    assert.ok(Math.abs(await height() - level) < .01, 'ArrowDown undoes ArrowUp');
     const opaque = await canvas.screenshot();
     await page.click('.pvc-tools [aria-pressed]');
     assert.ok(!opaque.equals(await canvas.screenshot()), 'transparent walls');
@@ -117,6 +167,8 @@ async function checkStation(page, { id, num, first, cases, cells, ecgs = cases }
       await page.waitForSelector(id === 'pvc-sites' ? '.pvc-stage[data-ready="true"] canvas' : '[data-rl-map] [data-rl-cell]', { state: 'attached' });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${id} fits a phone`);
     }
+    const atlasError = await atlasStates;
+    if (atlasError) throw atlasError;
     assert.deepEqual(errors, []);
     console.log('PASS: rhythm stations browser verification.');
   } finally {

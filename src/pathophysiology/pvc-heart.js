@@ -148,7 +148,7 @@ export function mountPvcHeart(svg) {
   world.add(camera,new T.HemisphereLight(0xfff7f2,0xe9b8ba,.85));
   const time = {value:new T.Vector2()};
   const decoder = new DRACOLoader().setDecoderPath('/draco/');
-  let model, renderer, orbit, current, text, stopped = false, now = 0, fallback, english, transparent = false;
+  let model, renderer, orbit, current, text, stopped = false, now = 0, flat = false, fallback, english, transparent = false;
   let rings, vector, markers;
   let flight = 0;
   function interrupt() {
@@ -171,6 +171,7 @@ export function mountPvcHeart(svg) {
     paint();
   }
   function focusSite(animate = true) {
+    if (!model) return; // the tools work before the atlas arrives
     interrupt();
     const [azimuth, elevation, wall] = views[current];
     showWall(wall);
@@ -270,6 +271,7 @@ export function mountPvcHeart(svg) {
     orbit?.dispose();
     world.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
     renderer?.dispose();
+    renderer?.forceContextLoss(); // browsers keep only about 16 WebGL contexts
     decoder.dispose();
   }
   async function start() {
@@ -278,6 +280,7 @@ export function mountPvcHeart(svg) {
       renderer.setPixelRatio(Math.min(devicePixelRatio,2));
       const canvas = renderer.domElement;
       canvas.tabIndex=0;
+      canvas.setAttribute('role','img');
       canvas.setAttribute('aria-labelledby',svg.getAttribute('aria-labelledby'));
       stage.prepend(canvas);
       orbit = new OrbitControls(camera,canvas);
@@ -297,7 +300,7 @@ export function mountPvcHeart(svg) {
       minus.onclick=()=>zoom(1/.82);
       reset.onclick=()=>focusSite(false);
       canvas.onkeydown=e=>{
-        const degrees = {ArrowLeft:-15,ArrowRight:15,ArrowUp:15,ArrowDown:-15}[e.key];
+        const degrees = {ArrowLeft:-15,ArrowRight:15,ArrowUp:-15,ArrowDown:15}[e.key];
         if (e.key==='Home') { e.preventDefault(); return focusSite(false); }
         if (!degrees) return;
         e.preventDefault();
@@ -323,30 +326,34 @@ export function mountPvcHeart(svg) {
       if (stopped) return;
       console.error(error);
       release();
-      renderer?.domElement.remove();
       renderer=null;
       model=null;
-      bar.hidden=true;
-      bar.style.display='none';
-      status.hidden=true;
-      stage.dataset.ready='fallback';
-      select(current,text,english?'en':'tr');
+      showDiagram();
     }
+  }
+  // Without the atlas the map is an ordinary 2D figure: it leaves the stage, so the page adds
+  // its usual zoom tools, and it is visible to screen readers again.
+  function showDiagram() {
+    bar.querySelectorAll('button').forEach(button=>button.remove());
+    svg.removeAttribute('aria-hidden');
+    stage.replaceWith(svg);
+    flat=true;
+    select(current,text,english?'en':'tr');
+    draw(now);
   }
   function select(id,t,lang,refocus = true) {
     current=id; text=t; english=lang==='en';
     const tr=(a,b)=>english?b:a;
+    if (flat) {
+      svg.innerHTML=pvcMapArt(svg.getAttribute('aria-labelledby'),id,t);
+      fallback=pvcMapAnimator(svg,id);
+      bar.querySelector('span').textContent=tr('3B atlas açılamadı · 2B şema','3D atlas unavailable · 2D diagram');
+      return draw;
+    }
     status.textContent=tr('3B atlas yükleniyor…','Loading 3D atlas…');
     bar.querySelector('span').textContent=tr('360° döndür · Sürükle veya okları kullan','360° orbit · Drag or use arrows');
     glass.textContent=tr('Saydam','Transparent');
     [minus,plus,reset].forEach((button,i)=>button.setAttribute('aria-label',tr(['Küçült','Büyüt','Odak görünümüne dön'],['Zoom out','Zoom in','Restore site view'])[i]));
-    if (stage.dataset.ready==='fallback') {
-      svg.innerHTML=pvcMapArt(svg.getAttribute('aria-labelledby'),id,t);
-      fallback=pvcMapAnimator(svg,id);
-      bar.style.display='flex';
-      bar.querySelectorAll('button').forEach(b=>b.hidden=true);
-      bar.querySelector('span').textContent=tr('3B atlas açılamadı · 2B şema','3D atlas unavailable · 2D diagram');
-    }
     if (model) { time.value.set(NaN,NaN); labels(); if (refocus) focusSite(); }
     return draw;
   }
