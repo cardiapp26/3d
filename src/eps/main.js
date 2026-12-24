@@ -15,6 +15,7 @@ import './recording.css';
 import './conduction.css';
 import './eam3d.css';
 import './eam3d-rf.css';
+import './bench.css';
 import { APP_TEXT, LANGS, resolveLang, viewFromHash, clipFromHash } from './app-text.js';
 import { createEpPanel, EP_VIEWS } from './ep-panel.js';
 import { initialLanguage, rememberLanguage } from '../entry-language.js';

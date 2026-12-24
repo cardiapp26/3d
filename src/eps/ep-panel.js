@@ -32,6 +32,9 @@ import { createMappingBasicsPanel } from './emap-panel.js';
 import { EMAP_TEXT } from './emap-text.js';
 import { createAfMappingPanel } from './afmap-panel.js';
 import { AFMAP_TEXT } from './afmap-text.js';
+import { createVtMapLab } from './vt-map-lab.js';
+import { createAblationLab } from './abl-bio-tools.js';
+import { createAfEndpointLab } from './af-bench-tools.js';
 import { createEgmBasicsPanel } from './egm-basics-panel.js';
 import { BASICS_TEXT } from './egm-basics-text.js';
 import { createRecordingPanel } from './recording-panel.js';
@@ -186,6 +189,8 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   mapTab.addEventListener('click', () => { showView('mapping'); notifySection(); });
   tabs.appendChild(mapTab);
   const eam3dPanel = createEam3dPanel(doc, { getLang: () => lang });
+  const ablationLab = createAblationLab(doc, () => lang);
+  ablationLab.element.hidden = true;
   const openEam3d = (preset = {}) => {
     showView('eam3d');
     eam3dPanel.openPreset(preset);
@@ -208,6 +213,8 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   substrateTab.addEventListener('click', () => { showView('substrate'); notifySection(); });
   tabs.appendChild(substrateTab);
   const substratePanel = createSubstratePanel(doc, { getLang: () => lang, onOpenEam3d: openEam3d });
+  const vtMapLab = createVtMapLab(doc, () => lang);
+  vtMapLab.element.hidden = true;
   // Mapping basics: how catheter, contact, wavefront, point density and annotation shape a map.
   const mapBasicsTab = el('button');
   mapBasicsTab.type = 'button';
@@ -224,6 +231,8 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   afMapTab.addEventListener('click', () => { showView('afmap'); notifySection(); });
   tabs.appendChild(afMapTab);
   const afMapPanel = createAfMappingPanel(doc, { getLang: () => lang, onOpenEam3d: openEam3d });
+  const afEndpointLab = createAfEndpointLab(doc, () => lang);
+  afEndpointLab.element.hidden = true;
   // Electrogram basics: the last tab, an interactive page.
   const basicsTab = el('button');
   basicsTab.type = 'button';
@@ -523,7 +532,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   lessonBody.append(readCol, labCol);
   const lessonBox = el('div', 'ep-lesson');
   lessonBox.append(lessonList.element, lessonBody);
-  root.append(sectionNav.element, lessonBox, livePanel.element, mappingPanel.element, paceMapPanel.element, substratePanel.element, mapBasicsPanel.element, afMapPanel.element, basicsPanel.element, stdEpsPanel.element, svtPanel.element, wctPanel.element, wpwPanel.element, vesPanel.element, recordingPanel.element, conductionPanel.element, eam3dPanel.element);
+  root.append(sectionNav.element, lessonBox, livePanel.element, mappingPanel.element, paceMapPanel.element, substratePanel.element, vtMapLab.element, mapBasicsPanel.element, afMapPanel.element, afEndpointLab.element, basicsPanel.element, stdEpsPanel.element, svtPanel.element, wctPanel.element, wpwPanel.element, vesPanel.element, recordingPanel.element, conductionPanel.element, eam3dPanel.element, ablationLab.element);
   mount.appendChild(root);
 
   let lastDrawn = null;
@@ -807,8 +816,12 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     mappingPanel.setActive(state.mapping);
     paceMapPanel.setActive(state.pacemap);
     substratePanel.setActive(state.substrate);
+    vtMapLab.element.hidden = !state.substrate;
+    if (state.substrate) vtMapLab.render();
     mapBasicsPanel.setActive(state.mapbasics);
     afMapPanel.setActive(state.afmap);
+    afEndpointLab.element.hidden = !state.afmap;
+    if (state.afmap) afEndpointLab.render();
     basicsPanel.setActive(state.basics);
     recordingTab.textContent = RECORDING_TEXT[lang].tab;
     recordingTab.setAttribute('aria-selected', String(state.recording));
@@ -820,6 +833,8 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     eam3dTab.textContent = EAM3D_TEXT[lang].tab;
     eam3dTab.setAttribute('aria-selected', String(state.eam3d));
     eam3dPanel.setActive(state.eam3d);
+    ablationLab.element.hidden = !state.eam3d;
+    if (state.eam3d) ablationLab.render();
     stdEpsPanel.setActive(state.stdeps);
     svtPanel.setActive(state.svt);
     wctPanel.setActive(state.wct);

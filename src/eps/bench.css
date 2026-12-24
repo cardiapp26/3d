@@ -1,0 +1,118 @@
+/* Teaching workbenches (SA-VA, PVC during SVT, JET vs AVJRT, VT mapping,
+   ablation biophysics, AF lines) and the shared mini recording (ep-mini-egm.js). */
+.ep-lab { display: grid; gap: 12px; border-top: 3px solid #6ea0e7; }
+.ep-lab h4 { margin: 0; }
+.ep-lab-body { min-width: 0; }
+.ep-bench { display: grid; gap: 10px; min-width: 0; }
+.ep-bench[hidden] { display: none; }
+.ep-bench h4, .ep-bench h5 { margin: 0; }
+.ep-bench h5 { font-size: 14px; color: #c9d6ee; }
+.ep-bench .amap-note { margin: 0; }
+.ep-bench-how { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.ep-bench-how summary { cursor: pointer; font-weight: 600; }
+.ep-bench-how ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 5px; font-size: 12.5px; line-height: 1.5; }
+.ep-bench-slider { display: grid; grid-template-columns: minmax(120px, auto) minmax(140px, 1fr) auto; gap: 10px; align-items: center; }
+.ep-bench-slider output { font: 12px var(--mono); color: #f9e5a4; }
+.ep-bench-window { margin: 0; font: 12px var(--mono); padding: 6px 10px; border-left: 3px solid #34d399; background: #12261f; color: #b5f0d6; }
+.ep-bench-window[data-status=tooFast], .ep-bench-window[data-status=tooSlow] { border-left-color: #f59e0b; background: #2a2112; color: #f5dfb3; }
+.ep-bench-layout { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(0, 1.2fr); gap: 16px; align-items: start; }
+.ep-bench-side { display: grid; gap: 8px; min-width: 0; }
+.ep-bench-criteria, .ep-bench-pitfalls { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 12.5px; line-height: 1.5; }
+.ep-bench-criteria li { padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); }
+.ep-bench-criteria li[data-correct=true]::before { content: '\2713  '; color: #34d399; font-weight: 700; }
+.ep-bench-criteria li[data-correct=false] { border-color: #f87171; background: #2a1515; }
+.ep-bench-criteria li[data-correct=false]::before { content: '\2717  '; color: #f87171; font-weight: 700; }
+.ep-bench-pitfalls li { padding: 9px 12px; border-left: 3px solid #f59e0b; background: #2a2112; color: #f5dfb3; border-radius: 4px; }
+.ep-bench-quiz { display: grid; gap: 8px; padding: 12px; border: 1px dashed #6ea0e7; border-radius: 8px; }
+.ep-bench-quiz [hidden] { display: none; }
+.ep-bench-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.ep-bench-card { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 4px; font-size: 12.5px; line-height: 1.45; }
+.ep-bench-card strong { font-size: 13px; }
+.ep-bench-card[data-active=true] { border-color: #fcd34d; background: #252617; }
+.ep-bench-bar { position: relative; height: 14px; border-radius: 7px; background: #19243e; overflow: hidden; }
+.ep-bench-bar > span { position: absolute; inset: 0 auto 0 0; background: #6ea0e7; border-radius: 7px; transition: width .3s ease; }
+.ep-bench-bar[data-tone=alert] > span { background: #f87171; }
+.ep-bench-bar[data-tone=ok] > span { background: #34d399; }
+.ep-bench-figure { display: block; width: 100%; height: auto; background: #0b101b; border: 1px solid var(--line); border-radius: 8px; }
+@media (max-width: 900px) { .ep-bench-layout { grid-template-columns: 1fr; } .ep-bench-slider { grid-template-columns: 1fr; } }
+
+/* Mini recording */
+.mini-egm { display: block; width: 100%; height: auto; background: #0b101b; border: 1px solid var(--line); border-radius: 8px; }
+.mini-egm-grid { stroke: #162038; stroke-width: 1; }
+.mini-egm-base { stroke: #1f2c4b; stroke-width: 1; }
+.mini-egm-label { fill: #c1c8d9; font: 700 11px var(--mono); }
+.mini-egm-ev { fill: none; stroke: #96b2d8; stroke-width: 1.8; stroke-linejoin: round; }
+.mini-egm-S { stroke: #f472b6; stroke-width: 2; }
+.mini-egm-far { stroke: #7f8aa3; stroke-width: 1.6; }
+.mini-egm-frac, .mini-egm-lp { stroke: #fbbf24; stroke-width: 1.4; }
+.mini-egm-ev.paced { stroke: #c4b5fd; }
+.mini-egm-ev.early { stroke: #fcd34d; stroke-width: 2.4; }
+.mini-egm-ev.muted { stroke: #3a4563; }
+.mini-egm-ev.alert { stroke: #f87171; stroke-width: 2.2; }
+.mini-egm-ev-label { fill: #949bac; font: 10px sans-serif; }
+.mini-egm-band { fill: rgba(196, 181, 253, .07); }
+.mini-egm-band.alert { fill: rgba(248, 113, 113, .09); }
+.mini-egm-band.ok { fill: rgba(52, 211, 153, .08); }
+.mini-egm-band-label { fill: #a5a0cf; font: 10px var(--mono); text-anchor: middle; }
+.mini-egm-marker { stroke: #fcd34d; stroke-width: 1; stroke-dasharray: 4 3; }
+.mini-egm-marker-label { fill: #fcd34d; font: 10px var(--mono); text-anchor: middle; }
+.mini-egm-caliper line { stroke: #6ee7b7; stroke-width: 1.5; }
+.mini-egm-caliper text { fill: #6ee7b7; font: 700 11px var(--mono); text-anchor: middle; }
+.mini-egm-time { fill: #7f8aa3; font: 10px sans-serif; text-anchor: end; }
+
+/* Scan chart (PVC during SVT and later sweeps) */
+.ep-scan-hr { fill: rgba(52, 211, 153, .08); }
+.ep-scan-label { fill: #6ee7b7; font: 10px var(--mono); text-anchor: middle; }
+.ep-scan-axis { stroke: #3a4563; stroke-width: 1.5; }
+.ep-scan-tick { fill: #7f8aa3; font: 10px var(--mono); text-anchor: middle; }
+.ep-scan-bar { fill: #6ea0e7; }
+.ep-scan-bar.delay { fill: #f87171; }
+.ep-scan-bar.terminateNoA { fill: #c084fc; }
+.ep-scan-bar.terminateAfterA { fill: #fcd34d; }
+.ep-scan-cursor { stroke: #fcd34d; stroke-width: 2; stroke-dasharray: 5 3; }
+
+/* Voltage fidelity chart */
+.ep-volt-line { stroke: #4b5675; stroke-width: 1.5; }
+.ep-volt-line.on { stroke: #6ea0e7; stroke-width: 3; }
+.ep-volt-dot { fill: #fcd34d; stroke: #0b101b; stroke-width: 2; }
+.ep-bench-controls { display: grid; gap: 8px; margin: 8px 0; }
+.ep-volt-label { fill: #9fabc7; font: 10px var(--mono); text-anchor: end; }
+
+/* Ablation biophysics drawings */
+.abl-wall { fill: #5b2a35; }
+.abl-scar { fill: #6b6a64; opacity: .85; }
+.abl-bundle { fill: #ef4444; stroke: #fecaca; stroke-width: 1.5; }
+.abl-lesion { fill: rgba(250, 250, 250, .55); stroke: #f8fafc; stroke-width: 2; }
+.abl-lesion-sd { fill: none; stroke: #f8fafc; stroke-width: 1; stroke-dasharray: 4 4; opacity: .7; }
+.abl-endo { stroke: #9fabc7; stroke-width: 1.5; }
+.abl-cath { fill: #cbd5e1; }
+.abl-label { fill: #cbd5e1; font: 11px var(--mono); }
+.abl-left { text-anchor: start; }
+.abl-ta, .abl-tt { fill: none; stroke: #7f8aa3; stroke-width: 2; }
+.abl-tt { stroke-dasharray: 6 4; }
+.abl-cs { fill: #1f2937; stroke: #7f8aa3; stroke-width: 2; }
+.abl-his { fill: #fcd34d; }
+.abl-ring-risk { fill: rgba(248, 113, 113, .08); stroke: #f87171; stroke-dasharray: 5 4; }
+.abl-ring-safe { fill: none; stroke: #34d399; stroke-dasharray: 5 4; }
+.abl-cath-dot { stroke: #0b101b; stroke-width: 2; fill: #34d399; }
+.abl-cath-dot.intermediate { fill: #fcd34d; }
+.abl-cath-dot.high { fill: #f87171; }
+.abl-target { stroke: #34d399; stroke-dasharray: 6 4; }
+.abl-li { stroke: #6ea0e7; stroke-width: 3; }
+.abl-gi { stroke: #c084fc; stroke-width: 2; }
+
+/* AF and flutter endpoint drawings */
+.af-la { fill: #3b1f2a; stroke: #7f8aa3; stroke-width: 1.5; }
+.af-wall { fill: #5b2a35; }
+.af-wall.silent { fill: #4b4a46; }
+.af-pv { fill: #1f2937; stroke: #9fabc7; stroke-width: 2; }
+.af-line { stroke: #f8fafc; stroke-width: 5; stroke-linecap: round; }
+.af-line.slow { stroke-dasharray: 10 6; stroke: #fcd34d; }
+.af-ablated { fill: rgba(250, 250, 250, .18); }
+.af-cath { fill: #34d399; stroke: #0b101b; stroke-width: 2; }
+.af-cath.cs { fill: #6ea0e7; }
+.af-right { text-anchor: end; }
+.af-bar { fill: #334155; }
+.af-bar.on { fill: #6ea0e7; }
+.af-bar.block.on { fill: #34d399; }
+.af-bar.slowGap.on { fill: #fcd34d; }
