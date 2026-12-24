@@ -1,3 +1,4 @@
+import { enablePvcOrbit } from './pvc-orbit.js';
 import './visual-interaction.css';
 const NS = 'http://www.w3.org/2000/svg';
 export function createVisualInteraction({ container, lang }) {
@@ -16,14 +17,15 @@ export function createVisualInteraction({ container, lang }) {
     // In a row flex box the bar would take the figure's width: give it a row of its own.
     const parent = svg.parentElement, ps = parent && getComputedStyle(parent);
     if (ps && ps.display.includes('flex') && !ps.flexDirection.startsWith('column')) parent.classList.add('visual-tools-host');
+    const resetOrbit = svg.querySelector('[data-shell]') && enablePvcOrbit(svg, ac.signal);
     function view() {
       const [x, y, w, h] = original;
-      svg.style.touchAction = zoom > 1 || specs.length ? 'none' : 'pan-y';
+      svg.style.touchAction = zoom > 1 || resetOrbit || specs.length ? 'none' : 'pan-y';
       svg.setAttribute('viewBox', `${x + w / 2 - w / zoom / 2 + offset.x} ${y + h / 2 - h / zoom / 2 + offset.y} ${w / zoom} ${h / zoom}`);
     }
     buttons[0].onclick = () => { zoom = Math.max(1, zoom / 1.35); if (zoom === 1) offset = { x: 0, y: 0 }; view(); };
     buttons[1].onclick = () => { zoom = Math.min(4, zoom * 1.35); view(); };
-    buttons[2].onclick = () => { zoom = 1; offset = { x: 0, y: 0 }; view(); };
+    buttons[2].onclick = () => { resetOrbit?.(); zoom = 1; offset = { x: 0, y: 0 }; view(); };
     const range = key => container.querySelector(key);
     const specs = svg.matches('.pathophys-pv-svg') ? [{ key: '[data-pv-slider=edv]', name: 'EDV', position: () => { const node = svg.querySelector('circle:not([data-visual-handle])'); const circles = [...svg.querySelectorAll('circle:not([data-visual-handle])')]; const last = circles.at(-1) || node; return last ? [+last.getAttribute('cx'), +last.getAttribute('cy')] : [250, 320]; }, scale: 280 / 470 }]
       : svg.matches('.starling-svg') ? [{ key: '[data-starling-edv]', name: 'EDV', position: () => [48 + (Number(range('[data-starling-edv]').value) - 50) / 200 * 412, 225 - Number(container.querySelector('[data-starling-sv]').textContent.match(/[\d.]+/)[0]) / 140 * 200], scale: 200 / 412 }]
@@ -81,9 +83,10 @@ export function createVisualInteraction({ container, lang }) {
     function refresh() {
       const names = [t('Küçült', 'Zoom out'), t('Büyüt', 'Zoom in'), t('Görünümü sıfırla', 'Reset view')];
       buttons.forEach((button, i) => { button.textContent = ['−', '+', '↺'][i]; button.setAttribute('aria-label', names[i]); });
-      hint.textContent = specs.length ? t('Halkalı noktaları sürükleyin · Ok tuşlarıyla hassas ayar', 'Drag ringed points · Arrow keys for fine adjustment') : t('Büyütün, sonra görseli sürükleyin', 'Zoom in, then drag the figure'); handles();
+      hint.textContent = resetOrbit ? t('Sürükle veya oklarla döndür · Yakınlaştırınca kaydır', 'Drag or use arrows to rotate · Pan when zoomed') : specs.length ? t('Halkalı noktaları sürükleyin · Ok tuşlarıyla hassas ayar', 'Drag ringed points · Arrow keys for fine adjustment') : t('Büyütün, sonra görseli sürükleyin', 'Zoom in, then drag the figure'); handles();
     }
     controls.set(svg, { refresh, handles }); refresh();
+    if (resetOrbit) view();
   }
   function scan() {
     scheduled = null;

@@ -30,12 +30,20 @@ const { startApp } = require('./lib/app-server.cjs');
 
     // Verify all stations are numbered in sidebar order.
     const stations = await page.$$eval('.pathophys-nav-item', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
-    assert.equal(stations.length, 16, `Should have 16 stations in nav, found: ${stations.length}`);
+    assert.equal(stations.length, 20, `Should have 20 stations in nav, found: ${stations.length}`);
     assert.equal(await page.locator('.pathophys-nav-group').count(), 5, 'five station groups');
     assert.equal(await page.locator('[data-station]').first().getAttribute('data-station'), 'electrophys');
-    assert.deepEqual(await page.locator('.nav-item-num').allTextContents(), Array.from({ length: 16 }, (_, i) => String(i + 1).padStart(2, '0')));
+    assert.deepEqual(await page.locator('.nav-item-num').allTextContents(), Array.from({ length: 20 }, (_, i) => String(i + 1).padStart(2, '0')));
     await page.waitForSelector('[data-ep-film] svg');
     assert.equal(await page.locator('[data-pathophys-station-num]').textContent(), 'İSTASYON 01');
+
+    // Flutter to AF: second station of the electrophysiology group.
+    await page.click('[data-station="flutter-af"]');
+    assert.equal(await page.locator('[data-pathophys-station-num]').textContent(), 'İSTASYON 02');
+    assert.equal(await page.evaluate(() => location.hash), '#flutter-af');
+    assert.ok(await page.locator('[data-avc-cell]').count() > 50, 'AV node cells render');
+    await page.click('[data-avc-case="slowFlutter"]');
+    assert.match(await page.locator('[data-avc-row="ventricular"]').textContent(), /150\/dk.*200\/dk/);
 
     // Open the PV loop.
     await page.click('[data-station="pv-loop"]');
