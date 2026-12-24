@@ -79,6 +79,7 @@ export function computeChannelWeights(phase, options = {}) {
     semilunarValveOpening,
     chordaeTension,
     ...shapeChannels(p, options.rhythm),
+    ventricularTwist: twistChannel(p),
     // Separate atrial clock: the atrial size follows its own phase.
     ...(dissociated ? { atrialShape: shapeChannels(pa, options.rhythm).atrialShape, atrialPhase: pa } : {})
   };
@@ -93,6 +94,7 @@ export function computeChannelWeights(phase, options = {}) {
 const clamp01s = t => Math.max(0, Math.min(1, t));
 const smooth01 = t => { const u = clamp01s(t); return u * u * (3 - 2 * u); };
 const fastThenSlow = t => { const u = clamp01s(t); return 1 - (1 - u) * (1 - u); };
+const smoothStart = t => { const u = clamp01s(t); return u * (0.4 + 0.6 * u * (2 - u)); };
 const lerp = (a, b, t) => a + (b - a) * t;
 const RAPID_FILLING_END = CARDIAC_INTERVALS.find(i => i.id === 'rapid-filling')?.end ?? 0.18;
 const CONDUIT_SHAPE = 0.35;   // atrial size fraction lost by passive emptying
@@ -123,4 +125,22 @@ export function shapeChannels(phase, rhythm = 'sinus') {
   else if (p < SYNC.avClosed) a = af ? CONDUIT_SHAPE : lerp(CONDUIT_SHAPE, 1, smooth01((p - SYNC.atrialStart) / (SYNC.avClosed - SYNC.atrialStart)));
   else a = lerp(af ? CONDUIT_SHAPE : 1, 0, smooth01((p - SYNC.avClosed) / (1 - SYNC.avClosed)));
   return { ventricularShape: v, atrialShape: a };
+}
+
+// Twist left at each mark (1 = end-systolic twist). Early systole turns the
+// apex briefly the other way; about 60 % of the twist is released while both
+// valves are shut, before filling starts.
+const EARLY_TWIST = -0.12, IVR_END_TWIST = 0.4;
+/**
+ * LV twist, separate from chamber size: brief reversal in isovolumetric
+ * contraction, build-up through ejection, peak at end-systole, release that
+ * starts in isovolumetric relaxation and ends in rapid filling.
+ */
+export function twistChannel(phase) {
+  const p = ((phase % 1) + 1) % 1;
+  if (p < RAPID_FILLING_END) return IVR_END_TWIST * (1 - fastThenSlow(p / RAPID_FILLING_END));
+  if (p < SYNC.ivcStart) return 0;
+  if (p < SYNC.ejectionStart) return EARLY_TWIST * Math.sin(Math.PI / 2 * (p - SYNC.ivcStart) / (SYNC.ejectionStart - SYNC.ivcStart));
+  if (p < SYNC.ivrStart) return lerp(EARLY_TWIST, 1, Math.sin(Math.PI / 2 * smoothStart((p - SYNC.ejectionStart) / (SYNC.ivrStart - SYNC.ejectionStart))));
+  return lerp(1, IVR_END_TWIST, smooth01((p - SYNC.ivrStart) / (1 - SYNC.ivrStart)));
 }

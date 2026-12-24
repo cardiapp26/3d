@@ -51,6 +51,7 @@ import { vesselTrimPlane, sharedRim, septalPairs, hisBundleEnd, coronarySinusOst
 import { measureLeftBundle, measureRightBundle } from './conduction-paths.js';
 import { applyLayerDefaults, LEAFLET_VISIBILITY_IDS, LESSON_TISSUE_OPACITY, VEIN_VISIBILITY_IDS } from './layer-defaults.js';
 import { segmentationLabelFor, visibleSegmentationLabels, createSegmentationLegend } from './segmentation-view.js';
+import { createMyofibres } from './myofibres.js';
 import { createTissueMaterial, tissueProfileFor, createStudioLighting, SELECTION_HIGHLIGHT } from './heart-materials.js';
 import { SLICE_AXES, SLICE_CAP_IDS, computeSliceBounds, slicePlaneFor, sliceCameraPose, createSliceCaps } from './slice-view.js';
 
@@ -340,8 +341,17 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
   const icns = createIcns({ sourceCenter, register, isReady });
   layers.icns.add(icns.group);
   layers.valves.add(annuli.group);
+  // Muscle fibre view of the LV (myofibres.js): the fibres replace the LV wall,
+  // the other chambers and the great vessels stay as faint context.
+  const FIBRE_CONTEXT_IDS=['rv','la','ra','aorta','pa'];
+  let fibres=false,fibresInside=false;
+  const fibresOn=()=>fibres&&!fluoroscopy&&mode!=='micro'&&mode!=='defects';
+  const myofibres=createMyofibres({getField:()=>channels?.lvField()||null,small:window.matchMedia?.('(max-width: 760px), (pointer: coarse)').matches});
+  heart.add(myofibres.group);
   function applyState(){
     paintRvot();
+    const fibreView=myofibres.setVisible(fibresOn());
+    myofibres.setClippingPlanes(sliceOn()&&sliceInfo?[sliceInfo.plane]:[]);
     layers.conduction.visible = visibility.conduction !== false;
     layers.icns.visible = visibility.icns !== false;
     const chamber = chamberMode(mode);
@@ -350,6 +360,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
   if(flowLegend) flowLegend.hidden=!layers.flow.visible;
     for(const m of meshes){
       if(m.userData.micro)continue;
+      if(fibreView&&(fibresInside||!FIBRE_CONTEXT_IDS.includes(m.userData.id))){m.visible=false;continue;}
       if(mode==='defects'){
         const ids=septalDefects.getState().family==='asd'
           ? ['la','ra','svc','ivc','cs','mitral-annulus','tricuspid-annulus']
@@ -420,6 +431,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
       else if(m.userData.fig3Tinted&&!m.material.vertexColors){m.material.color.set(m.userData.color);m.userData.fig3Tinted=false;}
       // Great-vessel walls follow the slider while procedural caps stay effective.
       if(layer==='vessels')alpha=Math.min(alpha,opacity);
+      if(fibreView)alpha=.1;
       m.material.opacity=alpha;m.material.transparent=alpha<1;m.material.depthWrite=alpha>=.95;
       // Ventricle modes: wall regions in colour (the hover names work everywhere).
       if((id==='lv'||id==='rv')&&m.geometry.attributes.color){
@@ -1131,7 +1143,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     emitAngleChange();
   }
 
-  function setView(name,smooth=true){userPanned=false;
+  function setView(name,smooth=true){userPanned=false;fibresInside=false;
     mitralFocus=name==='mitral'&&mode==='anatomy';
     kochFocus=KOCH_VIEWS[name]!==undefined&&mode==='ablation';
     applyState();
@@ -1424,6 +1436,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
   segLegend=createSegmentationLegend(container);
   function renderScene(){
     overlayFollow?.sync();
+    myofibres.sync();
     septalDefects.updateLabels(camera);
     mitralScallops.update(camera,mitralFocus&&!fluoroscopy&&mode==='anatomy');
     sceneLabels.update(camera);
@@ -1560,6 +1573,17 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     /** Segmentation-style label colours on the atlas meshes; fluoroscopy takes precedence while it is on. */
     setSegmentation,
     getSegmentation(){return {on:segmentation,shown:segmentationShown(),labels:segLegend.keys()};},
+    /** Beating muscle fibres of the left ventricle in place of its wall. */
+    setMyofibres(on){fibres=Boolean(on);fibresInside=false;myofibres.setLayer('all');applyState();},
+    setMyofibreLayer(name){myofibres.setLayer(name);requestRender();},
+    /** Camera inside the LV cavity, looking to the apex; false returns to the anterior view. */
+    setMyofibreInside(on){
+      const pose=on&&fibresOn()?myofibres.insidePose():null;
+      fibresInside=Boolean(pose);applyState();
+      if(!pose){setView('anterior');requestRender();return;}
+      cameraTarget.copy(pose.position);lookTarget.copy(pose.target);transition=true;container.dataset.cameraSettled='false';requestRender();
+    },
+    getMyofibres(){return {on:fibres,shown:myofibres.group.visible,inside:fibresInside,layer:myofibres.getLayer(),vertices:myofibres.count()};},
     /** Fluoroscopic anatomy contours over the image (on by default while fluoroscopy is on). */
     setFluoroContours(on){fluoroContours=Boolean(on);contourKey='';requestRender();},
     getFluoroContours(){return {on:fluoroContours,visible:!contourCanvas.hidden,contours:lastContours.map(c=>({id:c.id,points:c.points.length,centroid:c.centroid}))};},selectStructure,clearSelection(){selectStructure(null,false);},
@@ -1716,6 +1740,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
       fluoroscopy=false;
       coronaryContrast=1;
       segmentation=false;
+      fibres=false;fibresInside=false;
       applyLayerDefaults(visibility);
       for(const id in wallCuts){
         wallCuts[id]=0;
@@ -1735,6 +1760,6 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
       requestRender();
     },
     getState(){return {defects:septalDefects.getState(),mitralFocus,kochFocus,mode,graft:activeGraft,system,rootWindow,fluoroscopy,segmentation,studioDark,sliceView:{enabled:sliceState.enabled,active:sliceOn(),axis:sliceState.axis,position:sliceState.position,flip:sliceState.flip,offsetMm:sliceInfo?.offsetMm??0},visibility:{...visibility},valves:visibility.valves,veins:visibility.veins,conduction:visibility.conduction,flow:Boolean(visibility.flow),bloodFlowLowPower:bloodFlow?bloodFlow.getLowPower():false,angio:getAngioAngles(),wallCuts:{...wallCuts},selected,normalization:{center:center.toArray(),scale},structures:meshes.filter(m=>!m.userData.micro).map(m=>({name:m.name,id:m.userData.leaflet?m.userData.id+'-'+m.userData.leaflet:m.userData.id,valveId:m.userData.id,layer:m.userData.layer,provenance:m.userData.provenance||(m.userData.layer==='conduction'?'schematic':'atlas'),visible:m.visible,vertices:m.geometry.attributes.position.count,bounds:{min:new THREE.Box3().setFromObject(m).min.toArray(),max:new THREE.Box3().setFromObject(m).max.toArray()},clipping:m.material.clippingPlanes?m.material.clippingPlanes.length:0,matrix:m.matrixWorld.toArray()}))};},
-    dispose(){septalDefects.dispose();mitralScallops.dispose();sceneLabels.dispose();sliceCaps?.dispose();disposed=true;cancelAnimationFrame(frame);observer.disconnect();controls.dispose();decoder.dispose();for(const [event,handler] of [['pointermove',pointerMove],['pointerdown',pointerDown],['pointerup',pointerUp],['pointerleave',pointerLeave]])renderer.domElement.removeEventListener(event,handler);for(const mat of projectionMaterials.values())mat.dispose();projectionMaterials.clear();for(const mat of labelMaterials.values())mat.dispose();labelMaterials.clear();segLegend.dispose();if(bloodFlow)bloodFlow.dispose();studioLighting.dispose();disposeScene(scene);renderer.dispose();renderer.domElement.remove();loading.remove();}
+    dispose(){myofibres.dispose();septalDefects.dispose();mitralScallops.dispose();sceneLabels.dispose();sliceCaps?.dispose();disposed=true;cancelAnimationFrame(frame);observer.disconnect();controls.dispose();decoder.dispose();for(const [event,handler] of [['pointermove',pointerMove],['pointerdown',pointerDown],['pointerup',pointerUp],['pointerleave',pointerLeave]])renderer.domElement.removeEventListener(event,handler);for(const mat of projectionMaterials.values())mat.dispose();projectionMaterials.clear();for(const mat of labelMaterials.values())mat.dispose();labelMaterials.clear();segLegend.dispose();if(bloodFlow)bloodFlow.dispose();studioLighting.dispose();disposeScene(scene);renderer.dispose();renderer.domElement.remove();loading.remove();}
   };
 }

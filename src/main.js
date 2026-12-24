@@ -21,6 +21,7 @@ import { createEchoMode } from './echo-mode.js';
 import { createKochSpPanel } from './koch-sp-panel.js';
 import { createTransseptalGuide } from './transseptal-guide.js';
 import {initUpdater, updateUpdaterLanguage} from './updater.js';
+import { createMyofibrePanel } from './myofibre-panel.js';
 import { CHAMBER_MODES, chamberMode, inChamberMode } from './chamber-modes.js';
 import { createRvotSectionPanel } from './rvot-section-panel.js';
 import { createRvFigure2Panel } from './rv-figure2-panel.js';
@@ -260,6 +261,7 @@ app.innerHTML = `
       <button id="fluoro-contours-toggle" class="fluoro-contours-btn" title="${getTranslation('fluoroContoursTitle')}" aria-pressed="true" hidden><span data-i18n="fluoroContours">${getTranslation('fluoroContours')}</span></button>
       <button id="segmentation-toggle" class="segmentation-btn" type="button" title="${getTranslation('segmentationTitle')}" aria-pressed="false"><span class="seg-btn-icon" aria-hidden="true"></span><span class="seg-btn-label" data-i18n="segmentationBtn">${getTranslation('segmentationBtn')}</span> <kbd>G</kbd></button>
       <button id="slice-toggle" class="slice-dock-btn" type="button" title="${getTranslation('sliceTitle')}" aria-pressed="false">✂ <span data-i18n="sliceBtn">${getTranslation('sliceBtn')}</span> <kbd>K</kbd></button>
+      <button id="fibre-toggle" class="fibre-btn" type="button" title="${getTranslation('fibreBtnTitle')}" aria-pressed="false">≋ <span data-i18n="fibreBtn">${getTranslation('fibreBtn')}</span> <kbd>H</kbd></button>
       </div>
     </div>
     <div id="cycle-panel" class="cycle-panel">
@@ -493,6 +495,7 @@ app.innerHTML = `
     <div class="shortcut-row"><kbd>C</kbd><span>Toggle C-Arm Angiography & Joystick</span></div>
     <div class="shortcut-row"><kbd>X</kbd><span data-i18n="fluoroShortcut">${getTranslation('fluoroShortcut')}</span></div>
     <div class="shortcut-row"><kbd>G</kbd><span data-i18n="segmentationShortcut">${getTranslation('segmentationShortcut')}</span></div>
+    <div class="shortcut-row"><kbd>H</kbd><span data-i18n="fibreShortcut">${getTranslation('fibreShortcut')}</span></div>
     <div class="shortcut-row"><kbd>O</kbd><span>Aortic Root & Cusps View</span></div>
     <div class="shortcut-row"><kbd>0</kbd><span>Reset Camera View</span></div>
     <div class="shortcut-row"><kbd>Space</kbd><span>Toggle Heartbeat Animation</span></div>
@@ -1250,6 +1253,7 @@ function setMode(newMode, updateUrl = true) {
   const isDefects = mode === 'defects';
   const isEcho = Boolean(ECHO_MODALITY[mode]);
   if(isDefects){defectPanel.show();setFluoroscopyActive(false);}else defectPanel.hide();
+  if (isDefects || mode === 'micro') setFibresActive(false);
   document.querySelector('#cycle-panel').hidden=isDefects;
   const structInfoEl = document.querySelector('#structure-info');
   // Echo: the sector, controls and feedback come first; the structure card would push them down.
@@ -1598,6 +1602,7 @@ fluoroContoursBtn?.addEventListener('click', () => {
 function setFluoroscopyActive(active) {
   fluoroActive = Boolean(active);
   if (fluoroActive && segmentationActive) setSegmentationActive(false);
+  if (fluoroActive && fibresActive) setFibresActive(false);
   if (fluoroActive && sliceActive) setSliceActive(false);
   heart?.setFluoroscopy(fluoroActive);
   if (fluoroDockBtn) {
@@ -1621,6 +1626,7 @@ const segmentationBtn = document.querySelector('#segmentation-toggle');
 function setSegmentationActive(active) {
   segmentationActive = Boolean(active);
   if (segmentationActive && fluoroActive) setFluoroscopyActive(false);
+  if (segmentationActive && fibresActive) setFibresActive(false);
   heart?.setSegmentation(segmentationActive);
   segmentationBtn?.setAttribute('aria-pressed', String(segmentationActive));
 }
@@ -1723,6 +1729,46 @@ studioDarkBtn?.addEventListener('click', () => setStudioDarkActive(!studioDarkAc
 try {
   if (localStorage.getItem('cardia_studio_dark') === '1') setStudioDarkActive(true, false);
 } catch (_) {}
+
+// Beating muscle fibres of the LV (myofibres.js, myofibre-panel.js). The view
+// brings its own dark stage and starts the beat; closing it restores the stage.
+const FIBRE_SLOW_SPEED = 0.35;
+const fibreBtn = document.querySelector('#fibre-toggle');
+let fibresActive = false, fibreStageWasLight = false;
+const fibrePanel = createMyofibrePanel(document.querySelector('#viewport'), {
+  onLayer: id => heart?.setMyofibreLayer(id),
+  onInside: on => heart?.setMyofibreInside(on),
+  onSlow: on => heart?.setCycleSpeed(on ? FIBRE_SLOW_SPEED : 1),
+  onClose: () => setFibresActive(false)
+});
+function setFibresActive(active) {
+  const next = Boolean(active) && mode !== 'defects' && mode !== 'micro';
+  if (next === fibresActive) return;
+  fibresActive = next;
+  if (next && fluoroActive) setFluoroscopyActive(false);
+  if (next && segmentationActive) setSegmentationActive(false);
+  const wasInside = heart?.getMyofibres().inside;
+  heart?.setMyofibres(next);
+  if (next) {
+    fibreStageWasLight = !studioDarkActive;
+    if (fibreStageWasLight) setStudioDarkActive(true, false);
+    const cycle = heart?.getCycleState();
+    if (cycle && !cycle.playing && !cycle.reducedMotion) document.querySelector('#beat')?.click();
+  } else {
+    if (fibreStageWasLight) setStudioDarkActive(false, false);
+    fibreStageWasLight = false;
+    heart?.setCycleSpeed(1);
+    if (wasInside) heart?.setView('anterior');
+  }
+  fibreBtn?.setAttribute('aria-pressed', String(next));
+  fibrePanel.setOpen(next);
+  syncFibrePanel();
+}
+fibreBtn?.addEventListener('click', () => setFibresActive(!fibresActive));
+const syncFibrePanel = () => { if (heart) fibrePanel.update(heart.getCycleState().phase, heart.getMyofibres().inside); };
+heart?.subscribeCycle(syncFibrePanel);
+// After the view buttons' own handlers.
+document.querySelector('.view-controls')?.addEventListener('click', syncFibrePanel);
 
 function updateJoystickFromCamera(angles) {
   const { laoRao, craCau, laoRaoStr, craCauStr, label } = angles;
@@ -1966,6 +2012,7 @@ function resetAll() {
 
   setFluoroscopyActive(false);
   setSegmentationActive(false);
+  setFibresActive(false);
   setSliceActive(false);
 
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('selected', b.dataset.view === 'anterior'));
@@ -2205,6 +2252,7 @@ function updateLanguageUI() {
     fluoroDock.title = getTranslation('fluoroDockTitle');
   }
   if (segmentationBtn) segmentationBtn.title = getTranslation('segmentationTitle');
+  if (fibreBtn) fibreBtn.title = getTranslation('fibreBtnTitle');
   if (studioDarkBtn) {
     studioDarkBtn.title = getTranslation('studioDarkTitle');
     studioDarkBtn.setAttribute('aria-label', getTranslation('studioDarkTitle'));
@@ -2412,6 +2460,8 @@ window.addEventListener('keydown', e => {
     toggleFluoroscopy();
   } else if (key === 'g' || key === 'G') {
     setSegmentationActive(!segmentationActive);
+  } else if (key === 'h' || key === 'H') {
+    setFibresActive(!fibresActive);
   } else if (key === 'k' || key === 'K') {
     if (mode !== 'defects' && mode !== 'micro') setSliceActive(!sliceActive, { frame: !sliceActive });
   } else if (sliceActive && key === 'ArrowUp') {

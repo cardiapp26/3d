@@ -68,7 +68,8 @@ console.log('Running Animation Channels Unit Tests...\n');
     const w = computeChannelWeights(p);
     for (const [k, v] of Object.entries(w)) {
       if (k === 'phase') continue;
-      assert.ok(v >= 0 && v <= 1.000001, `Weight ${k} at phase ${p} should be in [0, 1], got ${v}`);
+      // Twist reverses briefly in early systole (tested in test-lv-mechanics.mjs).
+      assert.ok(v >= (k === 'ventricularTwist' ? -0.2 : 0) && v <= 1.000001, `Weight ${k} at phase ${p} should be in [0, 1], got ${v}`);
       assert.ok(!Number.isNaN(v), `Weight ${k} should not be NaN`);
     }
   }
@@ -329,7 +330,7 @@ console.log('\nALL ANIMATION CHANNEL TESTS PASSED!');
   const noTwist = { ...CHAMBER_LAW.lv, torsion: 0 };
   const chamberFieldOffset = (x, y, z, m, w) => frameDisplacement(x, y, z, frameFromMotion(m, true), w, noTwist);
   const valvePlane = chamberFieldOffset(0.5, 1, 0.5, motion, 1, true);
-  assert.ok(Math.abs(valvePlane[0]) < 1e-12 && Math.abs(valvePlane[2]) < 1e-12 && Math.abs(valvePlane[1] + 0.07 * 2) < 1e-9, 'valve plane descends by axial x length, without squeeze');
+  assert.ok(Math.abs(valvePlane[0]) < 1e-12 && Math.abs(valvePlane[2]) < 1e-12 && Math.abs(valvePlane[1] + CHAMBER_LAW.lv.axial * 2) < 1e-9, 'valve plane descends by axial x length, without squeeze');
   const apex = chamberFieldOffset(0.5, -1, 0, motion, 1, true);
   assert.ok(apex[0] < 0 && Math.abs(apex[1]) < 1e-12, 'apex moves inward only');
   assert.deepEqual(chamberFieldOffset(0.5, -3, 0, motion, 1, true), apex, 'below the apex it is clamped, not overdriven');
@@ -389,7 +390,7 @@ console.log('\nALL ANIMATION CHANNEL TESTS PASSED!');
   assert.ok(Math.abs(radiusOf(moved(twist)) - radiusOf(moved(noTwist))) < 1e-6, 'torsion rotates without changing the radius');
   assert.ok(Math.hypot(twist[0] - noTwist[0], twist[1] - noTwist[1], twist[2] - noTwist[2]) > 1e-3, 'LV torsion is present');
   const twistAngle = law.torsion * 180 / Math.PI;
-  assert.ok(twistAngle > 3 && twistAngle < 10, 'low-amplitude apical torsion');
+  assert.ok(twistAngle > 7.8 && twistAngle < 15.4, 'apical rotation within one SD of healthy adults (11.6 +/- 3.8 degrees)');
   assert.equal(CHAMBER_LAW.rv.torsion, 0, 'no RV torsion');
   // Seams: half of each wall's field at contact, none beyond the band.
   assert.equal(seamWeight(0), 0.5);

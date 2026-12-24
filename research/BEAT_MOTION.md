@@ -211,6 +211,21 @@ Thin tubes (catheters, leads, lines) bound per vertex sheared their cross-sectio
 
 Face rotation over the cycle is now at the 99th percentile 2.4 degrees for ablation lines, 3.2 for leads and 6 for catheters. The largest values (up to 27 degrees) are single faces in tight bends such as the pigtail curl, on tubes 0.02 units thick. Normals are not recomputed: recomputing them on tube geometry creates a shading seam where the tube's first and last radial vertices meet, which is a worse artefact than these rotations.
 
+## LV wall mechanics and muscle fibres (2026-12-24)
+
+Before this change the LV wall got thinner in systole (inner and outer surface lost the same share of radius), the base did not rotate, and the twist was tied to chamber size, so it stayed at its peak through isovolumetric relaxation.
+
+- Wall map (`src/lv-wall-map.js`): cavity and outer radius per level and sector, measured once from the rest meshes (about 8 ms). The far side of the septum comes from the RV mesh. Radii are taken from a centre line through the cavity.
+- Thickening: the outer surface moves in by 15 %, the long axis shortens by 7 % (unchanged), and each depth follows from constant wall volume. The model cavity then empties by about 51 % on this atlas (about 10 % with the earlier law). This is a schematic number, not a patient ejection fraction. The levels next to the valve ring keep their size, so leaflets stay in the echo planes.
+- Rotation: apex 10.9 degrees counterclockwise and base 4.6 degrees clockwise, seen from the apex. Reference: healthy adults by MRI tagging, apex 11.6 +/- 3.8 and base 4.8 +/- 1.7 degrees (Helle-Valle et al., Circulation 2005, doi 10.1161/CIRCULATIONAHA.104.531558, from PubMed). The valve ring itself is kept still, a simplification.
+- Timing (`twistChannel`): brief reversal in isovolumetric contraction, peak at end-systole, about 60 % released before the mitral valve opens, rest in rapid filling. The order follows Sengupta et al. 2008 (doi 10.1016/j.jcmg.2008.02.006) and Takeuchi et al. 2007 (doi 10.1093/eurheartj/ehm440); the exact shares are teaching choices.
+- Fibres (`src/myofibre-model.js`, `src/myofibres.js`): 45 000 fibres (15 000 on small or touch screens), helix angle +60 degrees (right-handed) at the endocardium through 0 to -60 degrees (left-handed) at the epicardium. The handedness follows Washio et al. 2016 (doi 10.1002/cnm.2753); the 60 degree limits and the linear course are a rule. The vertex shader evaluates the same field as the walls. Fibres shorten by 16 to 24 % in the unit test geometry. RV and atrial fibres are not drawn; the blend with the RV at the septum is not applied to the fibres.
+- Seams: a vertex near several chambers now blends all of them, not only the nearest one (band 0.3).
+
+Gates: coronaries, veins, vessels, conduction, seams and leaflets stay below 1 %. Two limits were raised to 2 %: papillary muscles, and the pacemaker leads in or on the LV wall (steps 2 and 3). They sit in tissue that now strains, so nearby points really separate; they still ride one continuous field. A first version with 10 % long-axis shortening put six echo views out of plane and was rejected.
+
+Tests: `scripts/test-lv-mechanics.mjs` (in `npm test`), `npm run test:myofibres-browser`. A beat frame takes 2.8 ms (median, processor part); the fibre view ran at 60 frames per second on the desktop.
+
 ## Remaining
 
 - Expert review of the phase-motion relation (Phase C table, now with the AV-plane descent).
