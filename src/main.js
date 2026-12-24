@@ -48,9 +48,13 @@ const ECHO_MODALITY = { echo: 'tte', tee: 'tee', ice: 'ice' };
 const modes = MODE_GROUPS.flatMap(([, ids]) => ids).map((id, i) => [id, String(i + 1).padStart(2, '0')]);
 const MODE_KEYS = 9;
 // Modes whose lesson steps appear as menu entries under the mode itself.
-// true lists every step; a function picks the steps to list (the hemodynamics
-// mode lists its right heart catheterisation and pressure-volume loop chapters).
-const MODE_SUBSTEPS = { ablation: true, cath: step => Boolean(step.menu), exam: step => Boolean(step.menuLabel) };
+// true lists every step; a function picks the steps that open a chapter
+// (`menuLabel`: physical examination, hemodynamics).
+const MODE_SUBSTEPS = { ablation: true, cath: step => Boolean(step.menuLabel), exam: step => Boolean(step.menuLabel) };
+// Modes whose whole step list lives in the menu: each chapter entry opens to its own
+// steps, and the lesson panel shows only the open step.
+const MENU_STEP_LISTS = new Set(['exam', 'cath']);
+const menuLeafTitle = (st, i) => `${i + 1}. ${st.title}`;
 
 // Right-panel tabs and phone sheets; created once the panels exist.
 let panelShell = null;
@@ -91,8 +95,15 @@ function renderModeNav() {
   const subSteps = id => {
     const pick = MODE_SUBSTEPS[id];
     if (!pick) return '';
-    return (lessons[id]?.steps || []).map((st, i) => (pick === true || pick(st)
-      ? `<button class="mode mode-substep" data-mode="${id}" data-mode-step="${i}"><span class="mode-substep-name">${st.menuLabel || st.title}</span></button>` : '')).join('');
+    const steps = lessons[id]?.steps || [];
+    const nested = MENU_STEP_LISTS.has(id);
+    return steps.map((st, i) => {
+      const chapter = pick === true || pick(st)
+        ? `<button class="mode mode-substep" data-mode="${id}" data-mode-step="${i}"${nested ? ' aria-expanded="false"' : ''}><span class="mode-substep-name">${st.menuLabel || st.title}</span></button>` : '';
+      const leaf = nested
+        ? `<button class="mode mode-substep mode-leaf" data-mode="${id}" data-mode-step="${i}" data-mode-chapter="${sectionHeadOf(steps, i)}" hidden><span class="mode-substep-name">${menuLeafTitle(st, i)}</span></button>` : '';
+      return chapter + leaf;
+    }).join('');
   };
   const group = ([key, ids]) => `<div class="mode-group" data-mode-group="${key}">
       <button type="button" class="mode-group-tab" aria-haspopup="true" aria-expanded="false" aria-controls="menu-${key}"><span class="mode-group-name" data-i18n="${key}">${getTranslation(key)}</span><span class="mode-group-current"></span><span class="mode-group-caret" aria-hidden="true">▾</span></button>
@@ -944,7 +955,9 @@ heart?.ready.then(() => {
   // reload inside a lesson selected its mode before that, so re-apply it.
   if (mode !== 'anatomy') {
     heart.setMode(mode);
-    if (lessons[mode]) showStep();
+    // A venous pulse case opened by a link (tamponade) can differ from its step: keep it.
+    const keepExamPanel = mode === 'exam' && examMode?.getView() === 'jvp';
+    if (lessons[mode]) showStep({ keepExamPanel });
   }
   inspect(currentSelectedId, Boolean(chamberMode(mode)) || mode === 'defects', false);
 }).catch(error => console.error('Atlas loading failed:', error));
@@ -981,28 +994,29 @@ function sectionHeadOf(steps, i) {
   return -1;
 }
 
-// Lesson step list. A lesson with sections (steps carrying `menuLabel`, as in the physical
-// examination: auscultation, maneuvers, venous pressure) lists only the current section's
-// steps; the other sections stay as headings that open their first step.
+// Lesson step list. A lesson listed in the menu (physical examination, hemodynamics) shows only the
+// title of the open step here; its steps are menu entries.
 function stepListMarkup(steps, current) {
-  const sectionOf = steps.map((_, i) => sectionHeadOf(steps, i));
-  const sectioned = mode === 'exam' && steps.some(st => st.menuLabel);
-  return steps.map((st, i) => {
-    const button = `<button data-step="${i}" class="${i === current ? 'current' : ''}">${i + 1}. ${st.title}</button>`;
-    if (!sectioned) return button;
-    const open = sectionOf[i] === sectionOf[current];
-    const head = st.menuLabel ? (open ? `<div class="steps-group">${st.menuLabel}</div>` : `<button type="button" class="steps-group steps-group-link" data-step="${i}">${st.menuLabel} ›</button>`) : '';
-    return head + (open ? button : '');
-  }).join('');
+  if (MENU_STEP_LISTS.has(mode)) return `<div class="steps-current">${menuLeafTitle(steps[current], current)}</div>`;
+  return steps.map((st, i) => `<button data-step="${i}" class="${i === current ? 'current' : ''}">${i + 1}. ${st.title}</button>`).join('');
 }
 
-/** Mark the menu chapter that holds the open lesson step (the last chapter entry at or before it). */
+/**
+ * Mark the open lesson step in the menu. Without a nested list this is the chapter that holds
+ * it (the last entry at or before it); with one, the chapter opens and its step is marked.
+ */
 function markCurrentSubstep() {
-  const entries = [...document.querySelectorAll(`.mode-substep[data-mode="${mode}"]`)];
+  const nested = MENU_STEP_LISTS.has(mode);
+  const chapter = nested ? sectionHeadOf(lessons[mode]?.steps || [], step) : -1;
+  const entries = [...document.querySelectorAll(`.mode-substep[data-mode="${mode}"]`)]
+    .filter(b => b.classList.contains('mode-leaf') === nested);
   const current = entries.filter(b => Number(b.dataset.modeStep) <= step).pop();
   for (const b of document.querySelectorAll('.mode-substep')) {
     if (b === current) b.setAttribute('aria-current', 'step');
     else b.removeAttribute('aria-current');
+    const inMode = nested && b.dataset.mode === mode;
+    if (b.classList.contains('mode-leaf')) b.hidden = !(inMode && Number(b.dataset.modeChapter) === chapter);
+    else if (b.hasAttribute('aria-expanded')) b.setAttribute('aria-expanded', String(inMode && Number(b.dataset.modeStep) === chapter));
   }
 }
 
@@ -1028,7 +1042,6 @@ function showStep({ relabel = false, keepExamPanel = false } = {}) {
   if (!lesson) return;
   const s = lesson.steps[step];
   document.querySelector('#step-detail').textContent = s.text;
-  // Sections of a lesson (menuLabel) head their steps in the list (physical examination: auscultation, venous pressure).
   document.querySelector('#steps').innerHTML = stepListMarkup(lesson.steps, step);
   const isLast = step === lesson.steps.length - 1;
   const nextBtnText = isLast ? getTranslation('restartExploration') : getTranslation('nextLandmark');
@@ -1230,6 +1243,7 @@ function setMode(newMode, updateUrl = true) {
   rememberMode(newMode);
   step = 0;
   document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === mode && b.dataset.modeStep === undefined));
+  markCurrentSubstep();
   // Restore the isolated hemodynamic scene before applying another mode.
   hemoMode?.exit();
   heart?.setMode(mode);
@@ -1358,7 +1372,9 @@ if (window.location.hash && window.location.hash !== '#/') {
 }
 
 document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => {
-  setMode(button.dataset.mode);
+  // Moving inside a lesson listed in the menu keeps the mode and its panel state.
+  const sameLesson = button.dataset.modeStep !== undefined && button.dataset.mode === mode && MENU_STEP_LISTS.has(mode);
+  if (!sameLesson) setMode(button.dataset.mode);
   // A lesson-step entry (the EP chapters in the menu) opens the mode at that step.
   if (button.dataset.modeStep !== undefined) {
     step = Math.max(0, Math.min((lessons[button.dataset.mode]?.steps.length || 1) - 1, Number(button.dataset.modeStep) || 0));
@@ -2120,7 +2136,7 @@ function applyChromeTranslations() {
     // Menu lesson-step entries follow the lesson language.
     if (btn.dataset.modeStep !== undefined) {
       const st = lessons[btn.dataset.mode]?.steps[Number(btn.dataset.modeStep)];
-      const title = st?.menuLabel || st?.title;
+      const title = st && btn.classList.contains('mode-leaf') ? menuLeafTitle(st, Number(btn.dataset.modeStep)) : st?.menuLabel || st?.title;
       const nameEl = btn.querySelector('.mode-substep-name');
       if (nameEl && title) nameEl.textContent = title;
     }
