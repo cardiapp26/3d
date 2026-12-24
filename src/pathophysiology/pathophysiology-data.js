@@ -33,8 +33,8 @@ export const PATHOPHYS_STATIONS = [
     title: t('Aritmi Mekanizmaları: Otomatisite, Tetiklenen Aktivite ve Reentri', 'Arrhythmia Mechanisms: Automaticity, Triggered Activity & Reentry'),
     shortTitle: t('Aritmi Mekanizmaları', 'Arrhythmia Mechanisms'),
     intro: t(
-      'Ventriküler ve nodal aksiyon potansiyelleri, erken ve gecikmiş artı-depolarizasyonlar (EAD/DAD), tek yönlü blok ve reentri üçlüsü; modern fizyolojik Sol Dal Alanı Uyarımı (LBBAP/CSP).',
-      'Ventricular vs nodal action potentials, early and delayed afterdepolarizations (EAD/DAD), unidirectional block and the reentry triad; modern Conduction System Pacing (LBBAP/CSP).'
+      'Ventriküler ve nodal aksiyon potansiyelleri, erken ve gecikmiş artı-depolarizasyonlar (EAD/DAD), tek yönlü blok ve reentri üçlüsü; modern fizyolojik Sol Dal Alanı Uyarımı (LBBAP/CSP). Flutter AF’ye dönünce ventrikül hızının neden düştüğü.',
+      'Ventricular vs nodal action potentials, early and delayed afterdepolarizations (EAD/DAD), unidirectional block and the reentry triad; modern Conduction System Pacing (LBBAP/CSP). Why the ventricular rate falls when flutter becomes AF.'
     )
   },
   {

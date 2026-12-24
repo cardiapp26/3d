@@ -16,6 +16,7 @@ import { createIschemicCascadeLab } from './ischemic-cascade-lab.js';
 import { createHeartFailureLab } from './heart-failure-lab.js';
 import { createPericardialLab } from './pericardial-lab.js';
 import { createElectrophysLab } from './electrophys-lab.js';
+import { createAvConcealmentLab } from './av-concealment-lab.js';
 import { createForresterLab } from './forrester-lab.js';
 import { createValvularLab } from './valvular-lab.js';
 import { createRegurgitationLab } from './regurgitation-lab.js';
@@ -52,11 +53,57 @@ const LAB_FACTORIES = {
   'myocardial-ckm': createMyocardialCkmLab,
   'forrester': createForresterLab,
   'valvular': createValvularStation,
-  'electrophys': createElectrophysLab,
+  'electrophys': createElectrophysStation,
   'hypertension-vascular': createVascularStation,
   'pah-rv': createPahRvLab,
   'achd-shunts': createAchdShuntsLab
 };
+
+const EP_TABS = [
+  { id: 'cell', label: { tr: 'Aksiyon potansiyeli ve tetikleyiciler', en: 'Action potential and triggers' } },
+  { id: 'concealment', label: { tr: 'Flutter → AF: hız neden düşer?', en: 'Flutter → AF: why does the rate fall?' } }
+];
+
+/** Arrhythmia station: the action potential lab, and AV nodal concealment when flutter becomes AF. */
+function createElectrophysStation(opts) {
+  let lang = opts.lang === 'en' ? 'en' : 'tr';
+  const tabBar = document.createElement('div');
+  tabBar.className = 'preset-pill-group ep-station-tabs';
+  tabBar.setAttribute('role', 'tablist');
+  const hosts = { cell: document.createElement('div'), concealment: document.createElement('div') };
+  opts.container.append(tabBar, hosts.cell, hosts.concealment);
+  const cell = createElectrophysLab({ ...opts, container: hosts.cell });
+  const concealment = createAvConcealmentLab({ container: hosts.concealment, lang });
+  const buttons = EP_TABS.map(tab => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'preset-pill';
+    b.setAttribute('role', 'tab');
+    b.dataset.epTab = tab.id;
+    b.addEventListener('click', () => show(tab.id));
+    return b;
+  });
+  tabBar.append(...buttons);
+  let current = null;
+  function show(id) {
+    if (id === current) return;
+    current = id;
+    for (const tab of EP_TABS) hosts[tab.id].hidden = tab.id !== id;
+    concealment.setVisible(id === 'concealment');
+    buttons.forEach(b => {
+      const on = b.dataset.epTab === id;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+  }
+  function label() { buttons.forEach((b, i) => { b.textContent = EP_TABS[i].label[lang]; }); }
+  label();
+  show('cell');
+  return {
+    updateLanguage(next) { lang = next === 'en' ? 'en' : 'tr'; label(); cell.updateLanguage(next); concealment.updateLanguage(next); },
+    destroy() { cell.destroy(); concealment.destroy(); }
+  };
+}
 
 /** P-V station: the interactive elastance lab, the loop of the catheter scenarios, then the whiteboard lessons. */
 const PV_TABS = [
