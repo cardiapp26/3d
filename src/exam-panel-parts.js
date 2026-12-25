@@ -6,9 +6,10 @@
 
 import { CYCLE_SYNC as S, phaseToTime, timeToPhase } from './cardiac-cycle.js';
 import { ecgSample } from './ecg-trace.js';
-import { MANEUVERS, MANEUVER_IDS, maneuverSpans, physiologyOf } from './exam-physiology.js';
+import { pieceGain } from './exam-audibility.js';
+import { MANEUVERS, MANEUVER_IDS, maneuverSpans } from './exam-physiology.js';
 import { FINDINGS, matchesExpected, respond } from './exam-findings.js';
-import { heartSoundEvents, murmurEnvelope } from './exam-phono.js';
+import { examState } from './exam-state.js';
 
 export const TEXT = {
   tr: {
@@ -29,7 +30,15 @@ export const TEXT = {
     lembo: (se, sp) => `Se %${se}, Sp %${sp}`, lemboTitle: 'duyarlılık (Se), özgüllük (Sp)',
     citation: 'Lembo NJ et al. N Engl J Med 1988;318:1572-8',
     bestHeard: 'En iyi duyulduğu odak', radiation: 'Yayılım', timing: 'Zamanlama ve şekil', pitch: 'Frekans',
-    areas: 'Oskültasyon odakları', sound: 'Ses (şematik)',
+    areas: 'Dinleme yeri', card: 'Bulgu kartı', sound: 'Ses (şematik)', volume: 'Ses düzeyi', labelSounds: 'Sesleri etiketle',
+    piece: 'Steteskop', position: 'Pozisyon', respiration: 'Solunum',
+    pieceWord: { diaphragm: 'diyafram', bell: 'çan' }, axisObject: { respiration: 'solunumu', position: 'pozisyonu' },
+    siteSilent: 'Bu yerde üfürüm duyulmuyor; başka bir yer deneyin.',
+    pieceSilent: piece => `Bu parçayla burada üfürüm duyulmuyor; ${piece} ile dinleyin.`,
+    pieceSoft: piece => `Üfürüm bu parçayla zayıf duyulur; ${piece} ile daha belirgindir.`,
+    overridden: axes => `Bu manevra ${axes.join(' ve ')} kendisi belirler; seçiminiz manevra süresince uygulanmaz.`,
+    s2Split: ms => `S2: A2, sonra P2; ayrılma ${ms} ms (öğretim değeri)`, s2Single: 'S2: tek ses (A2 ve P2 birlikte)',
+    s2Only: label => `S2: bu yerde yalnız ${label} duyulur`,
     soundNote: 'Sentezlenmiş şematik ses; gerçek bir kayıt değildir.',
     kinds: { reference: 'referans', systolic: 'sistolik', diastolic: 'diyastolik' },
     shapes: {
@@ -66,7 +75,15 @@ export const TEXT = {
     lembo: (se, sp) => `Se ${se}%, Sp ${sp}%`, lemboTitle: 'sensitivity (Se), specificity (Sp)',
     citation: 'Lembo NJ et al. N Engl J Med 1988;318:1572-8',
     bestHeard: 'Best heard at', radiation: 'Radiation', timing: 'Timing and shape', pitch: 'Pitch',
-    areas: 'Auscultation areas', sound: 'Sound (schematic)',
+    areas: 'Listening site', card: 'Finding card', sound: 'Sound (schematic)', volume: 'Volume', labelSounds: 'Label the sounds',
+    piece: 'Stethoscope', position: 'Position', respiration: 'Breathing',
+    pieceWord: { diaphragm: 'diaphragm', bell: 'bell' }, axisObject: { respiration: 'the breathing', position: 'the position' },
+    siteSilent: 'No murmur is heard at this site; try another one.',
+    pieceSilent: piece => `No murmur is heard here with this chest piece; listen with the ${piece}.`,
+    pieceSoft: piece => `The murmur is soft with this chest piece; it is clearer with the ${piece}.`,
+    overridden: axes => `This maneuver sets ${axes.join(' and ')} itself; your choice is not applied during it.`,
+    s2Split: ms => `S2: A2 then P2, split ${ms} ms (teaching value)`, s2Single: 'S2: single sound (A2 and P2 together)',
+    s2Only: label => `S2: only ${label} is heard at this site`,
     soundNote: 'Synthesized schematic sound, not a recording.',
     kinds: { reference: 'reference', systolic: 'systolic', diastolic: 'diastolic' },
     shapes: {
@@ -120,37 +137,97 @@ export function maneuverStage(maneuverId, t) {
   return { stage, fraction: Math.max(0, Math.min(1, t / total)), spans, total };
 }
 
+/** Chest piece that suits a finding's murmur; the diaphragm when both pass it equally. */
+export const bestPiece = findingId => {
+  const pitch = FINDINGS[findingId]?.pitch;
+  return pieceGain(pitch, 'bell') > pieceGain(pitch, 'diaphragm') ? 'bell' : 'diaphragm';
+};
+
 /**
- * Sample the phonocardiogram over `beats` beats on real time. No DOM.
+ * What reaches the ear in an examination state (exam-state.js): the murmur
+ * envelope scaled by the site and chest piece gain, silent below Levine grade
+ * 1, and only the audible heart sounds. The strip and the sound both use it.
+ * @returns {{ murmur: (u: number) => number, sounds: Array<{ u: number, amp: number, label: string, width: number }> }}
+ */
+export function heardSound(st) {
+  const { audible, gain, envelope } = st.murmur;
+  return {
+    murmur: audible ? u => gain * envelope(u) : () => 0,
+    sounds: st.sounds.filter(sound => sound.audible).map(sound => ({ ...sound, amp: sound.amp * sound.gain }))
+  };
+}
+
+/** Why the murmur is not heard, or is soft, at this site with this chest piece; '' when nothing to say. */
+export function listenNotice(st, lang) {
+  const T = TEXT[normLang(lang)];
+  const { lesionId, areaId, piece } = st.input;
+  if (!FINDINGS[lesionId].grade) return '';
+  const best = bestPiece(lesionId);
+  if (st.murmur.audible) return piece === best || st.murmur.gain >= st.areaGain[areaId] ? '' : T.pieceSoft(T.pieceWord[best]);
+  const other = piece === 'bell' ? 'diaphragm' : 'bell';
+  return examState({ ...st.input, piece: other }).murmur.audible ? T.pieceSilent(T.pieceWord[other]) : T.siteSilent;
+}
+
+/** Tells that the maneuver replaced the chosen breathing or position; '' otherwise. */
+export function overriddenNotice(st, lang) {
+  const T = TEXT[normLang(lang)];
+  const axes = st.warnings.filter(w => w.code === 'overridden').map(w => T.axisObject[w.axis]);
+  return axes.length ? T.overridden(axes) : '';
+}
+
+/** The second heart sound as heard at this site: split in ms, single, or one component only. */
+export function s2Text(st, lang) {
+  const T = TEXT[normLang(lang)];
+  const heard = ['A2', 'P2'].filter(label => st.sounds.some(sound => sound.label === label && sound.audible));
+  if (heard.length === 0) return '';
+  if (heard.length === 1) return T.s2Only(heard[0]);
+  return st.s2.order === 'single' ? T.s2Single : T.s2Split(Math.round(st.s2.splitMs));
+}
+
+/**
+ * Sample the phonocardiogram of an examination state over `beats` beats on real time. No DOM.
  * @returns {{ times: Float32Array, phases: Float32Array, murmur: Float32Array, ecg: Float32Array,
  *   sounds: Array<{ x: number, amp: number, label: string, width: number, beat: number }>, physio: object, total: number }}
  */
-export function sampleExamStrip({ findingId, maneuverId = 'rest', level = 1, beats = PHONO_BEATS, bpm = 72, rhythm = 'sinus', columns = 300 }) {
+export function sampleHeardStrip(st, { beats = PHONO_BEATS, columns = 300 } = {}) {
   const n = Math.max(2, Math.round(columns) || 2);
   const nb = Math.max(1, Math.round(beats) || PHONO_BEATS);
-  const rate = bpm > 0 ? bpm : 72;
+  const { bpm: rate, rhythm } = st.input;
   const rr = 60 / rate;
   const total = rr * nb;
-  const physio = physiologyOf(maneuverId, level);
+  const heard = heardSound(st);
   const times = new Float32Array(n), phases = new Float32Array(n), murmur = new Float32Array(n), ecg = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const t = (i * total) / (n - 1);
     const k = Math.min(nb - 1, Math.floor(t / rr));
     const u = timeToPhase(Math.min((t - k * rr) / rr, 0.99999), rate);
     times[i] = t; phases[i] = u;
-    murmur[i] = Math.max(0, murmurEnvelope(findingId, u, physio, { rhythm }));
+    murmur[i] = Math.max(0, heard.murmur(u));
     ecg[i] = ecgSample(u, rhythm);
   }
-  const events = FINDINGS[findingId] ? heartSoundEvents(findingId, physio, { rhythm }) : [];
   const sounds = [];
   for (let k = 0; k < nb; k++) {
-    for (const ev of events) {
+    for (const ev of heard.sounds) {
       const t = (k + phaseToTime(ev.u, rate)) * rr;
       sounds.push({ x: Math.round((t / total) * (n - 1)), amp: Math.max(0, ev.amp), label: ev.label, width: ev.width, beat: k });
     }
   }
   sounds.sort((a, b) => a.x - b.x);
-  return { times, phases, murmur, sounds, ecg, physio, total };
+  return { times, phases, murmur, sounds, ecg, physio: st.physio, total };
+}
+
+/**
+ * The strip from plain options. By default the stethoscope is at the finding's
+ * own area with the chest piece that suits it; an unknown finding gives a silent strip.
+ */
+export function sampleExamStrip({ findingId, maneuverId = 'rest', level = 1, beats, bpm = 72, rhythm = 'sinus', columns, areaId, piece, respiration, position }) {
+  const known = Boolean(FINDINGS[findingId]);
+  const st = examState({
+    lesionId: known ? findingId : undefined, areaId, piece: piece ?? bestPiece(findingId), respiration, position,
+    maneuverId, level, bpm: bpm > 0 ? bpm : undefined, rhythm
+  });
+  const strip = sampleHeardStrip(st, { beats, columns });
+  return known ? strip : { ...strip, sounds: [] };
 }
 
 /**
@@ -273,7 +350,7 @@ function drawMurmur(ctx, g, strip, pitch) {
   ctx.beginPath(); ctx.moveTo(g.left, g.baseline); ctx.lineTo(g.right, g.baseline); ctx.stroke();
 }
 
-function drawSounds(ctx, g, strip) {
+function drawSounds(ctx, g, strip, labels) {
   const rowEnd = [-Infinity, -Infinity];
   ctx.font = FONT;
   ctx.textAlign = 'left';
@@ -290,6 +367,7 @@ function drawSounds(ctx, g, strip) {
     ctx.moveTo(x - spread, g.baseline - height * 0.5); ctx.lineTo(x - spread, g.baseline + height * 0.5);
     ctx.moveTo(x + spread, g.baseline - height * 0.45); ctx.lineTo(x + spread, g.baseline + height * 0.45);
     ctx.stroke();
+    if (!labels) continue;
     const tw = ctx.measureText(s.label).width;
     const x0 = x - tw / 2;
     const row = x0 > rowEnd[0] + 2 ? 0 : 1;
@@ -315,14 +393,14 @@ function drawEcg(ctx, g, strip, T) {
 }
 
 /** Paint the static phonocardiogram layer (everything but the cursor). */
-export function paintPhono(ctx, { w, h, strip, pitch, bpm, lang }) {
+export function paintPhono(ctx, { w, h, strip, pitch, bpm, lang, labels = true }) {
   const g = phonoGeometry(w, h);
   const T = TEXT[normLang(lang)];
   ctx.fillStyle = COLORS.bg;
   ctx.fillRect(0, 0, w, h);
   drawSpans(ctx, g, bpm, T);
   drawMurmur(ctx, g, strip, pitch);
-  drawSounds(ctx, g, strip);
+  drawSounds(ctx, g, strip, labels);
   drawEcg(ctx, g, strip, T);
   return g;
 }

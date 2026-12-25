@@ -17,7 +17,9 @@ const { sampleExamStrip, responseTable, createExamPanel } = await import('../src
 const { CYCLE_SYNC: S } = await import('../src/cardiac-cycle.js');
 const { MANEUVER_IDS } = await import('../src/exam-physiology.js');
 const { FINDING_IDS } = await import('../src/exam-findings.js');
-const { TEXT, maneuverStage, murmurTexture, samGeometry } = await import('../src/exam-panel-parts.js');
+const { TEXT, bestPiece, heardSound, listenNotice, maneuverStage, murmurTexture, overriddenNotice, s2Text, samGeometry } = await import('../src/exam-panel-parts.js');
+const { examState } = await import('../src/exam-state.js');
+const { createExamAudio } = await import('../src/exam-audio.js');
 
 assert.equal(typeof createExamPanel, 'function', 'createExamPanel exported');
 const columns = 400;
@@ -52,6 +54,80 @@ const peak = arr => Math.max(...arr);
 const hocmRest = sampleExamStrip({ findingId: 'hocm', maneuverId: 'rest', level: 0, columns });
 const hocmStrain = sampleExamStrip({ findingId: 'hocm', maneuverId: 'valsalva_strain', level: 1, columns });
 assert.ok(peak(hocmStrain.murmur) > peak(hocmRest.murmur), `HOCM Valsalva peak ${peak(hocmStrain.murmur).toFixed(3)} > rest ${peak(hocmRest.murmur).toFixed(3)}`);
+
+// The strip shows what is heard: listening site, chest piece and breathing change it
+const stripOf = options => sampleExamStrip({ maneuverId: 'rest', level: 0, columns, ...options });
+const labels = strip => [...new Set(strip.sounds.map(x => x.label))].sort();
+const asPeak = peak(stripOf({ findingId: 'aortic_stenosis' }).murmur);
+assert.ok(Math.abs(peak(stripOf({ findingId: 'aortic_stenosis', areaId: 'carotid' }).murmur) / asPeak - examState({ lesionId: 'aortic_stenosis' }).areaGain.carotid) < 1e-5, 'AS at the carotids: scaled by the area gain');
+assert.equal(peak(stripOf({ findingId: 'mitral_stenosis', areaId: 'aortic', piece: 'bell' }).murmur), 0, 'MS: silent at the aortic area');
+assert.ok(peak(stripOf({ findingId: 'mitral_stenosis', piece: 'bell' }).murmur) >= 1.99 * peak(stripOf({ findingId: 'mitral_stenosis', piece: 'diaphragm' }).murmur), 'MS: louder with the bell');
+assert.deepEqual(labels(stripOf({ findingId: 'normal', areaId: 'pulmonic' })), ['A2', 'P2', 'S1']);
+assert.deepEqual(labels(stripOf({ findingId: 'normal', areaId: 'mitral' })), ['A2', 'S1'], 'normal P2 is not drawn at the apex');
+const splitColumns = respiration => {
+  const [a2, p2] = ['A2', 'P2'].map(label => stripOf({ findingId: 'normal', areaId: 'pulmonic', respiration, columns: 4000 }).sounds.find(x => x.label === label).x);
+  return p2 - a2;
+};
+assert.ok(splitColumns('exp-hold') < splitColumns('normal') && splitColumns('normal') < splitColumns('insp-hold'), 'S2 split follows the breathing');
+
+// heardSound is what both the strip and the sound engine use
+const silent = heardSound(examState({ lesionId: 'mitral_stenosis', areaId: 'aortic' }));
+assert.equal(silent.murmur(0.1), 0);
+assert.ok(silent.sounds.length > 0 && silent.sounds.every(x => x.amp > 0), 'heart sounds stay');
+
+// Notices and the S2 line
+const noticeOf = (options, lang = 'en') => listenNotice(examState(options), lang);
+assert.equal(bestPiece('mitral_stenosis'), 'bell');
+assert.equal(bestPiece('aortic_regurgitation'), 'diaphragm');
+assert.equal(bestPiece('hocm'), 'diaphragm', 'either piece: the diaphragm');
+assert.equal(noticeOf({ lesionId: 'aortic_stenosis' }), '');
+assert.equal(noticeOf({ lesionId: 'normal', areaId: 'mitral' }), '', 'no murmur, no notice');
+assert.equal(noticeOf({ lesionId: 'mitral_stenosis', areaId: 'aortic', piece: 'bell' }), TEXT.en.siteSilent);
+assert.equal(noticeOf({ lesionId: 'aortic_regurgitation', areaId: 'aortic', piece: 'bell' }), TEXT.en.pieceSilent('diaphragm'), 'the other piece would hear it');
+assert.equal(noticeOf({ lesionId: 'aortic_regurgitation', areaId: 'mitral', piece: 'bell' }), TEXT.en.siteSilent, 'neither piece hears it here');
+assert.equal(noticeOf({ lesionId: 'mitral_stenosis', piece: 'diaphragm' }, 'tr'), TEXT.tr.pieceSoft('çan'));
+assert.equal(overriddenNotice(examState({ maneuverId: 'handgrip', respiration: 'insp-hold' }), 'en'), '');
+assert.equal(overriddenNotice(examState({ maneuverId: 'stand', position: 'left-lateral' }), 'en'), TEXT.en.overridden([TEXT.en.axisObject.position]));
+assert.match(s2Text(examState({ areaId: 'pulmonic', respiration: 'insp-hold' }), 'tr'), /A2.*P2.*28 ms.*öğretim değeri/);
+assert.equal(s2Text(examState({ areaId: 'pulmonic', respiration: 'exp-hold' }), 'en'), TEXT.en.s2Single);
+assert.equal(s2Text(examState({ areaId: 'mitral', respiration: 'insp-hold' }), 'en'), TEXT.en.s2Only('A2'));
+
+// Sound engine: plays what is heard, chest piece colours it, volume is adjustable (stub AudioContext)
+class Param { constructor() { this.value = 0; this.calls = []; } }
+for (const name of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setTargetAtTime', 'cancelScheduledValues']) {
+  Param.prototype[name] = function (value) { this.calls.push([name, value]); if (name !== 'cancelScheduledValues') this.value = value; };
+}
+let made = null;
+class StubContext {
+  constructor() { made = { gains: [], filters: [] }; this.currentTime = 0; this.sampleRate = 100; this.state = 'running'; this.destination = {}; }
+  node(extra) { return { connect() {}, disconnect() {}, start() {}, stop() {}, ...extra }; }
+  createGain() { const n = this.node({ gain: new Param() }); made.gains.push(n); return n; }
+  createBiquadFilter() { const n = this.node({ type: '', frequency: new Param(), Q: new Param(), gain: new Param() }); made.filters.push(n); return n; }
+  createOscillator() { return this.node({ frequency: new Param() }); }
+  createBufferSource() { return this.node(); }
+  createBuffer(_, length) { return { getChannelData: () => new Float32Array(length) }; }
+  close() { return Promise.resolve(); }
+  suspend() { return Promise.resolve(); }
+}
+const play = (options, volume) => {
+  const st = examState(options);
+  const engine = createExamAudio({ getParams: () => ({ findingId: st.input.lesionId, physio: st.physio, pitch: 'low', piece: st.input.piece, heard: heardSound(st), bpm: 72, phase: 0.99, active: true }) });
+  if (volume != null) engine.setVolume(volume);
+  assert.equal(engine.setEnabled(true), true);
+  const [master, murmur] = made.gains;
+  const out = { master: master.gain.value, murmurPeak: Math.max(...murmur.gain.calls.filter(c => c[0] === 'linearRampToValueAtTime').map(c => c[1])), filters: made.filters.map(f => [f.type, f.gain.value]) };
+  engine.destroy();
+  return out;
+};
+globalThis.AudioContext = StubContext;
+const loud = play({ lesionId: 'mitral_stenosis', piece: 'bell' }), soft = play({ lesionId: 'mitral_stenosis', piece: 'diaphragm' });
+assert.ok(loud.murmurPeak > 1.9 * soft.murmurPeak && soft.murmurPeak > 0, 'bell plays the rumble louder');
+assert.equal(play({ lesionId: 'mitral_stenosis', areaId: 'aortic', piece: 'bell' }).murmurPeak, 0, 'nothing played where nothing is heard');
+assert.notDeepEqual(loud.filters, soft.filters, 'the chest piece changes the filter');
+assert.equal(play({}, 0).master, 0, 'volume 0 is silent');
+assert.ok(Math.abs(play({}, 0.5).master - 0.5 * play({}).master) < 1e-9, 'volume scales the master gain');
+assert.equal(play({}, 99).master, play({}, 1.5).master, 'volume is limited');
+delete globalThis.AudioContext;
 
 // Response table: a row per maneuver, HOCM agrees with the textbook
 const hocm = responseTable('hocm', 'tr');
@@ -88,8 +164,12 @@ for (let i = 0; i < 200; i++) for (const p of ['low', 'harsh', 'blowing', 'music
 }
 assert.ok(samGeometry(120).gap < samGeometry(20).gap, 'SAM gap narrows as the gradient rises');
 
+// Both languages carry the same keys
+const keysOf = (v, path = '') => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => keysOf(x, `${path}.${k}`)) : [`${path}:${typeof v}`]);
+assert.deepEqual(keysOf(TEXT.tr).sort(), keysOf(TEXT.en).sort(), 'same text keys in Turkish and English');
+
 // No em dash in any UI string
-const walk = v => (typeof v === 'string' ? [v] : typeof v === 'function' ? [v('1', '2', '3')] : v && typeof v === 'object' ? Object.values(v).flatMap(walk) : []);
+const walk = v => (typeof v === 'string' ? [v] : typeof v === 'function' ? [v(['1'], '2', '3')] : v && typeof v === 'object' ? Object.values(v).flatMap(walk) : []);
 assert.ok(!walk(TEXT).some(s => s.includes('\u2014')), 'no em dash in TEXT');
 
 console.log('exam-panel tests passed');

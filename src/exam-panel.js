@@ -1,17 +1,21 @@
-// Physical examination panel: finding picker, bedside maneuvers on a real
-// time course, a schematic phonocardiogram on the shared cardiac clock, the
-// LVOT gauge for dynamic obstruction, the model versus textbook response
-// table and the finding card. Every list comes from exam-findings.js and
-// exam-physiology.js; the sound and tracing are teaching schematics.
+// Physical examination panel: finding picker, listening site, chest piece,
+// position and breathing, bedside maneuvers on a real time course, a schematic
+// phonocardiogram on the shared cardiac clock, the LVOT gauge for dynamic
+// obstruction, the model versus textbook response table and the finding card.
+// What is drawn and played comes from one examination state (exam-state.js);
+// every list comes from the data modules. Sound and tracing are teaching schematics.
 
 import './exam-panel.css';
 import { LVOT_THRESHOLDS, MANEUVERS, MANEUVER_IDS, lvotClass, maneuverLevel } from './exam-physiology.js';
-import { AUSCULTATION_AREAS, FINDINGS, FINDING_IDS, respond } from './exam-findings.js';
+import { CHEST_PIECES, POSITIONS, RESPIRATIONS } from './exam-bedside.js';
+import { FINDINGS, FINDING_IDS, LISTENING_SITES } from './exam-findings.js';
+import { examState } from './exam-state.js';
 import { phaseToTime } from './cardiac-cycle.js';
 import { createExamAudio, audioSupported } from './exam-audio.js';
 import {
-  COLORS, GAUGE_MAX, SAM_SEPTUM_PATH, SAM_VIEWBOX, TEXT, findingWords, fmtNum, labelOf, maneuverStage,
-  normLang, paintPhono, phonoGeometry, quantizeLevel, responseTable, samGeometry, sampleExamStrip
+  COLORS, GAUGE_MAX, SAM_SEPTUM_PATH, SAM_VIEWBOX, TEXT, bestPiece, findingWords, fmtNum, heardSound, labelOf,
+  listenNotice, maneuverStage, normLang, overriddenNotice, paintPhono, phonoGeometry, quantizeLevel, responseTable,
+  s2Text, samGeometry, sampleHeardStrip
 } from './exam-panel-parts.js';
 
 export { sampleExamStrip, responseTable } from './exam-panel-parts.js';
@@ -19,6 +23,9 @@ export { sampleExamStrip, responseTable } from './exam-panel-parts.js';
 const DEFAULT_FINDING = 'hocm';
 const DEFAULT_MANEUVER = 'rest';
 const KINDS = ['reference', 'systolic', 'diastolic'];
+// Bedside axes next to the listening site; each is a row of choice buttons.
+const AXES = Object.freeze({ piece: CHEST_PIECES, position: POSITIONS, respiration: RESPIRATIONS });
+const AXIS_DEFAULTS = Object.freeze({ position: 'supine', respiration: 'normal' });
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const pct = v => `${((100 * Math.max(0, Math.min(GAUGE_MAX, v))) / GAUGE_MAX).toFixed(2)}%`;
 
@@ -70,6 +77,50 @@ function buildGauge() {
   return r;
 }
 
+/** Listening sites and the bedside axes (chest piece, position, breathing). */
+function buildBedside(r) {
+  r.bedside = el('div', 'exam-bedside');
+  r.areas = el('div', 'exam-areas');
+  r.areaChips = Object.fromEntries(Object.keys(LISTENING_SITES).map(id => {
+    const chip = el('button', 'exam-area', null, { type: 'button' });
+    chip.dataset.area = id;
+    r.areas.append(chip);
+    return [id, chip];
+  }));
+  r.axisRows = {};
+  r.axisButtons = {};
+  for (const [axis, table] of Object.entries(AXES)) {
+    const row = el('div', 'exam-axis', null, { role: 'group' });
+    const choices = el('div', 'exam-choices');
+    r.axisButtons[axis] = Object.fromEntries(Object.keys(table).map(value => {
+      const b = el('button', 'exam-choice', null, { type: 'button' });
+      Object.assign(b.dataset, { axis, value });
+      choices.append(b);
+      return [value, b];
+    }));
+    row.append(textEl('span', 'exam-axis-label', axis), choices);
+    r.axisRows[axis] = row;
+  }
+  r.bedside.append(textEl('h4', 'exam-section-title', 'areas'), r.areas, ...Object.values(r.axisRows));
+}
+
+function buildAudioRow(r) {
+  r.audioBox = el('input', null, null, { type: 'checkbox' });
+  r.audioLabel = el('label', 'exam-audio');
+  r.audioLabel.append(r.audioBox, textEl('span', null, 'sound'));
+  r.volume = el('input', 'exam-volume', null, { type: 'range', min: '0', max: '1.5', step: '0.05', value: '1' });
+  r.volumeLabel = el('label', 'exam-audio exam-volume-label', null, { hidden: true });
+  r.volumeLabel.append(textEl('span', null, 'volume'), r.volume);
+  r.labelsBox = el('input', null, null, { type: 'checkbox', checked: true });
+  const labels = el('label', 'exam-audio');
+  labels.append(r.labelsBox, textEl('span', null, 'labelSounds'));
+  r.audioNote = textEl('span', 'exam-audio-note', 'soundNote');
+  r.audioNote.hidden = true;
+  const row = el('div', 'exam-audio-row');
+  row.append(r.audioLabel, r.volumeLabel, labels, r.audioNote);
+  return row;
+}
+
 function buildDom() {
   const r = { element: el('div', 'exam-panel'), select: el('select', 'exam-select'), badge: el('span', 'exam-badge') };
   r.grade = el('b', 'exam-badge-grade');
@@ -94,13 +145,9 @@ function buildDom() {
   r.note = el('p', 'exam-note', null, { hidden: true });
   r.canvasWrap = el('div', 'exam-canvas-wrap');
   r.canvasWrap.append(r.canvas = el('canvas', 'exam-canvas', null, { role: 'img' }));
-  r.audioBox = el('input', null, null, { type: 'checkbox' });
-  r.audioLabel = el('label', 'exam-audio');
-  r.audioLabel.append(r.audioBox, textEl('span', null, 'sound'));
-  r.audioNote = textEl('span', 'exam-audio-note', 'soundNote');
-  r.audioNote.hidden = true;
-  const audioRow = el('div', 'exam-audio-row');
-  audioRow.append(r.audioLabel, r.audioNote);
+  const audioRow = buildAudioRow(r);
+  r.listen = el('p', 'exam-listen', null, { hidden: true, role: 'status' });
+  r.s2 = el('p', 'exam-s2', null, { hidden: true });
   r.hint = el('p', 'exam-hint', null, { hidden: true });
   r.lvot = buildGauge();
   r.tableWrap = el('div', 'exam-table-wrap');
@@ -108,20 +155,14 @@ function buildDom() {
   r.tableWrap.append(r.table);
   r.citation = textEl('p', 'exam-citation', 'citation');
   r.card = el('div', 'exam-card');
-  r.areas = el('div', 'exam-areas');
-  r.areaChips = Object.fromEntries(Object.keys(AUSCULTATION_AREAS).map(id => {
-    const chip = el('button', 'exam-area', null, { type: 'button' });
-    chip.dataset.area = id;
-    r.areas.append(chip);
-    return [id, chip];
-  }));
-  // Two sections share the finding, the phonocardiogram and the sound: auscultation (areas)
-  // and maneuvers (buttons, LVOT gauge, response table). setSection shows one of them.
+  buildBedside(r);
+  // Two sections share the finding, the bedside controls, the phonocardiogram and the sound:
+  // auscultation (finding card) and maneuvers (buttons, LVOT gauge, response table). setSection shows one of them.
   r.groups = { maneuvers: [el('div', 'exam-group exam-group-maneuvers'), el('div', 'exam-group exam-group-maneuvers')], auscultation: [el('div', 'exam-group exam-group-auscultation')] };
   r.groups.maneuvers[0].append(textEl('h4', 'exam-section-title', 'maneuvers'), r.maneuvers);
   r.groups.maneuvers[1].append(r.lvot.box, textEl('h4', 'exam-section-title', 'table'), r.tableWrap, r.citation);
-  r.groups.auscultation[0].append(textEl('h4', 'exam-section-title', 'areas'), r.areas, r.card);
-  r.element.append(header, r.groups.maneuvers[0], r.progress, r.note, r.canvasWrap, audioRow, r.hint,
+  r.groups.auscultation[0].append(textEl('h4', 'exam-section-title', 'card'), r.card);
+  r.element.append(header, r.bedside, r.groups.maneuvers[0], r.progress, r.note, r.canvasWrap, audioRow, r.listen, r.s2, r.hint,
     r.groups.auscultation[0], r.groups.maneuvers[1]);
   return r;
 }
@@ -138,12 +179,14 @@ export function createExamPanel(root, options = {}) {
   let lang = normLang(options.lang);
   const state = {
     findingId: FINDINGS[options.finding] ? options.finding : FINDINGS[DEFAULT_FINDING] ? DEFAULT_FINDING : FINDING_IDS[0],
-    maneuverId: DEFAULT_MANEUVER, autoplay: false, startMs: 0, areaId: null
+    maneuverId: DEFAULT_MANEUVER, autoplay: false, startMs: 0, areaId: null,
+    piece: 'diaphragm', ...AXIS_DEFAULTS, labels: true
   };
   const ac = new AbortController();
   const on = (target, type, fn) => target.addEventListener(type, fn, { signal: ac.signal });
   let destroyed = false, rafId = 0, lastCycle = {};
   let cache = { key: '', g: null };
+  let memo = { key: '', st: null };
   let ui = { key: '', progressKey: '' };
   const layer = document.createElement('canvas');
 
@@ -162,13 +205,27 @@ export function createExamPanel(root, options = {}) {
     return state.autoplay ? maneuverLevel(state.maneuverId, elapsed()) : 1;
   }
 
+  /** The examination state of the current choices; recomputed only when an input changes. */
+  function stateAt(level, cs) {
+    const bpm = cs.bpm > 0 ? cs.bpm : 72;
+    const rhythm = cs.rhythm || 'sinus';
+    const key = [state.findingId, state.areaId, state.piece, state.position, state.respiration, state.maneuverId, level, Math.round(bpm * 10), rhythm].join('|');
+    if (key !== memo.key) {
+      memo = { key, st: examState({
+        lesionId: state.findingId, areaId: state.areaId ?? undefined, piece: state.piece, position: state.position,
+        respiration: state.respiration, maneuverId: state.maneuverId, level, bpm, rhythm
+      }) };
+    }
+    return memo.st;
+  }
+
   function audioParams() {
     const cs = lastCycle || {};
     const hidden = root.hidden || globalThis.document?.hidden;
-    const f = finding();
+    const st = stateAt(quantizeLevel(currentLevel()), cs);
     return {
-      findingId: state.findingId, pitch: f?.pitch, physio: respond(state.findingId, state.maneuverId, currentLevel()).physio,
-      bpm: cs.bpm, rhythm: cs.rhythm || 'sinus', phase: cs.phase, active: !destroyed && !hidden && cs.playing !== false
+      findingId: state.findingId, pitch: finding()?.pitch, piece: st.input.piece, physio: st.physio, heard: heardSound(st),
+      bpm: st.input.bpm, rhythm: st.input.rhythm, phase: cs.phase, active: !destroyed && !hidden && cs.playing !== false
     };
   }
 
@@ -210,7 +267,7 @@ export function createExamPanel(root, options = {}) {
     const f = finding();
     const T = TEXT[lang];
     const words = findingWords(f, lang);
-    const area = AUSCULTATION_AREAS[f.area];
+    const area = LISTENING_SITES[f.area];
     const rows = [[T.bestHeard, area ? labelOf(area.label, lang) : f.area], [T.radiation, labelOf(f.radiation, lang)],
       [T.timing, words.timing], [T.pitch, words.pitch]];
     refs.card.replaceChildren(...rows.filter(([, v]) => v).map(([k, v]) => {
@@ -222,13 +279,24 @@ export function createExamPanel(root, options = {}) {
 
   function renderAreas() {
     for (const [id, chip] of Object.entries(refs.areaChips)) {
-      const area = AUSCULTATION_AREAS[id];
+      const area = LISTENING_SITES[id];
       const full = labelOf(area.label, lang);
       chip.replaceChildren(el('b', 'exam-area-short', area.short), el('span', 'exam-area-name', full.split(' (')[0]));
       chip.title = full;
       chip.classList.toggle('is-finding', id === finding().area);
       chip.classList.toggle('is-active', id === state.areaId);
       chip.setAttribute('aria-pressed', String(id === state.areaId));
+    }
+  }
+
+  function renderAxes() {
+    for (const [axis, buttons] of Object.entries(refs.axisButtons)) {
+      refs.axisRows[axis].setAttribute('aria-label', TEXT[lang][axis]);
+      for (const [value, b] of Object.entries(buttons)) {
+        b.textContent = labelOf(AXES[axis][value].label, lang);
+        b.classList.toggle('is-active', value === state[axis]);
+        b.setAttribute('aria-pressed', String(value === state[axis]));
+      }
     }
   }
 
@@ -262,13 +330,18 @@ export function createExamPanel(root, options = {}) {
     refs.progressLabel.textContent = label;
   }
 
-  function updateLevelUi(level) {
-    const key = `${state.findingId}|${state.maneuverId}|${level}|${lang}`;
+  function updateLevelUi(level, st) {
+    const key = `${memo.key}|${lang}`;
     if (key === ui.key) return;
     ui.key = key;
     const T = TEXT[lang];
     const f = finding();
-    const r = respond(state.findingId, state.maneuverId, level);
+    const r = st.murmur;
+    const notice = [listenNotice(st, lang), overriddenNotice(st, lang)].filter(Boolean).join(' ');
+    refs.listen.textContent = notice;
+    refs.listen.hidden = !notice;
+    refs.s2.textContent = s2Text(st, lang);
+    refs.s2.hidden = !refs.s2.textContent;
     refs.grade.textContent = f.grade ? `${fmtNum(r.grade, lang)}/6` : T.noMurmur;
     refs.badge.title = T.gradeTitle;
     const lv = refs.lvot;
@@ -276,7 +349,7 @@ export function createExamPanel(root, options = {}) {
     refs.badgeLvot.hidden = !f.lvot;
     if (!f.lvot) return;
     const g = Math.round(r.lvotGradient);
-    const rest = Math.round(respond(state.findingId, DEFAULT_MANEUVER, 0).lvotGradient);
+    const rest = Math.round(examState({ lesionId: state.findingId }).murmur.lvotGradient);
     const cls = lvotClass(g);
     const ctx = level > 0 && g > rest * 1.05 ? 'provoked' : level > 0 && g < rest * 0.95 ? 'reduced' : 'rest';
     refs.badgeLvot.textContent = `LVOT ${g} mmHg`;
@@ -309,24 +382,23 @@ export function createExamPanel(root, options = {}) {
     renderManeuvers();
     renderCard();
     renderAreas();
+    renderAxes();
     ui.key = '';
   }
 
-  function drawCanvas(cs, level) {
+  function drawCanvas(cs, st) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (w < 40 || h < 40) return;
     const dpr = Math.min(globalThis.devicePixelRatio || 1, 2);
-    const bpm = cs.bpm > 0 ? cs.bpm : 72;
-    const rhythm = cs.rhythm || 'sinus';
-    const key = [state.findingId, state.maneuverId, level, Math.round(bpm * 10), rhythm, lang, w, h, dpr].join('|');
+    const { bpm } = st.input;
+    const key = [memo.key, state.labels, lang, w, h, dpr].join('|');
     if (key !== cache.key) {
       layer.width = Math.round(w * dpr);
       layer.height = Math.round(h * dpr);
       const lctx = layer.getContext('2d');
       lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const columns = phonoGeometry(w, h).n;
-      const strip = sampleExamStrip({ findingId: state.findingId, maneuverId: state.maneuverId, level, bpm, rhythm, columns });
-      cache = { key, g: paintPhono(lctx, { w, h, bpm, lang, pitch: finding().pitch, strip }) };
+      const strip = sampleHeardStrip(st, { columns: phonoGeometry(w, h).n });
+      cache = { key, g: paintPhono(lctx, { w, h, bpm, lang, pitch: finding().pitch, strip, labels: state.labels }) };
     }
     if (canvas.width !== layer.width || canvas.height !== layer.height) { canvas.width = layer.width; canvas.height = layer.height; }
     const ctx = canvas.getContext('2d');
@@ -346,9 +418,10 @@ export function createExamPanel(root, options = {}) {
     const cs = cycleState || getCycleState() || {};
     lastCycle = cs;
     const level = quantizeLevel(currentLevel());
+    const st = stateAt(level, cs);
     updateProgress();
-    updateLevelUi(level);
-    drawCanvas(cs, level);
+    updateLevelUi(level, st);
+    drawCanvas(cs, st);
   }
 
   function animating() {
@@ -374,12 +447,15 @@ export function createExamPanel(root, options = {}) {
   }
 
   function applyFinding(id) {
+    // The stethoscope goes to where the finding is best heard, with the chest piece that suits it.
     state.findingId = id;
     state.areaId = FINDINGS[id].area;
+    state.piece = bestPiece(id);
     select.value = id;
     renderTable();
     renderCard();
     renderAreas();
+    renderAxes();
     ui.key = '';
     draw();
   }
@@ -399,18 +475,42 @@ export function createExamPanel(root, options = {}) {
   };
   on(refs.maneuvers, 'click', startFromEvent);
   on(refs.table, 'click', startFromEvent);
-  on(refs.areas, 'click', event => {
-    const id = event.target.closest('[data-area]')?.dataset.area;
-    if (!AUSCULTATION_AREAS[id]) return;
+  function applyAxis(axis, value) {
+    if (!AXES[axis] || !Object.hasOwn(AXES[axis], value)) return false;
+    state[axis] = value;
+    renderAxes();
+    draw();
+    return true;
+  }
+  /** A choice made by hand wins over a running maneuver that fixes the same axis: the maneuver ends. */
+  function chooseAxis(axis, value) {
+    if (!applyAxis(axis, value)) return;
+    if (!stateAt(1, lastCycle).warnings.some(w => w.axis === axis && w.code === 'overridden')) return;
+    applyManeuver(DEFAULT_MANEUVER, false);
+    onManeuverChange?.(DEFAULT_MANEUVER);
+  }
+  function applyArea(id) {
     state.areaId = id;
     renderAreas();
-    onAreaFocus?.(id);
-  });
-  on(refs.audioBox, 'change', () => {
-    const enabled = audio.setEnabled(refs.audioBox.checked);
+    draw();
+  }
+  function syncAudio(enabled) {
     refs.audioBox.checked = enabled;
     refs.audioNote.hidden = !enabled;
+    refs.volumeLabel.hidden = !enabled;
+    return enabled;
+  }
+  on(refs.bedside, 'click', event => {
+    const choice = event.target.closest('[data-axis]');
+    if (choice) { chooseAxis(choice.dataset.axis, choice.dataset.value); return; }
+    const id = event.target.closest('[data-area]')?.dataset.area;
+    if (!Object.hasOwn(LISTENING_SITES, id ?? '')) return;
+    applyArea(id);
+    onAreaFocus?.(id);
   });
+  on(refs.audioBox, 'change', () => syncAudio(audio.setEnabled(refs.audioBox.checked)));
+  on(refs.volume, 'input', () => audio.setVolume(Number(refs.volume.value)));
+  on(refs.labelsBox, 'change', () => { state.labels = refs.labelsBox.checked; draw(); });
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => draw()) : null;
   observer?.observe(canvasWrap);
 
@@ -432,11 +532,15 @@ export function createExamPanel(root, options = {}) {
     },
     getManeuver: () => state.maneuverId,
     setArea(areaId) {
-      if (areaId != null && !AUSCULTATION_AREAS[areaId]) return false;
-      state.areaId = areaId ?? null;
-      renderAreas();
+      if (areaId != null && !Object.hasOwn(LISTENING_SITES, areaId)) return false;
+      applyArea(areaId ?? null);
       return true;
     },
+    /** Chest piece ('diaphragm' | 'bell'), position or breathing (ids of exam-bedside.js). */
+    setPiece: value => applyAxis('piece', value),
+    setPosition: value => applyAxis('position', value),
+    setRespiration: value => applyAxis('respiration', value),
+    getBedside: () => ({ areaId: state.areaId, piece: state.piece, position: state.position, respiration: state.respiration }),
     setHint(text) { refs.hint.textContent = text || ''; refs.hint.hidden = !text; },
     /** Show the auscultation (areas) or the maneuvers (buttons, gauge, table) section. */
     setSection(id) {
@@ -445,10 +549,7 @@ export function createExamPanel(root, options = {}) {
       return section;
     },
     setAudioEnabled(enabled) {
-      const onNow = audio.setEnabled(Boolean(enabled));
-      refs.audioBox.checked = onNow;
-      refs.audioNote.hidden = !onNow;
-      return onNow;
+      return syncAudio(audio.setEnabled(Boolean(enabled)));
     },
     destroy() {
       destroyed = true;
@@ -462,6 +563,7 @@ export function createExamPanel(root, options = {}) {
   };
 
   state.areaId = finding().area;
+  state.piece = bestPiece(state.findingId);
   renderAll();
   draw();
   return panel;
