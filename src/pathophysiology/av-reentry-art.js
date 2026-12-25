@@ -139,8 +139,12 @@ function ladderArt(id, rhythm) {
     <g fill="#14222a" font-size="13" font-weight="800" text-anchor="end"><text x="${ECG.left - 6}" y="${top + 17}">A</text><text x="${ECG.left - 6}" y="${yA + 32}">AV</text><text x="${ECG.left - 6}" y="${yV + 17}">V</text></g>`;
 }
 const round5 = x => 5 * Math.round(x / 5);
-export function reentryStrip(id, rhythmId, t) {
-  const rhythm = reentryRhythm(rhythmId), [first, second] = rhythm.starts, pStart = rhythm.atrial.start ?? 0, vStart = rhythm.ventricular.start;
+/**
+ * ECG and ladder diagram of a rhythm. `rhythm` gives the times: the section model by default, the
+ * rhythm of the 3D atlas (reentryOnAtlas) when the heart on the screen is the atlas.
+ */
+export function reentryStrip(id, rhythmId, t, rhythm = reentryRhythm(rhythmId)) {
+  const [first, second] = rhythm.starts, pStart = rhythm.atrial.start ?? 0, vStart = rhythm.ventricular.start;
   const sinus = rhythm.atrial.wave === 'sinus', hidden = rhythmId === 'avnrt', later = rhythm.starts.slice(1);
   const nextP = pStart > rhythm.cycle * 0.65 ? pStart - rhythm.cycle : pStart; // long RP: the P wave belongs to the next QRS
   const caliper = sinus ? { t0: first, t1: first + vStart, row: 0, text: `PR ${round5(vStart)} ms` }
