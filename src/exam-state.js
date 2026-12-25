@@ -1,6 +1,6 @@
 // One state of the physical examination: lesion, listening area, chest piece,
-// breathing, posture and maneuver in; physiology, murmur, heart sounds and S2
-// split out. The panel, the sound and the strips are meant to read only this,
+// breathing, posture and maneuver in; physiology, murmur, heart sounds, S2
+// split, pulse and blood pressure out. The panel, the sound and the strips are meant to read only this,
 // so they change together. Pure and deterministic, no DOM access.
 //
 // The listening site and the chest piece change only what is heard (gain and
@@ -12,7 +12,9 @@ import { CHEST_PIECES, POSITIONS, RESPIRATIONS, composePhysio } from './exam-bed
 import { phaseToTime } from './cardiac-cycle.js';
 import { FINDINGS, LISTENING_SITES, respondTo } from './exam-findings.js';
 import { heartSoundEvents, murmurEnvelope } from './exam-phono.js';
+import { linksFor } from './exam-lesion-links.js';
 import { MANEUVERS } from './exam-physiology.js';
+import { pulseState } from './exam-pulse.js';
 
 const DEFAULT_BPM = 72;
 const BPM_RANGE = [30, 200];        // the range of the cardiac clock (cardiac-cycle.js)
@@ -82,9 +84,10 @@ function s2State(events, bpm) {
 /**
  * @param {{ lesionId?: string, areaId?: string, piece?: string, position?: string, respiration?: string,
  *   maneuverId?: string, level?: number, bpm?: number, rhythm?: string }} raw
- * @returns {object} frozen { input, physio, murmur, areaGain, sounds, s2, warnings }. `input` holds the
+ * @returns {object} frozen { input, physio, murmur, areaGain, sounds, s2, vitals, carotid, links, warnings }. `input` holds the
  *   effective values; `grade` and `envelope` are the murmur at its source, `gain` (0..1) and `audible` what
  *   reaches the ear at this site with this chest piece; `areaGain` is the murmur gain of every site;
+ *   `vitals` and `carotid` are the pulse (exam-pulse.js), `links` the lesion's scenarios in other modules;
  *   `warnings` lists { axis, code } with code 'invalid' or 'overridden' (replaced by the maneuver).
  */
 export function examState(raw = {}) {
@@ -107,6 +110,8 @@ export function examState(raw = {}) {
     areaGain: Object.freeze(Object.fromEntries(Object.keys(LISTENING_SITES).map(id => [id, areaGain(lesionId, id)]))),
     sounds: Object.freeze(events.map(event => Object.freeze({ ...event, ...soundAudibility(event, areaId, piece) }))),
     s2: Object.freeze(s2State(events, bpm)),
+    ...pulseState(lesionId, physio, { bpm }),
+    links: linksFor(lesionId),
     warnings: Object.freeze([...warnings, ...overridden.map(axis => Object.freeze({ axis, code: 'overridden' }))])
   });
 }
