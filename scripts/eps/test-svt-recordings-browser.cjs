@@ -26,7 +26,7 @@ async function walkReading(scope) {
     assert.deepEqual(await page.locator('[data-svt-example-item]').evaluateAll((nodes) => nodes.map((n) => n.dataset.svtExampleItem)), examples);
     assert.equal(await page.locator('[data-svt-example]').isVisible(), false);
     assert.equal(await page.locator('[data-svt-example-item][aria-pressed=true]').count(), 1);
-    assert.equal(examples.length, 32);
+    assert.equal(examples.length, 33);
     // Standard EPS strips have their own tab (#/stdeps); the maneuvers are links to the Maneuvers tab, the wide QRS
     // strips sit in the wide QRS tab and the AP ablation strips in the Treatment tab.
     for (const id of ['eps-baseline', 'eps-snrt', 'eps-sact', 'eps-block-intranodal', 'eps-block-intrahis', 'eps-block-infrahis', 'eps-gap-lbb']) assert.ok(!examples.includes(id), `${id} not in the SVT list`);
@@ -54,7 +54,20 @@ async function walkReading(scope) {
     // Handbook 2.6A-B (phase F61): the supernormality strip lists gap, preceding cycle and peeling back first.
     await page.locator('[data-svt-example-item="ep-supernormality"]').click();
     assert.match(await page.locator('[data-svt-interpretation]').textContent(), /(Süpernormal demeden önce|Before calling it supernormal).*(H1H2 410 ms|H1H2 is 410 ms).*(peeling back|Peeling back)/s);
-    // Follow the impulse: steps of the mechanism, a step moves the strip cursor, play moves both.
+    // Follow the impulse + standardized AV nodal schematic: steps of the mechanism and CN/RIE/LIE/FP/SP/H diagram.
+    await page.locator('[data-svt-example-item="avnrt-typ-svt"]').click();
+    const nodal = page.locator('[data-svt-recordings] [data-ep-nodal-schematic]');
+    assert.equal(await nodal.isVisible(), true, 'standardized AVN schematic visible for AVNRT');
+    assert.equal(await nodal.getAttribute('data-nodal-preset'), 'avnrt-sf');
+    assert.match(await nodal.textContent(), /CN.*RIE.*LIE|LIE.*CN.*RIE/s);
+    // AVNRT with bystander cNVP: A->H reset measurements + standardized cNVP diagram & NV-ORT comparison toggle.
+    await page.locator('[data-svt-example-item="avnrt-bystander-cnvp"]').click();
+    assert.equal(await nodal.getAttribute('data-nodal-preset'), 'avnrt-bystander-cnvp');
+    assert.match(await page.locator('[data-svt-measures]').textContent(), /TCL 360 ms.*PVC \(V-V\) 280 ms.*A-A \(reset\) 350 ms.*H-H \(PVC\) 360 ms.*H-H \(reset\) 340 ms/);
+    await nodal.locator('[data-nodal-mode="nv-ort"]').click();
+    assert.equal(await nodal.getAttribute('data-nodal-preset'), 'nv-ort');
+    await nodal.locator('[data-nodal-mode="avnrt-bystander-cnvp"]').click();
+    assert.equal(await nodal.getAttribute('data-nodal-preset'), 'avnrt-bystander-cnvp');
     await page.locator('[data-svt-example-item="avnrt-typ-svt"]').click();
     const impulse = page.locator('[data-svt-recordings] [data-impulse-view]');
     assert.ok(await impulse.isVisible());

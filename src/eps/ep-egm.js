@@ -1,8 +1,9 @@
 // Synthetic intracardiac electrogram renderer for the electrophysiological
 // anatomy module. It draws a recording from ep-cases.js: a teaching schematic
-// built from Gaussian-derivative spikes, never a clinical recording and never
+// built from designed waveforms, never a clinical recording and never
 // a decision rule. Calipers are measured from the events at draw time.
 
+import { baseline } from './ep-baseline.js';
 import { EP_CHANNELS, measure, resolveRef } from './ep-cases.js';
 import { channelEvents, waveValue, wavePeaks } from './ep-waveform.js';
 import { paceChannels, drawPaceMark, drawStripHeader } from './ep-pace-site.js';
@@ -54,15 +55,6 @@ function rowLayout(channels, total) {
 }
 const FONT = '10px ui-monospace, monospace';
 
-// Deterministic baseline: sums of sines, seeded by channel index.
-function baseline(t, seed, rf) {
-  let n = 0.012 * Math.sin(t * 0.169 + seed * 1.7)
-    + 0.007 * Math.sin(t * 0.531 + seed * 0.9)
-    + 0.01 * Math.sin(t * 0.0123 + seed);
-  if (rf) n += 0.03 * Math.sin(t * 2.03 + seed) * Math.sin(t * 0.047);
-  return n;
-}
-
 /**
  * Synthetic value of one channel at tMs within the recording window.
  * @returns {number} finite, roughly -1..1; 0 for unknown channels
@@ -75,9 +67,10 @@ export function egmSample(recording, channelId, tMs) {
   // RF artifact rides only on the ablation channel.
   const rf = Boolean(recording.rf) && channelId === 'abl-d';
   // t0: absolute time of the window start (live monitor), so the baseline noise stays put while the strip sweeps.
-  let value = baseline(t + (recording.t0 || 0), index, rf);
+  const t0 = recording.t0 || 0;
+  let value = baseline(t + t0, index, rf, EP_CHANNELS[index].surface);
   if (!list && !channelId.startsWith('ecg-')) return value;
-  for (const e of channelEvents(recording, channelId)) value += waveValue(t, e, channelId);
+  for (const e of channelEvents(recording, channelId)) value += waveValue(t, e, channelId, t0);
   return value;
 }
 
@@ -280,8 +273,7 @@ function drawStripLinks(ctx, geo, rows, links, styles) {
 
 /**
  * Times at which a channel is sampled for drawing: about one per pixel, on a
- * grid fixed to absolute time (recording.t0), plus each event's peaks (centre
- * and, for a biphasic spike, centre +/- sigma). Spikes narrower than a pixel
+ * grid fixed to absolute time (recording.t0), plus each event's peaks. Spikes narrower than a pixel
  * then keep their true height whatever the window position, so a sweeping
  * strip does not flicker.
  */
@@ -294,7 +286,7 @@ export function sampleTimes(recording, channelId, from, to, plotW) {
   for (let t = first; t < to; t += step) times.push(t);
   times.push(to);
   for (const e of recording?.events ? channelEvents(recording, channelId) : []) {
-    for (const t of wavePeaks(e)) if (t > from && t < to) times.push(t);
+    for (const t of wavePeaks(e, channelId, t0)) if (t > from && t < to) times.push(t);
   }
   return times.sort((a, b) => a - b);
 }

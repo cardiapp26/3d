@@ -44,11 +44,14 @@ const APP = (process.env.EPS_URL || `${(process.env.APP_URL || 'http://localhost
     assert.ok(layout.canvas.height >= 450 && layout.canvas.width >= 780, `strip fills the screen ${JSON.stringify(layout.canvas)}`);
     assert.ok(layout.scroll <= 900, 'no page scroll on desktop');
 
-    // Neutral diagnosis: no zone until the evidence is open.
+    // Neutral diagnosis: no zone or nodal diagram until the evidence is open.
     assert.equal(await page.locator('.ep-schematic .sch-zone').count(), 0, 'zone hidden while neutral');
+    assert.equal(await page.locator('.ep-side [data-ep-nodal-schematic]').isVisible(), false, 'nodal schematic hidden while neutral');
     assert.match(await page.locator('.egm-title').textContent(), /mekanizma gizli/);
     await page.locator('[data-ep-evidence]').click();
     assert.equal(await page.locator('.ep-schematic .sch-zone').count(), 1, 'evidence reveals the zone');
+    assert.equal(await page.locator('.ep-side [data-ep-nodal-schematic]').isVisible(), true, 'evidence reveals the standardized AV nodal schematic');
+    assert.equal(await page.locator('.ep-side [data-ep-nodal-schematic]').getAttribute('data-nodal-preset'), 'avnrt-sf');
     assert.match(await page.locator('.ep-schematic-legend').textContent(), /Koch/);
 
     // Ladder diagram: locked while neutral, then a strip under the recording with its conduction lines.

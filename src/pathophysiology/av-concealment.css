@@ -1,0 +1,56 @@
+.avc {
+  --avc-ink: #16362e;
+  --avc-muted: #4d675e;
+  --avc-edge: #d8e2d5;
+  --avc-conducted: #0f766e;
+  --avc-concealed: #c2570c;
+  --avc-blocked: #7b8a94;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin-bottom: 20px;
+  padding: clamp(12px, 2.5vw, 24px);
+  border: 1px solid var(--avc-edge);
+  border-radius: 17px;
+  background: #fcfbf6;
+  color: var(--avc-ink);
+}
+.avc h3, .avc p, .avc figure { margin: 0; }
+.avc-insight, .avc-points p, .avc-scope { color: var(--avc-muted); line-height: 1.5; }
+.avc .preset-pill[aria-pressed="true"] { background: #204a40; border-color: #204a40; color: #fff; }
+.avc .pathophys-cycle-phase:empty { display: none; }
+.avc-figures { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 14px; align-items: start; }
+.avc-figures figure { display: grid; gap: 8px; min-width: 0; }
+.avc-figures figcaption { font-size: 13px; font-weight: 750; }
+.avc-figures svg { display: block; width: 100%; height: auto; border-radius: 10px; }
+.avc-strip-scroll { min-width: 0; overflow-x: auto; }
+.avc-strip-scroll svg { min-width: 640px; }
+.avc-strip-scroll .visual-tools { position: sticky; left: 0; width: max-content; max-width: 100%; }
+.avc-strip-scroll svg[style*="pan-y"] { touch-action: auto !important; }
+.avc-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; color: var(--avc-muted); font-size: 12px; }
+.avc-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.avc-legend i { width: 14px; height: 4px; border-radius: 2px; background: var(--avc-key); }
+.avc-legend i.is-band { height: 12px; }
+.avc-legend i.is-hatched { background-image: repeating-linear-gradient(135deg, rgb(194 87 12 / .55) 0 1.5px, transparent 1.5px 4px); }
+.avc-reading { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px 24px; align-items: start; }
+.avc-insight strong { display: block; margin-bottom: 2px; color: var(--avc-ink); }
+.avc-insight { font-size: 14px; }
+.avc-metrics { width: 100%; border-collapse: collapse; font-size: 13px; }
+.avc-metrics th, .avc-metrics td { padding: 6px 8px; border-bottom: 1px solid var(--avc-edge); text-align: right; }
+.avc-metrics th:first-child { text-align: left; font-weight: 650; }
+.avc-metrics thead th { color: var(--avc-muted); font-size: 11px; font-weight: 700; }
+.avc-metrics td { font: 600 14px / 1.5 ui-monospace, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.avc-metrics tr[data-avc-row="ventricular"] td { font-size: 18px; font-weight: 750; }
+.avc-points { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; }
+.avc-points h3 { margin-bottom: 3px; font-size: 14px; }
+.avc-points p { font-size: 13px; }
+.avc-scope, .avc details { font-size: 12px; }
+.avc details summary { cursor: pointer; font-weight: 700; }
+.avc details a { display: inline-block; margin: 4px 14px 0 0; color: #195646; }
+@media (max-width: 900px) {
+  .avc-figures, .avc-reading { grid-template-columns: minmax(0, 1fr); }
+  .avc-node-figure svg { max-width: 380px; margin-inline: auto; }
+}
+@media (max-width: 600px) {
+  .avc-points { grid-template-columns: minmax(0, 1fr); }
+}

@@ -12,50 +12,17 @@ import {
 import {
   renderFluoroscopyCanvas,
   hitTestVessel,
-  computeVesselForeshortening
+  computeVesselForeshortening,
+  injectionSeconds
 } from './fluoroscopy-sim.js';
+import { createFluoroControls } from './angio-fluoro-controls.js';
 
 import { createAngioAtlas } from './angio-atlas.js';
 import { createAngioDevice } from './angio-device.js';
 import { createAngioViewBar, VIEWBAR_PROJECTIONS } from './angio-viewbar.js';
-
-/**
- * Parses URL hash parameters (#a=-35&b=-45&sys=left)
- */
-function parseHashParams() {
-  const hash = (typeof window !== 'undefined' ? window.location.hash : '').replace(/^#\/?/, '');
-  const params = new URLSearchParams(hash);
-  let alpha = 45; // Default Spider view LAO 45
-  let beta = -35; // Default Spider view CAU 35
-  let system = 'left';
-
-  if (params.has('a')) {
-    const parsedA = Number(params.get('a'));
-    if (!Number.isNaN(parsedA)) alpha = Math.max(-90, Math.min(90, parsedA));
-  }
-  if (params.has('b')) {
-    const parsedB = Number(params.get('b'));
-    if (!Number.isNaN(parsedB)) beta = Math.max(-45, Math.min(45, parsedB));
-  }
-  if (params.has('sys') && CORONARY_SYSTEMS.some(s => s.id === params.get('sys'))) {
-    system = params.get('sys');
-  }
-
-  return { alpha, beta, system };
-}
-
-/**
- * Updates URL hash without page reload (#a=-35&b=-45&sys=left)
- */
-function updateHashParams(alpha, beta, system) {
-  if (typeof window === 'undefined') return;
-  const a = Math.round(alpha);
-  const b = Math.round(beta);
-  const newHash = `#a=${a}&b=${b}&sys=${system}`;
-  if (window.location.hash !== newHash) {
-    history.replaceState(null, '', newHash);
-  }
-}
+import { createAngioCaseMode } from './cases/angio-case-mode.js';
+import { parseHashParams, updateHashParams } from './angio-hash.js';
+import { lesionPickerHtml } from './angio-lesion-section.js';
 
 export function createAngioStudio({ mount, getLang = () => 'tr' }) {
   const initial = parseHashParams();
@@ -87,6 +54,24 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
   let lastTs = 0;
   let isDraggingPad = false;
   let atlas = null, device = null;
+  // Catheter route, hold contrast and the injection clock of the schematic canvas.
+  const fluoroControls = createFluoroControls({ getLang, onChange: renderCanvases });
+  // Hidden-lesion case mode (?case=ca-003 | random): only LCA / RCA, lesion drawn without marker or label.
+  const caseMode = createAngioCaseMode({
+    getLang,
+    onChange({ active, started }) {
+      if (started) setSystem('left'); else renderFull();
+      const schematic = container.querySelector('[data-angio-schematic]');
+      if (active && schematic && !schematic.open) schematic.open = true;
+    },
+    onJumpView(viewId) {
+      const v = STANDARD_ANGIO_VIEWS.find(x => x.id === viewId);
+      if (!v) return;
+      if (v.system !== state.system) setSystem(v.system);
+      setAngles(v.alpha, v.beta);
+    }
+  });
+  const CASE_NATIVE = ['left', 'right'];
   const atlasElement = document.createElement('div');
   atlasElement.className = 'angio-atlas';
   atlasElement.dataset.angioAtlas = '';
@@ -192,6 +177,7 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
       btn.setAttribute('aria-selected', String(active));
+      btn.disabled = caseMode.isActive() && !CASE_NATIVE.includes(btn.dataset.angioSys);
       if (system) btn.title = isTr ? system.nameTr : system.nameEn;
     });
     bar.querySelector('[data-angio-sys="both"]').textContent = isTr ? 'İkisi' : 'Both';
@@ -250,6 +236,7 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
     state.alpha = Math.max(-90, Math.min(90, alpha));
     state.beta = Math.max(-45, Math.min(45, beta));
     if (updateUrl) updateHashParams(state.alpha, state.beta, state.system);
+    caseMode.noteView(state.system, state.alpha, state.beta);
     syncAngleControls();
     atlas?.setAngles(state.alpha, state.beta, fit);
     if (!atlas?.getAnatomyView()) viewBar.syncAngles(state.alpha, state.beta);
@@ -259,6 +246,7 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
 
   function setSystem(sysId) {
     if (!CORONARY_SYSTEMS.some(s => s.id === sysId)) return;
+    if (caseMode.isActive() && !CASE_NATIVE.includes(sysId)) return;
     state.system = sysId;
     state.activeLesionId = 'none';
     state.selectedVesselId = null;
@@ -272,28 +260,20 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
       state.beta = firstView.beta;
     }
     updateHashParams(state.alpha, state.beta, state.system);
+    caseMode.noteView(state.system, state.alpha, state.beta);
     renderFull();
   }
 
+  /** One injection: contrast advances by path length, reaches distal branches later, washes out. */
   function triggerContrastInjection() {
-    state.contrastOpacity = 1.0;
+    const lesions = caseMode.getLesions() || [getActiveLesion()];
+    fluoroControls.startInjection(performance.now(), injectionSeconds(state.system, lesions));
     state.contrastInjecting = true;
     syncContrastControl();
     if (state.contrastTimer) clearInterval(state.contrastTimer);
-
-    let progress = 0;
     state.contrastTimer = setInterval(() => {
-      progress += 0.04;
-      if (progress >= 1.0) {
-        clearInterval(state.contrastTimer);
-        state.contrastTimer = null;
-        state.contrastInjecting = false;
-        state.contrastOpacity = 1.0;
-      } else {
-        // Pulse wave: sharp contrast onset, followed by physiologic capillary washout
-        if (progress < 0.25) state.contrastOpacity = 0.4 + (progress / 0.25) * 0.6;
-        else state.contrastOpacity = Math.max(0.2, 1.0 - (progress - 0.25) * 0.85);
-      }
+      state.contrastInjecting = fluoroControls.isInjecting(performance.now());
+      if (!state.contrastInjecting) { clearInterval(state.contrastTimer); state.contrastTimer = null; }
       syncContrastControl();
       renderCanvases();
     }, 40);
@@ -317,9 +297,14 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
         beta: state.beta,
         system: state.system,
         activeLesion: getActiveLesion(),
+        activeLesions: caseMode.getLesions(),
+        hideLesionMarkers: caseMode.isActive() && !caseMode.isRevealed(),
         beatPhase: state.beatPhase,
         cinePlaying: state.cinePlaying,
         contrastOpacity: state.contrastOpacity,
+        injectionTime: fluoroControls.injectionTime(performance.now()),
+        holdContrast: fluoroControls.getHold(),
+        catheterRoute: fluoroControls.getRoute(),
         showLabels: state.showLabels,
         showSpine: state.showSpine,
         showDiaphragm: state.showDiaphragm,
@@ -331,7 +316,7 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
       });
     }
 
-    atlas?.setContrast(state.contrastOpacity);
+    atlas?.setContrast(fluoroControls.atlasContrast(performance.now()));
 
     if (container.querySelector('[data-angio-schematic]')?.open) updateTelemetryBadges();
   }
@@ -491,6 +476,7 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
             </label>
           </div>
 
+          <div data-fluoro-controls-mount></div>
           <!-- Real-Time Telemetry Readout Strip -->
           <div class="angio-tele-strip">
             <div class="angio-tele-cell">
@@ -517,6 +503,8 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
 
         <!-- RIGHT COLUMN: C-Arm Physical Gantry + Joystick Trackpad + Standard Presets + Lesions -->
         <section class="angio-card angio-controls-panel">
+          <!-- Case exercise first, so it sits beside (or right under) the cine image -->
+          <div data-case-mount></div>
           <!-- 3D C-Arm Physical Cath Lab Room Simulator -->
           <div class="angio-carm-box">
             <div class="angio-carm-head">
@@ -582,39 +570,8 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
             </div>
           </div>
 
-          <!-- CLINICAL CORONARY LESIONS & STENOSIS SIMULATOR -->
-          <div class="angio-lesion-section">
-            <div class="angio-preset-head">
-              <span>🩺 ${isTr ? 'Klinik Lezyon & Bifurkasyon Darlığı Simülatörü' : 'Clinical Lesion & Bifurcation Simulator'}</span>
-            </div>
-            <div class="angio-lesion-picker">
-              <label for="angio-lesion-select">${isTr ? 'Simüle Edilecek Koroner Darlık:' : 'Select Coronary Lesion:'}</label>
-              <select id="angio-lesion-select" class="angio-select">
-                ${CLINICAL_LESIONS.filter(l => l.id === 'none' || l.system === state.system).map(l => `
-                  <option value="${l.id}" ${l.id === state.activeLesionId ? 'selected' : ''}>
-                    ${isTr ? l.nameTr : l.nameEn}
-                  </option>
-                `).join('')}
-              </select>
-            </div>
-
-            ${lesion.id !== 'none' ? `
-              <div class="angio-lesion-card">
-                <div class="angio-lesion-head">
-                  <strong>${isTr ? lesion.nameTr : lesion.nameEn}</strong>
-                  <span class="angio-lesion-pct">-%${lesion.pct}</span>
-                </div>
-                <p class="angio-lesion-desc">${isTr ? lesion.descTr : lesion.descEn}</p>
-                ${lesion.bestViewId ? `
-                  <div class="angio-lesion-rec-row">
-                    <span>💡 ${isTr ? 'Önerilen Altın Standart Açı:' : 'Recommended Optimal View:'}</span>
-                    <button type="button" class="angio-jump-view-btn" data-jump-view="${lesion.bestViewId}">
-                      ${STANDARD_ANGIO_VIEWS.find(v => v.id === lesion.bestViewId)?.name || lesion.bestViewId}
-                    </button>
-                  </div>
-                ` : ''}
-              </div>
-            ` : ''}
+          <!-- CLINICAL CORONARY LESIONS & STENOSIS SIMULATOR (hidden during a case) -->
+          <div class="angio-lesion-section">${caseMode.isActive() ? '' : lesionPickerHtml({ isTr, lesion, systemId: state.system, activeLesionId: state.activeLesionId })}
 
             <div class="angio-physiology-cta">
               <div class="angio-physiology-cta-copy">
@@ -639,6 +596,10 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
 
     container.querySelector('[data-atlas-mount]').append(atlasElement);
     container.querySelector('[data-device-mount]').append(deviceElement);
+    fluoroControls.render();
+    container.querySelector('[data-fluoro-controls-mount]').append(fluoroControls.element);
+    caseMode.render();
+    container.querySelector('[data-case-mount]').append(caseMode.element);
     if (!atlas) {
       try { atlas = createAngioAtlas({ mount: atlasElement, getLang, onAngles: setAngles }); }
       catch (error) { console.warn('Angio atlas unavailable', error); }
@@ -811,6 +772,7 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
   // Initial full render
   mount.appendChild(container);
   renderFull();
+  caseMode.startFromUrl();
   rafId = requestAnimationFrame(animLoop);
 
   return {
@@ -818,13 +780,16 @@ export function createAngioStudio({ mount, getLang = () => 'tr' }) {
     setAngles,
     setSystem,
     getAtlasState: () => ({ ...atlas?.getState(), device: device?.getState(), viewBar: viewBar.getState() }),
+    getCaseState: () => caseMode.getPublicState(),
     getSchematicRegions: () => clickRegions.map(({ id, points, midPoint }) => ({ id, points, midPoint })),
     destroy() {
       if (rafId) cancelAnimationFrame(rafId);
       if (state.contrastTimer) clearInterval(state.contrastTimer);
+      fluoroControls.dispose();
       atlas?.dispose();
       device?.dispose();
       viewBar.dispose();
+      caseMode.dispose();
       container.remove();
     }
   };

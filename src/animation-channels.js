@@ -8,6 +8,7 @@
 import { computeChannelWeights } from './cycle-channels.js';
 import { clamp01s, rememberRest, CHAMBER_LAW, frameFromMotion, measureChamberFrame, writeWithFrame, SEAM_BAND, seamWeight, baseDescent, fieldCoefficients, fieldTerms, fieldAt, FIELD_TERMS, measureAvPlane } from './chamber-field.js';
 import { OWNER_IDS, FOLLOWER_OWNERS, isSurfaceFollower, bindFollower, buildOwnerGrid, writeFollower, inverseLinear, ownerDisplacement } from './surface-followers.js';
+import { buildWallMap } from './lv-wall-map.js';
 import { createValveMotion } from './valve-motion.js';
 
 export * from './cycle-channels.js';
@@ -95,48 +96,59 @@ export function createAnimationChannels({ meshMap, sourceCenter = null }) {
         primary = false;
         const frame = base ? measureChamberFrame(rest, base, law.ventricle) : frameFromMotion(mesh.userData.motion, law.ventricle);
         const normal = mesh.geometry.attributes.normal;
-        chambers.push({ id, mesh, attr, rest, law, frame, normal, restNormal: normal ? Float32Array.from(normal.array) : null, seamOther: null, seamWeight: null });
+        chambers.push({ id, mesh, attr, rest, law, frame, normal, restNormal: normal ? Float32Array.from(normal.array) : null });
       }
     }
-    // Seam links: nearest vertex of another chamber within SEAM_BAND.
+    // The LV frame knows its wall (cavity and outer radius), so the wall can
+    // thicken; the septum's far side is the RV mesh.
+    const lv = chambers.find(ch => ch.id === 'lv'), rv = chambers.find(ch => ch.id === 'rv');
+    if (lv && sourceCenter?.('mitral-annulus')) lv.frame.wall = buildWallMap({ rest: lv.rest, index: lv.mesh.geometry.index?.array, frame: lv.frame, law: lv.law, neighbour: rv && { rest: rv.rest, index: rv.mesh.geometry.index?.array } });
+    // Seam links: the distance to every other chamber within SEAM_BAND. All of
+    // them share in the blend, so a vertex where three chambers meet does not
+    // follow only the nearest one.
     const cell = SEAM_BAND, grid = new Map();
     const key = (x, y, z) => ((x + 1024) * 2048 + (y + 1024)) * 2048 + (z + 1024);
     chambers.forEach((ch, c) => { for (let i = 0; i < ch.rest.length; i += 3) { const k = key(Math.floor(ch.rest[i] / cell), Math.floor(ch.rest[i + 1] / cell), Math.floor(ch.rest[i + 2] / cell)); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(c, i); } });
+    const best = new Float64Array(chambers.length);
     chambers.forEach((ch, c) => {
       const n = ch.rest.length / 3;
-      const other = new Int8Array(n).fill(-1), weight = new Float32Array(n);
+      const shares = chambers.map(o => o === ch || o.id === ch.id ? null : new Float32Array(n));
+      ch.ownShare = new Float32Array(n).fill(1);
       for (let v = 0; v < n; v++) {
         const x = ch.rest[v * 3], y = ch.rest[v * 3 + 1], z = ch.rest[v * 3 + 2];
         const cx = Math.floor(x / cell), cy = Math.floor(y / cell), cz = Math.floor(z / cell);
-        let best = SEAM_BAND * SEAM_BAND, bc = -1;
+        best.fill(SEAM_BAND * SEAM_BAND);
         for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
           const l = grid.get(key(cx + dx, cy + dy, cz + dz)); if (!l) continue;
           for (let j = 0; j < l.length; j += 2) {
-            const o = l[j]; if (o === c || chambers[o].id === ch.id) continue;
+            const o = l[j]; if (!shares[o]) continue;
             const r = chambers[o].rest, i = l[j + 1];
             const d = (r[i] - x) ** 2 + (r[i + 1] - y) ** 2 + (r[i + 2] - z) ** 2;
-            if (d < best) { best = d; bc = o; }
+            if (d < best[o]) best[o] = d;
           }
         }
-        if (bc >= 0) { other[v] = bc; weight[v] = seamWeight(Math.sqrt(best)); }
+        // seamWeight is the neighbour's share between two chambers (half at
+        // contact); as a ratio to the own field it extends to several.
+        let sum = 1;
+        shares.forEach((share, o) => { if (!share) return; const w = seamWeight(Math.sqrt(best[o])); share[v] = w / (1 - w); sum += share[v]; });
+        if (sum > 1) { ch.ownShare[v] = 1 / sum; for (const share of shares) if (share) share[v] /= sum; }
       }
-      ch.seamOther = other; ch.seamWeight = weight;
+      ch.seams = shares.map((share, other) => ({ share, other })).filter(s => s.share?.some(w => w > 0));
     });
     // The AV plane shared by all chambers, from the measured primary frames.
     const primaries = OWNER_IDS.map(id => chambers.find(ch => ch.id === id)).filter(Boolean);
     const ventricles = primaries.filter(ch => ch.law.ventricle).map(ch => ch.frame), atria = primaries.filter(ch => !ch.law.ventricle).map(ch => ch.frame);
     avPlane = ventricles.length ? measureAvPlane(ventricles, atria) : null;
     // Per-vertex frame terms are constant: cache them (packed FIELD_TERMS per
-    // vertex) for the own frame and, where blended, the seam neighbour's frame.
+    // vertex) for the own frame and, where blended, for each seam neighbour's frame.
     for (const ch of chambers) {
       const n = ch.rest.length / 3;
       ch.own = new Float32Array(n * FIELD_TERMS);
-      ch.neighbourTerms = new Float32Array(n * FIELD_TERMS);
+      for (const seam of ch.seams) seam.terms = new Float32Array(n * FIELD_TERMS);
       for (let v = 0; v < n; v++) {
         const i = v * 3;
         fieldTerms(ch.rest[i], ch.rest[i + 1], ch.rest[i + 2], ch.frame, ch.own, v * FIELD_TERMS, avPlane);
-        const o = ch.seamOther[v];
-        if (o >= 0 && ch.seamWeight[v] > 0) fieldTerms(ch.rest[i], ch.rest[i + 1], ch.rest[i + 2], chambers[o].frame, ch.neighbourTerms, v * FIELD_TERMS, avPlane);
+        for (const { share, other, terms } of ch.seams) if (share[v] > 0) fieldTerms(ch.rest[i], ch.rest[i + 1], ch.rest[i + 2], chambers[other].frame, terms, v * FIELD_TERMS, avPlane);
       }
     }
     return chambers;
@@ -150,7 +162,7 @@ export function createAnimationChannels({ meshMap, sourceCenter = null }) {
     const list = chamberSetup();
     const descents = ['lv', 'rv'].map(id => list.find(ch => ch.id === id)).filter(Boolean).map(v => baseDescent(v.frame, v.law, weights[v.law.shape] || 0));
     const shared = descents.length ? [0, 1, 2].map(i => descents.reduce((sum, d) => sum + d[i], 0) / descents.length) : null;
-    return list.map(ch => fieldCoefficients(ch.frame, ch.law, weights[ch.law.shape] || 0, shared));
+    return list.map(ch => fieldCoefficients(ch.frame, ch.law, weights[ch.law.shape] || 0, shared, weights[ch.law.twist] || 0));
   }
 
   // Deform every chamber from its rest pose by its own field, blended with
@@ -159,30 +171,35 @@ export function createAnimationChannels({ meshMap, sourceCenter = null }) {
     const list = chamberSetup();
     const self = new Float64Array(3), other = new Float64Array(3);
     list.forEach((ch, c) => {
-      const { rest, attr, own, neighbourTerms, seamOther, seamWeight } = ch;
+      const { rest, attr, own, ownShare, seams } = ch;
       const out = attr.array, co = coefs[c];
       for (let v = 0, i = 0; i < rest.length; v++, i += 3) {
         fieldAt(own, v * FIELD_TERMS, co, self);
-        const b = seamWeight[v];
-        if (b > 0) {
-          fieldAt(neighbourTerms, v * FIELD_TERMS, coefs[seamOther[v]], other);
-          self[0] += (other[0] - self[0]) * b; self[1] += (other[1] - self[1]) * b; self[2] += (other[2] - self[2]) * b;
+        const w = ownShare[v];
+        if (w < 1) {
+          self[0] *= w; self[1] *= w; self[2] *= w;
+          for (const { share, other: o, terms } of seams) {
+            const b = share[v];
+            if (!(b > 0)) continue;
+            fieldAt(terms, v * FIELD_TERMS, coefs[o], other);
+            self[0] += other[0] * b; self[1] += other[1] * b; self[2] += other[2] * b;
+          }
         }
         out[i] = rest[i] + self[0]; out[i + 1] = rest[i + 1] + self[1]; out[i + 2] = rest[i + 2] + self[2];
       }
       attr.needsUpdate = true;
-      if (ch.law.torsion && ch.restNormal) rotateNormals(ch, co.s);
+      if (ch.law.torsion && ch.restNormal) rotateNormals(ch, co.torsion);
     });
   }
 
   // Normals follow the twist: rotate each rest normal about the long axis by
   // the vertex's torsion angle (the squeeze tilt is small and ignored).
-  function rotateNormals(ch, shape) {
-    const { restNormal, normal, frame, law, own } = ch;
+  function rotateNormals(ch, torsion) {
+    const { restNormal, normal, frame, own } = ch;
     const [ax, ay, az] = frame.axis;
     const out = normal.array;
     for (let v = 0, i = 0; i < restNormal.length; v++, i += 3) {
-      const t = own[v * FIELD_TERMS + 3], th = law.torsion * shape * t * t;
+      const th = torsion * own[v * FIELD_TERMS + 7];
       const nx = restNormal[i], ny = restNormal[i + 1], nz = restNormal[i + 2];
       if (!th) { out[i] = nx; out[i + 1] = ny; out[i + 2] = nz; continue; }
       const c = 1 - th * th / 2, sn = th * (1 - th * th / 6), dot = nx * ax + ny * ay + nz * az;
@@ -322,8 +339,16 @@ export function createAnimationChannels({ meshMap, sourceCenter = null }) {
     return { ...fieldBase, plane: avPlane, weights: deformed ? lastWeights : null, coefficients, stamp: owners.stamp };
   }
 
+  /** What the fibre layer needs: the LV frame with its wall map, the AV plane, and the current coefficients (null at rest). */
+  function lvField() {
+    const list = chamberSetup(), index = list.findIndex(ch => ch.id === 'lv');
+    if (index < 0 || !list[index].frame.wall) return null;
+    return { frame: list[index].frame, law: list[index].law, plane: avPlane, coefficients: deformed && lastCoefficients ? lastCoefficients[index] : null, weights: deformed ? lastWeights : null };
+  }
+
   return {
     applyChannels,
+    lvField,
     computeChannelWeights,
     reset,
     // Bind the surface followers ahead of the first beat (idle time).

@@ -1,0 +1,120 @@
+/* Device follow-up console (cied/#/followup): a generic, vendor-neutral programmer screen in the
+   CIED graphite. Blue accent for actions, green for sensed, amber for paced, red for emergency. */
+.fu-lab {
+  --fu-bg: #0e1116; --fu-panel: #151a21; --fu-panel-2: #1b212a; --fu-raise: #212833; --fu-line: #2a323d;
+  --fu-text: #e4e9f0; --fu-muted: #8d99a8; --fu-accent: #5aa9e6; --fu-accent-ink: #061220;
+  --fu-ok: #7fd8aa; --fu-warn: #e8a54b; --fu-bad: #e2675a; --fu-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--fu-text); background: var(--fu-bg); font: 13px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  padding: 16px 18px 22px; max-width: 1500px; margin: auto; min-width: 0; position: relative;
+}
+body:has(.fu-lab:not([hidden])) { height: auto; min-height: 100dvh; background: #0e1116; }
+body:has(.fu-lab:not([hidden])) .app-workspace { overflow: visible; }
+.fu-lab *, .fu-lab *::before, .fu-lab *::after { box-sizing: border-box; }
+.fu-lab [hidden] { display: none !important; }
+.fu-lab h2 { margin: 0; font-size: 22px; font-weight: 650; }
+.fu-lab h3 { margin: 0 0 8px; font-size: 13px; font-weight: 650; }
+.fu-lab h4 { margin: 10px 0 6px; font-size: 12px; font-weight: 650; color: var(--fu-muted); }
+.fu-heading { padding-bottom: 10px; border-bottom: 1px solid var(--fu-line); margin-bottom: 12px; }
+.fu-heading p { margin: 4px 0 0; color: var(--fu-muted); max-width: 80ch; }
+.fu-disclaimer { font-size: 11px; color: var(--fu-warn) !important; }
+.fu-note { color: var(--fu-muted); font-size: 11px; margin: 4px 0; }
+
+/* Controls */
+.fu-lab button, .fu-lab select { color: inherit; font: inherit; background: var(--fu-panel-2); border: 1px solid var(--fu-line); border-radius: 6px; padding: 6px 10px; min-height: 34px; }
+.fu-lab button { cursor: pointer; }
+.fu-lab button:hover:not(:disabled) { background: var(--fu-raise); border-color: #3a4553; }
+.fu-lab button:disabled { opacity: .4; cursor: default; }
+.fu-lab button[aria-pressed=true] { background: rgba(90, 169, 230, .16); border-color: var(--fu-accent); color: #d8ecfb; }
+.fu-lab :focus-visible { outline: 2px solid var(--fu-accent); outline-offset: 2px; }
+.fu-lab .fu-primary { background: var(--fu-accent); border-color: var(--fu-accent); color: var(--fu-accent-ink); font-weight: 650; }
+.fu-lab .fu-primary:hover:not(:disabled) { background: #7bbcee; border-color: #7bbcee; }
+.fu-lab .fu-emergency { background: #5a1d18; border-color: var(--fu-bad); color: #ffd9d4; font-weight: 700; margin-left: auto; }
+.fu-lab .fu-emergency:hover:not(:disabled) { background: #742820; border-color: #f08377; }
+.fu-lab .fu-stop { border-color: var(--fu-warn); color: #f6dcb5; }
+.fu-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fu-segment { display: inline-flex; gap: 2px; }
+
+/* Cards and start */
+.fu-card { background: var(--fu-panel); border: 1px solid var(--fu-line); border-radius: 8px; padding: 12px; min-width: 0; }
+.fu-start { max-width: 820px; }
+.fu-goals { margin: 6px 0 12px; padding-left: 20px; color: var(--fu-text); }
+.fu-case-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.fu-case-list button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
+.fu-case-list .fu-note { margin: 0; }
+
+/* Console bar */
+.fu-console { display: flex; flex-direction: column; gap: 10px; }
+.fu-bar-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.fu-bar-row > .fu-actions { flex: 1 1 380px; justify-content: flex-end; }
+.fu-case-head { flex: 1 1 320px; min-width: 0; }
+.fu-case-label { font-family: var(--fu-mono); font-size: 13px; }
+.fu-vignette { margin: 3px 0 0; color: var(--fu-muted); max-width: 90ch; }
+.fu-status { margin: 0; min-height: 0; color: #ffd9d4; font-size: 12px; }
+.fu-status:empty { display: none; }
+
+/* Sweep */
+.fu-sweep-card { display: flex; flex-direction: column; gap: 8px; }
+.fu-sweep { display: block; width: 100%; height: 340px; border-radius: 6px; background: #07090c; }
+
+/* Tests */
+.fu-running { margin: 8px 0 2px; font-family: var(--fu-mono); font-size: 12px; color: #d8ecfb; min-height: 18px; }
+.fu-tests [data-fu-results] { margin-top: 8px; }
+
+/* Device panels */
+.fu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+.fu-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid #1f262f; }
+.fu-row:last-child { border-bottom: 0; }
+.fu-row span { color: var(--fu-muted); }
+.fu-lab output { font-family: var(--fu-mono); }
+.fu-lead { padding: 6px 0; border-top: 1px solid #1f262f; }
+.fu-lead h4 { margin: 2px 0 4px; color: var(--fu-text); }
+.fu-metric { display: grid; grid-template-columns: minmax(0, 1fr) auto 84px; gap: 2px 8px; align-items: center; padding: 2px 0; }
+.fu-metric-label { color: var(--fu-muted); }
+.fu-metric-today { grid-column: 1 / -1; font-size: 11px; color: var(--fu-ok); }
+.fu-spark { width: 84px; height: 22px; }
+.fu-spark polyline { fill: none; stroke: var(--fu-accent); stroke-width: 1.5; }
+.fu-spark circle { fill: var(--fu-accent); }
+.fu-spark circle.fu-spark-gap { fill: var(--fu-bad); }
+.fu-gauge { position: relative; height: 14px; border-radius: 7px; margin: 6px 0 2px;
+  background: linear-gradient(90deg, #2f6e4f 0%, #2f6e4f 55%, #8a6a2c 57%, #7d2e27 100%); }
+.fu-gauge-eri { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #f6dcb5; }
+.fu-gauge-mark { position: absolute; top: -4px; width: 10px; height: 22px; margin-left: -5px; border-radius: 3px; background: var(--fu-text); box-shadow: 0 0 0 2px #0e1116; }
+.fu-gauge-scale { display: flex; justify-content: space-between; font-size: 10px; color: var(--fu-muted); margin-bottom: 6px; }
+.fu-counter { display: grid; grid-template-columns: 52px minmax(0, 1fr) 46px; gap: 8px; align-items: center; padding: 3px 0; font-family: var(--fu-mono); font-size: 12px; }
+.fu-bar { height: 8px; background: #0b0e12; border-radius: 4px; overflow: hidden; }
+.fu-bar span { display: block; height: 100%; background: var(--fu-accent); }
+.fu-table-wrap { overflow-x: auto; max-width: 100%; }
+.fu-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.fu-table caption { text-align: left; font-weight: 650; padding-bottom: 4px; }
+.fu-table th, .fu-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #1f262f; }
+.fu-table th { color: var(--fu-muted); font-weight: 600; }
+
+/* Dialogs */
+.fu-dialog { position: fixed; z-index: 30; left: 50%; top: 72px; transform: translateX(-50%); width: min(760px, calc(100vw - 20px)); max-height: calc(100dvh - 96px); overflow: auto;
+  background: var(--fu-panel); border: 1px solid #3a4553; border-radius: 10px; padding: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, .6); }
+.fu-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.fu-dialog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 8px 0; }
+.fu-fieldset { border: 1px solid var(--fu-line); border-radius: 8px; padding: 8px 10px; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.fu-fieldset legend { font-weight: 650; padding: 0 4px; }
+.fu-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; color: var(--fu-muted); }
+.fu-check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.fu-check input { margin-top: 3px; }
+
+/* Score and reveal */
+.fu-reveal { margin-top: 10px; border-color: var(--fu-accent); }
+.fu-reveal h3 { font-size: 16px; }
+.fu-score-list { list-style: none; padding: 0; margin: 6px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 14px; }
+.fu-score-list li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid #1f262f; }
+.fu-score-list li[data-ok=true] output { color: var(--fu-ok); }
+.fu-score-list li[data-ok=false] output { color: var(--fu-warn); }
+.fu-diagnosis { font-size: 15px; font-weight: 650; color: #d8ecfb; }
+
+@media (max-width: 640px) {
+  .fu-lab { padding: 10px; }
+  .fu-lab h2 { font-size: 19px; }
+  .fu-sweep { height: 280px; }
+  .fu-grid { grid-template-columns: minmax(0, 1fr); }
+  .fu-lab .fu-emergency { margin-left: 0; }
+  .fu-bar-row > .fu-actions { justify-content: flex-start; }
+  .fu-dialog { top: 56px; }
+}

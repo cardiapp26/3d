@@ -1,16 +1,20 @@
 // Optional schematic auscultation sound for the examination panel. Heart
 // sounds are short low-frequency sine thumps; the murmur is filtered noise
 // whose gain follows murmurEnvelope over each beat. It is a synthesized
-// teaching caricature, not a recording. The AudioContext is created lazily on
-// the first enable (which must come from a user gesture, autoplay rules).
+// teaching caricature, not a recording. The caller may pass what is heard at
+// the listening site (`heard`) and the chest piece, which colours the output:
+// the bell keeps the low frequencies, the diaphragm the high ones. The
+// AudioContext is created lazily on the first enable (which must come from a
+// user gesture, autoplay rules).
 
 import { phaseToTime, timeToPhase } from './cardiac-cycle.js';
-import { heartSoundEvents, murmurEnvelope } from './exam-findings.js';
+import { heartSoundEvents, murmurEnvelope } from './exam-phono.js';
 
 const LOOKAHEAD_SEC = 0.35;     // schedule this far ahead of the audio clock
 const TICK_MS = 90;             // scheduler period
 const ENVELOPE_POINTS = 24;     // murmur gain ramp points per beat
-const MASTER_GAIN = 0.32;       // modest overall volume
+const MASTER_GAIN = 0.32;       // modest overall volume, at volume 1
+const MAX_VOLUME = 1.5;
 const MURMUR_GAIN = 0.55;
 const THUMP_GAIN = 0.9;
 const THUMP_SEC = 0.055;
@@ -18,7 +22,7 @@ const DEFAULT_THUMP_HZ = 55;
 const THUMP_HZ = { S1: 52, A2: 64, P2: 68, S3: 40, S4: 44, OS: 70, C: 70, EC: 70 };
 
 /** Filter per murmur pitch; unknown pitches use 'medium'. */
-export const PITCH_FILTERS = Object.freeze({
+const PITCH_FILTERS = Object.freeze({
   low: { type: 'lowpass', frequency: 150, Q: 0.7 },
   rumble: { type: 'lowpass', frequency: 150, Q: 0.7 },
   medium: { type: 'bandpass', frequency: 250, Q: 1.2 },
@@ -28,16 +32,25 @@ export const PITCH_FILTERS = Object.freeze({
   musical: { type: 'bandpass', frequency: 180, Q: 14 }
 });
 
+/** Shelf filter per chest piece (a teaching caricature): each one dulls what the other brings out. */
+const PIECE_TONES = Object.freeze({
+  bell: { type: 'highshelf', frequency: 180, gain: -9 },
+  diaphragm: { type: 'lowshelf', frequency: 110, gain: -6 }
+});
+const FLAT_TONE = Object.freeze({ type: 'highshelf', frequency: 180, gain: 0 });
+
 /** Whether this environment can synthesize sound at all. */
 export const audioSupported = () => Boolean(globalThis.AudioContext || globalThis.webkitAudioContext);
 
 /**
  * @param {{ getParams: () => ({ findingId: string, physio: object, pitch: string, bpm: number, rhythm: string,
- *   phase: number, active: boolean }) | null }} options
+ *   phase: number, active: boolean, piece?: 'bell'|'diaphragm',
+ *   heard?: { murmur: (u: number) => number, sounds: Array<{ u: number, amp: number, label: string }> } }) | null }} options
+ *   Without `heard` the finding is played at its source (exam-phono.js); without `piece` the output is not coloured.
  */
 export function createExamAudio({ getParams }) {
-  let ctx = null, master = null, filter = null, murmurGain = null, noise = null;
-  let timer = 0, enabled = false, running = false, nextBeat = 0, pitchKey = '';
+  let ctx = null, master = null, tone = null, filter = null, murmurGain = null, noise = null;
+  let timer = 0, enabled = false, running = false, nextBeat = 0, pitchKey = '', pieceKey = null, volume = 1;
 
   function ensureContext() {
     if (ctx) return ctx;
@@ -46,7 +59,9 @@ export function createExamAudio({ getParams }) {
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = 0;
-    master.connect(ctx.destination);
+    tone = ctx.createBiquadFilter();
+    master.connect(tone);
+    tone.connect(ctx.destination);
     filter = ctx.createBiquadFilter();
     murmurGain = ctx.createGain();
     murmurGain.gain.value = 0;
@@ -71,6 +86,17 @@ export function createExamAudio({ getParams }) {
     filter.type = f.type;
     filter.frequency.setValueAtTime(f.frequency, now);
     filter.Q.setValueAtTime(f.Q, now);
+  }
+
+  function applyPiece(piece) {
+    const key = PIECE_TONES[piece] ? piece : '';
+    if (key === pieceKey) return;
+    pieceKey = key;
+    const t = PIECE_TONES[key] || FLAT_TONE;
+    const now = ctx.currentTime;
+    tone.type = t.type;
+    tone.frequency.setValueAtTime(t.frequency, now);
+    tone.gain.setValueAtTime(t.gain, now);
   }
 
   function thump(at, amp, hz) {
@@ -100,14 +126,15 @@ export function createExamAudio({ getParams }) {
     const bpm = p.bpm > 0 ? p.bpm : 72;
     const rr = 60 / bpm;
     const opts = { rhythm: p.rhythm || 'sinus' };
-    for (const ev of heartSoundEvents(p.findingId, p.physio, opts)) {
+    const murmur = p.heard?.murmur || (u => murmurEnvelope(p.findingId, u, p.physio, opts));
+    for (const ev of p.heard?.sounds || heartSoundEvents(p.findingId, p.physio, opts)) {
       thump(t0 + phaseToTime(ev.u, bpm) * rr, ev.amp, THUMP_HZ[ev.label] || DEFAULT_THUMP_HZ);
     }
     const gain = murmurGain.gain;
     for (let j = 0; j <= ENVELOPE_POINTS; j++) {
       const tau = j / ENVELOPE_POINTS;
       const u = timeToPhase(Math.min(tau, 0.9999), bpm);
-      gain.linearRampToValueAtTime(MURMUR_GAIN * murmurEnvelope(p.findingId, u, p.physio, opts), t0 + tau * rr);
+      gain.linearRampToValueAtTime(MURMUR_GAIN * murmur(u), t0 + tau * rr);
     }
   }
 
@@ -136,9 +163,10 @@ export function createExamAudio({ getParams }) {
       murmurGain.gain.cancelScheduledValues(now);
       murmurGain.gain.setValueAtTime(0, now);
       master.gain.cancelScheduledValues(now);
-      master.gain.setTargetAtTime(MASTER_GAIN, now, 0.05);
+      master.gain.setTargetAtTime(MASTER_GAIN * volume, now, 0.05);
     }
     applyFilter(p.pitch);
+    applyPiece(p.piece);
     if (nextBeat < now) nextBeat = now + 0.02;
     while (nextBeat < now + LOOKAHEAD_SEC) {
       scheduleBeat(nextBeat, p);
@@ -168,6 +196,12 @@ export function createExamAudio({ getParams }) {
       return true;
     },
     isEnabled: () => enabled,
+    /** Listening volume, 0 (silent) to 1.5; 1 is the default. Returns the value in use. */
+    setVolume(value) {
+      volume = Number.isFinite(value) ? Math.max(0, Math.min(MAX_VOLUME, value)) : 1;
+      if (ctx && running) master.gain.setTargetAtTime(MASTER_GAIN * volume, ctx.currentTime, 0.05);
+      return volume;
+    },
     destroy() {
       stop();
       const c = ctx;

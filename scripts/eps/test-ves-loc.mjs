@@ -141,7 +141,7 @@ assert.deepEqual(arrows.slice(0, 3).map(n => `${n.attrs['data-origin']}:${n.attr
 by('data-ves-v1-principle').listeners.click();
 assert.equal(walk(panel.element).some(n => n.attrs['data-ves-v1-principle-overlay'] === ''), false);
 // V1 follows the same rule in the examples: RV-side origins QS, LV free-wall annulus R.
-assert.equal(vesFeatures('tricuspid').v1, 'lbbb'); assert.equal(vesFeatures('para-his').v1, 'lbbb'); assert.equal(vesFeatures('mitral').v1, 'rbbb');
+assert.equal(vesFeatures('tricuspid').v1, 'rs'); assert.equal(vesFeatures('para-his').v1, 'lbbb'); assert.equal(vesFeatures('mitral').v1, 'rbbb');
 { const e = vesEcg('para-his'), peak = l => Math.max(...e.leads[l].filter((_, i) => e.t[i] >= 0 && e.t[i] <= e.width)); assert.ok(peak('III') < .5 * peak('II'), 'para-Hisian: low-amplitude III'); }
 by('data-ves-map-view', 'base').listeners.click();
 panel.select('fascicle');
@@ -162,7 +162,6 @@ assert.equal(by('data-ves-verdict').attrs['data-candidates'], '');
 by('data-ves-reset').listeners.click(); assert.deepEqual(panel.getState().inputs, {});
 assert.equal(panel.getState().scar, true, 'reset cannot silently remove clinical context');
 panel.setActive(false); assert.equal(panel.element.hidden, true);
-console.log('PASS ves-loc: frontal quadrants, Enriquez 2019 stepwise tree (every branch, every example a complete leaf), frontal vector signs match every limb lead, V1 principle overlay, opened RVOT and V1 gradient, opened aortic root with ILTs, 3D/SVG basal atlas, 12 region ECGs with discordant T, limb-lead identities, overlap, V2 ratio boundaries/invalid inputs, anatomically linked recordings, local/Purkinje timing, QS/rS, manual/scar separation, TR/EN, route');
 
 // Handbook 7.4B: RVOT VT against ARVC card, bilingual, with red flags and a chapter citation.
 {
@@ -179,3 +178,25 @@ console.log('PASS ves-loc: frontal quadrants, Enriquez 2019 stepwise tree (every
   assert.equal(RVOT_VT_TEXT.tr.rows.length, RVOT_VT_TEXT.en.rows.length);
   assert.equal(RVOT_VT_TEXT.tr.flags.length, RVOT_VT_TEXT.en.flags.length);
 }
+
+// Measure rendered samples independently of the feature labels and decision tree.
+function segment(id, lead, start = 0, end = Infinity) {
+  const { t, leads, width } = vesEcg(id);
+  return leads[lead].filter((_, i) => t[i] >= start && t[i] <= Math.min(width, end));
+}
+function polarity(id, lead) {
+  const q = segment(id, lead);
+  return Math.max(...q) > -Math.min(...q) ? '+' : '-';
+}
+for (const [id, expected] of [['mitral', '++++++++'], ['papillary-al', '-++++---'], ['papillary-pm', '--++++--']]) {
+  assert.equal(['II','III','V1','V2','V3','V4','V5','V6'].map(l => polarity(id, l)).join(''), expected, id);
+}
+assert.equal(vesFeatures('para-his').width, 'narrow');
+// Right superior axis: apart from the left superior axis of the posterior fascicle.
+assert.deepEqual(['papillary-pm', 'fascicle'].map(id => polarity(id, 'I')), ['-', '+']);
+assert.ok(Math.min(...segment('fascicle','I',0,20)) < -.1);
+assert.ok(Math.max(...segment('fascicle','V1',0,25)) > .2);
+assert.ok(Math.min(...segment('fascicle','V1',30,55)) < -.3);
+assert.ok(Math.max(...segment('fascicle','V1',60,95)) > .9);
+assert.equal(['V1','V2','V6'].map(l => polarity('crux', l)).join(''), '-++');
+console.log('PASS ves-loc: frontal quadrants, Enriquez 2019 stepwise tree (every branch, every example a complete leaf), frontal vector signs match every limb lead, V1 principle overlay, opened RVOT and V1 gradient, opened aortic root with ILTs, 3D/SVG basal atlas, 12 region ECGs with discordant T, limb-lead identities, overlap, V2 ratio boundaries/invalid inputs, anatomically linked recordings, local/Purkinje timing, QS/rS, manual/scar separation, TR/EN, route');

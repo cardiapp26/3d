@@ -4,6 +4,8 @@
  * chamber walls, the papillary muscles, the leaflets and the overlays, and
  * the seam blend between neighbouring chambers. Rest poses are kept on the mesh.
  */
+import { sampleLevel, sampleRadii, squeezeAt } from './lv-wall-map.js';
+
 export const clamp01s = t => Math.max(0, Math.min(1, t));
 const smooth01 = t => { const u = clamp01s(t); return u * u * (3 - 2 * u); };
 
@@ -34,16 +36,37 @@ export function rememberRest(mesh) {
  * Deformation law per chamber, as fractions of the long axis. Ventricles:
  * radial squeeze toward the axis growing to `radial` at the apex, and the AV
  * plane descending toward a still apex by `axial` of the ventricle length
- * (longitudinal shortening). Atria: radial squeeze and shortening toward the
+ * (longitudinal shortening). With a wall map (LV) `radial` is the loss of the
+ * outer surface; the inner layers move further, because the wall keeps its
+ * volume and thickens. `torsion` is the apical rotation in radians, positive
+ * counterclockwise seen from the apex; twistShare gives the other levels, and
+ * the `twist` channel its own timing, apart from the chamber size. Atria: radial squeeze and shortening toward the
  * valve plane with their own size, and their base carried by the AV-plane
  * descent, fading to still at the roof.
  */
 export const CHAMBER_LAW = {
-  lv: { radial: 0.11, axial: 0.07, torsion: 0.10, shape: 'ventricularShape', ventricle: true },
+  lv: { radial: 0.15, axial: 0.07, torsion: 0.19, twist: 'ventricularTwist', shape: 'ventricularShape', ventricle: true },
   rv: { radial: 0.11, axial: 0.07, torsion: 0, shape: 'ventricularShape', ventricle: true },
   la: { radial: 0.08, axial: 0.05, torsion: 0, shape: 'atrialShape', ventricle: false },
   ra: { radial: 0.08, axial: 0.05, torsion: 0, shape: 'atrialShape', ventricle: false },
 };
+
+/**
+ * Basal rotation as a share of the apical one. Healthy adults, MRI tagging:
+ * apex 11.6 +/- 3.8 degrees, base 4.8 +/- 1.7 the other way (Helle-Valle 2005,
+ * doi 10.1161/CIRCULATIONAHA.104.531558); here 10.9 and 4.6.
+ */
+export const BASAL_TWIST_SHARE = -0.42;
+const BASAL_LEVEL = 0.2;
+/**
+ * Rotation of a level as a share of the apical rotation. The fibrous ring
+ * itself does not turn (the leaflets hinge on it and the atrium hangs from
+ * it); the basal muscle just below turns clockwise, the apex counterclockwise.
+ */
+export function twistShare(t) {
+  if (t <= BASAL_LEVEL) return BASAL_TWIST_SHARE * smooth01(t / BASAL_LEVEL);
+  return BASAL_TWIST_SHARE + (1 - BASAL_TWIST_SHARE) * clamp01s((t - BASAL_LEVEL) / (1 - BASAL_LEVEL));
+}
 
 /** AV-plane descent of a ventricle at size `shape`: along its axis, toward the apex. */
 export function baseDescent(frame, law, shape) {
@@ -56,9 +79,9 @@ export function baseDescent(frame, law, shape) {
  * this chamber carries at its base (a ventricle's own, an atrium's from its
  * ventricle); by default a ventricle computes its own and an atrium has none.
  */
-export function fieldCoefficients(frame, law, shape, descent = law.ventricle ? baseDescent(frame, law, shape) : null) {
+export function fieldCoefficients(frame, law, shape, descent = law.ventricle ? baseDescent(frame, law, shape) : null, twist = shape) {
   const d = descent || [0, 0, 0];
-  return { s: clamp01s(shape), radial: law.radial, axial: law.ventricle ? 0 : law.axial, torsion: law.torsion, ax: frame.axis[0], ay: frame.axis[1], az: frame.axis[2], dx: d[0], dy: d[1], dz: d[2] };
+  return { s: clamp01s(shape), radial: law.radial, axial: law.ventricle ? 0 : law.axial, torsion: law.torsion * twist, ax: frame.axis[0], ay: frame.axis[1], az: frame.axis[2], dx: d[0], dy: d[1], dz: d[2] };
 }
 
 /**
@@ -85,10 +108,21 @@ export function descentWeight(plane, x, y, z) {
 
 /**
  * Rest terms of a point in a chamber frame, packed FIELD_TERMS per point:
- * radial vector, axial fraction t, clamped axial distance, and the share of
- * the AV-plane descent (from the shared plane when given, else 1 - t).
+ * radial vector, axial fraction t, clamped axial distance, the share of the
+ * AV-plane descent (from the shared plane when given, else 1 - t), the squeeze
+ * as a share of `radial` and the rotation as a share of `torsion`. A frame
+ * with a wall map (frame.wall, see lv-wall-map.js) measures the radial vector
+ * from the cavity centre line and takes the squeeze from the depth in the wall.
  */
-export const FIELD_TERMS = 6;
+export const FIELD_TERMS = 8;
+const levelScratch = { k: 0, w: 0, ca: 0, cb: 0 }, radiiScratch = { ri: 0, re: 0 };
+function wallTerms(wall, t, out, o) {
+  const { u, v } = wall, level = sampleLevel(wall, t, levelScratch);
+  out[o] -= u[0] * level.ca + v[0] * level.cb; out[o + 1] -= u[1] * level.ca + v[1] * level.cb; out[o + 2] -= u[2] * level.ca + v[2] * level.cb;
+  const a = out[o] * u[0] + out[o + 1] * u[1] + out[o + 2] * u[2], b = out[o] * v[0] + out[o + 1] * v[1] + out[o + 2] * v[2];
+  const { ri, re } = sampleRadii(wall, level, Math.atan2(b, a), radiiScratch);
+  out[o + 6] = squeezeAt(wall.law, t, Math.hypot(a, b), ri, re) / wall.law.radial;
+}
 export function fieldTerms(x, y, z, frame, out, o = 0, plane = null) {
   const [bx, by, bz] = frame.base, [ax, ay, az] = frame.axis;
   const dx = x - bx, dy = y - by, dz = z - bz;
@@ -98,22 +132,25 @@ export function fieldTerms(x, y, z, frame, out, o = 0, plane = null) {
   out[o + 3] = t;
   out[o + 4] = Math.max(0, Math.min(frame.length, proj));
   out[o + 5] = plane ? descentWeight(plane, x, y, z) : 1 - t;
+  out[o + 6] = t * t;
+  out[o + 7] = twistShare(t);
+  if (frame.wall) wallTerms(frame.wall, t, out, o);
   return out;
 }
 
 /**
- * The field kernel: displacement of the point with terms at `terms[o..o+4]`
- * for coefficients `co`. Radial and torsion grow with t^2 from the valve
- * plane; the AV-plane descent takes its per-point share (full on the plane,
+ * The field kernel: displacement of the point with terms at `terms[o..o+7]`
+ * for coefficients `co`. Squeeze and rotation take their per-point shares;
+ * the AV-plane descent takes its per-point share (full on the plane,
  * none at the apex or the atrial roof). Torsion rotates the already squeezed radial vector
- * (small-angle expansion; angle <= 0.1 rad, error below 1e-4).
+ * (small-angle expansion; angle <= 0.19 rad, error below 1e-7).
  */
 export function fieldAt(terms, o, co, out) {
   const rx = terms[o], ry = terms[o + 1], rz = terms[o + 2], t = terms[o + 3], tc = terms[o + 4], f = terms[o + 5];
-  const k = co.s * t * t, q = co.radial * k, a = tc * co.axial * k;
+  const k = co.s * t * t, q = co.radial * co.s * terms[o + 6], a = tc * co.axial * k;
   let x = -rx * q - co.ax * a + co.dx * f, y = -ry * q - co.ay * a + co.dy * f, z = -rz * q - co.az * a + co.dz * f;
   if (co.torsion) {
-    const th = co.torsion * k, qq = 1 - q, c = -0.5 * th * th * qq, sn = th * (1 - th * th / 6) * qq;
+    const th = co.torsion * terms[o + 7], qq = 1 - q, h = th * th, c = -0.5 * h * (1 - h / 12) * qq, sn = th * (1 - h / 6 * (1 - h / 20)) * qq;
     x += c * rx + sn * (co.ay * rz - co.az * ry);
     y += c * ry + sn * (co.az * rx - co.ax * rz);
     z += c * rz + sn * (co.ax * ry - co.ay * rx);
@@ -179,7 +216,7 @@ export function writeWithFrame(mesh, frame, co, plane = null) {
   attr.needsUpdate = true;
 }
 
-export const SEAM_BAND = 0.25;
+export const SEAM_BAND = 0.3;
 /** Share of the neighbouring chamber's field at distance d from it (half at contact). */
 export function seamWeight(d) {
   return d >= SEAM_BAND ? 0 : 0.5 * (1 - smooth01(d / SEAM_BAND));

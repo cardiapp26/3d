@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CIED_NAV_GROUPS, CIED_SECTION_LABELS, createCiedNav, lessonHref } from '../../src/cied/cied-nav.js';
-import { viewFromHash, resolveLang, APP_TEXT } from '../../src/cied/app-text.js';
+import { viewFromHash, paramsFromHash, resolveLang, APP_TEXT } from '../../src/cied/app-text.js';
 import { movedSectionHref } from '../../src/eps/moved-sections.js';
 import { EP_VIEWS } from '../../src/eps/ep-panel.js';
 import { EP_NAV_GROUPS } from '../../src/eps/ep-section-nav.js';
@@ -18,7 +18,7 @@ const bilingual = (text, where) => assert.ok(text?.tr && text?.en, `${where}: TR
 // Sections: the cied-panel views (read from the source, so the CSP model is not loaded in Node).
 const panelSource = fs.readFileSync(new URL('src/cied/cied-panel.js', root), 'utf8');
 const views = JSON.parse(panelSource.match(/CIED_VIEWS = Object\.freeze\((\[[^\]]*\])\)/)[1].replace(/'/g, '"'));
-assert.deepEqual(views, ['csp'], 'CSP / LBBAP is the CIED section');
+assert.deepEqual(views, ['csp', 'followup', 'temp'], 'CSP / LBBAP, the device follow-up and the temporary pacemaker are the CIED sections');
 assert.deepEqual(CIED_NAV_GROUPS.flatMap((g) => g.sections), views, 'every section is listed once in the menu');
 for (const id of views) bilingual(CIED_SECTION_LABELS[id], `section ${id}`);
 for (const group of CIED_NAV_GROUPS) {
@@ -29,6 +29,10 @@ for (const group of CIED_NAV_GROUPS) {
 assert.equal(lessonHref('pacemaker'), './anatomy/#/mode/pacemaker');
 assert.equal(viewFromHash('#/csp', views), 'csp');
 assert.equal(viewFromHash('#/unknown', views), 'csp', 'unknown section opens the first');
+assert.equal(viewFromHash('#/followup?case=pm-003', views), 'followup', 'route query does not change the section');
+assert.equal(paramsFromHash('#/followup?case=pm-003').get('case'), 'pm-003');
+assert.equal(viewFromHash('#/temp?case=capture', views), 'temp');
+assert.equal(paramsFromHash('#/csp').toString(), '', 'no query');
 assert.equal(resolveLang('?lang=en'), 'en');
 for (const key of ['title', 'langLabel', 'shortcuts', 'disclaimer']) bilingual({ tr: APP_TEXT.tr[key], en: APP_TEXT.en[key] }, key);
 
@@ -80,6 +84,8 @@ assert.equal(tab.textContent, 'CSP / LBBAP');
 assert.equal(tab.attributes['aria-current'], 'page');
 tab.click();
 assert.deepEqual(chosen, ['csp']);
+const followTab = groups[0].children.find((c) => c.attributes['data-cied-section'] === 'followup');
+assert.equal(followTab.textContent, 'Cihaz kontrolü', 'follow-up tab in the implant and pacing group');
 assert.deepEqual(groups[0].children.filter((c) => c.attributes['data-cied-lesson']).map((a) => a.attributes.href), ['./anatomy/#/mode/pacemaker', './anatomy/#/mode/bachmann']);
 assert.equal(groups[1].children.find((c) => c.attributes['data-cied-link']).attributes.href, '../ecg/?lesson=pacing', 'paced ECG stays in the ECG module, linked here');
 assert.equal(groups[0].children[0].textContent, 'İmplantasyon ve pacing');
@@ -88,4 +94,4 @@ nav.render('csp');
 assert.equal(groups[0].children[0].textContent, 'Implantation and pacing');
 assert.equal(nav.element.attributes['aria-label'], 'Sections');
 
-console.log('PASS cied-page: CSP / LBBAP section, 3D device lessons on the CIED 3D page, header and welcome entries, old EPS #/csp moves to CIED, bilingual menu');
+console.log('PASS cied-page: CSP / LBBAP, device follow-up and temporary pacemaker sections, route query, 3D device lessons on the CIED 3D page, header and welcome entries, old EPS #/csp moves to CIED, bilingual menu');

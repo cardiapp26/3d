@@ -1,12 +1,14 @@
 // CIED page entry (cardiac implantable electronic devices): the shared Cardia header
 // (site-header.js) with the language switch shared with the other pages, the CIED panel (grouped
 // section menu beside the open section, cied-panel.js) and the site notice. The open section
-// lives in the address (#/csp).
+// lives in the address (#/csp, #/followup?case=pm-003).
 import './style.css';
 import './csp/csp.css';
+import './followup/followup.css';
+import './temp/temp.css';
 import { mountSiteHeader } from '../site-header.js';
 import { createPersonalNotes } from '../personal-notes.js';
-import { APP_TEXT, LANGS, resolveLang, viewFromHash } from './app-text.js';
+import { APP_TEXT, LANGS, resolveLang, viewFromHash, paramsFromHash } from './app-text.js';
 import { createCiedPanel, CIED_VIEWS } from './cied-panel.js';
 import { initialLanguage, rememberLanguage } from '../entry-language.js';
 import { linkToLastRoute } from '../entry-route.js';
@@ -25,9 +27,10 @@ const workspace = document.querySelector('[data-app-workspace]');
 const panel = createCiedPanel(workspace, {
   getLang,
   initial: viewFromHash(location.hash, CIED_VIEWS),
+  initialParams: paramsFromHash(location.hash),
   onSection: (id) => { history.replaceState(null, '', `#/${id}`); }
 });
-window.addEventListener('hashchange', () => panel.showView(viewFromHash(location.hash, CIED_VIEWS)));
+window.addEventListener('hashchange', () => panel.showView(viewFromHash(location.hash, CIED_VIEWS), paramsFromHash(location.hash)));
 
 const langButtons = LANGS.map((id) => {
   const button = document.createElement('button');
@@ -64,7 +67,7 @@ function setLang(next) {
 // field that takes text typing (a focused button or slider would otherwise take the key).
 const TEXT_INPUT = 'textarea, input:is([type=text], [type=search], [type=password], [type=email], [type=url], :not([type])), [contenteditable=""], [contenteditable="true"]';
 const isSpaceKey = (event) => event.code === 'Space' || event.key === ' ' || event.key === 'Spacebar';
-const SPACE_TARGETS = Object.freeze({ csp: '[data-csp-play]' });
+const SPACE_TARGETS = Object.freeze({ csp: '[data-csp-play]', followup: '[data-fu-freeze]', temp: '[data-tp-play]' });
 const spaceTarget = () => {
   const selector = SPACE_TARGETS[panel.getActiveView()];
   return selector ? panel.element.querySelector(selector) : null;

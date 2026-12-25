@@ -16,6 +16,10 @@ import { createIschemicCascadeLab } from './ischemic-cascade-lab.js';
 import { createHeartFailureLab } from './heart-failure-lab.js';
 import { createPericardialLab } from './pericardial-lab.js';
 import { createElectrophysLab } from './electrophys-lab.js';
+import { createAvConcealmentLab } from './av-concealment-lab.js';
+import { createAtrialRhythmsLab } from './atrial-rhythms-lab.js';
+import { createAvReentryLab } from './av-reentry-lab.js';
+import { createPvcSitesLab } from './pvc-sites-lab.js';
 import { createForresterLab } from './forrester-lab.js';
 import { createValvularLab } from './valvular-lab.js';
 import { createRegurgitationLab } from './regurgitation-lab.js';
@@ -53,6 +57,10 @@ const LAB_FACTORIES = {
   'forrester': createForresterLab,
   'valvular': createValvularStation,
   'electrophys': createElectrophysLab,
+  'flutter-af': createAvConcealmentLab,
+  'atrial-rhythms': createAtrialRhythmsLab,
+  'av-reentry': createAvReentryLab,
+  'pvc-sites': createPvcSitesLab,
   'hypertension-vascular': createVascularStation,
   'pah-rv': createPahRvLab,
   'achd-shunts': createAchdShuntsLab

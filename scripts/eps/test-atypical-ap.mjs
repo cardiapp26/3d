@@ -87,4 +87,24 @@ for (const [lang, terms] of [
   assert.ok(!text.includes(String.fromCharCode(0x2014)), `${lang}: no em dash`);
 }
 
+// 4. Slow-fast AVNRT with a bystander concealed nodoventricular pathway (cNVP):
+// V-on-His tachycardia (TCL 360 ms), 280 ms His-refractory RV PVC, Reset Sequence A -> H
+// (A advances first 360 -> 350 ms while committed H stays 360 ms and RV V-V is 440 ms;
+// then next H advances 360 -> 340 ms and RV V-V is 350 ms).
+const cnvp = atypicalPhenomenaRecording('avnrt-bystander-cnvp');
+const cM = atypicalPhenomenaMeasurements(cnvp);
+assert.equal(cnvp.mechanism, 'avnrt-bystander-cnvp');
+assert.deepEqual([cM.TCL, cM['PVC (V-V)'], cM['A-A (reset)'], cM['H-H (PVC)'], cM['H-H (reset)'], cM['V-V (komp.)'], cM['V-V (reset)']], [360, 280, 350, 360, 340, 440, 350], 'bystander cNVP Reset Sequence A->H timings');
+assert.deepEqual([cM['ΔA'], cM['ΔH']], [-10, -20], 'A advances 10 ms first, then H advances 20 ms');
+const cnvpLadder = buildLadder(inferLadderEvents(cnvp.events, { mechanism: cnvp.mechanism }), { until: cnvp.windowMs });
+assert.ok(cnvpLadder.links.some((l) => l.kind === 'slow'), 'ladder: antegrade slow pathway');
+assert.ok(cnvpLadder.links.some((l) => l.kind === 'retro-fast'), 'ladder: retrograde fast pathway');
+assert.ok(cnvpLadder.links.some((l) => l.kind === 'ap-retro'), 'ladder: retrograde cNVP link bypassing His');
+assert.ok(cnvpLadder.links.some((l) => l.kind === 'block'), 'ladder: collision inside AVN');
+for (const lang of ['tr', 'en']) {
+  const txt = ATYPICAL_PHENOMENA_TEXT['avnrt-bystander-cnvp'][lang];
+  assert.match(txt, /cNVP.*A → H.*350.*340/s, `${lang}: cNVP A->H explanation`);
+  assert.ok(!txt.includes(String.fromCharCode(0x2014)), `${lang}: no em dash`);
+}
+
 console.log(`PASS atypical-ap: ${ATYPICAL_PHENOMENA_EXAMPLES.length} recordings verified with event-derived calipers and ladder`);

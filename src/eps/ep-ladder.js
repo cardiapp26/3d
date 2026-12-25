@@ -12,7 +12,7 @@
 const ATRIAL_CHANNELS = ['hra', 'his-p', 'his-d', 'cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12', 'halo-910', 'halo-78', 'halo-56', 'halo-34', 'halo-12'];
 const ATRIAL_SPREAD_MS = 90;
 const RETRO_NODAL = Object.freeze({ 'avn-fast': 'retro-fast', 'avn-slow': 'retro-slow' });
-const AP_ORIGINS = new Set(['ap-left', 'ap-ps']);
+const AP_ORIGINS = new Set(['ap-left', 'ap-ps', 'cnvp']);
 // An activation this close to the window end may still be on its way down: not read as blocked.
 const PENDING_MS = 450;
 
@@ -71,6 +71,13 @@ export function buildLadder(events, { until = Infinity } = {}) {
       const v = lastBefore(ventricles, beat.t, 400);
       const from = h && (!v || h.t >= v.t - 60) ? ['AV', h.t] : v ? ['V', v.t] : null;
       if (from) links.push({ kind: RETRO_NODAL[beat.origin], from, to: ['A', beat.t] });
+    } else if (beat.origin === 'cnvp') {
+      // Concealed nodoventricular pathway: retrograde link from the His-refractory RV PVC to the advanced A,
+      // while the concurrent retrograde nodal wave from the committed His collides inside the AV node.
+      const pvc = ventricles.filter((x) => x.origin === 'rv' && x.t < beat.t && beat.t - x.t <= 550).at(-1) || lastBefore(ventricles, beat.t, 550);
+      if (pvc) links.push({ kind: 'ap-retro', from: ['V', pvc.t], to: ['A', beat.t] });
+      const h = lastBefore(his, beat.t, 120);
+      if (h) links.push({ kind: 'block', from: ['AV', h.t], to: ['AV', Math.min(beat.t - 10, h.t + 35)] });
     } else if (AP_ORIGINS.has(beat.origin)) {
       const v = lastBefore(ventricles, beat.t, 300);
       if (v) links.push({ kind: 'ap-retro', from: ['V', v.t], to: ['A', beat.t] });
@@ -91,7 +98,7 @@ const ANTIDROMIC_PATHWAY_MECHANISMS = new Set(['mahaim-antidromic']);
 // Tachycardias whose His comes from a ventricular circuit: a His pairs with an atrial activation only at a normal AH.
 const HIS_CIRCUIT_MECHANISMS = new Set(['fascicular-reentry', 'bundle-branch-reentry']);
 // Only the AV nodal reentry cases have a slow pathway to read.
-const DUAL_PATHWAY_MECHANISMS = new Set(['avnrt-typical', 'avnrt-atypical']);
+const DUAL_PATHWAY_MECHANISMS = new Set(['avnrt-typical', 'avnrt-atypical', 'avnrt-bystander-cnvp']);
 const PATHWAY_MECHANISMS = new Set(['avrt-orthodromic', 'pjrt', 'wpw-pattern']);
 const DISTAL_CS = new Set(['cs-12', 'cs-34']);
 const ATRIAL_STIM = new Set(['hra', 'cs-910', 'cs-12', 'halo-12', 'abl-d']);
@@ -142,7 +149,7 @@ export function inferLadderEvents(events, { mechanism = null } = {}) {
     let origin;
     // Explicit teaching phase annotation, e.g. nodal return after AP ablation.
     // It states known physiology; it is not diagnostic inference from timing.
-    const declared = c.find((x) => ['avn-fast', 'avn-slow', 'ap-left', 'ap-ps'].includes(x.e.ladderOrigin))?.e.ladderOrigin;
+    const declared = c.find((x) => ['avn-fast', 'avn-slow', 'ap-left', 'ap-ps', 'cnvp'].includes(x.e.ladderOrigin))?.e.ladderOrigin;
     if (declared) origin = declared;
     else if (paced) origin = 'paced';
     else if (fibrillation) origin = 'af';
@@ -163,7 +170,7 @@ export function inferLadderEvents(events, { mechanism = null } = {}) {
   // close behind a V or an RV stimulus).
   let lastFastAh = null;
   for (const h of hisList) {
-    if (h.retro || ventricles.some((v) => h.t - v.t >= 0 && h.t - v.t <= 80) || stims.some((s) => s.ch === 'rv' && h.t - s.t >= 0 && h.t - s.t <= 150)) continue;
+    if (h.retro || (!h.antegrade && (ventricles.some((v) => h.t - v.t >= 0 && h.t - v.t <= 80) || stims.some((s) => s.ch === 'rv' && h.t - s.t >= 0 && h.t - s.t <= 150)))) continue;
     const c = clusters.filter((x) => h.t - x.hisA >= 30 && h.t - x.hisA <= 450).at(-1);
     if (!c) continue;
     const ah = h.t - c.hisA;

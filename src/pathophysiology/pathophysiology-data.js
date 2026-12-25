@@ -38,6 +38,46 @@ export const PATHOPHYS_STATIONS = [
     )
   },
   {
+    id: 'flutter-af',
+    group: 'electrophysiology',
+    title: t('Flutter AF’ye dönünce ventrikül hızı neden yavaşlar?', 'Why does the ventricular rate slow when flutter becomes AF?'),
+    shortTitle: t('Flutter → AF: Hız Neden Düşer?', 'Flutter → AF: Why the Rate Falls'),
+    intro: t(
+      'Atriyum hızlanır, ama ventrikül çoğu zaman yavaşlar. AV düğüme daha sık ve düzensiz gelen uyarıların bir kısmı düğüme girip içinde söner. Sönen uyarı ventriküle ulaşmaz, fakat düğümü yeniden refrakter bırakır.',
+      'The atria speed up, yet the ventricles usually slow down. Impulses now reach the AV node more often and irregularly, and some of them enter it and die inside. They never reach the ventricles, but they leave the node refractory again.'
+    )
+  },
+  {
+    id: 'atrial-rhythms',
+    group: 'electrophysiology',
+    title: t('Atriyal Flutter Yönleri, Perimitral Flutter, Fokal AT ve MAT', 'Atrial Flutter Directions, Perimitral Flutter, Focal AT and MAT'),
+    shortTitle: t('Atriyal Flutter, Fokal AT ve MAT', 'Atrial Flutter, Focal AT & MAT'),
+    intro: t(
+      'Uyarı cephesini iki atriyumun haritasında izleyin ve aynı anda EKG’de okuyun. Devrenin yönü veya odağın yeri değişince F ve P dalgasının yönü de değişir.',
+      'Follow the wavefront on a map of both atria and read it on the ECG at the same moment. When the direction of the circuit or the site of the focus changes, the F or P wave changes with it.'
+    )
+  },
+  {
+    id: 'av-reentry',
+    group: 'electrophysiology',
+    title: t('WPW (Kent), Mahaim, Ortodromik ve Antidromik AVRT, AVNRT', 'WPW (Kent), Mahaim, Orthodromic and Antidromic AVRT, AVNRT'),
+    shortTitle: t('WPW, Mahaim, AVRT ve AVNRT', 'WPW, Mahaim, AVRT & AVNRT'),
+    intro: t(
+      'Uyarının hangi yoldan indiğini ve hangi yoldan geri çıktığını kalp kesitinde, EKG’de ve merdiven diyagramında birlikte izleyin. İnen yol QRS’in genişliğini, çıkan yol P dalgasının yerini belirler.',
+      'Follow which way the impulse goes down and which way it returns, on the heart section, the ECG and the ladder diagram together. The descending limb sets the QRS width; the ascending limb sets the place of the P wave.'
+    )
+  },
+  {
+    id: 'pvc-sites',
+    group: 'electrophysiology',
+    title: t('Ventriküler Ekstrasistoller: Lokalizasyona Göre EKG', 'Premature Ventricular Complexes: the ECG by Site of Origin'),
+    shortTitle: t('VES Lokalizasyonu', 'PVC Localization'),
+    intro: t(
+      'Bir çıkış bölgesi seçin; uyarının ventriküllerde yayılımını, frontal vektörü ve 12 derivasyonu birlikte izleyin. Dalga bir derivasyona yaklaşıyorsa o derivasyonda R, uzaklaşıyorsa S büyür.',
+      'Choose a site of origin and follow the spread through the ventricles, the frontal vector and the 12 leads together. A wave that moves towards a lead gives it a taller R; a wave that moves away gives it a deeper S.'
+    )
+  },
+  {
     id: 'pv-loop',
     group: 'mechanics',
     title: t('Basınç-Hacim (PV) Döngüsü ve Ventrikül Mekaniği', 'Pressure-Volume (PV) Loop and Ventricular Mechanics'),

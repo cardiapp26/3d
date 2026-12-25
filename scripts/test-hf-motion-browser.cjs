@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || '/Users/yh/.cache/code
 const {startApp}=require('./lib/app-server.cjs');
 const assert=require('node:assert/strict');
 
-const STATIONS=['heart-failure','pericardial','myocardial-ckm','forrester','ischemic-cascade','atherogenesis','pv-loop','starling-laplace','valvular','electrophys','hypertension-vascular','pah-rv','achd-shunts'];
+const STATIONS=['heart-failure','pericardial','myocardial-ckm','forrester','ischemic-cascade','atherogenesis','pv-loop','starling-laplace','valvular','electrophys','flutter-af','atrial-rhythms','av-reentry','pvc-sites','hypertension-vascular','pah-rv','achd-shunts'];
 
 /** Snapshot of the moving parts in the toggle's section: CSS particle position, else the SVG markup. */
 const snapshot=page=>page.evaluate(()=>{

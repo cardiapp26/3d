@@ -14,11 +14,11 @@ let notes = null;
 const TEXTS = {
   tr: {
     title: 'Cardia · Koroner Anjiyografi',
-    disclaimer: 'Cardia’nın mevcut 3B kalp atlası ve floroskopi görünümü kullanılır. Floroskopi, atlas yüzeylerinin geometrik projeksiyonudur; hasta röntgeni değildir. C-arm cihazı ve koroner lezyon alıştırması şematiktir. Eğitim ve simülasyon amaçlıdır.'
+    disclaimer: 'Cardia’nın mevcut 3B kalp atlası ve floroskopi görünümü kullanılır. Floroskopi, atlas yüzeylerinin geometrik projeksiyonudur; hasta röntgeni değildir. Şematik koroner sinede göğüs kafesi, kateter, kontrast dolumu ve gürültü prosedürel bir öğretim projeksiyonudur; hasta grafisi ya da fiziksel X ışını zayıflama simülasyonu değildir. C-arm cihazı ve koroner lezyon alıştırması şematiktir. Vaka modundaki gizli lezyonlar ve puanlar tasarlanmış öğretim değerleridir, hasta verisi değildir. Eğitim ve simülasyon amaçlıdır.'
   },
   en: {
     title: 'Cardia · Coronary Angiography',
-    disclaimer: 'Uses the existing Cardia 3D heart atlas and fluoroscopy view. Fluoroscopy is a geometric projection of atlas surfaces, not a patient radiograph. The C-arm device and coronary lesion exercise are schematic. For education and simulation.'
+    disclaimer: 'Uses the existing Cardia 3D heart atlas and fluoroscopy view. Fluoroscopy is a geometric projection of atlas surfaces, not a patient radiograph. In the schematic coronary cine, the thorax, catheter, contrast filling and noise are a procedural teaching projection, not a patient radiograph and not a physical X-ray attenuation simulation. The C-arm device and coronary lesion exercise are schematic. Hidden lesions and scores in case mode are designed teaching values, not patient data. For education and simulation.'
   }
 };
 

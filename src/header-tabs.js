@@ -6,7 +6,8 @@
  * When a mode has tools, its group tab opens one left panel holding both: the
  * group's modes at the top and the mode's tools below (no separate Tools tab).
  * Wide screens list the modes, always open, in the left rail (side-rail.js) and
- * show the Tools tab; a page with module pages (angiography) lists those instead.
+ * show the Tools tab; a page with module pages (angiography) lists those instead,
+ * with the lesson steps of a menu-listed lesson (hemodynamics) under them.
  */
 import { ensureSideRail, SIDE_RAIL_QUERY } from './side-rail.js';
 
@@ -31,6 +32,7 @@ export function createHeaderTabs({ getLang = () => 'tr' } = {}) {
   const wide = window.matchMedia(SIDE_RAIL_QUERY);
   const railLayout = () => wide.matches && !mobile.matches;
   const pagesCover = () => document.body.dataset.modulePages === 'true';
+  const hasStepList = Boolean(nav.querySelector('.mode-leaf'));
   const railLabel = { tr: WORDS.tr.rail, en: WORDS.en.rail };
   const groups = [...nav.querySelectorAll('.mode-group')];
   const drawerTabs = {
@@ -55,9 +57,12 @@ export function createHeaderTabs({ getLang = () => 'tr' } = {}) {
   // Phones: the list lives in the Modes sheet, after its search field.
   // Wide screens: the list sits open in the left rail (hidden when the module pages cover it).
   function place() {
-    nav.hidden = railLayout() && pagesCover();
+    const stepsOnly = railLayout() && pagesCover() && hasStepList;
+    nav.hidden = railLayout() && pagesCover() && !stepsOnly;
     const inRail = railLayout() && !pagesCover();
     document.body.classList.toggle('modes-in-rail', inRail);
+    // Module pages head the rail; only the lesson's chapters and steps follow them.
+    nav.classList.toggle('steps-only', stepsOnly);
     if (mobile.matches) {
       closeAll();
       const search = aside.querySelector('#aside-search');
@@ -66,6 +71,9 @@ export function createHeaderTabs({ getLang = () => 'tr' } = {}) {
       setGroup(null);
       const rail = ensureSideRail({ label: railLabel, getLang });
       if (nav.parentElement !== rail.body) rail.body.append(nav);
+    } else if (stepsOnly) {
+      setGroup(null);
+      document.querySelector('.side-rail .side-rail-body')?.append(nav);
     } else if (nav.parentElement !== bar) {
       bar.prepend(nav);
     }
@@ -73,7 +81,7 @@ export function createHeaderTabs({ getLang = () => 'tr' } = {}) {
 
   // ---- Mode group menus -------------------------------------------------
   const tabOf = group => group.querySelector('.mode-group-tab');
-  const itemsOf = group => [...group.querySelectorAll('[data-mode]')];
+  const itemsOf = group => [...group.querySelectorAll('[data-mode]:not([hidden])')];
   function setGroup(group, focusItem = false) {
     openGroup = group;
     for (const other of groups) {

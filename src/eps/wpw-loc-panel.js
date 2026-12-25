@@ -3,6 +3,7 @@ import { WPW_EXAMPLES, visualSvg, renderAnnulusMap, renderPolarity, renderEpMoni
 import { WPW_LOC_TEXT } from './wpw-loc-text.js';
 import { createBostonGuide } from './ap-boston-guide.js';
 import { createKentBasics } from './wpw-kent-basics.js';
+import { createBraunwaldGuide } from './wpw-braunwald-guide.js';
 
 /*
  * WPW visual workbook: three learning pages. (1) the surface ECG algorithm:
@@ -122,7 +123,13 @@ export function createWpwLocPanel(doc, { getLang = () => 'tr' } = {}) {
     }
   });
   const boston = createBostonGuide(doc, L);
-  loc.c.replaceChildren(kentBasics.element, loc.h, locHint, progress, locLayout, verdict, pathList, locReset, easyBox, boston.element);
+  // Braunwald's simple three-step algorithm, checked against Fitzpatrick 1994 and Arruda 1998.
+  const braunwaldGuide = createBraunwaldGuide(doc, {
+    getLang: L,
+    siteName: (id) => T().loc.sites[id].name,
+    onLoadSite(id) { state.leads = { ...WPW_EXAMPLES[id] }; state.csSite = id; render(); }
+  });
+  loc.c.replaceChildren(kentBasics.element, loc.h, locHint, progress, locLayout, verdict, pathList, locReset, easyBox, braunwaldGuide.element, boston.element);
   let lastArrudaSite = null;
 
   // ---- 2. coronary sinus -------------------------------------------------------------------
@@ -191,6 +198,7 @@ export function createWpwLocPanel(doc, { getLang = () => 'tr' } = {}) {
 
     // 1
     boston.render();
+    braunwaldGuide.render();
     loc.h.textContent = t.loc.title; locHint.textContent = t.loc.hint; locReset.textContent = t.loc.reset;
     const result = localize(state.leads);
     if (result.site) state.csSite = result.site;

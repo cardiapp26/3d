@@ -9,7 +9,7 @@
  * Synthetic teaching timelines on a millisecond scale; fiducial events stand
  * for measured onsets and electrograms.
  */
-import { surfaceBeat, merge, ev, far, mono, CH_SVT } from './ep-beats.js';
+import { surfaceBeat, svtBeat, merge, onlyChannels, ev, far, mono, A_TYPICAL, CH_SVT } from './ep-beats.js';
 import { cal, ref, measure } from './ep-caliper.js';
 
 export const ATYPICAL_PHENOMENA_SOURCE = 'https://doi.org/10.15420/aer.2022.12'; // Sternick, Mahaim revisited 2022; Ho 2019 (book, ISBN 9781975101107)
@@ -17,6 +17,7 @@ export const ATYPICAL_PHENOMENA_SOURCE = 'https://doi.org/10.15420/aer.2022.12';
 export const ATYPICAL_PHENOMENA_EXAMPLES = Object.freeze([
   ['ap-mahaim', 'Atipik AP: Mahaim (atriyofasiküler) yol ve M potansiyeli', 'Atypical AP: Mahaim (atriofascicular) pathway and M potential'],
   ['ap-decremental-av', 'Atipik AP: hıza bağımlı atriyoventriküler yol (el kitabı Trase 5.8)', 'Atypical AP: rate-dependent atrioventricular pathway (Handbook Tracing 5.8)'],
+  ['avnrt-bystander-cnvp', 'AVNRT + seyirci cNVP: His-refrakter PVC (A → H reset)', 'AVNRT with bystander cNVP: His-refractory PVC (A → H reset)'],
   ['ep-supernormality', 'Sıradışı fenomen: süpernormal iletim', 'Unusual phenomenon: supernormal conduction']
 ].map(Object.freeze));
 
@@ -205,6 +206,75 @@ recordings['ep-supernormality'] = {
   derivedMeasurements: []
 };
 
+// ---------------------------------------------------------------------------
+// 4. Slow-Fast AVNRT with a bystander concealed nodoventricular pathway (cNVP).
+// V-on-His tachycardia (TCL = 360 ms) induced after an AH jump.
+// A His-refractory RV PVC at coupling 280 ms (S = 790, RV V = 795) leaves the
+// committed H unchanged (H1-H2 = 360 ms) while conducting up the cNVP (TVA ->
+// upper LIE/FP junction) to produce Reset Sequence A -> H:
+//   - A advances first by 10 ms (A2-A3 = 350 ms) while H2-H3 stays 360 ms
+//     (compensatory RV V2-V3 = 440 ms = 720 - 280 ms).
+//   - After descending the slow pathway, the next H advances by 20 ms
+//     (H3-H4 = 340 ms, RV V3-V4 = 350 ms), and A3-A4 returns to 360 ms.
+// ---------------------------------------------------------------------------
+const concentricA = (baseV, extra = {}) => Object.fromEntries(
+  Object.entries(A_TYPICAL).map(([ch, dt]) => [ch, [ev('A', baseV + dt, 0.7, 5, extra)]])
+);
+recordings['avnrt-bystander-cnvp'] = {
+  id: 'avnrt-bystander-cnvp',
+  mechanism: 'avnrt-bystander-cnvp',
+  windowMs: 1850,
+  channels: CH_SVT,
+  events: onlyChannels(merge(
+    // Beat 0 & Beat 1: baseline V-on-His S-F AVNRT (TCL 360 ms)
+    svtBeat(160, A_TYPICAL),
+    svtBeat(520, A_TYPICAL),
+    // Beat 2: His-refractory RV PVC at 280 ms coupling (RV V1 = 515 -> RV V2 = 795); H2 = 835 unmoved
+    surfaceBeat(815, { wide: true }),
+    {
+      rv: [ev('S', 790, 0.5, 2), ev('V', 795, 0.9)],
+      'his-p': [ev('H', 835, 0.3, 4, { antegrade: true }), far('V', 855, 0.5, 10)],
+      'his-d': [ev('H', 835, 0.7, 4, { antegrade: true }), far('V', 855, 0.6, 10)],
+      'cs-910': [far('V', 858, 0.4, 10)],
+      'cs-56': [far('V', 862, 0.4, 10)],
+      'cs-12': [far('V', 866, 0.4, 10)]
+    },
+    concentricA(880),
+    // Beat 3: H3 = 1195 on time (H2-H3 = 360 ms, RV V2-V3 = 440 ms), while A3 advances 10 ms via cNVP (A2-A3 = 350 ms)
+    svtBeat(1240, {}),
+    concentricA(1230, { ladderOrigin: 'cnvp' }),
+    // Beat 4: H4 = 1535 advances 20 ms via SP (H3-H4 = 340 ms, RV V3-V4 = 350 ms), A3-A4 returns to 360 ms
+    surfaceBeat(1580),
+    {
+      'his-p': [ev('H', 1535, 0.3, 4), ev('V', 1580, 0.7, 6)],
+      'his-d': [ev('H', 1535, 0.7, 4), ev('V', 1580, 0.9)],
+      'cs-910': [far('V', 1595, 0.4, 8)],
+      'cs-56': [far('V', 1599, 0.4, 8)],
+      'cs-12': [far('V', 1603, 0.4, 8)],
+      rv: [ev('V', 1585, 0.9)]
+    },
+    concentricA(1590)
+  ), CH_SVT),
+  markers: [
+    { t: 790, label: { tr: 'S: His-refrakter PVC (280 ms)', en: 'S: His-refractory PVC (280 ms)' } },
+    { t: 1285, label: { tr: 'Önce A reset (350 ms · −10 ms)', en: 'A resets first (350 ms · −10 ms)' } },
+    { t: 1535, label: { tr: 'Sonra H reset (340 ms · −20 ms)', en: 'Then H resets (340 ms · −20 ms)' } }
+  ],
+  calipers: [
+    cal('TCL', ref('hra', 'A', 0), ref('hra', 'A', 1), 'hra'),
+    cal('PVC (V-V)', ref('rv', 'V', 1), ref('rv', 'V', 2), 'rv'),
+    cal('A-A (reset)', ref('hra', 'A', 2), ref('hra', 'A', 3), 'hra'),
+    cal('H-H (PVC)', ref('his-d', 'H', 2), ref('his-d', 'H', 3), 'his-d'),
+    cal('H-H (reset)', ref('his-d', 'H', 3), ref('his-d', 'H', 4), 'his-d'),
+    cal('V-V (komp.)', ref('rv', 'V', 2), ref('rv', 'V', 3), 'rv'),
+    cal('V-V (reset)', ref('rv', 'V', 3), ref('rv', 'V', 4), 'rv')
+  ],
+  derivedMeasurements: [
+    { label: 'ΔA', subtract: ['A-A (reset)', 'TCL'] },
+    { label: 'ΔH', subtract: ['H-H (reset)', 'TCL'] }
+  ]
+};
+
 /** Fresh copy so caliper/recorder callers cannot mutate other examples. */
 export function atypicalPhenomenaRecording(id) {
   return recordings[id] ? structuredClone({ markers: [], ...recordings[id] }) : null;
@@ -256,6 +326,11 @@ export const ATYPICAL_PHENOMENA_TEXT = Object.freeze({
   'ap-decremental-av': {
     tr: 'Hıza bağımlı atriyoventriküler yol (el kitabı 5.8A-B, Trase 5.8): HRA sürüşünde (S1S1 600 ms) QRS hafif preeksitedir; His ekstrasistolü preeksite olmayan referanstır. S2 300 ms ile AH 63\'ten 93 ms\'ye uzar (düğüm gecikmesi); S-delta da yoldaki hafif gecikmeyle 142\'den 155 ms\'ye uzar, ama düğümden az, bu yüzden QRS daha preeksite olur. Son atım yolun kendisinden çıkan bir ektopidir: tam preeksitedir, aksı sol değil yataydır, RV apeks EGM QRS başlangıcından yaklaşık 20 ms sonradır ve atriyumlara düğümden geri iletilir (öncesinde olası retrograd His). Bu bulgular atriyofasiküler değil atriyoventriküler bağlantıyı düşündürür: atriyofasiküler yol RV apeksi yakınında sağ dala girer, preeksite QRS sol akslı LBBB\'ye benzer ve en erken aktivasyon RV apekstedir; hıza bağımlı atriyoventriküler yol anulusa girer, QRS yola göre değişir ve RV apeks görece geç aktive olur. Adlandırma: yolların çok büyük kısmı atriyoventrikülerdir; nadir tipler atriyofasiküler (bunların en sık görüleni), atriyo-His (AV düğüm ve His\'i atlar), nodoventriküler (AV düğümden ventrikül miyokardına) ve son derece nadir fasikülo-ventrikülerdir (dal sisteminden miyokardın bir bölümünü erken aktive eder). Hıza bağımlı preeksitasyon yapan bağlantılara sık "Mahaim lifi" denir, ama eponim yerine anatomik ad tercih edilir: Mahaim bu fizyolojiyi nodoventriküler bağlantıya bağlamıştı; ablasyon döneminde nedenin genellikle düğümden uzakta atriyumdan çıkan bir yol (atriyofasiküler ya da atriyoventriküler) olduğu anlaşıldı.',
     en: 'Rate-dependent atrioventricular pathway (Handbook 5.8A-B, Tracing 5.8): during the HRA drive (S1S1 600 ms) the QRS is subtly preexcited; the His extrasystole is the non-preexcited reference. With S2 at 300 ms the AH lengthens from 63 to 93 ms (nodal delay); the S-delta also lengthens, from 142 to 155 ms, with slight delay in the pathway, but less than in the node, so the QRS becomes more preexcited. The last beat is an ectopic arising from the pathway itself: fully preexcited, with a horizontal rather than left axis, the RV apical EGM about 20 ms after the QRS onset, conducted up the node to the atria (possibly preceded by a retrograde His). These features suggest an atrioventricular rather than atriofascicular connection: an atriofascicular pathway inserts into the right bundle near the RV apex, its preexcited QRS resembles LBBB with a left axis and the earliest activation is at the RV apex; a rate-dependent atrioventricular pathway inserts at the annulus, the QRS depends on its location and the RV apex is activated relatively late. Nomenclature: the overwhelming majority of pathways are atrioventricular; the unusual variants are atriofascicular (the most frequent of them), atrio-His (bypassing the AV node and the His bundle), nodoventricular (from the AV node to the ventricular myocardium) and the exceptionally rare fasciculoventricular (from the bundle branches, activating part of the ventricle early). Connections with rate-dependent preexcitation are often called "Mahaim fibers", but an anatomical description is preferred to the eponym: Mahaim ascribed the physiology to a nodoventricular connection, and catheter ablation showed the cause is usually a pathway arising in the atrium well away from the node (atriofascicular or atrioventricular).',
+    source: ATYPICAL_PHENOMENA_SOURCE
+  },
+  'avnrt-bystander-cnvp': {
+    tr: 'Seyirci gizli nodoventriküler yollu (cNVP) yavaş–hızlı AVNRT (Reset dizilimi: A → H): AH jump sonrası indüklenen V-on-His (kısa VA, TCL 360 ms) taşikardide 280 ms kuplajla verilen His-refrakter RV PVC (H–H 360 ms, değişmemiş), konsentrik atriyal sırayı bozmadan önce bir sonraki A\'yı 10 ms erkene çeker (A–A 350 ms). His refrakterken reset gelişmesi, aksesuar yolsuz saf S–F AVNRT\'yi dışlar ve His\'i atlayan retrograd bir nodoventriküler yol (cNVP) varlığını kanıtlar. Kritik ayırt edici nokta reset sırasıdır (A → H): A hemen 350 ms\'ye kısalırken o vurudaki H zamanında kalır (H–H 360 ms, RV V–V 440 ms); erken uyarı ancak yavaş yoldan (SP: LIE → RIE → CN → H) indikten sonra bir sonraki H\'yi 20 ms erkene çeker (H–H 340 ms, RV V–V 350 ms). Bazal devre S–F AVNRT\'dir (SP antegrad, FP retrograd); TVA\'dan üst LIE/FP kavşağına uzanan cNVP seyircidir (bystander). Daha sıkı kuplajlı His-refrakter PVC (ör. 230 ms) nodoventriküler ORT\'den ayırımda ek kanıt sağlar; kür için TVA\'daki cNVP ablasyonu yerine RIE\'de yavaş yol (SP) ablasyonu gerekir.',
+    en: 'Slow–fast AVNRT with a bystander concealed nodoventricular pathway (cNVP; Reset sequence: A → H): during V-on-His tachycardia (short VA, TCL 360 ms) induced after an AH jump, a His-refractory RV PVC at 280 ms coupling leaves the committed His unmoved (H–H 360 ms) yet advances the next concentric A by 10 ms (A–A 350 ms). Resetting while the His is refractory excludes pure S–F AVNRT without an accessory pathway and proves a retrograde nodoventricular connection (cNVP) bypassing the His. The key pattern is the A → H reset sequence: A advances first (350 ms) while the concurrent committed H stays on time (H–H 360 ms, compensatory RV V–V 440 ms); only after descending the slow pathway (SP: LIE → RIE → CN → H) does the subsequent H advance by 20 ms (H–H 340 ms, RV V–V 350 ms). The baseline circuit is S–F AVNRT (antegrade SP, retrograde FP) with the cNVP from TVA to the upper LIE/FP junction acting as a bystander. Tighter His-refractory PVCs (e.g. 230 ms) further separate bystander cNVP from nodoventricular ORT; curative ablation targets the SP at RIE rather than the cNVP at TVA.',
     source: ATYPICAL_PHENOMENA_SOURCE
   },
   'ep-supernormality': {

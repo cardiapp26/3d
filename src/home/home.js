@@ -4,6 +4,7 @@
 
 import { initialLanguage, rememberLanguage } from '../entry-language.js';
 import { DOMAINS, HOME_MODULES, BADGES, HOME_TEXT, DRTR_APPS } from './home-data.js';
+import { dailySectionHtml, mountDaily } from './home-daily-view.js';
 import './home.css';
 
 const ROUTE_RE = /^#\/(mode|structure)\//i;
@@ -94,6 +95,7 @@ function render() {
           <small>${esc(pick(t.heroNote))}</small>
         </div>
       </section>
+      ${dailySectionHtml(lang)}
       <section class="home-modules" id="home-modules" aria-labelledby="home-modules-title">
         <h2 id="home-modules-title">${esc(pick(t.modulesTitle))} <span class="home-count">${HOME_MODULES.length}</span></h2>
         ${groups}
@@ -145,6 +147,7 @@ function render() {
     rememberLanguage(lang);
     render();
   }));
+  mountDaily(root, () => lang);
   const aboutBtn = root.querySelector('[data-home-about]');
   const aboutDialog = root.querySelector('[data-home-about-dialog]');
   if (aboutBtn && aboutDialog) {

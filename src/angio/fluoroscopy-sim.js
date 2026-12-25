@@ -1,115 +1,114 @@
-// Fluoroscopic Coronary Projection Engine & Canvas Renderer
-// Simulates C-arm X-ray geometry, contrast dye injection, thoracic shadows, and foreshortening
+// Schematic coronary fluoroscopy: C-arm projection of the teaching coronary tree over a
+// procedural thorax, with catheter, contrast injection, stenoses, labels and the cine HUD.
+// A procedural teaching image, not a patient radiograph and not an attenuation simulation.
+//
+// Module map: fluoro-projection.js (C-arm math), fluoro-thorax-geometry.js (bones and soft
+// tissue), fluoro-background.js (cached layers, noise, collimation), fluoro-vessels.js (vessel
+// drawing), fluoro-stenosis.js (lumen math), fluoro-contrast.js (injection timing),
+// fluoro-catheter.js (catheter route).
 
 import { CORONARY_VESSEL_TREES, distance3D } from './angio-data.js';
+import { projectPoint } from './fluoro-projection.js';
+import { getThoraxLayer, drawNoise, drawCollimator, COLLIMATOR_RADIUS } from './fluoro-background.js';
+import { drawVessel } from './fluoro-vessels.js';
+import { expandLesions } from './fluoro-stenosis.js';
+import { buildFlowMap, opacityAt, injectionDuration } from './fluoro-contrast.js';
+import { projectCatheter, drawCatheter } from './fluoro-catheter.js';
 
-/**
- * Projects a 3D anatomical point [x, y, z] to 2D fluoroscopic coordinates (u, v, depth)
- * @param {Array<number>} pt - [x, y, z] in anatomical coordinates (+X: Left, +Y: Cranial, +Z: Anterior)
- * @param {number} alpha - RAO / LAO rotation in degrees (>0 LAO, <0 RAO, 0 AP)
- * @param {number} beta - Cranial / Caudal angulation in degrees (>0 Cranial, <0 Caudal, 0 Straight)
- * @param {number} beatPhase - 0..1 cardiac cycle phase for pulsatile coronary motion
- */
-export function projectPoint(pt, alpha, beta, beatPhase = 0) {
-  // Cardiac contraction-relaxation displacement
-  // Heart contracts towards apical centroid during systole (phase 0.25..0.45)
-  const pulseScale = 1.0 - 0.045 * Math.sin(beatPhase * Math.PI * 2);
-  const px = pt[0] * pulseScale;
-  const py = pt[1] * pulseScale;
-  const pz = pt[2] * pulseScale;
+export { projectPoint } from './fluoro-projection.js';
 
-  const radAlpha = (alpha * Math.PI) / 180;
-  const radBeta = (beta * Math.PI) / 180;
+/** Fraction of the shorter canvas side the resting tree's radius fills. */
+const FIT_FRACTION = 0.38;
+const CENTRE_Y_OFFSET = 10;
+/** Cine frames per cardiac cycle used to step the noise pattern. */
+const NOISE_FRAMES_PER_BEAT = 24;
 
-  // 1. Rotation around Cranial-Caudal Y-axis by alpha (LAO/RAO)
-  // Positive alpha is LAO (detector to patient's left)
-  const cosA = Math.cos(radAlpha);
-  const sinA = Math.sin(radAlpha);
-  const x1 = px * cosA - pz * sinA;
-  const y1 = py;
-  const z1 = px * sinA + pz * cosA;
-
-  // 2. Angulation around Transverse X-axis by beta (Cranial/Caudal)
-  // Positive beta is Cranial (detector tilted towards head)
-  const cosB = Math.cos(radBeta);
-  const sinB = Math.sin(radBeta);
-  const x2 = x1;
-  const y2 = y1 * cosB - z1 * sinB;
-  const z2 = y1 * sinB + z1 * cosB;
-
-  // 3. Fluoroscopic Screen Projection (Standard Cath Lab Display):
-  // Screen X: Radiological view (Patient Left is on Screen Right in AP)
-  // Screen Y: Cranial is UP on screen (so negative Y in canvas coordinates)
-  // Perspective projection from X-ray source (SOD = 700 mm, SID = 1000 mm)
-  const focalDist = 8.5; // Virtual isocenter distance
-  const perspective = focalDist / (focalDist + z2 * 0.42);
-
-  return {
-    u: -x2 * perspective, // Canvas horizontal (inverted radiological view)
-    v: -y2 * perspective, // Canvas vertical (cranial is up)
-    depth: z2,            // Distance along beam axis for z-sorting
-    perspective
-  };
+/** Identity of each vessel tree object passed in state.vesselTrees, for the memo keys. */
+const treeIds = new WeakMap();
+let nextTreeId = 1;
+function treeKey(trees) {
+  if (trees === CORONARY_VESSEL_TREES) return 'ref';
+  if (!treeIds.has(trees)) treeIds.set(trees, `t${nextTreeId++}`);
+  return treeIds.get(trees);
 }
 
+/** Vessel trees of a render state: state.vesselTrees (same structure) or the reference tree. */
+const treesOf = s => (s.vesselTrees && typeof s.vesselTrees === 'object' ? s.vesselTrees : CORONARY_VESSEL_TREES);
+
 /**
- * Calculates real-time foreshortening and elongation index for each vessel segment
- * @param {string} system - 'left' | 'right' | 'lima' | 'svg-om' | 'svg-pda'
+ * Real-time foreshortening and elongation index of each vessel of a system.
+ * @param {string} system 'left' | 'right' | 'both' | 'lima' | 'svg-om' | 'svg-pda'
  * @param {number} alpha
  * @param {number} beta
+ * @param {object} [trees] vessel trees keyed by system (default: CORONARY_VESSEL_TREES)
+ * @returns {Record<string, {id:string, nameTr:string, nameEn:string, elongation:number, foreshorteningPct:number, rating:string}>}
  */
-export function computeVesselForeshortening(system, alpha, beta) {
-  const vessels = CORONARY_VESSEL_TREES[system] || [];
+export function computeVesselForeshortening(system, alpha, beta, trees = CORONARY_VESSEL_TREES) {
+  const vessels = (trees || CORONARY_VESSEL_TREES)[system] || [];
   const metrics = {};
-
   for (const v of vessels) {
     if (!v.points || v.points.length < 2) continue;
     let total3D = 0;
     let total2D = 0;
-
     for (let i = 0; i < v.points.length - 1; i++) {
-      const p1 = v.points[i];
-      const p2 = v.points[i + 1];
-      const proj1 = projectPoint(p1, alpha, beta);
-      const proj2 = projectPoint(p2, alpha, beta);
-
-      const d3 = distance3D(p1, p2);
-      const du = proj2.u - proj1.u;
-      const dv = proj2.v - proj1.v;
-      const d2 = Math.sqrt(du * du + dv * dv);
-
-      total3D += d3;
-      total2D += d2;
+      const a = projectPoint(v.points[i], alpha, beta);
+      const b = projectPoint(v.points[i + 1], alpha, beta);
+      total3D += distance3D(v.points[i], v.points[i + 1]);
+      total2D += Math.hypot(b.u - a.u, b.v - a.v);
     }
-
-    // Elongation index: ratio of projected 2D length to true 3D length (normalized)
+    // Elongation index: projected 2D length over true 3D length (normalized).
     const elongation = total3D > 0 ? Math.min(1.0, Math.max(0.1, total2D / (total3D * 0.95))) : 1.0;
-    const foreshorteningPct = Math.round((1.0 - elongation) * 100);
-
     metrics[v.id] = {
       id: v.id,
       nameTr: v.nameTr,
       nameEn: v.nameEn,
       elongation: Number(elongation.toFixed(2)),
-      foreshorteningPct,
+      foreshorteningPct: Math.round((1.0 - elongation) * 100),
       rating: elongation >= 0.82 ? 'excellent' : elongation >= 0.62 ? 'moderate' : 'severe'
     };
   }
-
   return metrics;
 }
 
-/**
- * Renders the simulated coronary angiogram onto an HTML5 Canvas
- */
-export function renderFluoroscopyCanvas(canvas, state) {
-  if (!canvas) return;
+/** Results kept per memo slot: one per canvas or angle in use (two cine panes at different angles must not evict each other). */
+const MEMO_LIMIT = 8;
+const memo = { fit: new Map(), flow: new Map(), metrics: new Map() };
+
+function remember(slot, key, build) {
+  const entries = memo[slot];
+  if (entries.has(key)) {
+    const value = entries.get(key);
+    entries.delete(key);
+    entries.set(key, value);
+    return value;
+  }
+  const value = build();
+  entries.set(key, value);
+  if (entries.size > MEMO_LIMIT) entries.delete(entries.keys().next().value);
+  return value;
+}
+
+/** Framing of the resting tree, stable through the cardiac cycle so cine motion survives. */
+function frameFit(system, alpha, beta, W, H, trees) {
+  return remember('fit', [treeKey(trees), system, alpha, beta, W, H].join('|'), () => {
+    let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+    const pts = (trees[system] || []).flatMap(v => v.points.map(pt => projectPoint(pt, alpha, beta)));
+    for (const p of pts) { minU = Math.min(minU, p.u); maxU = Math.max(maxU, p.u); minV = Math.min(minV, p.v); maxV = Math.max(maxV, p.v); }
+    const centerU = pts.length ? (minU + maxU) / 2 : 0;
+    const centerV = pts.length ? (minV + maxV) / 2 : 0;
+    const radius = Math.max(0.1, ...pts.map(p => Math.hypot(p.u - centerU, p.v - centerV)));
+    const scale = Math.min(W, H) * FIT_FRACTION / radius;
+    const cx = W / 2;
+    const cy = H / 2 + CENTRE_Y_OFFSET;
+    return { cx, cy, scale, originX: cx - centerU * scale, originY: cy - centerV * scale };
+  });
+}
+
+function setupCanvas(canvas) {
   const ctx = canvas.getContext('2d');
   const dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
-
   const W = Number(canvas.dataset.logicalW || canvas.getAttribute('width') || 560);
   const H = Number(canvas.dataset.logicalH || canvas.getAttribute('height') || 520);
-
   if (!canvas.dataset.logicalW) {
     canvas.dataset.logicalW = String(W);
     canvas.dataset.logicalH = String(H);
@@ -118,400 +117,191 @@ export function renderFluoroscopyCanvas(canvas, state) {
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
   }
-
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, dpr, W, H };
+}
 
-  const {
-    alpha = 0,
-    beta = 0,
-    system = 'left',
-    activeLesion = null,
-    beatPhase = 0,
-    contrastOpacity = 1.0,
-    showLabels = true,
-    showSpine = true,
-    showDiaphragm = true,
-    showCatheter = true,
-    showForeshortening = false,
-    hoveredVesselId = null,
-    selectedVesselId = null,
-    isTr = true
-  } = state;
+const DEFAULTS = Object.freeze({
+  alpha: 0, beta: 0, system: 'left', activeLesion: null, activeLesions: null, hideLesionMarkers: false,
+  beatPhase: 0, contrastOpacity: 1.0, showLabels: true, showSpine: true, showDiaphragm: true,
+  showCatheter: true, showForeshortening: false, hoveredVesselId: null, selectedVesselId: null,
+  isTr: true, injectionTime: null, holdContrast: true, catheterRoute: 'femoral', frameIndex: null
+});
 
-  const cx = W / 2;
-  const cy = H / 2 + 10;
-  // Fit the whole tree at rest; keep this frame stable so cine motion survives.
-  const reference = (CORONARY_VESSEL_TREES[system] || [])
-    .flatMap(v => v.points.map(pt => projectPoint(pt, alpha, beta)));
-  const centerU = reference.length ? (Math.min(...reference.map(p => p.u)) + Math.max(...reference.map(p => p.u))) / 2 : 0;
-  const centerV = reference.length ? (Math.min(...reference.map(p => p.v)) + Math.max(...reference.map(p => p.v))) / 2 : 0;
-  const radius = Math.max(0.1, ...reference.map(p => Math.hypot(p.u - centerU, p.v - centerV)));
-  const scale = Math.min(W, H) * 0.38 / radius;
-  const originX = cx - centerU * scale;
-  const originY = cy - centerV * scale;
+function lesionsOf(s) {
+  const list = Array.isArray(s.activeLesions) ? s.activeLesions : (s.activeLesion ? [s.activeLesion] : []);
+  return expandLesions(list);
+}
 
-  // 1. High-Contrast Cath Lab Screen Background (Inverted X-Ray Appearance)
-  const bgGrad = ctx.createRadialGradient(cx, cy, scale * 0.3, cx, cy, scale * 2.2);
-  bgGrad.addColorStop(0, '#f1f5f9'); // Whitish-gray center (bright X-ray exposure)
-  bgGrad.addColorStop(0.7, '#cbd5e1');
-  bgGrad.addColorStop(1, '#94a3b8'); // Darkened edge vignette
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, W, H);
-
-  // Subtle circular fluoroscopy intensifier mask
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, Math.min(W, H) * 0.47, 0, Math.PI * 2);
-  ctx.clip();
-
-  // 2. Thoracic Landmark #1: Vertebral Spine Shadow
-  // In RAO: spine is projected to the RIGHT of the heart
-  // In LAO: spine is projected to the LEFT of the heart
-  if (showSpine) {
-    ctx.save();
-    // Spine offset depends directly on alpha (rotation)
-    const spineOffset = cx + (alpha / 90) * (W * 0.36);
-    const spineWidth = W * 0.16;
-
-    ctx.fillStyle = 'rgba(100, 116, 139, 0.22)';
-    ctx.fillRect(spineOffset - spineWidth / 2, 0, spineWidth, H);
-
-    // Vertebral body pedicles and intervertebral disk spaces
-    ctx.fillStyle = 'rgba(71, 85, 105, 0.28)';
-    const vertStep = 44;
-    for (let y = 10; y < H; y += vertStep) {
-      ctx.fillRect(spineOffset - spineWidth / 2 + 4, y, spineWidth - 8, vertStep - 12);
-      // Pedicle shadows (dark oval densities)
-      ctx.fillStyle = 'rgba(51, 65, 85, 0.35)';
-      ctx.beginPath();
-      ctx.ellipse(spineOffset - spineWidth / 3, y + 16, 4, 7, 0, 0, Math.PI * 2);
-      ctx.ellipse(spineOffset + spineWidth / 3, y + 16, 4, 7, 0, 0, Math.PI * 2);
-      ctx.fill();
+function drawVessels(ctx, s, frame, lesions, flowMap) {
+  const trees = treesOf(s);
+  const vessels = trees[s.system] || [];
+  const metrics = s.showForeshortening
+    ? remember('metrics', [treeKey(trees), s.system, s.alpha, s.beta].join('|'), () => computeVesselForeshortening(s.system, s.alpha, s.beta, trees))
+    : {};
+  const inj = { t: s.injectionTime, hold: s.holdContrast, scale: s.contrastOpacity };
+  // Deeper vessels first.
+  const depthOf = v => projectPoint(v.points[0], s.alpha, s.beta, s.beatPhase).depth;
+  const sorted = vessels.filter(v => v.points && v.points.length >= 2).map(v => [depthOf(v), v]).sort((a, b) => a[0] - b[0]);
+  return sorted.map(([, v]) => drawVessel(ctx, v, frame, {
+    lesion: lesions.find(l => l.vesselId === v.id) || null,
+    entry: flowMap.get(v.id),
+    inj,
+    opts: {
+      hovered: s.hoveredVesselId === v.id, selected: s.selectedVesselId === v.id, metric: metrics[v.id],
+      showForeshortening: s.showForeshortening, hideLesionMarkers: s.hideLesionMarkers
     }
-    ctx.restore();
-  }
+  }));
+}
 
-  // 3. Thoracic Landmark #2: Diaphragm Dome
-  // In Cranial (beta > 0): diaphragm moves UP into view
-  // In Caudal (beta < 0): diaphragm drops down out of view
-  if (showDiaphragm) {
-    ctx.save();
-    const diaphY = H * 0.82 - (beta / 45) * (H * 0.14);
-    ctx.fillStyle = 'rgba(71, 85, 105, 0.38)';
+function drawCatheterLayer(ctx, s, frame, flowMap) {
+  const root = (treesOf(s)[s.system] || [])[0];
+  if (!s.showCatheter || !root) return;
+  const pts = projectCatheter(s.system, s.catheterRoute, root.points[0], frame);
+  const lumen = s.injectionTime === null ? 0 : opacityAt(flowMap.get(root.id), 0, s.injectionTime, false);
+  drawCatheter(ctx, pts, frame.scale, lumen);
+}
+
+function drawLabels(ctx, regions, s) {
+  ctx.save();
+  ctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const region of regions) {
+    const pt = region.midPoint;
+    const active = region.id === s.selectedVesselId || region.id === s.hoveredVesselId;
+    const pw = ctx.measureText(region.id).width + 8;
+    const rx = pt.x + 10;
+    const ry = pt.y - 10;
+    ctx.fillStyle = active ? 'rgba(30, 58, 138, 0.88)' : 'rgba(15, 23, 42, 0.75)';
+    ctx.strokeStyle = active ? '#60a5fa' : 'rgba(255, 255, 255, 0.6)';
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(0, H);
-    ctx.bezierCurveTo(W * 0.25, diaphY - 25, W * 0.75, diaphY - 15, W, diaphY + 30);
-    ctx.lineTo(W, H);
-    ctx.closePath();
+    ctx.roundRect(rx - pw / 2, ry - 8, pw, 16, 4);
     ctx.fill();
-    ctx.restore();
-  }
-
-  // 4. Guiding Catheter Engagement
-  // Renders the French 6F guiding catheter in aortic root ostium
-  const vessels = CORONARY_VESSEL_TREES[system] || [];
-  const rootVessel = vessels[0];
-
-  if (showCatheter && rootVessel && rootVessel.points.length > 0) {
-    const ostiumPt = rootVessel.points[0];
-    const ostiumProj = projectPoint(ostiumPt, alpha, beta, beatPhase);
-    const ox = originX + ostiumProj.u * scale;
-    const oy = originY + ostiumProj.v * scale;
-
-    ctx.save();
-    ctx.strokeStyle = '#0f172a'; // Opaque catheter shadow
-    ctx.lineWidth = 4.8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    // Catheter curves into the ostium from the aortic arch above
-    const archX = cx - (alpha > 0 ? 90 : -90);
-    const archY = -20;
-    ctx.moveTo(archX, archY);
-    ctx.bezierCurveTo(archX, oy - 70, ox + (system === 'left' ? 40 : -40), oy - 30, ox, oy);
     ctx.stroke();
-
-    // Metallic radiopaque catheter tip marker
-    ctx.fillStyle = '#020617';
-    ctx.beginPath();
-    ctx.arc(ox, oy, 3.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    ctx.fillStyle = active ? '#93c5fd' : '#ffffff';
+    ctx.fillText(region.id, rx, ry);
   }
-
-  // 5. Projected Coronary Arterial Branches
-  const foreshorteningMetrics = computeVesselForeshortening(system, alpha, beta);
-  const clickRegions = [];
-
-  // Sort vessels by depth (render deeper background vessels first)
-  const sortedVessels = [...vessels].sort((a, b) => {
-    const pA = projectPoint(a.points[0], alpha, beta, beatPhase);
-    const pB = projectPoint(b.points[0], alpha, beta, beatPhase);
-    return pA.depth - pB.depth;
-  });
-
-  for (const v of sortedVessels) {
-    if (!v.points || v.points.length < 2) continue;
-
-    const isHovered = hoveredVesselId === v.id;
-    const isSelected = selectedVesselId === v.id;
-    const metric = foreshorteningMetrics[v.id];
-
-    // Build projected 2D coordinates for all control points
-    const projPts = v.points.map(pt => {
-      const pr = projectPoint(pt, alpha, beta, beatPhase);
-      return { x: originX + pr.u * scale, y: originY + pr.v * scale, raw: pr };
-    });
-
-    // Check if this vessel has an active clinical lesion
-    const hasLesion = activeLesion && activeLesion.vesselId === v.id && activeLesion.pct > 0;
-    const lesionFraction = hasLesion ? (activeLesion.posFraction || 0.5) : -1;
-
-    // Base vessel stroke width calibrated from millimeter caliber
-    const baseWidth = Math.max(1.8, (v.caliberMm || 3.0) * 1.55);
-
-    // Color: Fluoroscopic contrast dye is black/dark charcoal, modulated by contrastOpacity
-    let strokeCol = `rgba(15, 23, 42, ${Math.max(0.15, contrastOpacity)})`;
-    if (showForeshortening && metric) {
-      if (metric.rating === 'excellent') strokeCol = 'rgba(16, 185, 129, 0.92)'; // Green = Optimal
-      else if (metric.rating === 'moderate') strokeCol = 'rgba(234, 179, 8, 0.92)'; // Yellow = Fair
-      else strokeCol = 'rgba(239, 68, 68, 0.92)'; // Red = Foreshortened
-    }
-
-    if (isSelected) {
-      strokeCol = '#2563eb'; // Bright blue for selected branch
-    } else if (isHovered) {
-      strokeCol = '#0284c7';
-    }
-
-    // Draw vessel outline & filled lumen
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Highlight halo if hovered/selected
-    if (isHovered || isSelected) {
-      ctx.strokeStyle = isSelected ? 'rgba(59, 130, 246, 0.45)' : 'rgba(14, 165, 233, 0.35)';
-      ctx.lineWidth = baseWidth + 8;
-      ctx.beginPath();
-      ctx.moveTo(projPts[0].x, projPts[0].y);
-      for (let i = 1; i < projPts.length; i++) {
-        ctx.lineTo(projPts[i].x, projPts[i].y);
-      }
-      ctx.stroke();
-    }
-
-    // Main vessel body
-    if (v.dashed) ctx.setLineDash([5, 4]);
-
-    if (!hasLesion) {
-      // Normal continuous vessel
-      ctx.strokeStyle = strokeCol;
-      ctx.lineWidth = baseWidth;
-      ctx.beginPath();
-      ctx.moveTo(projPts[0].x, projPts[0].y);
-      for (let i = 1; i < projPts.length; i++) {
-        ctx.lineTo(projPts[i].x, projPts[i].y);
-      }
-      ctx.stroke();
-    } else {
-      // Vessel with focal stenosis (pinched lumen at lesionFraction)
-      ctx.strokeStyle = strokeCol;
-      ctx.lineWidth = baseWidth;
-      ctx.beginPath();
-      ctx.moveTo(projPts[0].x, projPts[0].y);
-
-      // Find segment where lesion sits
-      const totalSegs = projPts.length - 1;
-      const targetSeg = Math.min(totalSegs - 1, Math.floor(lesionFraction * totalSegs));
-      const segT = (lesionFraction * totalSegs) - targetSeg;
-
-      for (let i = 1; i <= targetSeg; i++) {
-        ctx.lineTo(projPts[i].x, projPts[i].y);
-      }
-
-      // Lesion pinch point
-      const pA = projPts[targetSeg];
-      const pB = projPts[targetSeg + 1];
-      const lx = pA.x + (pB.x - pA.x) * segT;
-      const ly = pA.y + (pB.y - pA.y) * segT;
-
-      ctx.lineTo(lx - 2, ly - 2);
-      ctx.stroke();
-
-      // Draw the narrowed lesion lumen (pinched down by percentage)
-      const stenosedWidth = Math.max(0.8, baseWidth * (1.0 - activeLesion.pct / 100));
-      ctx.strokeStyle = '#dc2626'; // Red stenosis marker
-      ctx.lineWidth = stenosedWidth;
-      ctx.beginPath();
-      ctx.moveTo(lx - 4, ly - 4);
-      ctx.lineTo(lx + 4, ly + 4);
-      ctx.stroke();
-
-      // Remainder of vessel
-      ctx.strokeStyle = strokeCol;
-      ctx.lineWidth = baseWidth * 0.92; // Slightly reduced distal caliber
-      ctx.beginPath();
-      ctx.moveTo(lx + 4, ly + 4);
-      for (let i = targetSeg + 1; i < projPts.length; i++) {
-        ctx.lineTo(projPts[i].x, projPts[i].y);
-      }
-      ctx.stroke();
-
-      // Stenosis callout pill
-      ctx.fillStyle = '#dc2626';
-      ctx.beginPath();
-      ctx.arc(lx, ly, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#b91c1c';
-      ctx.lineWidth = 1;
-      const stenText = `-%${activeLesion.pct}`;
-      ctx.font = 'bold 10px ui-monospace, monospace';
-      const tw = ctx.measureText(stenText).width;
-      ctx.strokeText(stenText, lx + 8, ly - 4);
-      ctx.fillText(stenText, lx + 8, ly - 4);
-    }
-
-    ctx.restore();
-
-    // Store projected path points for click/hover hit-testing
-    clickRegions.push({
-      id: v.id,
-      points: projPts,
-      midPoint: projPts[Math.floor(projPts.length / 2)],
-      vessel: v
-    });
-  }
-
-  // 6. Anatomical Text Labels on Vessels
-  if (showLabels) {
-    ctx.save();
-    ctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    for (const region of clickRegions) {
-      const v = region.vessel;
-      const pt = region.midPoint;
-      const isAct = v.id === selectedVesselId || v.id === hoveredVesselId;
-
-      const labelText = v.id;
-      const tw = ctx.measureText(labelText).width;
-      const pw = tw + 8;
-      const ph = 16;
-
-      ctx.fillStyle = isAct ? 'rgba(30, 58, 138, 0.88)' : 'rgba(15, 23, 42, 0.75)';
-      ctx.strokeStyle = isAct ? '#60a5fa' : 'rgba(255, 255, 255, 0.6)';
-      ctx.lineWidth = 1;
-
-      // Rounded badge behind text
-      const rx = pt.x + 10;
-      const ry = pt.y - 10;
-      ctx.beginPath();
-      ctx.roundRect(rx - pw / 2, ry - ph / 2, pw, ph, 4);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = isAct ? '#93c5fd' : '#ffffff';
-      ctx.fillText(labelText, rx, ry);
-    }
-    ctx.restore();
-  }
-
-  // Restore clipping
   ctx.restore();
+}
 
-  // 7. Cath Lab Frame Overlays: Calibrated Reticle Grid, Angle Stamp & Telemetry
-  ctx.save();
-  ctx.strokeStyle = 'rgba(51, 65, 85, 0.3)';
+function hudBox(ctx, x, w) {
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
   ctx.lineWidth = 1;
-  // Center crosshair
   ctx.beginPath();
-  ctx.moveTo(cx - 15, cy);
-  ctx.lineTo(cx + 15, cy);
-  ctx.moveTo(cx, cy - 15);
-  ctx.lineTo(cx, cy + 15);
+  ctx.roundRect(x, 14, w, 42, 6);
+  ctx.fill();
   ctx.stroke();
+}
 
-  // Intensifier circle rim
+function drawHud(ctx, s, W, cx, cy, r) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(200, 200, 200, 0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx - 15, cy); ctx.lineTo(cx + 15, cy); ctx.moveTo(cx, cy - 15); ctx.lineTo(cx, cy + 15);
+  ctx.stroke();
   ctx.strokeStyle = '#475569';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(cx, cy, Math.min(W, H) * 0.47, 0, Math.PI * 2);
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.stroke();
-
-  // Angle HUD Stamp (Top Left)
-  const laoRaoStr = Math.abs(alpha) < 0.5 ? 'AP' : `${alpha > 0 ? 'LAO' : 'RAO'} ${Math.abs(Math.round(alpha))}°`;
-  const craCauStr = Math.abs(beta) < 0.5 ? '0°' : `${beta > 0 ? 'CRA' : 'CAU'} ${Math.abs(Math.round(beta))}°`;
-  const stampText = `${laoRaoStr} · ${craCauStr}`;
-
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(14, 14, 150, 42, 6);
-  ctx.fill();
-  ctx.stroke();
-
+  const rot = Math.abs(s.alpha) < 0.5 ? 'AP' : `${s.alpha > 0 ? 'LAO' : 'RAO'} ${Math.abs(Math.round(s.alpha))}°`;
+  const ang = Math.abs(s.beta) < 0.5 ? '0°' : `${s.beta > 0 ? 'CRA' : 'CAU'} ${Math.abs(Math.round(s.beta))}°`;
+  hudBox(ctx, 14, 150);
+  ctx.textAlign = 'left';
   ctx.fillStyle = '#38bdf8';
   ctx.font = 'bold 13px ui-monospace, SFMono-Regular, monospace';
-  ctx.textAlign = 'left';
-  ctx.fillText(stampText, 24, 32);
-
+  ctx.fillText(`${rot} · ${ang}`, 24, 32);
   ctx.fillStyle = '#94a3b8';
   ctx.font = '10px system-ui, sans-serif';
-  ctx.fillText(isTr ? 'C-ARM FLOROSKOPİ' : 'C-ARM FLUOROSCOPY', 24, 46);
-
-  // FPS & Frame Rate HUD Stamp (Top Right)
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
-  ctx.beginPath();
-  ctx.roundRect(W - 120, 14, 106, 42, 6);
-  ctx.fill();
-  ctx.stroke();
-
+  ctx.fillText(s.isTr ? 'C-ARM FLOROSKOPİ' : 'C-ARM FLUOROSCOPY', 24, 46);
+  hudBox(ctx, W - 120, 106);
   ctx.fillStyle = '#10b981';
   ctx.font = 'bold 12px ui-monospace, monospace';
-  ctx.fillText(state.cinePlaying === false ? (isTr ? 'DONDURULDU' : 'FROZEN') : 'CINE · 72 BPM', W - 110, 32);
+  ctx.fillText(s.cinePlaying === false ? (s.isTr ? 'DONDURULDU' : 'FROZEN') : 'CINE · 72 BPM', W - 110, 32);
   ctx.fillStyle = '#94a3b8';
   ctx.font = '10px system-ui, sans-serif';
   ctx.fillText('SID 100 cm', W - 110, 46);
-
   ctx.restore();
-
-  return clickRegions;
 }
 
 /**
- * Finds the nearest vessel segment to mouse coordinates (x, y)
+ * Renders the schematic coronary angiogram onto a canvas and returns the hit-test regions.
+ * state.activeLesions (array) overrides state.activeLesion; state.hideLesionMarkers draws the
+ * narrowing in the contrast colour with no red marker or percentage label (hidden-lesion cases).
+ * state.injectionTime (s since an injection began, or null), state.holdContrast (default true:
+ * the tree stays filled outside injections), state.catheterRoute ('femoral' | 'radial') and
+ * state.frameIndex (noise frame; derived from beatPhase when absent) drive the cine look.
+ * state.vesselTrees (optional, same structure as CORONARY_VESSEL_TREES: { left, right, both, ... })
+ * draws another tree, for example a generated one; the default is the hand-made reference tree.
+ * @param {HTMLCanvasElement} canvas
+ * @param {object} state
+ * @returns {{id:string, points:{x:number, y:number}[], midPoint:{x:number, y:number}, vessel:object}[]}
+ */
+export function renderFluoroscopyCanvas(canvas, state) {
+  if (!canvas) return [];
+  const { ctx, dpr, W, H } = setupCanvas(canvas);
+  const s = { ...DEFAULTS, ...state };
+  if (s.injectionTime === undefined) s.injectionTime = null;
+  const trees = treesOf(s);
+  const fit = frameFit(s.system, s.alpha, s.beta, W, H, trees);
+  const frame = { alpha: s.alpha, beta: s.beta, beatPhase: s.beatPhase, originX: fit.originX, originY: fit.originY, scale: fit.scale };
+  const lesions = lesionsOf(s);
+  const flowMap = remember('flow', [treeKey(trees), s.system, ...lesions.map(l => `${l.vesselId}:${l.pct}:${l.posFraction}`)].join('|'),
+    () => buildFlowMap(trees[s.system] || [], lesions));
+  ctx.drawImage(getThoraxLayer({ ...fit, alpha: s.alpha, beta: s.beta, W, H, dpr, showSpine: s.showSpine, showDiaphragm: s.showDiaphragm }), 0, 0, W, H);
+  drawCatheterLayer(ctx, s, frame, flowMap);
+  const regions = drawVessels(ctx, s, frame, lesions, flowMap);
+  const frameIndex = s.frameIndex ?? Math.floor(s.beatPhase * NOISE_FRAMES_PER_BEAT);
+  const r = Math.min(W, H) * COLLIMATOR_RADIUS;
+  const box = { x: Math.max(0, Math.floor((fit.cx - r) * dpr)), y: Math.max(0, Math.floor((fit.cy - r) * dpr)), w: Math.ceil(2 * r * dpr), h: Math.ceil(2 * r * dpr) };
+  drawNoise(ctx, frameIndex, canvas.width, canvas.height, box);
+  drawCollimator(ctx, W, H, fit.cx, fit.cy);
+  if (s.showLabels) drawLabels(ctx, regions, s);
+  drawHud(ctx, s, W, fit.cx, fit.cy, Math.min(W, H) * COLLIMATOR_RADIUS);
+  return regions;
+}
+
+/**
+ * Length of one injection (fill and washout) for a system and its lesions, in seconds.
+ * @param {string} system
+ * @param {ReadonlyArray<object>} lesions active lesions (as passed in state.activeLesions)
+ * @param {object} [trees] vessel trees keyed by system (default: CORONARY_VESSEL_TREES)
+ * @returns {number}
+ */
+export function injectionSeconds(system, lesions = [], trees = CORONARY_VESSEL_TREES) {
+  return injectionDuration(buildFlowMap((trees || CORONARY_VESSEL_TREES)[system] || [], expandLesions(lesions.filter(Boolean))));
+}
+
+/**
+ * Nearest vessel to canvas coordinates (x, y), or null beyond maxDist.
+ * @param {ReadonlyArray<{id:string, points:{x:number, y:number}[]}>} clickRegions
+ * @param {number} x
+ * @param {number} y
+ * @param {number} [maxDist]
+ * @returns {string|null}
  */
 export function hitTestVessel(clickRegions, x, y, maxDist = 20) {
   let nearest = null;
   let minDist = maxDist;
-
   for (const region of clickRegions) {
     for (let i = 0; i < region.points.length - 1; i++) {
       const p1 = region.points[i];
       const p2 = region.points[i + 1];
-
-      // Distance from point to line segment
       const dx = p2.x - p1.x;
       const dy = p2.y - p1.y;
       const l2 = dx * dx + dy * dy;
       if (l2 === 0) continue;
-
       const t = Math.max(0, Math.min(1, ((x - p1.x) * dx + (y - p1.y) * dy) / l2));
-      const projX = p1.x + t * dx;
-      const projY = p1.y + t * dy;
-      const dist = Math.sqrt((x - projX) * (x - projX) + (y - projY) * (y - projY));
-
+      const dist = Math.hypot(x - (p1.x + t * dx), y - (p1.y + t * dy));
       if (dist < minDist) {
         minDist = dist;
         nearest = region.id;
       }
     }
   }
-
   return nearest;
 }

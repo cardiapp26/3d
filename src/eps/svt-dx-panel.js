@@ -2,6 +2,7 @@ import { MECHANISMS, GROUPS, evaluate, groupEnabled } from './svt-dx-model.js';
 import { SVT_DX_TEXT } from './svt-dx-text.js';
 import { createSvtRecordings } from './svt-dx-recordings.js';
 import { createAtGuide } from './at-markowitz-guide.js';
+import { createSvtManeuverLab } from './svt-maneuver-lab.js';
 
 /*
  * SVT algorithm tab: the findings of the narrow QRS tachycardia work-up
@@ -38,11 +39,13 @@ export function createSvtDxPanel(doc, { getLang = () => 'tr', onPractice = null,
   layout.append(findings, aside);
   const recordings = createSvtRecordings(doc, L, { onOpenClip });
   const atGuide = createAtGuide(doc, L);
+  // Hands-on maneuver workbenches (SA-VA, PVC during SVT, JET vs AVJRT).
+  const maneuverLab = createSvtManeuverLab(doc, L);
   // The hidden-case exercise (Diagnosis strip) is this algorithm's practice: one click away.
   const practice = el('button', 'amap-toggle svt-practice', { type: 'button', 'data-svt-practice': '' });
   practice.hidden = typeof onPractice !== 'function';
   practice.addEventListener('click', () => onPractice?.());
-  root.append(heading, intro, nomenclature, practice, recordings.element, atGuide.element, layout, sinusCard, source);
+  root.append(heading, intro, nomenclature, practice, recordings.element, atGuide.element, layout, maneuverLab.element, sinusCard, source);
 
   // Findings: one card per group, grouped under their step.
   const stepHeads = new Map();
@@ -100,6 +103,7 @@ export function createSvtDxPanel(doc, { getLang = () => 'tr', onPractice = null,
     sinusList.replaceChildren(...t.sinusRegion.items.map((x) => { const li = el('li'); li.textContent = x; return li; })); source.textContent = t.source; practice.textContent = t.practice;
     candTitle.textContent = t.candidates; reasonsTitle.textContent = t.reasons; reset.textContent = t.reset;
     atGuide.render();
+    maneuverLab.render();
     for (const [step, head] of stepHeads) head.textContent = t.steps[step];
     for (const { card, title, hint, buttons, group } of cards.values()) {
       const text = t.groups[group.id];

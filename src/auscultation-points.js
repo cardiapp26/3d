@@ -93,14 +93,27 @@ function labelTexture(text) {
 
 /**
  * Pickable markers (pickId `ausc-<area>`), hidden until the exam mode shows them.
- * @returns {{ group: THREE.Group, build: () => void, setVisible: (v: boolean) => void, highlight: (areaId: string|null) => void }}
+ * @returns {{ group: THREE.Group, build: () => void, setVisible: (v: boolean) => void, highlight: (areaId: string|null) => void,
+ *   setLoudness: (gains: Record<string, number>|null) => void }}
  */
+const NEUTRAL_COLOR = 0x31573f;    // no loudness shown: the marker color of the chest frame
+const SILENT_COLOR = 0x8d998f;     // the murmur is not heard at this site
+const LOUD_COLOR = 0xb3413a;       // the site where the murmur is loudest
+const GAIN_SCALE = 0.35;           // the loudest marker is this much larger than a silent one
+
+/** Marker color for a relative loudness: null is neutral, 0 is the silent color, 1 the loud color. */
+export function loudnessColor(gain) {
+  if (gain == null || !Number.isFinite(gain)) return NEUTRAL_COLOR;
+  return new THREE.Color(SILENT_COLOR).lerp(new THREE.Color(LOUD_COLOR), Math.min(1, Math.max(0, gain))).getHex();
+}
+
 export function createAuscultationMarkers(helpers) {
   const group = new THREE.Group();
   group.name = 'Auscultation areas (schematic)';
   group.visible = false;
   const markers = new Map();
   let highlighted = null;
+  let loudness = {};                // areaId -> relative loudness 0..1; empty when none is shown
 
   function build() {
     if (markers.size) return;
@@ -127,6 +140,17 @@ export function createAuscultationMarkers(helpers) {
     }
   }
 
+  const gainOf = id => (Number.isFinite(loudness[id]) ? Math.min(1, Math.max(0, loudness[id])) : null);
+
+  function paint() {
+    for (const [id, disc] of markers) {
+      const gain = gainOf(id), on = id === highlighted;
+      disc.material.color.setHex(loudnessColor(gain));
+      disc.material.opacity = on ? 0.8 : gain == null ? 0.35 : 0.4 + 0.3 * gain;
+      disc.scale.setScalar((on ? 1.3 : 1) * (1 + GAIN_SCALE * (gain || 0)));
+    }
+  }
+
   return {
     group,
     build,
@@ -135,12 +159,18 @@ export function createAuscultationMarkers(helpers) {
       group.visible = Boolean(visible);
     },
     highlight(areaId) {
-      for (const [id, disc] of markers) {
-        disc.material.opacity = id === areaId ? 0.8 : 0.35;
-        disc.scale.setScalar(id === areaId ? 1.3 : 1);
-      }
       highlighted = areaId && AUSCULTATION_AREAS[areaId] ? areaId : null;
+      paint();
     },
+    /**
+     * Show how loud the murmur is at each site (color and size); null or {} returns the markers to neutral.
+     * @param {Record<string, number>|null} gains areaId -> relative loudness 0..1
+     */
+    setLoudness(gains) {
+      loudness = gains ? { ...gains } : {};
+      paint();
+    },
+    getLoudness: () => Object.fromEntries([...markers].map(([id, disc]) => [id, { gain: gainOf(id), color: disc.material.color.getHex() }])),
     getHighlighted: () => highlighted,
     positions: () => Object.fromEntries([...markers].map(([id, disc]) => [id, disc.position.clone()]))
   };

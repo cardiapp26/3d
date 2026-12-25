@@ -2,8 +2,8 @@
 // follow where atrial activation starts, flutter is a sawtooth in II and upright in V1,
 // fibrillation leaves small f waves on the surface, and the catalogue is never mutated.
 import assert from 'node:assert/strict';
-import { channelEvents, completeSurface, atrialClusters, waveValue, qtAt } from '../../src/eps/ep-waveform.js';
-import { egmSample, drawEgm, channelAtY } from '../../src/eps/ep-egm.js';
+import { channelEvents, completeSurface, atrialClusters, waveValue, wavePeaks, qtAt } from '../../src/eps/ep-waveform.js';
+import { egmSample, drawEgm, channelAtY, sampleTimes } from '../../src/eps/ep-egm.js';
 import { EP_RECORDING_IDS, epRecording } from '../../src/eps/ep-cases.js';
 import { SVT_EXAMPLES as SVT_ONLY_EXAMPLES, STD_EPS_EXAMPLES, svtExampleRecording } from '../../src/eps/svt-dx-recordings.js';
 // Every worked strip: the SVT list and the Temel EPS tab share one recording catalog.
@@ -82,4 +82,43 @@ assert.ok(drawn.heights[0] > drawn.heights[2] * 1.4, 'surface rows taller');
 drawn.rows.forEach((id, i) => assert.equal(channelAtY(drawn.tops[i] + drawn.heights[i] / 2, drawn), id));
 assert.equal(channelAtY(drawn.tops[0] - 2, drawn), null);
 
-console.log('PASS ep-waveform: T after every QRS, sinus/retrograde P axes, discordant T, flutter sawtooth + V1 F, AF f waves, catalogue untouched, weighted surface rows');
+// The same authored A keeps its amplitude and time, while each CS pair has
+// a distinct shape even after aligning and normalizing the main deflection.
+const atrial = { type: 'A', t: 100, amp: -0.73, sigma: 5 };
+const csPairs = ['cs-910', 'cs-78', 'cs-56', 'cs-34', 'cs-12'];
+const shapeSignature = (e, ch) => [-6, -3, 3, 6, 9, 12].map((dt) =>
+  Math.round(100 * waveValue(e.t + dt, e, ch) / e.amp)).join(',');
+assert.equal(new Set(csPairs.map((ch) => shapeSignature(atrial, ch))).size, csPairs.length);
+const his = { ...atrial, type: 'H' };
+const hisPairs = ['his-p', 'his-3', 'his-2', 'his-d'];
+assert.equal(new Set(hisPairs.map((ch) => shapeSignature(his, ch))).size, hisPairs.length);
+for (const ch of hisPairs) {
+  assert.notEqual(shapeSignature(atrial, ch), shapeSignature(his, ch));
+  assert.ok(wavePeaks(his, ch).at(-1) < wavePeaks(atrial, ch).at(-1), ch + ': shorter His potential');
+}
+for (const ch of [...csPairs, ...hisPairs]) {
+  assert.equal(waveValue(atrial.t, atrial, ch), atrial.amp);
+  for (const t of wavePeaks(atrial, ch).slice(1, -1)) {
+    const center = waveValue(t, atrial, ch);
+    const before = waveValue(t - 0.05, atrial, ch);
+    const after = waveValue(t + 0.05, atrial, ch);
+    assert.ok((center - before) * (center - after) > 0, ch + ': sampling lands on local extrema');
+  }
+}
+const far = { ...atrial, far: true };
+assert.equal(waveValue(far.t + far.sigma, far, 'cs-910'), -far.amp);
+assert.equal(waveValue(far.t + far.sigma, far, 'cs-910'), waveValue(far.t + far.sigma, far, 'cs-12'));
+
+// Shift the live window while keeping the absolute event and sample times fixed.
+const a = { t0: 1200, events: { 'cs-12': [atrial] } };
+const shifted = { ...atrial, t: 40 };
+const b = { t0: 1260, events: { 'cs-12': [shifted] } };
+for (const dt of [-6, -3, 0, 3, 6, 9]) {
+  assert.equal(egmSample(a, 'cs-12', atrial.t + dt), egmSample(b, 'cs-12', shifted.t + dt));
+}
+const times = sampleTimes(b, 'cs-12', 0, 5000, 120);
+for (const t of wavePeaks(shifted, 'cs-12', b.t0)) {
+  assert.ok(times.includes(t), 'renderer retains profile extrema on a coarse grid');
+}
+
+console.log('PASS ep-waveform: surface waves and weighted rows, distinct bipolar profiles, exact extrema and sweep stability');

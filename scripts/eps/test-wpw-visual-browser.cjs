@@ -31,6 +31,15 @@ const APP = (process.env.APP_URL || 'http://127.0.0.1:5189').replace(/\/$/, '');
     assert.match(await guide.textContent(), /anteroseptal yollarda da/);
     assert.equal(await guide.locator('table tr').count(), 4);
     assert.equal(await guide.locator('a').count(), 4);
+    // Braunwald simple algorithm: three clicks narrow the map, then load Arruda.
+    const bw = page.locator('[data-wpw-bw]');
+    assert.equal(await bw.locator('[data-wpw-bw-lead]').count(), 11, 'schematic 12-lead preview');
+    for (const option of ['v1:negIso', 'transition:v4plus', 'inferior:pos']) await bw.locator(`[data-wpw-bw-option="${option}"]`).click();
+    assert.equal(await bw.locator('[data-wpw-bw-result]').getAttribute('data-site'), 'rightAnterior');
+    assert.equal(await bw.locator('[data-wpw-bw-focus]').getAttribute('data-wpw-bw-focus'), 'right:free:anterior');
+    await bw.locator('[data-wpw-bw-load]').click();
+    assert.equal(await page.locator('[data-wpw-verdict]').getAttribute('data-site'), 'rightAnterior', 'Braunwald loads the same site in Arruda');
+    await bw.locator('[data-wpw-bw-reset]').click();
     const verdict = () => page.locator('[data-wpw-verdict]').getAttribute('data-site');
     await page.locator('[data-wpw-kent-type=typeC]').click();
     await page.locator('[data-wpw-kent-load]').click();

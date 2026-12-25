@@ -1,5 +1,9 @@
-import { CYCLE_SYNC as S } from './cardiac-cycle.js';
 import { lvotGradient, physiologyOf } from './exam-physiology.js';
+import { mvpClickPhase } from './exam-phono.js';
+
+// Kept for existing importers; new code imports these from exam-phono.js. The
+// two modules import each other, so neither may use the other while loading.
+export { heartSoundEvents, murmurEnvelope, mvpClickPhase } from './exam-phono.js';
 
 // Auscultation findings for the physical examination module. Each finding is
 // one table entry: where it is heard, its timing and shape on the cardiac
@@ -10,7 +14,7 @@ import { lvotGradient, physiologyOf } from './exam-physiology.js';
 // Lembo et al., N Engl J Med 1988;318:1572-8 (50 patients with systolic
 // murmurs), where the study reports it.
 
-export const RESPONSE_THRESHOLD = 0.12;   // |score| below this reads as unchanged
+const RESPONSE_THRESHOLD = 0.12;   // |score| below this reads as unchanged
 
 export const AUSCULTATION_AREAS = Object.freeze({
   aortic: { label: { en: 'Aortic area (2nd right intercostal space)', tr: 'Aort odağı (sağ 2. interkostal aralık)' }, short: 'A' },
@@ -20,8 +24,21 @@ export const AUSCULTATION_AREAS = Object.freeze({
   mitral: { label: { en: 'Mitral area (apex, 5th intercostal space, midclavicular line)', tr: 'Mitral odak (apeks, 5. interkostal aralık, midklaviküler hat)' }, short: 'M' }
 });
 
+// Sites outside the precordium that some murmurs radiate to. Kept apart from
+// the five areas because those also drive the 3D markers on the chest plane.
+const RADIATION_SITES = Object.freeze({
+  axilla: { label: { en: 'Left axilla (5th intercostal space, midaxillary line)', tr: 'Sol aksilla (5. interkostal aralık, orta aksiller hat)' }, short: 'Ax' },
+  carotid: { label: { en: 'Carotid arteries (neck)', tr: 'Karotis arterler (boyun)' }, short: 'C' }
+});
+
+/** Every place the stethoscope can be put. */
+export const LISTENING_SITES = Object.freeze({ ...AUSCULTATION_AREAS, ...RADIATION_SITES });
+
 const f = (id, def) => Object.freeze({ id, sounds: [], expected: {}, ...def });
 
+// area: where the murmur is loudest; radiatesTo: other listening sites it
+// reaches (the `radiation` text in structured form, plus the aortic area for
+// chronic AR); localized: heard nowhere but at `area`.
 // expected: '+' louder (or longer for MVP), '-' softer (or shorter), '0' unchanged;
 // an array lists acceptable textbook answers; missing = not a standard test.
 export const FINDINGS = Object.freeze({
@@ -36,7 +53,7 @@ export const FINDINGS = Object.freeze({
   }),
   hocm: f('hocm', {
     label: { en: 'Hypertrophic obstructive cardiomyopathy (dynamic LVOT obstruction)', tr: 'Hipertrofik obstrüktif kardiyomiyopati (dinamik LVOT obstrüksiyonu)' },
-    kind: 'systolic', side: 'left', area: 'erb', radiation: { en: 'Lower left sternal border and apex; little radiation to the carotids', tr: 'Sol alt sternal kenar ve apeks; karotislere az yayılır' },
+    kind: 'systolic', side: 'left', area: 'erb', radiatesTo: ['tricuspid', 'mitral'], radiation: { en: 'Lower left sternal border and apex; little radiation to the carotids', tr: 'Sol alt sternal kenar ve apeks; karotislere az yayılır' },
     shape: 'ejection', peak: 0.72, grade: 3, pitch: 'medium', sounds: ['S4'],
     lvot: { restGradient: 40 },
     sensitivity: { lvSize: -1.1, afterload: -0.6, contractility: 0.6, rightReturn: -0.4 },
@@ -55,7 +72,7 @@ export const FINDINGS = Object.freeze({
   }),
   aortic_stenosis: f('aortic_stenosis', {
     label: { en: 'Aortic stenosis', tr: 'Aort darlığı' },
-    kind: 'systolic', side: 'left', area: 'aortic', radiation: { en: 'Both carotids; often to the apex (Gallavardin)', tr: 'Her iki karotise; sıklıkla apekse (Gallavardin)' },
+    kind: 'systolic', side: 'left', area: 'aortic', radiatesTo: ['carotid', 'mitral'], radiation: { en: 'Both carotids; often to the apex (Gallavardin)', tr: 'Her iki karotise; sıklıkla apekse (Gallavardin)' },
     shape: 'ejection', peak: 0.74, grade: 3, pitch: 'harsh', sounds: ['S4', 'soft_A2'],
     sensitivity: { preload: 0.9, contractility: 0.5, afterload: -0.3, rightReturn: -0.25 },
     expected: { valsalva_strain: '-', stand: '-', squat: '+', leg_raise: ['+', '0'], handgrip: ['-', '0'], arterial_occlusion: ['-', '0'], amyl_nitrite: ['+', '0'], post_pvc: '+', inspiration: '-' },
@@ -66,7 +83,7 @@ export const FINDINGS = Object.freeze({
   }),
   mitral_regurgitation: f('mitral_regurgitation', {
     label: { en: 'Mitral regurgitation (primary)', tr: 'Mitral yetersizliği (primer)' },
-    kind: 'systolic', side: 'left', area: 'mitral', radiation: { en: 'Left axilla', tr: 'Sol aksilla' },
+    kind: 'systolic', side: 'left', area: 'mitral', radiatesTo: ['axilla'], radiation: { en: 'Left axilla', tr: 'Sol aksilla' },
     shape: 'holosystolic', grade: 3, pitch: 'blowing', sounds: ['S3'],
     sensitivity: { afterload: 0.9, preload: 0.3, rightReturn: -0.3 },
     // Lembo Table 1: stand and squat responses of MR were varied (40/30/30%).
@@ -83,7 +100,7 @@ export const FINDINGS = Object.freeze({
   }),
   vsd: f('vsd', {
     label: { en: 'Ventricular septal defect (restrictive)', tr: 'Ventriküler septal defekt (restriktif)' },
-    kind: 'systolic', side: 'left', area: 'tricuspid', radiation: { en: 'Across the precordium; often a thrill', tr: 'Prekordiyum boyunca; sıklıkla tril' },
+    kind: 'systolic', side: 'left', area: 'tricuspid', radiatesTo: ['aortic', 'pulmonic', 'erb', 'mitral'], radiation: { en: 'Across the precordium; often a thrill', tr: 'Prekordiyum boyunca; sıklıkla tril' },
     shape: 'holosystolic', grade: 4, pitch: 'harsh',
     sensitivity: { afterload: 0.9, preload: 0.6, rightReturn: -0.3 },
     expected: { handgrip: '+', arterial_occlusion: '+', amyl_nitrite: '-', squat: '+', valsalva_strain: '-', inspiration: '-' },
@@ -99,7 +116,7 @@ export const FINDINGS = Object.freeze({
   }),
   mvp: f('mvp', {
     label: { en: 'Mitral valve prolapse (click and late systolic murmur)', tr: 'Mitral kapak prolapsusu (klik ve geç sistolik üfürüm)' },
-    kind: 'systolic', side: 'left', area: 'mitral', radiation: { en: 'Apex, sometimes axilla', tr: 'Apeks, bazen aksilla' },
+    kind: 'systolic', side: 'left', area: 'mitral', radiatesTo: ['axilla'], radiation: { en: 'Apex, sometimes axilla', tr: 'Apeks, bazen aksilla' },
     shape: 'late-systolic', grade: 2, pitch: 'medium', sounds: ['click'],
     metric: 'duration',
     sensitivity: { lvSize: -1.0 },
@@ -111,9 +128,9 @@ export const FINDINGS = Object.freeze({
   }),
   aortic_regurgitation: f('aortic_regurgitation', {
     label: { en: 'Aortic regurgitation', tr: 'Aort yetersizliği' },
-    kind: 'diastolic', side: 'left', area: 'erb', radiation: { en: 'Left sternal border; sitting up, leaning forward, held expiration', tr: 'Sol sternal kenar; oturur, öne eğilmiş, ekspiryumda nefes tutarak' },
+    kind: 'diastolic', side: 'left', area: 'erb', radiatesTo: ['aortic', 'tricuspid'], radiation: { en: 'Left sternal border; sitting up, leaning forward, held expiration', tr: 'Sol sternal kenar; oturur, öne eğilmiş, ekspiryumda nefes tutarak' },
     shape: 'early-diastolic', grade: 2, pitch: 'high', sounds: [],
-    sensitivity: { afterload: 0.9, preload: 0.2, hr: -0.3 },
+    sensitivity: { afterload: 0.9, preload: 0.2, hr: -0.3, baseProximity: 0.5 },
     expected: { handgrip: '+', squat: '+', arterial_occlusion: '+', amyl_nitrite: '-', valsalva_strain: '-', stand: '-', phenylephrine: '+', inspiration: '0' },
     teaching: {
       en: 'A high-pitched decrescendo diastolic murmur that grows with the aorta-to-LV diastolic gradient: handgrip, squatting and arterial occlusion raise it, amyl nitrite lowers it. Best heard with the diaphragm, patient sitting forward in held expiration.',
@@ -122,7 +139,7 @@ export const FINDINGS = Object.freeze({
   }),
   mitral_stenosis: f('mitral_stenosis', {
     label: { en: 'Mitral stenosis', tr: 'Mitral darlığı' },
-    kind: 'diastolic', side: 'left', area: 'mitral', radiation: { en: 'Localized to the apex', tr: 'Apekste lokalize' },
+    kind: 'diastolic', side: 'left', area: 'mitral', localized: true, radiation: { en: 'Localized to the apex', tr: 'Apekste lokalize' },
     shape: 'rumble', grade: 2, pitch: 'low', sounds: ['loud_S1', 'opening_snap', 'loud_P2'],
     sensitivity: { hr: 0.3, preload: 0.4, contractility: 0.5, proximity: 1.0 },
     expected: { left_lateral: '+', exercise: '+', amyl_nitrite: '+', valsalva_strain: '-', stand: '-', squat: '+', leg_raise: '+', inspiration: '0' },
@@ -143,7 +160,7 @@ export const FINDINGS = Object.freeze({
   }),
   acute_aortic_regurgitation: f('acute_aortic_regurgitation', {
     label: { en: 'Acute severe aortic regurgitation (e.g. endocarditis, aortic dissection)', tr: 'Akut ciddi aort yetersizliği (ör. endokardit, aort diseksiyonu)' },
-    kind: 'diastolic', side: 'left', area: 'erb', radiation: { en: 'Left sternal border; often faint, peripheral signs of chronic AR are absent', tr: 'Sol sternal kenar; çoğu zaman hafif, kronik AY\'nin periferik bulguları yoktur' },
+    kind: 'diastolic', side: 'left', area: 'erb', radiatesTo: ['tricuspid'], radiation: { en: 'Left sternal border; often faint, peripheral signs of chronic AR are absent', tr: 'Sol sternal kenar; çoğu zaman hafif, kronik AY\'nin periferik bulguları yoktur' },
     shape: 'short-early-diastolic', span: 0.18, grade: 2, pitch: 'medium', flowGrade: 1.5, sounds: ['soft_S1', 'soft_A2', 'loud_P2', 'S3'],
     sensitivity: { afterload: 0.6, preload: 0.2 },
     teaching: {
@@ -191,13 +208,52 @@ export const FINDINGS = Object.freeze({
       en: 'Short, soft (grade 1-2), early-peaking, with normal S2 splitting and no other abnormal sounds. It softens on standing or with Valsalva and grows with fever, anemia, exercise or pregnancy.',
       tr: 'Kısa, hafif (derece 1-2), erken tepeli; S2 ayrılması normal ve başka anormal ses yok. Ayağa kalkınca veya Valsalva ile azalır; ateş, anemi, egzersiz veya gebelikte artar.'
     }
+  }),
+  asd: f('asd', {
+    label: { en: 'Atrial septal defect (secundum, left-to-right shunt)', tr: 'Atriyal septal defekt (sekundum, soldan sağa şant)' },
+    kind: 'systolic', side: 'right', area: 'pulmonic', radiatesTo: ['erb'], radiation: { en: 'Left upper sternal border; toward the lung fields', tr: 'Sol üst sternal kenar; akciğer alanlarına doğru' },
+    shape: 'ejection', peak: 0.64, grade: 2, pitch: 'medium', sounds: ['fixed_split'], diastolicFlowGrade: 1, source: 'exam-asd',
+    sensitivity: { contractility: 0.3 },
+    expected: { inspiration: '0', expiration: '0' },
+    teaching: {
+      en: 'The defect itself is silent. The shunt overloads the right heart: a soft pulmonary flow murmur, and an S2 split that is wide and does not change with breathing, because the two atria share the change in venous return. A large shunt adds a soft diastolic flow rumble at the tricuspid area. The split timing here is a teaching value.',
+      tr: 'Defektin kendisi ses vermez. Şant sağ kalbi hacimle yükler: hafif bir pulmoner akım üfürümü ve solunumla değişmeyen, geniş bir S2 ayrılması duyulur; çünkü venöz dönüşteki değişimi iki atriyum paylaşır. Büyük şantta triküspit odağında hafif bir diyastolik akım rulmanı eklenir. Buradaki ayrılma süresi öğretim değeridir.'
+    }
+  }),
+  acute_pericarditis: f('acute_pericarditis', {
+    label: { en: 'Acute pericarditis (pericardial friction rub)', tr: 'Akut perikardit (perikardiyal frotman)' },
+    kind: 'pericardial', side: 'left', area: 'tricuspid', radiatesTo: ['erb', 'mitral'], radiation: { en: 'Lower left sternal border; often localized and changing from hour to hour', tr: 'Sol alt sternal kenar; çoğu kez lokalize ve saatler içinde değişken' },
+    shape: 'rub', grade: 2, pitch: 'high', source: 'exam-pericarditis',
+    sensitivity: { baseProximity: 0.8 },
+    teaching: {
+      en: 'A scratchy, superficial sound with up to three components: atrial systole, ventricular systole and early diastolic filling. It is heard best with the diaphragm pressed firmly at the lower left sternal border, with the patient sitting, leaning forward, in held expiration. It can come and go; in atrial fibrillation the atrial component is absent.',
+      tr: 'Yüzeyel, kazıyıcı bir sestir ve üç bileşeni olabilir: atriyal sistol, ventriküler sistol ve erken diyastolik doluş. Hasta oturup öne eğilmiş ve ekspiryumda nefesini tutmuşken, sol alt sternal kenarda sıkıca bastırılan diyaframla en iyi duyulur. Kaybolup yeniden ortaya çıkabilir; atriyal fibrilasyonda atriyal bileşen yoktur.'
+    }
+  }),
+  tamponade_exam: f('tamponade_exam', {
+    label: { en: 'Cardiac tamponade', tr: 'Kalp tamponadı' },
+    kind: 'pericardial', side: 'left', area: 'mitral', radiation: { en: 'No murmur', tr: 'Üfürüm yok' },
+    shape: 'none', grade: 0, sounds: ['muffled'], sensitivity: {}, source: 'exam-tamponade',
+    teaching: {
+      en: 'Beck triad: low arterial pressure, raised venous pressure and quiet heart sounds. The pulse is fast and the pulse pressure narrow; systolic pressure falls by more than 10 mmHg in inspiration (pulsus paradoxus). The venous pressure is high with a blunted y descent; the Kussmaul sign is not expected in pure tamponade. The triad is often incomplete.',
+      tr: 'Beck triadı: düşük arter basıncı, yükselmiş venöz basınç ve derinden gelen kalp sesleri. Nabız hızlı, nabız basıncı dardır; sistolik basınç inspiryumda 10 mmHg\'den fazla düşer (pulsus paradoksus). Venöz basınç yüksektir ve y inişi silinmiştir; saf tamponadda Kussmaul bulgusu beklenmez. Triad çoğu kez eksiktir.'
+    }
+  }),
+  constriction_exam: f('constriction_exam', {
+    label: { en: 'Constrictive pericarditis', tr: 'Konstriktif perikardit' },
+    kind: 'pericardial', side: 'left', area: 'tricuspid', radiation: { en: 'No murmur', tr: 'Üfürüm yok' },
+    shape: 'none', grade: 0, sounds: ['knock'], sensitivity: {}, source: 'exam-constriction',
+    teaching: {
+      en: 'A pericardial knock: a sharp early diastolic sound when the rigid pericardium stops ventricular filling; it comes earlier and is higher pitched than an S3. The venous pressure is high with deep x and y descents and rises in inspiration (Kussmaul sign). Signs of right heart failure dominate: hepatomegaly, ascites and edema.',
+      tr: 'Perikardiyal knock: sert perikard ventrikül doluşunu aniden durdurduğunda duyulan keskin bir erken diyastolik sestir; S3\'ten daha erken gelir ve daha tizdir. Venöz basınç yüksektir, x ve y inişleri derindir ve basınç inspiryumda yükselir (Kussmaul bulgusu). Sağ kalp yetersizliği bulguları öndedir: hepatomegali, asit ve ödem.'
+    }
   })
 });
 
 export const FINDING_IDS = Object.freeze(Object.keys(FINDINGS));
 
 /** Levine grade (1..6) for a score; findings without a murmur stay at 0, duration findings keep their grade. */
-function gradeFor(finding, score) {
+export function gradeFor(finding, score) {
   if (!finding.grade) return 0;
   if (finding.metric === 'duration') return finding.grade;
   return Math.max(1, Math.min(6, finding.grade + score * 2));
@@ -211,12 +267,11 @@ export function responseScore(findingId, physio) {
 }
 
 /**
- * Response of a finding to a maneuver.
+ * Response of a finding to a physiologic state (a maneuver, or a composed bedside state).
  * @returns {{ score: number, direction: '+'|'-'|'0', grade: number, lvotGradient: number|null, clickPhase: number|null }}
  */
-export function respond(findingId, maneuverId, level = 1) {
+export function respondTo(findingId, physio) {
   const finding = FINDINGS[findingId];
-  const physio = physiologyOf(maneuverId, level);
   const score = responseScore(findingId, physio);
   const direction = score > RESPONSE_THRESHOLD ? '+' : score < -RESPONSE_THRESHOLD ? '-' : '0';
   // Levine grade moves about one step per 0.5 of score, within 1..6.
@@ -231,112 +286,12 @@ export function respond(findingId, maneuverId, level = 1) {
   };
 }
 
+/** Response of a finding to a maneuver alone. */
+export const respond = (findingId, maneuverId, level = 1) => respondTo(findingId, physiologyOf(maneuverId, level));
+
 /** Whether a computed direction matches the textbook entry (null when untested). */
 export function matchesExpected(findingId, maneuverId, direction) {
   const expected = FINDINGS[findingId]?.expected[maneuverId];
   if (expected === undefined) return null;
   return Array.isArray(expected) ? expected.includes(direction) : expected === direction;
-}
-
-// ---------------------------------------------------------------------------
-// Phonocardiogram on the shared cardiac clock.
-// ---------------------------------------------------------------------------
-
-const MID_SYSTOLE = (S.ejectionStart + S.ivrStart) / 2;
-
-/** MVP click phase: mid-systole at rest, earlier as the LV gets smaller. */
-export function mvpClickPhase(physio) {
-  const click = MID_SYSTOLE + 0.09 * physio.lvSize;
-  return Math.min(S.ivrStart - 0.06, Math.max(S.ivcStart + 0.05, click));
-}
-
-/**
- * Heart sounds (u, relative loudness 0..1, label) for a finding in a state.
- * S2 splitting widens with inspiration (P2 later).
- */
-export function heartSoundEvents(findingId, physio, { rhythm = 'sinus' } = {}) {
-  const finding = FINDINGS[findingId];
-  const sounds = new Set(finding?.sounds || []);
-  const split = sounds.has('wide_split') ? 0.05 + 0.02 * Math.max(0, physio.rightReturn) : 0.012 + 0.03 * Math.max(0, physio.rightReturn);
-  const events = [
-    { u: S.avClosed, amp: sounds.has('loud_S1') ? 1 : sounds.has('soft_S1') ? 0.22 : 0.8, label: 'S1', width: 0.012 },
-    { u: S.ivrStart, amp: sounds.has('soft_A2') ? 0.35 : 0.75, label: 'A2', width: 0.01 },
-    { u: S.ivrStart + split, amp: sounds.has('loud_P2') ? 0.85 : 0.45, label: 'P2', width: 0.009 }
-  ];
-  if (sounds.has('S3')) events.push({ u: 0.08, amp: 0.35 + 0.2 * Math.max(0, physio.proximity), label: 'S3', width: 0.012 });
-  if (sounds.has('S4') && rhythm !== 'afib') events.push({ u: 0.41, amp: 0.35 + 0.2 * Math.max(0, physio.proximity), label: 'S4', width: 0.01 });
-  if (sounds.has('opening_snap')) events.push({ u: 0.03, amp: 0.6, label: 'OS', width: 0.006 });
-  if (sounds.has('click')) events.push({ u: mvpClickPhase(physio), amp: 0.55, label: 'C', width: 0.006 });
-  if (sounds.has('ejection_click')) events.push({ u: S.ejectionStart + 0.012, amp: 0.5 - 0.3 * Math.max(0, physio.rightReturn), label: 'EC', width: 0.006 });
-  return events;
-}
-
-const bell = (u, center, width) => Math.exp(-(((u - center) / width) ** 2));
-const EJECTION_START = S.ejectionStart + 0.01;
-const SYSTOLE_END = S.ivrStart - 0.005;
-
-/** Crescendo-decrescendo ejection shape (0..1) peaking at `peak`. */
-function ejectionShape(uu, peak) {
-  if (uu < EJECTION_START || uu > SYSTOLE_END) return 0;
-  const width = uu < peak ? peak - EJECTION_START : SYSTOLE_END - peak;
-  return (1 - Math.abs(uu - peak) / width) ** 1.3;
-}
-
-/** Linear decrescendo (0..1) starting at `start` and lasting `span` (phase units). */
-function decrescendo(uu, start, span) {
-  const t = uu >= start ? uu - start : uu + 1 - start;
-  return t <= span ? 1 - t / span : 0;
-}
-
-/** Early systolic decrescendo (acute MR): starts with S1, stops after `span`, a short attack. */
-function earlySystolicShape(uu, span) {
-  const start = S.avClosed + 0.004;
-  if (uu < start || uu > start + span) return 0;
-  const t = (uu - start) / span;
-  return Math.min(1, t / 0.04) * (1 - t) ** 1.2;
-}
-
-/**
- * Murmur envelope (0..1) at phase u for a finding in a physiologic state,
- * scaled by its current Levine grade (grade 6 = 1).
- */
-export function murmurEnvelope(findingId, u, physio, { rhythm = 'sinus' } = {}) {
-  const finding = FINDINGS[findingId];
-  if (!finding) return 0;
-  const uu = ((u % 1) + 1) % 1;
-  const score = responseScore(findingId, physio);
-  const grade = gradeFor(finding, score);
-  const level = grade / 6;
-  // A soft systolic flow murmur rides along (acute AR), scaled with the main murmur.
-  const flow = finding.flowGrade ? (finding.flowGrade / 6) * (grade / finding.grade) * ejectionShape(uu, 0.64) : 0;
-  return flow + mainEnvelope(finding, uu, physio, { score, level, rhythm });
-}
-
-function mainEnvelope(finding, uu, physio, { score, level, rhythm }) {
-  switch (finding.shape) {
-    case 'ejection': {
-      // Dynamic obstruction and severe stenosis peak later as they worsen.
-      const peak = Math.min(SYSTOLE_END - 0.04, finding.peak + (finding.lvot ? 0.03 * Math.max(0, score) : 0));
-      return level * ejectionShape(uu, peak);
-    }
-    case 'early-systolic':
-      return level * earlySystolicShape(uu, finding.span);
-    case 'holosystolic':
-      return uu >= S.avClosed + 0.004 && uu <= S.ivrStart ? level * 0.9 : 0;
-    case 'late-systolic': {
-      const click = mvpClickPhase(physio);
-      return uu >= click && uu <= S.ivrStart ? level * (0.6 + 0.4 * (uu - click) / (S.ivrStart - click)) : 0;
-    }
-    case 'early-diastolic':
-    case 'short-early-diastolic':
-      return level * decrescendo(uu, S.ivrStart, finding.span || 0.42);
-    case 'rumble': {
-      if (uu < 0.035 || uu >= S.avClosed) return 0;
-      const early = uu < 0.32 ? 1 - 0.6 * (uu - 0.035) / 0.285 : 0.4;
-      const presystolic = rhythm === 'afib' ? 0 : 0.8 * bell(uu, 0.425, 0.03);
-      return level * Math.min(1, early + presystolic);
-    }
-    default:
-      return 0;
-  }
 }

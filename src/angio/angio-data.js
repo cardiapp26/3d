@@ -37,8 +37,8 @@ export const STANDARD_ANGIO_VIEWS = [
     beta: -30,
     targetTr: 'Sirkumfleks (LCx) Gövdesi, Obtüz Marjinal (OM) Dallar & Proksimal LAD',
     targetEn: 'LCx Main Body, OM Branches & Proximal LAD',
-    purposeTr: 'LCx ve Obtüz Marjinal dalları ekranın sağ-altına doğru uzatarak açar; omurga gölgesi kalbin sağına düşer ve LCx net izlenir.',
-    purposeEn: 'Projects the circumflex and obtuse marginal branches inferiorly and elongated; spine falls to the right, clearing the LCx.',
+    purposeTr: 'LCx ve Obtüz Marjinal dalları aşağı doğru uzatarak açar; omurga gölgesi kalbin soluna (ekranın soluna) düşer ve LCx net izlenir.',
+    purposeEn: 'Projects the circumflex and obtuse marginal branches inferiorly and elongated; the spine falls to the left of the heart (screen left), clearing the LCx.',
     optimalFor: ['pLCx', 'dLCx', 'OM1', 'OM2']
   },
   {
@@ -230,7 +230,8 @@ export const STANDARD_ANGIO_VIEWS = [
 ];
 
 // 3D Coronary Centerlines & Segment Geometries
-// Coordinates in anatomical space: +X = Left, +Y = Superior (Cranial), +Z = Anterior
+// Model frame: +X = patient's RIGHT (RCA at +X, circumflex at -X), +Y = cranial, +Z = anterior.
+// Projection and display convention: fluoro-projection.js.
 export const CORONARY_VESSEL_TREES = {
   left: [
     {
@@ -242,8 +243,8 @@ export const CORONARY_VESSEL_TREES = {
       color: '#ef4444',
       points: [
         [-0.25, 0.95, 0.22],
-        [-0.55, 0.92, 0.35],
-        [-0.85, 0.88, 0.48]
+        [-0.55, 0.94, 0.26],
+        [-0.85, 0.92, 0.30]
       ]
     },
     {
@@ -255,7 +256,7 @@ export const CORONARY_VESSEL_TREES = {
       caliberMm: 3.9,
       color: '#f87171',
       points: [
-        [-0.85, 0.88, 0.48],
+        [-0.85, 0.92, 0.30],
         [-0.82, 0.62, 0.82],
         [-0.72, 0.30, 1.08]
       ]
@@ -358,7 +359,7 @@ export const CORONARY_VESSEL_TREES = {
       caliberMm: 3.6,
       color: '#38bdf8',
       points: [
-        [-0.85, 0.88, 0.48],
+        [-0.85, 0.92, 0.30],
         [-1.28, 0.84, 0.30],
         [-1.64, 0.74, 0.02]
       ]
@@ -418,7 +419,7 @@ export const CORONARY_VESSEL_TREES = {
       caliberMm: 2.4,
       color: '#c084fc',
       points: [
-        [-0.85, 0.88, 0.48],
+        [-0.85, 0.92, 0.30],
         [-1.24, 0.52, 0.60],
         [-1.54, 0.12, 0.56],
         [-1.68, -0.28, 0.42]
@@ -704,9 +705,9 @@ export const CLINICAL_LESIONS = [
     pct: 85,
     posFraction: 0.90,
     bestViewId: 'lao-caudal',
-    avoidViewId: 'ap-cranial',
-    descTr: 'Sol ana koroner arter gövde sonu, ostial LAD ve ostial LCx tutulumlu trifurke/bifurke kritik darlık. "Spider" (LAO Caudal) açısında tam açılırken, kranial açılarda aşırı kısalma (foreshortening) nedeniyle gizlenebilir.',
-    descEn: 'Critical true bifurcation stenosis involving distal LMCA, ostial LAD, and ostial LCx. Cleared in the "Spider" (LAO Caudal) view; obscured by foreshortening in cranial views.'
+    avoidViewId: 'left-lateral',
+    descTr: 'Sol ana koroner arter gövde sonu, ostial LAD ve ostial LCx tutulumlu bifurkasyon darlığı. "Spider" (LAO Caudal) açısında LAD ve LCx çıkışları ayrılır; sol lateral görünümde LMCA dedektöre doğru uzanır ve neredeyse uçtan görülür (aşırı kısalma).',
+    descEn: 'Distal LMCA bifurcation stenosis involving the ostial LAD and ostial LCx. The "Spider" (LAO Caudal) view separates the LAD and LCx origins; in the left lateral view the LMCA points towards the detector and is seen almost end-on (severe foreshortening).'
   },
   {
     id: 'lad_proximal',
@@ -724,15 +725,16 @@ export const CLINICAL_LESIONS = [
   {
     id: 'lad_diagonal_medina',
     system: 'left',
-    nameTr: 'Mid LAD & D1 Bifurkasyon Darlığı (Medina 0,1,1)',
-    nameEn: 'Mid LAD & D1 Bifurcation Lesion (Medina 0,1,1)',
+    nameTr: 'Mid LAD & D2 Bifurkasyon Darlığı (Medina 0,1,1)',
+    nameEn: 'Mid LAD & D2 Bifurcation Lesion (Medina 0,1,1)',
     vesselId: 'mLAD',
     pct: 80,
-    posFraction: 0.20,
+    posFraction: 0.58,
+    sideBranch: { vesselId: 'D2', pct: 70, posFraction: 0.08 },
     bestViewId: 'lao-cranial',
-    avoidViewId: 'lao-caudal',
-    descTr: 'Mid LAD gövdesi ve D1 çıkışını tutan gerçek bifurkasyon lezyonu. LAO Cranial projeksiyonunda D1 sağa, septaller sola açılarak ayrım açısı (bifurcation angle) tam ölçülür.',
-    descEn: 'True bifurcation lesion involving mid LAD and D1 ostium. LAO Cranial separates D1 from septals for accurate bifurcation angle measurement.'
+    avoidViewId: 'rao-cranial',
+    descTr: 'D2 çıkışının hemen distalindeki orta LAD ve D2 ostiyumunu tutan, proksimal ana dalı korunmuş bifurkasyon lezyonu (Medina 0,1,1). LAO Cranial projeksiyonunda D2 sağa açılır ve iki darlık ayrı görülür; bu modelde RAO Cranial D2’yi kısaltır.',
+    descEn: 'Bifurcation lesion of the mid LAD just beyond the D2 origin and of the D2 ostium, with the proximal main vessel spared (Medina 0,1,1). LAO Cranial opens D2 to the right so both narrowings are seen separately; in this model RAO Cranial foreshortens D2.'
   },
   {
     id: 'lcx_ostial',
@@ -755,6 +757,8 @@ export const CLINICAL_LESIONS = [
     vesselId: 'mRCA',
     pct: 90,
     posFraction: 0.50,
+    // Plaque faces the in-screen normal of the RCA in RAO 30: 90 % there, about 40 % in LAO 45.
+    eccentric: { severeAlpha: -30, severeBeta: 0, mildPct: 40 },
     bestViewId: 'rca-rao',
     avoidViewId: 'rca-ap-cranial',
     descTr: 'Eksantrik aterom plağı: LAO 45 görünümünde darlık hafif görünürken (%40 yanılsama), dik projeksiyon olan RAO 30 düz görünümünde darlık %90 olarak tam ciddiyetiyle ortaya çıkar.',

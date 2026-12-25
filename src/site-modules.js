@@ -28,6 +28,8 @@ export const SITE_MODULES = Object.freeze([
     pages: [
       { id: 'angio', path: './angio/', label: word('Koroner anjiyografi', 'Coronary angiography') },
       { id: 'angio-3d', path: './angio/3d/', label: word('3D koroner anatomi', '3D coronary anatomy') },
+      { id: 'angio-virtual', path: './angio/virtual/', label: word('Sanal koroner', 'Virtual coronary') },
+      { id: 'angio-quick', path: './angio/quick/', label: word('Hızlı anjiyo', 'Quick angio') },
       { id: 'angio-transseptal', page: 'angio-3d', path: './angio/3d/', mode: 'transseptal', label: word('Transseptal geçiş ve septostomi', 'Transseptal access and septostomy') },
       { id: 'angio-physiology', path: './angio/physiology/', label: word('Koroner fizyoloji', 'Coronary physiology') },
       { id: 'angio-ivus', path: './angio/ivus/', label: word('Koroner IVUS', 'Coronary IVUS') },
@@ -68,6 +70,8 @@ export const SITE_BADGES = Object.freeze({
   ct: word('KARDİYAK BT', 'CARDIAC CT'),
   angio: word('KORONER ANJİYOGRAFİ', 'CORONARY ANGIOGRAPHY'),
   'angio-3d': word('KORONER ANJİYOGRAFİ', 'CORONARY ANGIOGRAPHY'),
+  'angio-virtual': word('SANAL KORONER', 'VIRTUAL CORONARY'),
+  'angio-quick': word('HIZLI ANJİYO', 'QUICK ANGIO'),
   'angio-physiology': word('KORONER FİZYOLOJİ', 'CORONARY PHYSIOLOGY'),
   'angio-ivus': word('KORONER IVUS', 'CORONARY IVUS'),
   'angio-bifurcation': word('BIFURKASYON PCI', 'BIFURCATION PCI'),

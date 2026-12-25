@@ -158,12 +158,15 @@ panel.show();
 assert.equal(panel.element.hidden, false);
 
 
-// The schematic shows the zone only once the reading is open.
+// The schematic shows the zone only once the reading is open; nodal rhythms also show the standardized AVN diagram.
 panel.setScenario('sinus');
 assert.equal(panel.getState().section, 'treatment');
 assert.equal(panel.schematic.getOptions().zone, 'koch-slow-pathway', 'zone on the schematic');
+assert.equal(panel.nodalSchematic.getPreset(), 'sinus-dual', 'nodal schematic active on AVNRT treatment clip');
+assert.equal(panel.nodalSchematic.element.hidden, false);
 tabOf(tabs, 'diagnosis').listeners.click();
 assert.equal(panel.schematic.getOptions().zone, null, 'neutral diagnosis hides the zone');
+assert.equal(panel.nodalSchematic.element.hidden, true, 'neutral diagnosis hides the nodal schematic');
 
 // Ladder: locked while the diagnosis is neutral, open with the evidence.
 const ladderBtn = viewBarOf().children.find((c) => c.attributes['data-ep-ladder'] === '');
@@ -172,9 +175,12 @@ panel.setScenario('avnrt-typ-svt');
 ladderBtn.listeners.click();
 assert.equal(ladderBtn.disabled, true, 'locked in the neutral diagnosis');
 assert.equal(panel.getView().ladder, false);
+assert.equal(panel.nodalSchematic.element.hidden, true, 'nodal schematic stays hidden while diagnosis is neutral');
 byClass('ep-evidence').listeners.click();
 assert.equal(ladderBtn.disabled, false, 'open with the evidence');
 assert.equal(panel.getView().ladder, true);
+assert.equal(panel.nodalSchematic.element.hidden, false, 'evidence reveals the standardized AVN schematic');
+assert.equal(panel.nodalSchematic.getPreset(), 'avnrt-sf');
 
 // Views: the live tab replaces the lesson box; onSection reports tab clicks.
 const seen = [];

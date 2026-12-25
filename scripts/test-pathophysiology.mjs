@@ -29,12 +29,45 @@ import {
 } from '../src/pathophysiology/vessel-wall-model.js';
 import { laplaceSvg, aortaSvg, shearSvg, lumenHalf } from '../src/pathophysiology/vessel-wall-svg.js';
 import { VW_TEXT } from '../src/pathophysiology/vessel-wall-text.js';
+import {
+  SCENARIO_IDS, buildStrip, conductThroughNode, fibrillationTimes, regularTimes, ventricularRate
+} from '../src/pathophysiology/av-concealment-model.js';
+import { AV_CONCEALMENT_TEXT } from '../src/pathophysiology/av-concealment-text.js';
+
+test('AV concealment: the ventricular rate falls from flutter to AF only because of concealed conduction', () => {
+  const minutes = 10 * 60000;
+  const rate = (times, options) => ventricularRate(conductThroughNode(times, options));
+  const flutter = rate(regularTimes(0, minutes, 200));
+  assert.ok(Math.abs(flutter - 150) < 1, `2:1 flutter at 150/min, got ${flutter}`);
+  assert.ok(Math.abs(rate(regularTimes(0, minutes, 300)) - 200) < 1, 'slowed flutter conducts 1:1');
+  for (const seed of [1, 2, 3]) {
+    const af = fibrillationTimes(0, minutes, { seed });
+    assert.ok(rate(af) < flutter - 20, 'AF is slower than flutter with concealment');
+    assert.ok(rate(af, { concealment: false }) > flutter, 'the same AF is faster without it');
+  }
+});
+
+test('AV concealment: displayed strips match the lesson and the copy is complete in both languages', () => {
+  const [af, noConcealment, slow] = SCENARIO_IDS.map(buildStrip);
+  for (const strip of [af, noConcealment, slow]) assert.equal(Math.round(strip.before.ventricular), 150);
+  assert.ok(af.later.atrial > af.before.atrial && af.later.ventricular < af.before.ventricular);
+  assert.equal(af.before.concealed, 0);
+  assert.ok(af.later.concealed > 0);
+  assert.equal(noConcealment.later.atrial, af.later.atrial, 'same AF sequence');
+  assert.ok(noConcealment.later.ventricular > af.before.ventricular);
+  assert.equal(Math.round(slow.later.ventricular), 200);
+  const shape = value => Array.isArray(value) ? value.map(shape)
+    : value && typeof value === 'object' ? Object.entries(value).map(([k, v]) => [k, shape(v)]) : typeof value;
+  assert.deepEqual(shape(AV_CONCEALMENT_TEXT.tr), shape(AV_CONCEALMENT_TEXT.en));
+  for (const id of SCENARIO_IDS) assert.ok(AV_CONCEALMENT_TEXT.tr.cases[id]);
+});
 
 test('Pathophysiology: data structures and bilingual integrity', () => {
-  assert.equal(PATHOPHYS_STATIONS.length, 16, 'Should have exactly 16 didactic stations');
+  assert.equal(PATHOPHYS_STATIONS.length, 20, 'Should have exactly 20 didactic stations');
   const menuOrder = PATHOPHYS_GROUPS.flatMap(group => PATHOPHYS_STATIONS.filter(st => st.group === group.id));
   assert.equal(menuOrder[0].id, 'electrophys', 'Electrophysiology opens first');
-  assert.deepEqual(menuOrder.map(st => st.num), Array.from({ length: 16 }, (_, i) => String(i + 1).padStart(2, '0')));
+  assert.deepEqual(menuOrder.filter(st => st.group === 'electrophysiology').map(st => st.id), ['electrophys', 'flutter-af', 'atrial-rhythms', 'av-reentry', 'pvc-sites'], 'rhythm stations follow in the same group');
+  assert.deepEqual(menuOrder.map(st => st.num), Array.from({ length: 20 }, (_, i) => String(i + 1).padStart(2, '0')));
   for (const st of PATHOPHYS_STATIONS) assert.ok(PATHOPHYS_GROUPS.some(g => g.id === st.group), `${st.id} belongs to a known group`);
   assert.equal(ATHEROMA_MODIFIERS.length, 4, 'four systemic atheroma phenotypes');
   for (const id of ['loads', 'physiology', 'wiggers', 'hypertension-vascular', 'pah-rv', 'myocardial-ckm', 'achd-shunts', 'ischemic-cascade', 'heart-failure', 'pericardial']) {
@@ -149,6 +182,12 @@ test('Pathophysiology: zero em-dashes house rule across all files', () => {
     'src/pathophysiology/heart-failure-lab.js',
     'src/pathophysiology/pericardial-lab.js',
     'src/pathophysiology/electrophys-lab.js',
+    'src/pathophysiology/av-concealment-model.js',
+    'src/pathophysiology/av-concealment-text.js',
+    'src/pathophysiology/av-concealment-lab.js',
+    'src/pathophysiology/av-concealment-art.js',
+    'src/pathophysiology/av-concealment-strip.js',
+    'src/pathophysiology/av-concealment.css',
     'src/pathophysiology/forrester-lab.js',
     'src/pathophysiology/valvular-lab.js',
     'src/pathophysiology/hypertension-lab.js',

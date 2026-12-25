@@ -8,6 +8,7 @@
  */
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '/Users/yh/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const assert = require('node:assert/strict');
+const { openMode } = require('./lib/open-mode.cjs');
 
 const APP = process.env.APP_URL || 'http://127.0.0.1:5173';
 
@@ -19,28 +20,33 @@ const APP = process.env.APP_URL || 'http://127.0.0.1:5173';
     await page.addInitScript(() => { localStorage.setItem('cardia_lang', 'tr'); localStorage.setItem('cardia_lang_explicit', '1'); });
     await page.goto(`${APP}/#/mode/exam`);
     await page.waitForSelector('#viewport[data-model-ready=true]');
-    // The step list shows one section at a time (auscultation, venous pressure); the total comes from the lesson.
+    // The steps are menu entries under their chapter; only the open chapter lists them. The total comes from the lesson.
+    const leaf = i => page.locator(`#mode-nav .mode-leaf[data-mode=exam][data-mode-step="${i}"]`);
+    const chapter = name => page.locator('#mode-nav .mode-substep[data-mode=exam][aria-expanded]', { hasText: name });
+    const openLeaves = () => page.locator('#mode-nav .mode-leaf:visible').count();
     const steps = await page.evaluate(async () => (await import('/src/content.js')).lessons.exam.steps.length);
-    assert.deepEqual(await page.locator('#steps .steps-group-link').allTextContents(), ['Manevralar ›', 'Venöz basınç (JVP) ›'], 'the other sections are heading links');
+    assert.equal(await page.locator('#steps button').count(), 0, 'no step list in the right panel');
+    assert.equal(await openLeaves(), 8, 'the auscultation steps are listed in the menu');
+    assert.equal(await leaf(0).getAttribute('aria-current'), 'step');
     assert.equal(await page.evaluate(() => window.cardiaExam.getView()), 'auscultation', 'exam opens on auscultation');
-    assert.deepEqual(await page.locator('.exam-subtabs button').allTextContents(), ['Oskültasyon', 'Manevralar', 'Venöz basınç (JVP)'], 'three panel tabs');
+    assert.deepEqual(await page.locator('.exam-subtabs button').allTextContents(), ['Oskültasyon', 'Manevralar', 'Venöz basınç (JVP)', 'Yatak başı'], 'four panel tabs');
     const visible = sel => page.locator(sel).isVisible();
     assert.equal(await visible('.exam-areas'), true, 'auscultation tab: areas shown');
     assert.equal(await visible('.exam-maneuvers'), false, 'auscultation tab: maneuver buttons hidden');
     // The Maneuvers tab: buttons and response table, no area chips; the lesson follows to its first step.
-    await page.locator('[data-exam-view=maneuvers]').click();
+    await page.locator('[data-exam-view=maneuvers]').dispatchEvent('click');
     assert.equal(await visible('.exam-maneuvers'), true, 'maneuvers tab: buttons shown');
     assert.equal(await visible('.exam-table'), true, 'maneuvers tab: response table shown');
-    assert.equal(await visible('.exam-areas'), false, 'maneuvers tab: areas hidden');
-    assert.equal(await page.locator('#steps .steps-group:not(.steps-group-link)').textContent(), 'Manevralar', 'lesson moved to the maneuvers section');
+    assert.equal(await visible('.exam-areas'), true, 'maneuvers tab: the listening site stays, both tabs share it');
+    assert.equal(await chapter('Manevralar').getAttribute('aria-expanded'), 'true', 'lesson moved to the maneuvers section');
     // A maneuvers step opens the maneuvers tab; an auscultation step goes back.
-    await page.locator('#steps button[data-step]:not(.steps-group)').nth(2).click();
+    await leaf(10).click();
     assert.equal(await page.locator('[data-exam-view=maneuvers]').getAttribute('aria-selected'), 'true', 'maneuvers step keeps the maneuvers tab');
-    await page.locator('#steps .steps-group-link', { hasText: 'Oskültasyon' }).click();
+    await chapter('Oskültasyon').click();
     assert.equal(await page.locator('[data-exam-view=auscultation]').getAttribute('aria-selected'), 'true', 'auscultation section opens its tab');
 
     // First venous pulse step: the JVP tab, the normal pattern, the a wave.
-    await page.locator(`#steps [data-step="${steps - 6}"]`).click();
+    await chapter('Venöz').click();
     await page.waitForSelector('.exam-view-jvp:not([hidden]) .jvp-canvas');
     assert.equal(await page.locator('[data-exam-view=jvp]').getAttribute('aria-selected'), 'true');
     assert.equal(await page.locator('.exam-view-auscultation').isHidden(), true);
@@ -91,7 +97,7 @@ const APP = process.env.APP_URL || 'http://127.0.0.1:5173';
 
     // Strip views (JVP-01 to JVP-05): the panel clock drives the heart pose; every channel reads one timeline.
     const jvpState = () => page.evaluate(() => { const j = window.cardiaExam.getJvp(); const s = j.getStrip(); const st = j.getState(); return { view: st.view, t: st.t, playing: st.stripPlaying, heartPlaying: window.heart.getCycleState().playing, heartPhase: window.heart.getCycleState().phase, stripPhase: s ? s.phaseAt(st.t) : null }; });
-    await page.locator(`#steps [data-step="${steps - 2}"]`).click();
+    await leaf(steps - 2).click();
     await page.waitForTimeout(400);
     let st = await jvpState();
     assert.equal(st.view, 'avd', 'lesson step opens the AV dissociation strip');
@@ -165,40 +171,44 @@ const APP = process.env.APP_URL || 'http://127.0.0.1:5173';
     assert.equal(download.suggestedFilename(), 'cardia-jvp-ppv.csv');
 
     // Leaving a strip for auscultation gives the heart back its own clock.
-    await page.locator('[data-exam-view=auscultation]').click();
+    await page.locator('[data-exam-view=auscultation]').dispatchEvent('click');
     assert.equal(await page.evaluate(() => window.heart.getCycleState().playing), true, 'auscultation: heart beating again');
-    await page.locator('[data-exam-view=jvp]').click();
+    await page.locator('[data-exam-view=jvp]').dispatchEvent('click');
     await page.waitForTimeout(200);
     assert.equal((await jvpState()).heartPlaying, false, 'back on the strip: the strip clock poses the heart again');
     await page.locator('[data-jvp-control=view]').selectOption('beat');
     assert.equal(await page.evaluate(() => window.heart.getCycleState().playing), true, 'single beat: shared clock resumes');
 
     // Sub-tab back to auscultation; English labels.
-    await page.locator('[data-exam-view=auscultation]').click();
+    await page.locator('[data-exam-view=auscultation]').dispatchEvent('click');
     assert.equal(await page.locator('.exam-view-jvp').isHidden(), true);
     await page.locator('#lang-btn').click();
     assert.equal(await page.locator('[data-exam-view=jvp]').textContent(), 'Venous pressure (JVP)');
-    await page.locator('[data-exam-view=jvp]').click();
+    await page.locator('[data-exam-view=jvp]').dispatchEvent('click');
     assert.match(await page.locator('.jvp-panel .eyebrow').textContent(), /JUGULAR VENOUS PULSE/);
     await page.locator('#lang-btn').click();
-    await page.locator('[data-mode=anatomy]').dispatchEvent('click');
+    await page.evaluate(() => window.cardiaExam.exit());
     assert.equal(await page.evaluate(() => window.heart.getCycleState().speed), 1, 'slow motion restored when leaving the mode');
 
     // Cross-links: JVP constriction -> catheter case with the RA tracing; catheter tamponade -> JVP tamponade.
-    await page.locator('[data-mode=exam]:not([data-mode-step])').dispatchEvent('click');
+    // Each lesson has its own page: the links load it and open the same case.
+    const arrived = async m => { await page.waitForURL(new RegExp(m === 'cath' ? '/hemo/' : '/exam/')); await page.waitForSelector('#viewport[data-model-ready=true]'); await page.waitForFunction(id => window.heart?.getState().mode === id, m); };
+    await page.reload(); await arrived('exam');
     await page.evaluate(() => window.cardiaExam.applyStep({ jvp: { scenario: 'constriction' } }));
     await page.locator('[data-jvp-action=cath]').click();
-    assert.equal(await page.evaluate(() => window.heart.getState().mode), 'cath');
-    assert.match(await page.locator('#steps .current').textContent(), /konstrikt|constrict/i, 'constriction step');
+    await arrived('cath');
+    assert.equal(await page.locator('#steps button').count(), 0, 'hemodynamics: no step list in the right panel');
+    assert.ok(await openLeaves() >= 5, 'hemodynamics: the open chapter lists its steps in the left menu');
+    assert.match(await page.locator('#steps .steps-current').textContent(), /konstrikt|constrict/i, 'constriction step');
     assert.equal(await page.locator('#hemo-panel [data-hemo-action=jvp]').isVisible(), true, 'the catheter case links back');
-    const tamponadeStep = await page.locator('#steps [data-step]').evaluateAll(list => list.find(b => /tampona/i.test(b.textContent))?.dataset.step);
-    await page.locator(`#steps [data-step="${tamponadeStep}"]`).click();
+    const tamponadeStep = await page.locator('#mode-nav .mode-leaf[data-mode=cath]').evaluateAll(list => list.find(b => /tampona/i.test(b.textContent))?.dataset.modeStep);
+    await page.locator(`#mode-nav .mode-leaf[data-mode=cath][data-mode-step="${tamponadeStep}"]`).click();
     await page.locator('#hemo-panel [data-hemo-action=jvp]').click();
-    assert.equal(await page.evaluate(() => window.heart.getState().mode), 'exam');
+    await arrived('exam');
     assert.equal(await page.locator('.jvp-panel [data-jvp-control=scenario]').inputValue(), 'tamponade', 'tamponade applied on the y-descent step');
     await page.evaluate(() => window.cardiaExam.applyStep({ jvp: { scenario: 'tr' } }));
     assert.equal(await page.locator('[data-jvp-action=cath]').isVisible(), false, 'no catheter case for a JVP-only pattern');
-    await page.locator('[data-mode=anatomy]').dispatchEvent('click');
+    await openMode(page, APP, 'anatomy');
 
     // Phone: no horizontal overflow with the JVP panel.
     await page.setViewportSize({ width: 390, height: 844 });
