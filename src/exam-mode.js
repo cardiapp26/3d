@@ -1,5 +1,6 @@
 import { createAcuteValves } from './exam-acute-valves.js';
 import { BODY_TEXT, createBodyMap } from './exam-body-map.js';
+import { createGuidePanel } from './exam-guide-panel.js';
 import { linksFor } from './exam-lesion-links.js';
 import { createNeckFigure, venousModel } from './exam-neck-card.js';
 import { createExamPanel } from './exam-panel.js';
@@ -18,7 +19,7 @@ import { JVP_TEXT } from './jvp-content.js';
  *   onOpenCath: the JVP scenario's catheterization case is requested.
  */
 export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCath }) {
-  let panel = null, jvp = null, tabs = null, acute = null, figure = null, bodyMap = null;
+  let panel = null, jvp = null, tabs = null, acute = null, figure = null, bodyMap = null, guide = null;
   let jvpLesion = null, figureKey = '';
   let active = false, view = 'auscultation';
   const sections = {};
@@ -40,7 +41,9 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       sections[id] = document.createElement('div');
       sections[id].className = `exam-view exam-view-${id}`;
     }
-    mount.append(tabs, sections.auscultation, sections.acute, sections.jvp, sections.bedside);
+    const guideMount = document.createElement('div');
+    guideMount.className = 'exam-guide-mount';
+    mount.append(guideMount, tabs, sections.auscultation, sections.acute, sections.jvp, sections.bedside);
     panel = createExamPanel(sections.auscultation, {
       lang: getLang(),
       getCycleState: () => heart.getCycleState(),
@@ -80,6 +83,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       onLesion(findingId) { if (panel.setFinding(findingId)) syncJvp(findingId); drawBodyMap(); },
       onChest() { showView('auscultation'); onView?.('auscultation'); }
     });
+    guide = createGuidePanel(guideMount, { lang: getLang(), getLesion: () => panel.getFinding(), onStep: applyTourStep });
     showView(view);
     return panel;
   }
@@ -89,6 +93,22 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     if (!jvp || lesionId === jvpLesion) return;
     jvpLesion = lesionId;
     jvp.apply({ scenario: linksFor(lesionId).jvpScenario });
+    guide?.setLesion(lesionId);
+  }
+
+  /** A step of the guided tour (exam-tour.js): the panels take its lesion, tab, site, chest piece, position, breathing and maneuver. */
+  function applyTourStep(step) {
+    const { input } = step;
+    if (panel.getFinding() !== input.lesionId && panel.setFinding(input.lesionId)) syncJvp(input.lesionId);
+    showView(step.view);
+    panel.setManeuver(input.maneuverId, { autoplay: false });
+    panel.setArea(input.areaId);
+    panel.setPiece(input.piece);
+    panel.setPosition(input.position);
+    panel.setRespiration(input.respiration);
+    if (step.view === 'bedside') { bodyMap.setStation(step.station); drawBodyMap(); return; }
+    heart.highlightAuscultation(panel.getArea());
+    panel.draw(heart.getCycleState());
   }
 
   /** Move the reclined patient's venous column: the single beat curve, or the strip's pressure at its clock. */
@@ -184,12 +204,14 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       acute?.setLanguage(lang);
       jvp?.setLanguage(lang);
       figure?.setLanguage(lang);
+      guide?.setLanguage(lang);
       drawBodyMap();
       showView(view);
     },
     getView: () => view,
     getJvp: () => jvp,
     getBodyMap: () => bodyMap,
+    getGuide: () => guide,
     getAcute: () => acute,
     isActive: () => active
   };
