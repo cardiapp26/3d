@@ -184,7 +184,7 @@ export function createExamPanel(root, options = {}) {
   const state = {
     findingId: FINDINGS[options.finding] ? options.finding : FINDINGS[DEFAULT_FINDING] ? DEFAULT_FINDING : FINDING_IDS[0],
     maneuverId: DEFAULT_MANEUVER, autoplay: false, startMs: 0, areaId: null,
-    piece: 'diaphragm', ...AXIS_DEFAULTS, labels: true
+    piece: 'diaphragm', ...AXIS_DEFAULTS, labels: true, concealed: false
   };
   const ac = new AbortController();
   const on = (target, type, fn) => target.addEventListener(type, fn, { signal: ac.signal });
@@ -235,6 +235,9 @@ export function createExamPanel(root, options = {}) {
   }
 
   function renderFindingOptions() {
+    select.disabled = state.concealed;
+    // Test yourself: the list must not name the lesion, so it holds one neutral entry.
+    if (state.concealed) { select.replaceChildren(el('option', null, TEXT[lang].hiddenCase, { value: '' })); return; }
     select.replaceChildren(...KINDS.map(kind => {
       const group = el('optgroup', null, null, { label: TEXT[lang][kind] });
       group.append(...FINDING_IDS.filter(id => FINDINGS[id].kind === kind)
@@ -246,6 +249,8 @@ export function createExamPanel(root, options = {}) {
 
   function renderTable() {
     const T = TEXT[lang];
+    refs.tableWrap.hidden = refs.citation.hidden = state.concealed;
+    if (state.concealed) { refs.table.replaceChildren(); return; }
     const rows = responseTable(state.findingId, lang);
     const head = el('tr');
     for (const k of ['colManeuver', 'colModel', 'colExpected', 'colMatch', 'colLembo']) head.append(el('th', null, T[k], { scope: 'col' }));
@@ -271,6 +276,7 @@ export function createExamPanel(root, options = {}) {
   function renderCard() {
     const f = finding();
     const T = TEXT[lang];
+    if (state.concealed) { refs.card.replaceChildren(el('p', 'exam-teaching', T.hiddenCard)); return; }
     const words = findingWords(f, lang);
     const area = LISTENING_SITES[f.area];
     const rows = [[T.bestHeard, area ? labelOf(area.label, lang) : f.area], [T.radiation, labelOf(f.radiation, lang)],
@@ -288,7 +294,7 @@ export function createExamPanel(root, options = {}) {
       const full = labelOf(area.label, lang);
       chip.replaceChildren(el('b', 'exam-area-short', area.short), el('span', 'exam-area-name', full.split(' (')[0]));
       chip.title = full;
-      chip.classList.toggle('is-finding', id === finding().area);
+      chip.classList.toggle('is-finding', !state.concealed && id === finding().area);   // the best site would give the lesion away
       chip.classList.toggle('is-active', id === state.areaId);
       chip.setAttribute('aria-pressed', String(id === state.areaId));
     }
@@ -351,9 +357,10 @@ export function createExamPanel(root, options = {}) {
     refs.grade.textContent = f.grade ? `${fmtNum(r.grade, lang)}/6` : T.noMurmur;
     refs.badge.title = T.gradeTitle;
     const lv = refs.lvot;
-    lv.box.hidden = !f.lvot;
-    refs.badgeLvot.hidden = !f.lvot;
-    if (!f.lvot) return;
+    const gauge = Boolean(f.lvot) && !state.concealed;      // the gauge alone would name the lesion
+    lv.box.hidden = !gauge;
+    refs.badgeLvot.hidden = !gauge;
+    if (!gauge) return;
     const g = Math.round(r.lvotGradient);
     const rest = Math.round(examState({ lesionId: state.findingId }).murmur.lvotGradient);
     const cls = lvotClass(g);
@@ -458,7 +465,7 @@ export function createExamPanel(root, options = {}) {
     state.findingId = id;
     state.areaId = FINDINGS[id].area;
     state.piece = bestPiece(id);
-    select.value = id;
+    select.value = state.concealed ? '' : id;
     renderTable();
     renderCard();
     renderAreas();
@@ -547,6 +554,15 @@ export function createExamPanel(root, options = {}) {
     setPiece: value => applyAxis('piece', value),
     setPosition: value => applyAxis('position', value),
     setRespiration: value => applyAxis('respiration', value),
+    /** Test yourself: hide everything that names the lesion (list, card, response table, LVOT gauge). */
+    setConcealed(value) {
+      if (state.concealed === Boolean(value)) return;
+      state.concealed = Boolean(value);
+      element.classList.toggle('is-concealed', state.concealed);
+      renderAll();
+      if (!state.concealed) select.value = state.findingId;
+      draw();
+    },
     /** The examination state last drawn (exam-state.js). */
     getState: () => memo.st,
     getBedside: () => ({ areaId: state.areaId, piece: state.piece, position: state.position, respiration: state.respiration }),

@@ -170,3 +170,21 @@
   .exam-neck-body{grid-template-columns:1fr}
   .exam-neck-figure{max-width:260px;justify-self:center;width:100%}
 }
+
+/* Study mode switch, guided tour card and the test yourself card */
+.exam-guide{margin:0 0 8px}
+.exam-guide-card,.exam-quiz-card{gap:6px}
+.exam-guide-count{color:#244f43;font-variant-numeric:tabular-nums}
+.exam-guide-text{margin:0;font-size:11.5px;line-height:1.5;color:#263e3b}
+.exam-guide-hint{border-top:1px solid #edf1eb;padding-top:4px}
+.exam-guide-hint summary{cursor:pointer;color:#3f5c4b;font-weight:600}
+.exam-guide-hint p{margin:4px 0 0;color:#5c7267;line-height:1.45}
+.exam-choice:disabled{opacity:.45;cursor:default}
+.exam-quiz-answer{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.exam-quiz-select{flex:1 1 220px;min-width:0}
+.exam-quiz-feedback{margin:0;border-left:3px solid #b3413a;background:#fbf3f2;border-radius:0 5px 5px 0;padding:6px 9px;line-height:1.45}
+.exam-quiz-feedback[data-correct=true]{border-left-color:#2f7d55;background:#eef6f0}
+.exam-quiz-score{margin:0;font-weight:600;color:#244f43;font-variant-numeric:tabular-nums}
+/* Test yourself: nothing on screen may name the lesion */
+.is-quiz .body-map-head,.is-quiz .exam-neck-open,.is-quiz .exam-hint{display:none}
+.exam-panel.is-concealed .exam-select{color:#748276;font-style:italic}

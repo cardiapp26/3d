@@ -42,6 +42,7 @@ export const TEXT = {
     soundNote: 'Sentezlenmiş şematik ses; gerçek bir kayıt değildir.',
     kinds: { reference: 'referans', systolic: 'sistolik', diastolic: 'diyastolik', pericardial: 'perikardiyal' },
     fixedSplit: 'S2 ayrılması geniş ve sabit',
+    hiddenCase: 'Gizli olgu', hiddenCard: 'Bulgu kartı ve yanıt tablosu, tanıyı seçince açılır.',
     shapes: {
       none: 'Üfürüm yok; S1, fizyolojik ayrılan S2 (A2 sonra P2)',
       muffled: 'Üfürüm yok; kalp sesleri derinden ve hafif',
@@ -92,6 +93,7 @@ export const TEXT = {
     soundNote: 'Synthesized schematic sound, not a recording.',
     kinds: { reference: 'reference', systolic: 'systolic', diastolic: 'diastolic', pericardial: 'pericardial' },
     fixedSplit: 'wide, fixed S2 split',
+    hiddenCase: 'Hidden case', hiddenCard: 'The finding card and the response table open after you choose the diagnosis.',
     shapes: {
       none: 'No murmur; S1 and a physiologically split S2 (A2 then P2)',
       muffled: 'No murmur; distant, quiet heart sounds',

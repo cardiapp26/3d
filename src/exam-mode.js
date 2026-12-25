@@ -20,7 +20,7 @@ import { JVP_TEXT } from './jvp-content.js';
  */
 export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCath }) {
   let panel = null, jvp = null, tabs = null, acute = null, figure = null, bodyMap = null, guide = null;
-  let jvpLesion = null, figureKey = '';
+  let jvpLesion = null, figureKey = '', quizzing = false;
   let active = false, view = 'auscultation';
   const sections = {};
 
@@ -83,17 +83,49 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       onLesion(findingId) { if (panel.setFinding(findingId)) syncJvp(findingId); drawBodyMap(); },
       onChest() { showView('auscultation'); onView?.('auscultation'); }
     });
-    guide = createGuidePanel(guideMount, { lang: getLang(), getLesion: () => panel.getFinding(), onStep: applyTourStep });
+    guide = createGuidePanel(guideMount, {
+      lang: getLang(), getLesion: () => panel.getFinding(), onStep: applyTourStep, onMode: applyStudyMode, onCase: applyQuizCase
+    });
     showView(view);
     return panel;
   }
 
   /** A new lesion opens its own venous pattern in the JVP tab (exam-lesion-links.js). */
   function syncJvp(lesionId) {
-    if (!jvp || lesionId === jvpLesion) return;
+    if (!jvp || lesionId === jvpLesion || quizzing) return;
     jvpLesion = lesionId;
     jvp.apply({ scenario: linksFor(lesionId).jvpScenario });
     guide?.setLesion(lesionId);
+  }
+
+  /**
+   * Test yourself hides what names the lesion: the JVP tab (its pattern list), the acute valve
+   * comparison, and in the panels the list, the card and the response table (exam-panel.js setConcealed).
+   */
+  function applyStudyMode(mode) {
+    quizzing = mode === 'quiz';
+    mount.classList.toggle('is-quiz', quizzing);
+    tabs.querySelector('[data-exam-view=jvp]').hidden = quizzing;
+    if (quizzing && view === 'jvp') showView('auscultation');
+    if (!quizzing) { panel.setConcealed(false); syncJvp(panel.getFinding()); }
+    showView(view);
+  }
+
+  /** A quiz case: the panels play the lesion from a neutral start, hidden until the answer. */
+  function applyQuizCase(lesionId, { concealed }) {
+    if (!lesionId) return;
+    panel.setConcealed(concealed);
+    if (concealed) {
+      panel.setFinding(lesionId);
+      panel.setManeuver('rest', { autoplay: false });
+      panel.setArea('erb');
+      panel.setPiece('diaphragm');
+      panel.setPosition('supine');
+      panel.setRespiration('normal');
+      heart.highlightAuscultation(view === 'bedside' ? null : 'erb');
+    }
+    panel.draw(heart.getCycleState());
+    drawBodyMap();
   }
 
   /** A step of the guided tour (exam-tour.js): the panels take its lesion, tab, site, chest piece, position, breathing and maneuver. */
@@ -137,7 +169,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     sections.auscultation.hidden = id === 'jvp' || id === 'bedside';
     sections.bedside.hidden = id !== 'bedside';
     sections.jvp.hidden = id !== 'jvp';
-    sections.acute.hidden = id !== 'auscultation';
+    sections.acute.hidden = id !== 'auscultation' || quizzing;
     if (id !== 'auscultation') acute?.stopAudio();
     if (id === 'auscultation' || id === 'maneuvers') panel?.setSection(id);
     if (id === 'bedside') { panel?.setAudioEnabled?.(false); heart.highlightAuscultation(null); drawBodyMap(); }
@@ -165,6 +197,8 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
      */
     applyStep(step, section) {
       const p = ensurePanel();
+      // A lesson step would name or change the hidden lesion: the quiz ends first.
+      if (quizzing) guide.setMode('free');
       if (step.jvp) {
         showView('jvp');
         jvp.apply(step.jvp);
