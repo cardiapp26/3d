@@ -37,3 +37,12 @@
   .body-map-main{grid-template-columns:1fr}
   .body-map-figure{max-width:190px}
 }
+/* Touch screens and phones: 44 px targets; the figure grows so the larger station buttons do not overlap */
+@media (pointer:coarse),(max-width:640px){
+  .body-map-figure{max-width:250px}
+  .body-station{width:44px;height:44px;font-size:13px}
+  .body-map-list{gap:6px}
+  .body-map-list button,.body-map-chest{min-height:44px;min-width:44px;padding:5px 12px}
+  .body-map-select{min-height:44px}
+}
+.body-map-head[hidden]{display:none}

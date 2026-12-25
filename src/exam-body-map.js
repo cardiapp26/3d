@@ -71,7 +71,7 @@ function buildFigure() {
  *   onLesion: another lesion was chosen in the tab's own list; onChest: the chest station asks for the auscultation tab
  */
 export function createBodyMap(mount, options = {}) {
-  let lang = normLang(options.lang), st = null, shown = '';
+  let lang = normLang(options.lang), st = null, shown = '', concealed = false;
   let stationId = STATIONS[options.station] ? options.station : 'neck';
   const root = el('section', 'body-map');
   const head = el('div', 'body-map-head');
@@ -128,7 +128,7 @@ export function createBodyMap(mount, options = {}) {
 
   function render() {
     if (!st) return;
-    const key = `${lang}|${stationId}`;
+    const key = `${lang}|${stationId}|${concealed}`;
     if (key === shown.key && st === shown.st) return;
     shown = { key, st };
     const T = BODY_TEXT[lang];
@@ -136,11 +136,14 @@ export function createBodyMap(mount, options = {}) {
     lesionName.textContent = T.lesion;
     figure.setAttribute('aria-label', T.figure);
     list.setAttribute('aria-label', T.stations);
-    if (select.dataset.lang !== lang) {
-      select.replaceChildren(...FINDING_IDS.map(id => { const o = el('option', '', FINDINGS[id].label[lang]); o.value = id; return o; }));
-      select.dataset.lang = lang;
+    // Test yourself: the lesion list would name the hidden lesion, so it leaves the document.
+    head.hidden = concealed;
+    const listKey = concealed ? 'concealed' : lang;
+    if (select.dataset.lang !== listKey) {
+      select.replaceChildren(...(concealed ? [] : FINDING_IDS.map(id => { const o = el('option', '', FINDINGS[id].label[lang]); o.value = id; return o; })));
+      select.dataset.lang = listKey;
     }
-    select.value = st.input.lesionId;
+    if (!concealed) select.value = st.input.lesionId;
     STATION_IDS.forEach((id, i) => {
       const count = stationFindings(st, id).present.length, on = id === stationId;
       const name = STATIONS[id].label[lang];
@@ -170,7 +173,8 @@ export function createBodyMap(mount, options = {}) {
   return {
     element: root,
     /** Show an examination state (exam-state.js); redraws only when the state, the station or the language changes. */
-    update(next, nextLang = lang) { st = next; lang = normLang(nextLang); render(); },
+    /** @param {{ concealed?: boolean }} [view] concealed: do not show which lesion this is (test yourself) */
+    update(next, nextLang = lang, view = {}) { st = next; lang = normLang(nextLang); concealed = Boolean(view.concealed); render(); },
     setStation(id) { if (STATIONS[id]) { stationId = id; render(); } return stationId; },
     getStation: () => stationId
   };

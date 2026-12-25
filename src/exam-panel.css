@@ -186,5 +186,24 @@
 .exam-quiz-feedback[data-correct=true]{border-left-color:#2f7d55;background:#eef6f0}
 .exam-quiz-score{margin:0;font-weight:600;color:#244f43;font-variant-numeric:tabular-nums}
 /* Test yourself: nothing on screen may name the lesion */
-.is-quiz .body-map-head,.is-quiz .exam-neck-open,.is-quiz .exam-hint{display:none}
+.is-quiz .exam-neck-open,.is-quiz .exam-hint{display:none}
 .exam-panel.is-concealed .exam-select{color:#748276;font-style:italic}
+
+/* Touch screens and phones: every control is at least 44 px high and wide (WCAG 2.5.5) */
+@media (pointer:coarse),(max-width:640px){
+  .exam-panel-mount .exam-subtabs button{min-height:44px;min-width:44px}
+  .exam-panel .exam-select,.exam-quiz-select{min-height:44px}
+  .exam-area,.exam-choice,.exam-maneuver,.exam-neck-open{min-height:44px;min-width:44px;align-items:center}
+  .exam-choice,.exam-neck-open{display:inline-flex;justify-content:center;padding:5px 11px}
+  .exam-maneuver{display:flex;flex-direction:column;justify-content:center}
+  .exam-audio{min-height:44px;min-width:44px}
+  .exam-audio input{width:18px;height:18px}
+  .exam-volume{height:44px}
+  .exam-guide-hint summary{padding:15px 0}
+  .exam-choices{gap:6px}
+  .exam-areas{gap:6px}
+}
+/* Reduced motion: no transitions in the panel; the neck figure and the strip cursor stop in exam-neck-card.js */
+@media (prefers-reduced-motion:reduce){
+  .exam-panel-mount *,.exam-panel-mount *::before,.exam-panel-mount *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}

@@ -20,7 +20,7 @@ import { JVP_TEXT } from './jvp-content.js';
  */
 export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCath }) {
   let panel = null, jvp = null, tabs = null, acute = null, figure = null, bodyMap = null, guide = null;
-  let jvpLesion = null, figureKey = '', quizzing = false;
+  let jvpLesion = null, figureKey = '', quizzing = false, concealed = false;
   let active = false, view = 'auscultation';
   const sections = {};
 
@@ -107,13 +107,14 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     mount.classList.toggle('is-quiz', quizzing);
     tabs.querySelector('[data-exam-view=jvp]').hidden = quizzing;
     if (quizzing && view === 'jvp') showView('auscultation');
-    if (!quizzing) { panel.setConcealed(false); syncJvp(panel.getFinding()); }
+    if (!quizzing) { concealed = false; panel.setConcealed(false); syncJvp(panel.getFinding()); }
     showView(view);
   }
 
   /** A quiz case: the panels play the lesion from a neutral start, hidden until the answer. */
-  function applyQuizCase(lesionId, { concealed }) {
+  function applyQuizCase(lesionId, { concealed: hide }) {
     if (!lesionId) return;
+    concealed = hide;
     panel.setConcealed(concealed);
     if (concealed) {
       panel.setFinding(lesionId);
@@ -153,7 +154,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
 
   /** The body map shows the lesion the auscultation panel holds. */
   function drawBodyMap() {
-    bodyMap?.update(panel.getState(), getLang());
+    bodyMap?.update(panel.getState(), getLang(), { concealed });
   }
 
   function showView(id) {
