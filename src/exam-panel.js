@@ -16,7 +16,7 @@ import {
   GAUGE_MAX, SAM_SEPTUM_PATH, SAM_VIEWBOX, TEXT, bestPiece, findingWords, fmtNum, heardSound, labelOf,
   listenNotice, maneuverStage, normLang, overriddenNotice, quantizeLevel, responseTable, s2Text, samGeometry
 } from './exam-panel-parts.js';
-import { COLORS, paintStrip, stripGeometry } from './exam-strip.js';
+import { COLORS, paintStrip, stripGeometry, stripSummary } from './exam-strip.js';
 import { sampleHeardStrip } from './exam-strip-model.js';
 import { createNeckCard } from './exam-neck-card.js';
 
@@ -412,6 +412,8 @@ export function createExamPanel(root, options = {}) {
       lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const strip = sampleHeardStrip(st, { columns: stripGeometry(w, h).n });
       cache = { key, g: paintStrip(lctx, { w, h, bpm, lang, pitch: finding().pitch, strip, labels: state.labels }) };
+      // Text equivalent for readers who do not see the picture: the caption, then what this strip shows.
+      canvas.setAttribute('aria-label', `${TEXT[lang].canvas}. ${stripSummary(strip, { lang, bpm })}`);
     }
     if (canvas.width !== layer.width || canvas.height !== layer.height) { canvas.width = layer.width; canvas.height = layer.height; }
     const ctx = canvas.getContext('2d');

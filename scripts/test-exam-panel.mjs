@@ -290,3 +290,21 @@ console.log('exam neck card tests passed');
   assert.equal(neckModel(examState({ lesionId: 'asd' })).apex, 'rv_heave');
 }
 console.log('exam new lesion words passed');
+
+// Text equivalent of the strip (the canvas label): the sounds in order, where the murmur lies, pulse and venous pressure
+{
+  const { stripSummary } = await import('../src/exam-strip.js');
+  const { FINDINGS } = await import('../src/exam-findings.js');
+  const sum = (options, lang = 'tr') => stripSummary(stripOf(options), { lang, bpm: 72 });
+  assert.match(sum({ findingId: 'normal', areaId: 'pulmonic' }), /S1, A2, P2/);
+  assert.match(sum({ findingId: 'normal', areaId: 'pulmonic' }), /üfürüm yok/);
+  assert.match(sum({ findingId: 'aortic_stenosis' }), /sistolik üfürüm/);
+  assert.match(sum({ findingId: 'aortic_stenosis' }, 'en'), /systolic murmur/);
+  assert.match(sum({ findingId: 'mitral_stenosis', piece: 'bell' }), /diyastolik üfürüm/);
+  assert.match(sum({ findingId: 'mitral_stenosis', areaId: 'aortic', piece: 'bell' }), /üfürüm yok/, 'what is not heard is not described');
+  assert.match(sum({ findingId: 'acute_pericarditis' }, 'en'), /systolic and diastolic/);
+  assert.match(sum({ findingId: 'normal' }, 'en'), /72\/min.*carotid \d+\/\d+ mmHg.*venous pressure \d+ mmHg/);
+  assert.notEqual(sum({ findingId: 'hocm' }), sum({ findingId: 'hocm', maneuverId: 'valsalva_strain', level: 1 }), 'the text follows the maneuver');
+  for (const id of Object.keys(FINDINGS)) for (const lang of ['tr', 'en']) assert.ok(!sum({ findingId: id }, lang).includes(FINDINGS[id].label[lang]), `${id}: the text does not name the lesion`);
+  console.log('exam strip text equivalent passed');
+}

@@ -195,3 +195,31 @@ export function paintStrip(ctx, { w, h, strip, pitch, bpm, lang, labels = true }
   return g;
 }
 
+
+const SUMMARY = {
+  tr: { none: 'üfürüm yok', systolic: 'sistolik üfürüm', diastolic: 'diyastolik üfürüm', both: 'sistolik ve diyastolik üfürüm', peak: v => `, şeritteki tepe genliği ${v}`,
+    text: (rate, sounds, murmur, sbp, dbp, jvp) => `Hız ${rate}/dk. Sesler sırayla: ${sounds}; ${murmur}. Karotis ${sbp}/${dbp} mmHg, ortalama venöz basınç ${jvp} mmHg.` },
+  en: { none: 'no murmur', systolic: 'systolic murmur', diastolic: 'diastolic murmur', both: 'systolic and diastolic murmur', peak: v => `, peak amplitude on the strip ${v}`,
+    text: (rate, sounds, murmur, sbp, dbp, jvp) => `Rate ${rate}/min. Sounds in order: ${sounds}; ${murmur}. The carotid ${sbp}/${dbp} mmHg, mean venous pressure ${jvp} mmHg.` }
+};
+const MURMUR_FLOOR = 0.02;       // below this share of the full scale a lane counts as silent
+
+/**
+ * Text equivalent of the strip for the canvas label: what a reader of the picture gets, in one
+ * sentence. It describes what is heard at the stethoscope and never names the lesion.
+ * @param {object} strip sampleHeardStrip() result
+ * @param {{ lang?: string, bpm?: number }} [options]
+ */
+export function stripSummary(strip, { lang, bpm } = {}) {
+  const T = SUMMARY[normLang(lang)];
+  const beat = strip.sounds.filter(sound => sound.beat === 0 && sound.amp > 0);
+  const edge = label => beat.find(sound => sound.label === label)?.x;
+  const s1 = edge('S1') ?? 0, s2 = edge('A2') ?? edge('P2') ?? s1;
+  const end = strip.sounds.find(sound => sound.beat === 1 && sound.label === 'S1')?.x ?? strip.murmur.length;
+  const peak = (from, to) => { let max = 0; for (let i = Math.max(0, from); i < to; i++) max = Math.max(max, strip.murmur[i]); return max; };
+  const systole = peak(s1, s2) > MURMUR_FLOOR, diastole = Math.max(peak(s2, end), peak(0, s1)) > MURMUR_FLOOR;
+  const kind = systole && diastole ? T.both : systole ? T.systolic : diastole ? T.diastolic : T.none;
+  const murmur = systole || diastole ? kind + T.peak(peak(0, end).toFixed(2)) : kind;
+  const n = Math.round;
+  return T.text(n(bpm || 0), beat.map(sound => sound.label).join(', '), murmur, n(strip.vitals.sbp), n(strip.vitals.dbp), n(strip.jvpMean));
+}
