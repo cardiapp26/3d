@@ -267,3 +267,26 @@ console.log('exam-panel tests passed');
   }
 }
 console.log('exam neck card tests passed');
+
+// New lesions have their own group, words and palpation row
+{
+  const { TEXT: T, findingWords } = await import('../src/exam-panel-parts.js');
+  const { FINDINGS } = await import('../src/exam-findings.js');
+  const { neckModel } = await import('../src/exam-neck-card.js');
+  for (const lang of ['tr', 'en']) {
+    for (const finding of Object.values(FINDINGS)) {
+      assert.ok(T[lang][finding.kind], `${finding.id}: group label in ${lang}`);
+      assert.ok(!findingWords(finding, lang).timing.includes(`(${finding.shape})`), `${finding.id}: timing words in ${lang}`);
+    }
+    assert.ok(findingWords(FINDINGS.asd, lang).timing.includes(T[lang].fixedSplit));
+    assert.equal(findingWords(FINDINGS.tamponade_exam, lang).timing, T[lang].shapes.muffled);
+    assert.equal(findingWords(FINDINGS.constriction_exam, lang).timing, T[lang].shapes.knock);
+    assert.equal(findingWords(FINDINGS.acute_pericarditis, lang).timing, T[lang].shapes.rub);
+    assert.equal(findingWords(FINDINGS.normal, lang).timing, T[lang].shapes.none);
+  }
+  assert.equal(neckModel(examState({ lesionId: 'tamponade_exam' })).apex, 'faint');
+  assert.equal(neckModel(examState({ lesionId: 'tamponade_exam' })).jvpScenario, 'tamponade');
+  assert.ok(neckModel(examState({ lesionId: 'constriction_exam' })).raised);
+  assert.equal(neckModel(examState({ lesionId: 'asd' })).apex, 'rv_heave');
+}
+console.log('exam new lesion words passed');

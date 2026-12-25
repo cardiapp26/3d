@@ -26,7 +26,7 @@ const APP = process.env.APP_URL || 'http://127.0.0.1:5173';
     const openLeaves = () => page.locator('#mode-nav .mode-leaf:visible').count();
     const steps = await page.evaluate(async () => (await import('/src/content.js')).lessons.exam.steps.length);
     assert.equal(await page.locator('#steps button').count(), 0, 'no step list in the right panel');
-    assert.equal(await openLeaves(), 6, 'the auscultation steps are listed in the menu');
+    assert.equal(await openLeaves(), 8, 'the auscultation steps are listed in the menu');
     assert.equal(await leaf(0).getAttribute('aria-current'), 'step');
     assert.equal(await page.evaluate(() => window.cardiaExam.getView()), 'auscultation', 'exam opens on auscultation');
     assert.deepEqual(await page.locator('.exam-subtabs button').allTextContents(), ['Oskültasyon', 'Manevralar', 'Venöz basınç (JVP)'], 'three panel tabs');
@@ -40,7 +40,7 @@ const APP = process.env.APP_URL || 'http://127.0.0.1:5173';
     assert.equal(await visible('.exam-areas'), true, 'maneuvers tab: the listening site stays, both tabs share it');
     assert.equal(await chapter('Manevralar').getAttribute('aria-expanded'), 'true', 'lesson moved to the maneuvers section');
     // A maneuvers step opens the maneuvers tab; an auscultation step goes back.
-    await leaf(8).click();
+    await leaf(10).click();
     assert.equal(await page.locator('[data-exam-view=maneuvers]').getAttribute('aria-selected'), 'true', 'maneuvers step keeps the maneuvers tab');
     await chapter('Oskültasyon').click();
     assert.equal(await page.locator('[data-exam-view=auscultation]').getAttribute('aria-selected'), 'true', 'auscultation section opens its tab');

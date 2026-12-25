@@ -12,7 +12,7 @@ import { examState } from './exam-state.js';
 
 export const TEXT = {
   tr: {
-    finding: 'Bulgu', reference: 'Referans', systolic: 'Sistolik üfürümler', diastolic: 'Diyastolik üfürümler', noMurmur: 'üfürüm yok',
+    finding: 'Bulgu', reference: 'Referans', systolic: 'Sistolik üfürümler', diastolic: 'Diyastolik üfürümler', pericardial: 'Perikard hastalıkları', noMurmur: 'üfürüm yok',
     gradeTitle: 'Üfürüm şiddeti (Levine derecesi)', maneuvers: 'Manevralar',
     stages: { ramp: 'başlangıç', hold: 'sürdürme', recover: 'düzelme', done: 'tamamlandı', fixed: 'sürdürme (sabit)' },
     canvas: 'Şematik fonokardiyogram, karotis nabzı, juguler venöz nabız ve EKG; aynı zaman ekseninde iki atım',
@@ -40,9 +40,13 @@ export const TEXT = {
     s2Split: ms => `S2: A2, sonra P2; ayrılma ${ms} ms (öğretim değeri)`, s2Single: 'S2: tek ses (A2 ve P2 birlikte)',
     s2Only: label => `S2: bu yerde yalnız ${label} duyulur`,
     soundNote: 'Sentezlenmiş şematik ses; gerçek bir kayıt değildir.',
-    kinds: { reference: 'referans', systolic: 'sistolik', diastolic: 'diyastolik' },
+    kinds: { reference: 'referans', systolic: 'sistolik', diastolic: 'diyastolik', pericardial: 'perikardiyal' },
+    fixedSplit: 'S2 ayrılması geniş ve sabit',
     shapes: {
       none: 'Üfürüm yok; S1, fizyolojik ayrılan S2 (A2 sonra P2)',
+      muffled: 'Üfürüm yok; kalp sesleri derinden ve hafif',
+      knock: 'Üfürüm yok; erken diyastolde perikardiyal knock (S3\'ten erken ve tiz)',
+      rub: 'Frotman: atriyal sistol, ventriküler sistol ve erken diyastol bileşenleri',
       ejection: 'Sistolik ejeksiyon üfürümü, kreşendo-dekreşendo',
       'early-systolic': 'Erken sistolik, dekreşendo; A2\'den belirgin önce biter',
       'short-early-diastolic': 'Kısa erken diyastolik dekreşendo; hafif sistolik akım üfürümü',
@@ -58,7 +62,7 @@ export const TEXT = {
     }
   },
   en: {
-    finding: 'Finding', reference: 'Reference', systolic: 'Systolic murmurs', diastolic: 'Diastolic murmurs', noMurmur: 'no murmur',
+    finding: 'Finding', reference: 'Reference', systolic: 'Systolic murmurs', diastolic: 'Diastolic murmurs', pericardial: 'Pericardial disease', noMurmur: 'no murmur',
     gradeTitle: 'Murmur intensity (Levine grade)', maneuvers: 'Maneuvers',
     stages: { ramp: 'onset', hold: 'hold', recover: 'recovery', done: 'done', fixed: 'hold (fixed)' },
     canvas: 'Schematic phonocardiogram, carotid pulse, jugular venous pulse and ECG; two beats on one time axis',
@@ -86,9 +90,13 @@ export const TEXT = {
     s2Split: ms => `S2: A2 then P2, split ${ms} ms (teaching value)`, s2Single: 'S2: single sound (A2 and P2 together)',
     s2Only: label => `S2: only ${label} is heard at this site`,
     soundNote: 'Synthesized schematic sound, not a recording.',
-    kinds: { reference: 'reference', systolic: 'systolic', diastolic: 'diastolic' },
+    kinds: { reference: 'reference', systolic: 'systolic', diastolic: 'diastolic', pericardial: 'pericardial' },
+    fixedSplit: 'wide, fixed S2 split',
     shapes: {
       none: 'No murmur; S1 and a physiologically split S2 (A2 then P2)',
+      muffled: 'No murmur; distant, quiet heart sounds',
+      knock: 'No murmur; a pericardial knock in early diastole (earlier and higher pitched than an S3)',
+      rub: 'Friction rub: atrial systolic, ventricular systolic and early diastolic components',
       ejection: 'Systolic ejection murmur, crescendo-decrescendo',
       'early-systolic': 'Early systolic, decrescendo; ends well before A2',
       'short-early-diastolic': 'Short early diastolic decrescendo; soft systolic flow murmur',
@@ -217,8 +225,11 @@ export function responseTable(findingId, lang = 'tr') {
 /** Words for the finding card; unknown shapes or pitches fall back to the raw value. */
 export function findingWords(finding, lang) {
   const T = TEXT[normLang(lang)];
+  // A lesion without a murmur is described by its heart sounds.
+  const shape = finding.shape === 'none' ? ['muffled', 'knock'].find(sound => finding.sounds.includes(sound)) || 'none' : finding.shape;
+  const words = T.shapes[shape] || `${T.kinds[finding.kind] || finding.kind} (${finding.shape})`;
   return {
-    timing: T.shapes[finding.shape] || `${T.kinds[finding.kind] || finding.kind} (${finding.shape})`,
+    timing: finding.sounds.includes('fixed_split') ? `${words}; ${T.fixedSplit}` : words,
     pitch: T.pitches[finding.pitch] || finding.pitch || ''
   };
 }

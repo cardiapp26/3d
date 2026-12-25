@@ -25,7 +25,7 @@ export { sampleExamStrip } from './exam-strip-model.js';
 
 const DEFAULT_FINDING = 'hocm';
 const DEFAULT_MANEUVER = 'rest';
-const KINDS = ['reference', 'systolic', 'diastolic'];
+const KINDS = ['reference', 'systolic', 'diastolic', 'pericardial'];
 // Bedside axes next to the listening site; each is a row of choice buttons.
 const AXES = Object.freeze({ piece: CHEST_PIECES, position: POSITIONS, respiration: RESPIRATIONS });
 const AXIS_DEFAULTS = Object.freeze({ position: 'supine', respiration: 'normal' });

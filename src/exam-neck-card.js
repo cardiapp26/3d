@@ -22,7 +22,8 @@ const RA_DEPTH_CM = 5;                 // the right atrium is taken 5 cm below t
 const APEX = Object.freeze({
   aortic_stenosis: 'sustained', hocm: 'double', aortic_regurgitation: 'displaced', mitral_regurgitation: 'displaced',
   mitral_stenosis: 'tapping', acute_mitral_regurgitation: 'hyperdynamic', vsd: 'hyperdynamic',
-  tricuspid_regurgitation: 'rv_heave', pulmonic_stenosis: 'rv_heave'
+  tricuspid_regurgitation: 'rv_heave', pulmonic_stenosis: 'rv_heave', asd: 'rv_heave',
+  tamponade_exam: 'faint', constriction_exam: 'faint'
 });
 
 export const NECK_TEXT = Object.freeze({
@@ -36,7 +37,7 @@ export const NECK_TEXT = Object.freeze({
     note: 'Sütun yüksekliği sağ atriyum basıncından hesaplanır (1 mmHg = 1,36 cm su; sternal açı sağ atriyumun 5 cm üstü). Eşik ve apeks satırı öğretim değeridir.',
     pattern: { normal: 'normal dalgalar', af: 'a dalgası yok', tr: 'büyük cv dalgası, hızlı y inişi', ts: 'dev a dalgası', constriction: 'derin x ve y inişi', tamponade: 'y inişi silik', cannon: 'top (cannon) a dalgaları' },
     carotid: { normal: 'normal', parvus_tardus: 'zayıf ve geç tepeli (parvus et tardus)', spike_and_dome: 'hızlı yükselen, çift tepeli (spike and dome)', wide_pulse_pressure: 'sıçrayıcı, geniş nabız basıncı' },
-    apex: { normal: 'yerinde, kısa', sustained: 'yerinde, uzamış (basınç yükü)', double: 'uzamış, çift vuru', displaced: 'aşağı ve dışa kaymış, hiperdinamik (hacim yükü)', hyperdynamic: 'yerinde, hiperdinamik', tapping: 'yerinde, vurucu (palpe edilen S1)', rv_heave: 'sol parasternal kaldırma (sağ ventrikül)' }
+    apex: { normal: 'yerinde, kısa', sustained: 'yerinde, uzamış (basınç yükü)', double: 'uzamış, çift vuru', displaced: 'aşağı ve dışa kaymış, hiperdinamik (hacim yükü)', hyperdynamic: 'yerinde, hiperdinamik', tapping: 'yerinde, vurucu (palpe edilen S1)', rv_heave: 'sol parasternal kaldırma (sağ ventrikül)', faint: 'zor palpe edilir veya alınmaz' }
   },
   en: {
     title: 'Neck and pulse', figure: 'Patient reclined at 45 degrees: internal jugular column, vertical ruler from the sternal angle and the carotid pulse',
@@ -48,7 +49,7 @@ export const NECK_TEXT = Object.freeze({
     note: 'The column height comes from the right atrial pressure (1 mmHg = 1.36 cm of water; the sternal angle is taken 5 cm above the right atrium). The threshold and the apex row are teaching values.',
     pattern: { normal: 'normal waves', af: 'no a wave', tr: 'large cv wave, rapid y descent', ts: 'giant a wave', constriction: 'deep x and y descents', tamponade: 'blunted y descent', cannon: 'cannon a waves' },
     carotid: { normal: 'normal', parvus_tardus: 'weak and late peaking (parvus et tardus)', spike_and_dome: 'brisk upstroke, double peak (spike and dome)', wide_pulse_pressure: 'bounding, wide pulse pressure' },
-    apex: { normal: 'in place, brief', sustained: 'in place, sustained (pressure load)', double: 'sustained, double impulse', displaced: 'displaced down and out, hyperdynamic (volume load)', hyperdynamic: 'in place, hyperdynamic', tapping: 'in place, tapping (palpable S1)', rv_heave: 'left parasternal heave (right ventricle)' }
+    apex: { normal: 'in place, brief', sustained: 'in place, sustained (pressure load)', double: 'sustained, double impulse', displaced: 'displaced down and out, hyperdynamic (volume load)', hyperdynamic: 'in place, hyperdynamic', tapping: 'in place, tapping (palpable S1)', rv_heave: 'left parasternal heave (right ventricle)', faint: 'hard to feel or absent' }
   }
 });
 
