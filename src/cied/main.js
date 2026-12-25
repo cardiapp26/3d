@@ -5,6 +5,7 @@
 import './style.css';
 import './csp/csp.css';
 import './followup/followup.css';
+import './temp/temp.css';
 import { mountSiteHeader } from '../site-header.js';
 import { createPersonalNotes } from '../personal-notes.js';
 import { APP_TEXT, LANGS, resolveLang, viewFromHash, paramsFromHash } from './app-text.js';
@@ -66,7 +67,7 @@ function setLang(next) {
 // field that takes text typing (a focused button or slider would otherwise take the key).
 const TEXT_INPUT = 'textarea, input:is([type=text], [type=search], [type=password], [type=email], [type=url], :not([type])), [contenteditable=""], [contenteditable="true"]';
 const isSpaceKey = (event) => event.code === 'Space' || event.key === ' ' || event.key === 'Spacebar';
-const SPACE_TARGETS = Object.freeze({ csp: '[data-csp-play]', followup: '[data-fu-freeze]' });
+const SPACE_TARGETS = Object.freeze({ csp: '[data-csp-play]', followup: '[data-fu-freeze]', temp: '[data-tp-play]' });
 const spaceTarget = () => {
   const selector = SPACE_TARGETS[panel.getActiveView()];
   return selector ? panel.element.querySelector(selector) : null;

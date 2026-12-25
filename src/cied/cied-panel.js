@@ -2,16 +2,19 @@
 // created on first use and only one is active (shown and animating) at a time.
 import { createCspPanel } from './csp/csp-panel.mjs';
 import { createFollowupPanel } from './followup/fu-panel.mjs';
+import { createTempPanel } from './temp/tp-panel.mjs';
 import { createCiedNav } from './cied-nav.js';
 
 /** Section ids in menu order; the first opens by default. */
-export const CIED_VIEWS = Object.freeze(['csp', 'followup']);
+export const CIED_VIEWS = Object.freeze(['csp', 'followup', 'temp']);
 
 const FACTORIES = Object.freeze({
   // CSP / LBBAP implant laboratory (research/CSP_LBBAP_KOD.md): original synthetic pacing model.
   csp: (doc, getLang) => createCspPanel(doc, { getLang }),
   // Device follow-up (pacemaker check) console with hidden cases: original schematic teaching model.
-  followup: (doc, getLang) => createFollowupPanel(doc, { getLang })
+  followup: (doc, getLang) => createFollowupPanel(doc, { getLang }),
+  // Temporary (external) pacemaker: bedside monitor, pacing box and lesson cases.
+  temp: (doc, getLang) => createTempPanel(doc, { getLang })
 });
 
 /**
@@ -67,6 +70,7 @@ export function createCiedPanel(mount, { getLang, initial = CIED_VIEWS[0], initi
       for (const section of sections.values()) section.render();
     },
     get csp() { return sectionOf('csp'); },
-    get followup() { return sectionOf('followup'); }
+    get followup() { return sectionOf('followup'); },
+    get temp() { return sectionOf('temp'); }
   };
 }

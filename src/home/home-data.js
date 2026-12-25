@@ -168,7 +168,7 @@ export const HOME_MODULES = Object.freeze([
     id: 'cied', domain: 'rhythm', path: './cied/', thumb: 'cied', badge: 'new',
     kicker: w('Kardiyak implante edilebilir elektronik cihazlar', 'Cardiac implantable electronic devices'),
     name: w('CIED: Kalp Pili ve Cihazlar', 'CIED: Pacemakers and Devices'),
-    points: [w('CSP / LBBAP implantasyon konsolu', 'CSP / LBBAP implant console'), w('Cihaz kontrol konsolu: eşik, algılama, pil ve 10 gizli vaka', 'Device follow-up console: threshold, sensing, battery and 10 hidden cases'), w('3B elektrotlar, Bachmann pacing ve pacing EKG’si', '3D leads, Bachmann pacing and paced ECG')]
+    points: [w('CSP / LBBAP implantasyon konsolu', 'CSP / LBBAP implant console'), w('Cihaz kontrol konsolu: eşik, algılama, pil ve 10 gizli vaka', 'Device follow-up console: threshold, sensing, battery and 10 hidden cases'), w('Geçici pacemaker simülatörü, 3B elektrotlar ve pacing EKG’si', 'Temporary pacemaker simulator, 3D leads and paced ECG')]
   },
   {
     id: 'pharmacology', domain: 'drugs', path: './pharmacology/', thumb: 'pharmacology',

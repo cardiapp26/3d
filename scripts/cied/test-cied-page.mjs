@@ -18,7 +18,7 @@ const bilingual = (text, where) => assert.ok(text?.tr && text?.en, `${where}: TR
 // Sections: the cied-panel views (read from the source, so the CSP model is not loaded in Node).
 const panelSource = fs.readFileSync(new URL('src/cied/cied-panel.js', root), 'utf8');
 const views = JSON.parse(panelSource.match(/CIED_VIEWS = Object\.freeze\((\[[^\]]*\])\)/)[1].replace(/'/g, '"'));
-assert.deepEqual(views, ['csp', 'followup'], 'CSP / LBBAP and the device follow-up are the CIED sections');
+assert.deepEqual(views, ['csp', 'followup', 'temp'], 'CSP / LBBAP, the device follow-up and the temporary pacemaker are the CIED sections');
 assert.deepEqual(CIED_NAV_GROUPS.flatMap((g) => g.sections), views, 'every section is listed once in the menu');
 for (const id of views) bilingual(CIED_SECTION_LABELS[id], `section ${id}`);
 for (const group of CIED_NAV_GROUPS) {
@@ -31,6 +31,7 @@ assert.equal(viewFromHash('#/csp', views), 'csp');
 assert.equal(viewFromHash('#/unknown', views), 'csp', 'unknown section opens the first');
 assert.equal(viewFromHash('#/followup?case=pm-003', views), 'followup', 'route query does not change the section');
 assert.equal(paramsFromHash('#/followup?case=pm-003').get('case'), 'pm-003');
+assert.equal(viewFromHash('#/temp?case=capture', views), 'temp');
 assert.equal(paramsFromHash('#/csp').toString(), '', 'no query');
 assert.equal(resolveLang('?lang=en'), 'en');
 for (const key of ['title', 'langLabel', 'shortcuts', 'disclaimer']) bilingual({ tr: APP_TEXT.tr[key], en: APP_TEXT.en[key] }, key);
@@ -93,4 +94,4 @@ nav.render('csp');
 assert.equal(groups[0].children[0].textContent, 'Implantation and pacing');
 assert.equal(nav.element.attributes['aria-label'], 'Sections');
 
-console.log('PASS cied-page: CSP / LBBAP and device follow-up sections, route query, 3D device lessons on the CIED 3D page, header and welcome entries, old EPS #/csp moves to CIED, bilingual menu');
+console.log('PASS cied-page: CSP / LBBAP, device follow-up and temporary pacemaker sections, route query, 3D device lessons on the CIED 3D page, header and welcome entries, old EPS #/csp moves to CIED, bilingual menu');
