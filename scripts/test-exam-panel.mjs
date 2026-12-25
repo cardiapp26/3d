@@ -17,7 +17,10 @@ const { sampleExamStrip, responseTable, createExamPanel } = await import('../src
 const { CYCLE_SYNC: S } = await import('../src/cardiac-cycle.js');
 const { MANEUVER_IDS } = await import('../src/exam-physiology.js');
 const { FINDING_IDS } = await import('../src/exam-findings.js');
-const { TEXT, bestPiece, heardSound, listenNotice, maneuverStage, murmurTexture, overriddenNotice, s2Text, samGeometry } = await import('../src/exam-panel-parts.js');
+const { TEXT, bestPiece, heardSound, listenNotice, maneuverStage, overriddenNotice, s2Text, samGeometry } = await import('../src/exam-panel-parts.js');
+const { STRIP_BEATS, jvpScenarioOf, sampleHeardStrip } = await import('../src/exam-strip-model.js');
+const { murmurTexture, stripGeometry } = await import('../src/exam-strip.js');
+const { jvpCurve } = await import('../src/jvp-physiology.js');
 const { examState } = await import('../src/exam-state.js');
 const { createExamAudio } = await import('../src/exam-audio.js');
 
@@ -69,6 +72,47 @@ const splitColumns = respiration => {
   return p2 - a2;
 };
 assert.ok(splitColumns('exp-hold') < splitColumns('normal') && splitColumns('normal') < splitColumns('insp-hold'), 'S2 split follows the breathing');
+
+// Synchronized strip: ECG, phonocardiogram, carotid and JVP share one time axis
+assert.equal(STRIP_BEATS, 2);
+const sync = (options, cols = 2000) => sampleHeardStrip(examState(options), { columns: cols });
+const base = sync({});
+for (const key of ['times', 'phases', 'murmur', 'ecg', 'carotid', 'jvp']) assert.equal(base[key].length, 2000, `${key}: same sample count`);
+assert.ok([...base.carotid, ...base.jvp].every(Number.isFinite));
+const firstOf = (strip, label) => strip.sounds.find(x => x.label === label && x.beat === 0).x;
+const pulsePressure = base.vitals.sbp - base.vitals.dbp;
+const upstroke = base.carotid.findIndex((p, i) => i > firstOf(base, 'S1') && p > base.vitals.dbp + 0.1 * pulsePressure);
+assert.ok(upstroke > firstOf(base, 'S1') && upstroke < firstOf(base, 'A2'), 'S1, then the carotid upstroke, then A2');
+const wave = (strip, id) => strip.jvpLabels.find(l => l.id === id && l.beat === 0);
+assert.deepEqual([...new Set(base.jvpLabels.map(l => l.id))], ['a', 'x', 'c', 'xp', 'v', 'y']);
+assert.ok(wave(base, 'c').x >= firstOf(base, 'S1') && wave(base, 'c').x < upstroke, 'c wave between S1 and the carotid upstroke (isovolumic contraction)');
+assert.ok(wave(base, 'v').x > firstOf(base, 'A2'), 'v peak after S2');
+assert.ok(wave(base, 'a').x < firstOf(base, 'S1'), 'a wave before S1');
+assert.equal(base.jvpLabels.length, 12, 'labels on both beats');
+assert.ok(wave(base, 'a').x < 1000 && base.jvpLabels.find(l => l.id === 'a' && l.beat === 1).x >= 1000);
+assert.ok(Math.abs(base.jvp[wave(base, 'a').x] - jvpCurve('normal').labels.find(l => l.id === 'a').p) < 0.2, 'JVP channel is the JVP module curve');
+assert.deepEqual(sync({ lesionId: 'hocm', maneuverId: 'squat', bpm: 95 }), sync({ lesionId: 'hocm', maneuverId: 'squat', bpm: 95 }), 'same input, same samples');
+// The venous pattern follows the lesion, the breathing and the rhythm
+assert.equal(jvpScenarioOf(examState({ lesionId: 'tricuspid_regurgitation' })), 'tr');
+assert.equal(jvpScenarioOf(examState({ rhythm: 'afib' })), 'af', 'no a wave in atrial fibrillation');
+assert.equal(jvpScenarioOf(examState({ lesionId: 'tricuspid_regurgitation', rhythm: 'afib' })), 'tr');
+assert.ok(!sync({ rhythm: 'afib' }).jvpLabels.some(l => l.id === 'a'));
+assert.ok(sync({ lesionId: 'tricuspid_regurgitation' }).jvpMean > base.jvpMean + 3, 'TR: raised venous pressure');
+assert.ok(sync({ respiration: 'insp-hold' }).jvpMean < base.jvpMean, 'inspiration lowers the venous pressure');
+assert.equal(sync({ respiration: 'exp-hold' }).jvpMean, base.jvpMean);
+// The carotid channel is the state's pulse
+const asStrip = sync({ lesionId: 'aortic_stenosis' });
+const peakAt = values => values.indexOf(Math.max(...values.slice(0, 1000)));
+assert.ok(peakAt(asStrip.carotid) > peakAt(base.carotid), 'AS: carotid peaks late');
+assert.ok(Math.abs(Math.max(...asStrip.carotid) - asStrip.vitals.sbp) < 1);
+// Lanes of the canvas do not overlap and stay inside it
+for (const [w, h] of [[320, 210], [600, 250], [973, 250]]) {
+  const g = stripGeometry(w, h);
+  const lanes = [g.phono, g.carotid, g.jvp, g.ecg];
+  assert.ok(g.top >= 0 && lanes.every((lane, i) => lane.h > 12 && (i === 0 || lane.top >= lanes[i - 1].top + lanes[i - 1].h)), `${w}x${h}: lanes in order`);
+  assert.ok(g.ecg.top + g.ecg.h <= h, `${w}x${h}: inside the canvas`);
+  assert.equal(g.n, Math.round(w - 16));
+}
 
 // heardSound is what both the strip and the sound engine use
 const silent = heardSound(examState({ lesionId: 'mitral_stenosis', areaId: 'aortic' }));

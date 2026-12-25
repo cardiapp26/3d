@@ -1,6 +1,6 @@
 // Physical examination panel: finding picker, listening site, chest piece,
-// position and breathing, bedside maneuvers on a real time course, a schematic
-// phonocardiogram on the shared cardiac clock, the LVOT gauge for dynamic
+// position and breathing, bedside maneuvers on a real time course, a strip of
+// phonocardiogram, carotid pulse, JVP and ECG on the shared cardiac clock, the LVOT gauge for dynamic
 // obstruction, the model versus textbook response table and the finding card.
 // What is drawn and played comes from one examination state (exam-state.js);
 // every list comes from the data modules. Sound and tracing are teaching schematics.
@@ -13,12 +13,14 @@ import { examState } from './exam-state.js';
 import { phaseToTime } from './cardiac-cycle.js';
 import { createExamAudio, audioSupported } from './exam-audio.js';
 import {
-  COLORS, GAUGE_MAX, SAM_SEPTUM_PATH, SAM_VIEWBOX, TEXT, bestPiece, findingWords, fmtNum, heardSound, labelOf,
-  listenNotice, maneuverStage, normLang, overriddenNotice, paintPhono, phonoGeometry, quantizeLevel, responseTable,
-  s2Text, samGeometry, sampleHeardStrip
+  GAUGE_MAX, SAM_SEPTUM_PATH, SAM_VIEWBOX, TEXT, bestPiece, findingWords, fmtNum, heardSound, labelOf,
+  listenNotice, maneuverStage, normLang, overriddenNotice, quantizeLevel, responseTable, s2Text, samGeometry
 } from './exam-panel-parts.js';
+import { COLORS, paintStrip, stripGeometry } from './exam-strip.js';
+import { sampleHeardStrip } from './exam-strip-model.js';
 
-export { sampleExamStrip, responseTable } from './exam-panel-parts.js';
+export { responseTable } from './exam-panel-parts.js';
+export { sampleExamStrip } from './exam-strip-model.js';
 
 const DEFAULT_FINDING = 'hocm';
 const DEFAULT_MANEUVER = 'rest';
@@ -397,8 +399,8 @@ export function createExamPanel(root, options = {}) {
       layer.height = Math.round(h * dpr);
       const lctx = layer.getContext('2d');
       lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const strip = sampleHeardStrip(st, { columns: phonoGeometry(w, h).n });
-      cache = { key, g: paintPhono(lctx, { w, h, bpm, lang, pitch: finding().pitch, strip, labels: state.labels }) };
+      const strip = sampleHeardStrip(st, { columns: stripGeometry(w, h).n });
+      cache = { key, g: paintStrip(lctx, { w, h, bpm, lang, pitch: finding().pitch, strip, labels: state.labels }) };
     }
     if (canvas.width !== layer.width || canvas.height !== layer.height) { canvas.width = layer.width; canvas.height = layer.height; }
     const ctx = canvas.getContext('2d');
