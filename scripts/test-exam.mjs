@@ -122,4 +122,42 @@ for (const id of FINDING_IDS) for (const text of [FINDINGS[id].label, FINDINGS[i
   assert.ok(text.tr && text.en, `${id}: bilingual text`);
 }
 
+// Atrial septal defect: wide S2 split that does not move with breathing, pulmonary flow murmur, tricuspid flow rumble
+{
+  const { examState } = await import('../src/exam-state.js');
+  const splitMs = (lesionId, respiration) => examState({ lesionId, respiration }).s2.splitMs;
+  assert.equal(splitMs('asd', 'insp-hold'), splitMs('asd', 'exp-hold'), 'ASD: the split is fixed');
+  assert.equal(splitMs('asd', 'insp-hold'), splitMs('asd', 'normal'));
+  assert.ok(splitMs('asd', 'exp-hold') > 1.5 * splitMs('normal', 'insp-hold'), 'ASD: the split is wider than a normal inspiratory split');
+  assert.ok(splitMs('normal', 'insp-hold') > splitMs('normal', 'exp-hold'), 'normal: the split still moves');
+  const asd = u => murmurEnvelope('asd', u, restPhysio);
+  assert.ok(asd(0.64) > 0 && asd(0.2) > 0 && asd(0.2) < asd(0.64), 'ASD: ejection murmur and a softer diastolic flow rumble');
+  assert.equal(FINDINGS.asd.area, 'pulmonic');
+  // Pericarditis: a rub with an atrial, a ventricular and an early diastolic component, louder leaning forward
+  const rub = (u, options) => murmurEnvelope('acute_pericarditis', u, restPhysio, options);
+  assert.ok(rub(0.68) > 0 && rub(0.06) > 0 && rub(0.40) > 0, 'rub: systolic and diastolic components');
+  assert.ok(rub(0.68) > rub(0.06), 'rub: the ventricular systolic component is the loudest');
+  assert.ok(rub(0.40, { rhythm: 'afib' }) < 0.2 * rub(0.40), 'rub: no atrial component in AF');
+  assert.equal(rub(0.25), 0, 'rub: silent in mid-diastole');
+  const forward = examState({ lesionId: 'acute_pericarditis', position: 'sitting-forward' });
+  assert.equal(forward.murmur.direction, '+', 'rub: louder sitting and leaning forward');
+  assert.ok(forward.murmur.grade > examState({ lesionId: 'acute_pericarditis' }).murmur.grade);
+  // Tamponade: muffled sounds, no murmur, low pressure with a narrow pulse pressure, its own venous pattern
+  const sounds = id => Object.fromEntries(heartSoundEvents(id, restPhysio).map(e => [e.label, e]));
+  for (const label of ['S1', 'A2', 'P2']) assert.ok(sounds('tamponade_exam')[label].amp < 0.5 * normalBy[label].amp, `tamponade: muffled ${label}`);
+  assert.equal(respond('tamponade_exam', 'handgrip').grade, 0);
+  const tamponade = examState({ lesionId: 'tamponade_exam' });
+  assert.deepEqual({ ...tamponade.links }, { hemoScenario: 'tamponade', jvpScenario: 'tamponade', exact: true });
+  assert.ok(tamponade.vitals.sbp < 100 && tamponade.vitals.pulsePressure < examState({}).vitals.pulsePressure, 'tamponade: hypotension, narrow pulse pressure');
+  // Constriction: a pericardial knock after A2 and the opening snap time, before the S3 time
+  const knock = sounds('constriction_exam').K;
+  assert.ok(knock && knock.u > 0.03 && knock.u < 0.08, 'knock: early diastole, earlier than an S3');
+  assert.ok(!sounds('constriction_exam').S3, 'constriction: the knock, not an S3');
+  assert.deepEqual({ ...examState({ lesionId: 'constriction_exam' }).links }, { hemoScenario: 'constrictive_pericarditis', jvpScenario: 'constriction', exact: true });
+  assert.equal(examState({ lesionId: 'asd' }).links.hemoScenario, 'asd_left_to_right');
+  // Every sound of every lesion can be heard somewhere
+  for (const id of FINDING_IDS) for (const site of ['mitral', 'tricuspid', 'pulmonic']) assert.ok(examState({ lesionId: id, areaId: site }).sounds.length >= 3, `${id} at ${site}`);
+  for (const id of ['asd', 'acute_pericarditis', 'tamponade_exam', 'constriction_exam']) assert.ok(FINDINGS[id].source, `${id}: source key`);
+}
+
 console.log(`PASS: physical examination model reproduces ${checked} textbook maneuver responses and LVOT provocation`);

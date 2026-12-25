@@ -208,6 +208,45 @@ export const FINDINGS = Object.freeze({
       en: 'Short, soft (grade 1-2), early-peaking, with normal S2 splitting and no other abnormal sounds. It softens on standing or with Valsalva and grows with fever, anemia, exercise or pregnancy.',
       tr: 'Kısa, hafif (derece 1-2), erken tepeli; S2 ayrılması normal ve başka anormal ses yok. Ayağa kalkınca veya Valsalva ile azalır; ateş, anemi, egzersiz veya gebelikte artar.'
     }
+  }),
+  asd: f('asd', {
+    label: { en: 'Atrial septal defect (secundum, left-to-right shunt)', tr: 'Atriyal septal defekt (sekundum, soldan sağa şant)' },
+    kind: 'systolic', side: 'right', area: 'pulmonic', radiatesTo: ['erb'], radiation: { en: 'Left upper sternal border; toward the lung fields', tr: 'Sol üst sternal kenar; akciğer alanlarına doğru' },
+    shape: 'ejection', peak: 0.64, grade: 2, pitch: 'medium', sounds: ['fixed_split'], diastolicFlowGrade: 1, source: 'exam-asd',
+    sensitivity: { contractility: 0.3 },
+    expected: { inspiration: '0', expiration: '0' },
+    teaching: {
+      en: 'The defect itself is silent. The shunt overloads the right heart: a soft pulmonary flow murmur, and an S2 split that is wide and does not change with breathing, because the two atria share the change in venous return. A large shunt adds a soft diastolic flow rumble at the tricuspid area. The split timing here is a teaching value.',
+      tr: 'Defektin kendisi ses vermez. Şant sağ kalbi hacimle yükler: hafif bir pulmoner akım üfürümü ve solunumla değişmeyen, geniş bir S2 ayrılması duyulur; çünkü venöz dönüşteki değişimi iki atriyum paylaşır. Büyük şantta triküspit odağında hafif bir diyastolik akım rulmanı eklenir. Buradaki ayrılma süresi öğretim değeridir.'
+    }
+  }),
+  acute_pericarditis: f('acute_pericarditis', {
+    label: { en: 'Acute pericarditis (pericardial friction rub)', tr: 'Akut perikardit (perikardiyal frotman)' },
+    kind: 'pericardial', side: 'left', area: 'tricuspid', radiatesTo: ['erb', 'mitral'], radiation: { en: 'Lower left sternal border; often localized and changing from hour to hour', tr: 'Sol alt sternal kenar; çoğu kez lokalize ve saatler içinde değişken' },
+    shape: 'rub', grade: 2, pitch: 'high', source: 'exam-pericarditis',
+    sensitivity: { baseProximity: 0.8 },
+    teaching: {
+      en: 'A scratchy, superficial sound with up to three components: atrial systole, ventricular systole and early diastolic filling. It is heard best with the diaphragm pressed firmly at the lower left sternal border, with the patient sitting, leaning forward, in held expiration. It can come and go; in atrial fibrillation the atrial component is absent.',
+      tr: 'Yüzeyel, kazıyıcı bir sestir ve üç bileşeni olabilir: atriyal sistol, ventriküler sistol ve erken diyastolik doluş. Hasta oturup öne eğilmiş ve ekspiryumda nefesini tutmuşken, sol alt sternal kenarda sıkıca bastırılan diyaframla en iyi duyulur. Kaybolup yeniden ortaya çıkabilir; atriyal fibrilasyonda atriyal bileşen yoktur.'
+    }
+  }),
+  tamponade_exam: f('tamponade_exam', {
+    label: { en: 'Cardiac tamponade', tr: 'Kalp tamponadı' },
+    kind: 'pericardial', side: 'left', area: 'mitral', radiation: { en: 'No murmur', tr: 'Üfürüm yok' },
+    shape: 'none', grade: 0, sounds: ['muffled'], sensitivity: {}, source: 'exam-tamponade',
+    teaching: {
+      en: 'Beck triad: low arterial pressure, raised venous pressure and quiet heart sounds. The pulse is fast and the pulse pressure narrow; systolic pressure falls by more than 10 mmHg in inspiration (pulsus paradoxus). The venous pressure is high with a blunted y descent; the Kussmaul sign is not expected in pure tamponade. The triad is often incomplete.',
+      tr: 'Beck triadı: düşük arter basıncı, yükselmiş venöz basınç ve derinden gelen kalp sesleri. Nabız hızlı, nabız basıncı dardır; sistolik basınç inspiryumda 10 mmHg\'den fazla düşer (pulsus paradoksus). Venöz basınç yüksektir ve y inişi silinmiştir; saf tamponadda Kussmaul bulgusu beklenmez. Triad çoğu kez eksiktir.'
+    }
+  }),
+  constriction_exam: f('constriction_exam', {
+    label: { en: 'Constrictive pericarditis', tr: 'Konstriktif perikardit' },
+    kind: 'pericardial', side: 'left', area: 'tricuspid', radiation: { en: 'No murmur', tr: 'Üfürüm yok' },
+    shape: 'none', grade: 0, sounds: ['knock'], sensitivity: {}, source: 'exam-constriction',
+    teaching: {
+      en: 'A pericardial knock: a sharp early diastolic sound when the rigid pericardium stops ventricular filling; it comes earlier and is higher pitched than an S3. The venous pressure is high with deep x and y descents and rises in inspiration (Kussmaul sign). Signs of right heart failure dominate: hepatomegaly, ascites and edema.',
+      tr: 'Perikardiyal knock: sert perikard ventrikül doluşunu aniden durdurduğunda duyulan keskin bir erken diyastolik sestir; S3\'ten daha erken gelir ve daha tizdir. Venöz basınç yüksektir, x ve y inişleri derindir ve basınç inspiryumda yükselir (Kussmaul bulgusu). Sağ kalp yetersizliği bulguları öndedir: hepatomegali, asit ve ödem.'
+    }
   })
 });
 

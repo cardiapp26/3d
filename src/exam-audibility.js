@@ -36,7 +36,8 @@ const SOUND_SITES = Object.freeze({
   S4: { piece: 'bell', gain: { mitral: 1, tricuspid: 0.4 } },
   OS: { piece: 'diaphragm', gain: { mitral: 1, tricuspid: 0.8, erb: 0.6, pulmonic: 0.3, aortic: 0.3 } },
   C: { piece: 'diaphragm', gain: { mitral: 1, tricuspid: 0.7, erb: 0.4 } },
-  EC: { piece: 'diaphragm', gain: { pulmonic: 1, erb: 0.6, aortic: 0.3, tricuspid: 0.3 } }
+  EC: { piece: 'diaphragm', gain: { pulmonic: 1, erb: 0.6, aortic: 0.3, tricuspid: 0.3 } },
+  K: { piece: 'diaphragm', gain: { tricuspid: 1, mitral: 0.9, erb: 0.5 } }
 });
 
 function requireSite(siteId) {

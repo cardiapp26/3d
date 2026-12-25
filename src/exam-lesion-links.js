@@ -20,7 +20,10 @@ export const LESION_LINKS = Object.freeze({
   // The catheterization case is the acute one (small atrium, giant v wave, fast rate).
   acute_mitral_regurgitation: { hemoScenario: 'mitral_regurgitation_severe' },
   vsd: { hemoScenario: 'vsd_left_to_right' },
-  tricuspid_regurgitation: { jvpScenario: 'tr' }
+  tricuspid_regurgitation: { jvpScenario: 'tr' },
+  asd: { hemoScenario: 'asd_left_to_right' },
+  tamponade_exam: { hemoScenario: 'tamponade', jvpScenario: 'tamponade' },
+  constriction_exam: { hemoScenario: 'constrictive_pericarditis', jvpScenario: 'constriction' }
 });
 
 /**
