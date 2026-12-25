@@ -18,9 +18,14 @@ import { JVP_TEXT } from './jvp-content.js';
  *   onOpenCath?: (hemoScenario: string) => void }} deps
  *   onOpenCath: the JVP scenario's catheterization case is requested.
  */
+const CROSSLINK_TEXT = Object.freeze({
+  tr: 'Hemodinamide aynı lezyon: kateter basınç eğrileri →',
+  en: 'The same lesion in Hemodynamics: catheter pressure tracings →'
+});
+
 export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCath }) {
   let panel = null, jvp = null, tabs = null, acute = null, figure = null, bodyMap = null, guide = null;
-  let jvpLesion = null, figureKey = '', quizzing = false, concealed = false;
+  let jvpLesion = null, figureKey = '', quizzing = false, concealed = false, crosslink = null, markerKey = null;
   let active = false, view = 'auscultation';
   const sections = {};
 
@@ -51,7 +56,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
         heart.highlightAuscultation(areaId);
         onArea?.(areaId);
       },
-      onFindingChange: syncJvp,
+      onFindingChange(lesionId) { syncJvp(lesionId); syncMarkers(); },
       onOpenJvp() { showView('jvp'); onView?.('jvp'); }
     });
     // The acute valvular emergencies comparison sits under the auscultation tab; a row opens its finding.
@@ -61,6 +66,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       onSelect(findingId) {
         if (!panel.setFinding(findingId)) return;
         syncJvp(findingId);
+        syncMarkers();
         heart.highlightAuscultation(panel.getArea());
         onArea?.(panel.getArea());
       },
@@ -83,6 +89,13 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       onLesion(findingId) { if (panel.setFinding(findingId)) syncJvp(findingId); drawBodyMap(); },
       onChest() { showView('auscultation'); onView?.('auscultation'); }
     });
+    // A lesion with its own catheterization scenario opens that case in the hemodynamics module.
+    crosslink = document.createElement('button');
+    crosslink.type = 'button';
+    crosslink.className = 'exam-neck-open exam-crosslink';
+    crosslink.hidden = true;
+    crosslink.addEventListener('click', () => { const link = linksFor(panel.getFinding()); if (link.exact) onOpenCath?.(link.hemoScenario); });
+    sections.auscultation.append(crosslink);
     guide = createGuidePanel(guideMount, {
       lang: getLang(), getLesion: () => panel.getFinding(), onStep: applyTourStep, onMode: applyStudyMode, onCase: applyQuizCase
     });
@@ -109,6 +122,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     if (quizzing && view === 'jvp') showView('auscultation');
     if (!quizzing) { concealed = false; panel.setConcealed(false); syncJvp(panel.getFinding()); }
     showView(view);
+    syncMarkers();
   }
 
   /** A quiz case: the panels play the lesion from a neutral start, hidden until the answer. */
@@ -126,6 +140,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       heart.highlightAuscultation(view === 'bedside' ? null : 'erb');
     }
     panel.draw(heart.getCycleState());
+    syncMarkers();
     drawBodyMap();
   }
 
@@ -139,6 +154,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     panel.setPiece(input.piece);
     panel.setPosition(input.position);
     panel.setRespiration(input.respiration);
+    syncMarkers();
     if (step.view === 'bedside') { bodyMap.setStation(step.station); drawBodyMap(); return; }
     heart.highlightAuscultation(panel.getArea());
     panel.draw(heart.getCycleState());
@@ -150,6 +166,22 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     const key = `${js.scenario}|${js.respiration}`;
     if (key !== figureKey) { figureKey = key; figure.set(venousModel(js)); }
     figure.draw(state, strip ? { pressure: strip.pressure?.(js.t) } : undefined);
+  }
+
+  /**
+   * The 3D markers and the catheterization link follow the examination state: the markers show the
+   * relative loudness of the murmur at each site. Both go neutral while a quiz case is hidden.
+   */
+  function syncMarkers() {
+    const st = panel?.getState(), lang = getLang();
+    const key = concealed ? `hidden|${lang}` : st;
+    if (!st || !crosslink || (key === markerKey && crosslink.lang === lang)) return;
+    markerKey = key;
+    const shown = !concealed && st.murmur.grade > 0;
+    heart.setAuscultationLoudness(shown ? st.areaGain : null);
+    crosslink.lang = lang;
+    crosslink.hidden = concealed || !onOpenCath || !linksFor(st.input.lesionId).exact;
+    crosslink.textContent = CROSSLINK_TEXT[lang === 'en' ? 'en' : 'tr'];
   }
 
   /** The body map shows the lesion the auscultation panel holds. */
@@ -191,6 +223,8 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       acute?.stopAudio();
       jvp?.reset();
       heart.highlightAuscultation(null);
+      heart.setAuscultationLoudness(null);
+      markerKey = null;
     },
     /**
      * Apply a lesson step: { finding, maneuver, area, title } or { jvp: { view, scenario, respiration, wave, response, peep, atrialRate } }.
@@ -219,6 +253,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       heart.highlightAuscultation(p.getArea());
       p.setHint(step.title || '');
       p.draw(heart.getCycleState());
+      syncMarkers();
     },
     /** A 3D auscultation marker was picked (pickId `ausc-<area>`). */
     focusArea(areaId) {
@@ -232,6 +267,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       if (view === 'jvp') { jvp.draw(state); drawFigure(state); return; }
       if (view === 'bedside') { drawBodyMap(); return; }
       panel.draw(state);
+      syncMarkers();
       if (view === 'auscultation') { acute.setActive(panel.getFinding()); acute.draw(state); }
     },
     setLanguage(lang) {
@@ -240,6 +276,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       jvp?.setLanguage(lang);
       figure?.setLanguage(lang);
       guide?.setLanguage(lang);
+      if (panel) syncMarkers();
       drawBodyMap();
       showView(view);
     },
