@@ -1,4 +1,5 @@
 import { createAcuteValves } from './exam-acute-valves.js';
+import { BODY_TEXT, createBodyMap } from './exam-body-map.js';
 import { linksFor } from './exam-lesion-links.js';
 import { createNeckFigure, venousModel } from './exam-neck-card.js';
 import { createExamPanel } from './exam-panel.js';
@@ -6,8 +7,8 @@ import { createJvpPanel } from './jvp-panel.js';
 import { JVP_TEXT } from './jvp-content.js';
 
 // Glue between the lesson UI, the 3D auscultation markers and the physical
-// examination panels as three sub-tabs: auscultation, maneuvers (both on the
-// auscultation panel) and the jugular venous pulse. Built the first time the mode is entered; lesson steps pick the
+// examination panels as four sub-tabs: auscultation, maneuvers (both on the
+// auscultation panel), the jugular venous pulse and the bedside body map. Built the first time the mode is entered; lesson steps pick the
 // finding, the maneuver and the auscultation area, or (`jvp`) the venous
 // pattern, the breathing phase and a wave.
 
@@ -17,7 +18,7 @@ import { JVP_TEXT } from './jvp-content.js';
  *   onOpenCath: the JVP scenario's catheterization case is requested.
  */
 export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCath }) {
-  let panel = null, jvp = null, tabs = null, acute = null, figure = null;
+  let panel = null, jvp = null, tabs = null, acute = null, figure = null, bodyMap = null;
   let jvpLesion = null, figureKey = '';
   let active = false, view = 'auscultation';
   const sections = {};
@@ -27,7 +28,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     tabs = document.createElement('div');
     tabs.className = 'exam-subtabs';
     tabs.setAttribute('role', 'tablist');
-    for (const id of ['auscultation', 'maneuvers', 'jvp']) {
+    for (const id of ['auscultation', 'maneuvers', 'jvp', 'bedside']) {
       const tab = document.createElement('button');
       tab.type = 'button';
       tab.setAttribute('role', 'tab');
@@ -35,11 +36,11 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       tab.addEventListener('click', () => { showView(id); onView?.(id); });
       tabs.append(tab);
     }
-    for (const id of ['auscultation', 'acute', 'jvp']) {
+    for (const id of ['auscultation', 'acute', 'jvp', 'bedside']) {
       sections[id] = document.createElement('div');
       sections[id].className = `exam-view exam-view-${id}`;
     }
-    mount.append(tabs, sections.auscultation, sections.acute, sections.jvp);
+    mount.append(tabs, sections.auscultation, sections.acute, sections.jvp, sections.bedside);
     panel = createExamPanel(sections.auscultation, {
       lang: getLang(),
       getCycleState: () => heart.getCycleState(),
@@ -74,6 +75,11 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       onSlow: slow => heart.setCycleSpeed(slow ? 0.35 : 1),
       onOpenCath
     });
+    bodyMap = createBodyMap(sections.bedside, {
+      lang: getLang(),
+      onLesion(findingId) { if (panel.setFinding(findingId)) syncJvp(findingId); drawBodyMap(); },
+      onChest() { showView('auscultation'); onView?.('auscultation'); }
+    });
     showView(view);
     return panel;
   }
@@ -93,20 +99,28 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     figure.draw(state, strip ? { pressure: strip.pressure?.(js.t) } : undefined);
   }
 
+  /** The body map shows the lesion the auscultation panel holds. */
+  function drawBodyMap() {
+    bodyMap?.update(panel.getState(), getLang());
+  }
+
   function showView(id) {
     view = id;
     if (!tabs) return;
     const lang = getLang() === 'en' ? 'en' : 'tr';
     for (const tab of tabs.children) {
       const on = tab.dataset.examView === id;
-      tab.textContent = JVP_TEXT[lang][tab.dataset.examView === 'jvp' ? 'tab' : tab.dataset.examView];
+      const key = tab.dataset.examView;
+      tab.textContent = key === 'bedside' ? BODY_TEXT[lang].tab : JVP_TEXT[lang][key === 'jvp' ? 'tab' : key];
       tab.setAttribute('aria-selected', String(on));
     }
-    sections.auscultation.hidden = id === 'jvp';
+    sections.auscultation.hidden = id === 'jvp' || id === 'bedside';
+    sections.bedside.hidden = id !== 'bedside';
     sections.jvp.hidden = id !== 'jvp';
     sections.acute.hidden = id !== 'auscultation';
     if (id !== 'auscultation') acute?.stopAudio();
-    if (id !== 'jvp') panel?.setSection(id);
+    if (id === 'auscultation' || id === 'maneuvers') panel?.setSection(id);
+    if (id === 'bedside') { panel?.setAudioEnabled?.(false); heart.highlightAuscultation(null); drawBodyMap(); }
     if (id === 'jvp') { panel?.setAudioEnabled?.(false); heart.highlightAuscultation(null); jvp.draw(heart.getCycleState()); drawFigure(heart.getCycleState()); }
     else jvp?.pause();
   }
@@ -136,6 +150,12 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
         jvp.apply(step.jvp);
         return;
       }
+      if (section === 'bedside') {
+        if (step.finding && p.setFinding(step.finding)) syncJvp(step.finding);
+        showView('bedside');
+        if (step.station) bodyMap.setStation(step.station);
+        return;
+      }
       showView(section === 'maneuvers' ? 'maneuvers' : 'auscultation');
       if (step.finding && p.setFinding(step.finding)) syncJvp(step.finding);
       if (step.maneuver) p.setManeuver(step.maneuver, { autoplay: false });
@@ -155,6 +175,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     tick(state) {
       if (!active || !panel) return;
       if (view === 'jvp') { jvp.draw(state); drawFigure(state); return; }
+      if (view === 'bedside') { drawBodyMap(); return; }
       panel.draw(state);
       if (view === 'auscultation') { acute.setActive(panel.getFinding()); acute.draw(state); }
     },
@@ -163,10 +184,12 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       acute?.setLanguage(lang);
       jvp?.setLanguage(lang);
       figure?.setLanguage(lang);
+      drawBodyMap();
       showView(view);
     },
     getView: () => view,
     getJvp: () => jvp,
+    getBodyMap: () => bodyMap,
     getAcute: () => acute,
     isActive: () => active
   };

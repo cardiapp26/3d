@@ -29,7 +29,7 @@ const APP = process.env.APP_URL || 'http://127.0.0.1:5173';
     assert.equal(await openLeaves(), 8, 'the auscultation steps are listed in the menu');
     assert.equal(await leaf(0).getAttribute('aria-current'), 'step');
     assert.equal(await page.evaluate(() => window.cardiaExam.getView()), 'auscultation', 'exam opens on auscultation');
-    assert.deepEqual(await page.locator('.exam-subtabs button').allTextContents(), ['Oskültasyon', 'Manevralar', 'Venöz basınç (JVP)'], 'three panel tabs');
+    assert.deepEqual(await page.locator('.exam-subtabs button').allTextContents(), ['Oskültasyon', 'Manevralar', 'Venöz basınç (JVP)', 'Yatak başı'], 'four panel tabs');
     const visible = sel => page.locator(sel).isVisible();
     assert.equal(await visible('.exam-areas'), true, 'auscultation tab: areas shown');
     assert.equal(await visible('.exam-maneuvers'), false, 'auscultation tab: maneuver buttons hidden');

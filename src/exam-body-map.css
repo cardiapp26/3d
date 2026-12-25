@@ -1,0 +1,39 @@
+/* Bedside tab of the physical examination: a body figure with station buttons and the signs of the chosen station */
+.body-map{display:grid;gap:8px;font-size:11.5px;color:#263e3b}
+.body-map-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.body-map-head label{display:flex;gap:6px;align-items:center;color:#5c7267;min-width:0}
+.body-map-select{max-width:100%;min-width:0;border:1px solid #cbd7c5;border-radius:5px;background:#fff;color:#263e3b;padding:4px 6px;font:inherit}
+.body-map-main{display:grid;grid-template-columns:minmax(150px,210px) 1fr;gap:12px;align-items:start}
+.body-map-figure{position:relative;width:100%;max-width:210px;justify-self:center}
+.body-map-figure svg{display:block;width:100%;height:auto}
+.body-skin{fill:#f1d9c6;stroke:#d9b79d;stroke-width:1.2;stroke-linejoin:round}
+.body-limb{fill:none;stroke:#f1d9c6;stroke-linecap:round}
+.body-limb-edge{fill:none;stroke:#d9b79d;stroke-linecap:round}
+.body-shorts{fill:#c5d6e6;stroke:#9fb4c9;stroke-width:1}
+.body-hair{fill:#6b5445}
+.body-face{fill:none;stroke:#b98f74;stroke-width:1.2;stroke-linecap:round}
+.body-heart{fill:#b3413a;fill-opacity:.55}
+.body-station{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;border:2px solid #244f43;background:#fff;color:#244f43;font:600 11px/1 inherit;cursor:pointer;padding:0;display:grid;place-items:center}
+.body-station:hover{background:#eef3ec}
+.body-station.has-signs{border-color:#b3413a;color:#b3413a}
+.body-station[aria-pressed=true]{background:#244f43;color:#fff;border-color:#244f43}
+.body-station.has-signs[aria-pressed=true]{background:#b3413a;border-color:#b3413a}
+.body-station:focus-visible,.body-map-list button:focus-visible,.body-map-chest:focus-visible,.body-map-select:focus-visible{outline:3px solid #d4a017;outline-offset:2px}
+.body-map-list{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none}
+.body-map-list button{border:1px solid #cbd7c5;border-radius:999px;background:#fff;color:#3f5c4b;padding:4px 9px;font:inherit;font-size:10.5px;cursor:pointer}
+.body-map-list button[aria-pressed=true]{background:#244f43;border-color:#244f43;color:#fff}
+.body-map-list .count{font-variant-numeric:tabular-nums;opacity:.8;margin-left:4px}
+.body-map-detail{display:grid;gap:6px;min-width:0}
+.body-map-detail h4{margin:0;font-size:12.5px;color:#244f43}
+.body-map-detail h5{margin:4px 0 0;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#748276}
+.body-map-signs{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.body-map-signs li{border-left:3px solid #b3413a;background:#fbf3f2;border-radius:0 5px 5px 0;padding:5px 8px;overflow-wrap:anywhere}
+.body-map-signs.is-absent li{border-left-color:#b9c4b6;background:#f6f8f5;color:#5c7267}
+.body-map-signs b{display:block;color:#263e3b}
+.body-map-signs .example{display:block;margin-top:2px;font-variant-numeric:tabular-nums;color:#244f43;font-weight:600}
+.body-map-empty,.body-map-note{margin:0;color:#748276;font-size:10.5px}
+.body-map-chest{justify-self:start;border:1px solid #cbd7c5;border-radius:5px;background:#fff;color:#244f43;padding:5px 10px;font:inherit;font-size:10.5px;font-weight:600;cursor:pointer}
+@media (max-width:560px){
+  .body-map-main{grid-template-columns:1fr}
+  .body-map-figure{max-width:190px}
+}
