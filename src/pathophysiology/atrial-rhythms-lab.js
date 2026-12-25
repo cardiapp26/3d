@@ -3,6 +3,7 @@ import { createRhythmLab } from './rhythm-lab.js';
 import { ATRIAL_VIEW } from './atrial-rhythms-model.js';
 import { atrialMapAnimator, atrialMapArt, atrialStrip } from './atrial-rhythms-art.js';
 import { ATRIAL_TEXT } from './atrial-rhythms-text.js';
+import { mountAtrialHeart } from './atrial-heart.js';
 
 const doi = id => `https://doi.org/${id}`;
 const SCENE = {
@@ -20,7 +21,7 @@ const SCENE = {
     [doi('10.1016/j.jacc.2006.03.058'), 'Kistler et al. · 2006'], [doi('10.1016/j.jacep.2021.05.005'), 'Kistler et al. · 2021'],
     [doi('10.1378/chest.113.1.203'), 'McCord &amp; Borzak · 1998'], [doi('10.1093/eurheartj/ehz467'), 'ESC SVT · 2019']
   ],
-  map: { view: ATRIAL_VIEW, art: atrialMapArt, animator: atrialMapAnimator },
+  map: { mount: mountAtrialHeart, view: ATRIAL_VIEW, art: atrialMapArt, animator: atrialMapAnimator },
   strip: atrialStrip,
   rows: (id, t) => t.rows[id]
 };

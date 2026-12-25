@@ -2,7 +2,7 @@
 // cases: [name, reading, short name on the button]; rows: [descending limb, ascending limb, QRS, P wave].
 export const REENTRY_TEXT = {
   tr: {
-    clock: 'AV kavşak', figure: 'Kalp kesiti ve AV düğüm büyüteci', strip: 'EKG ve merdiven diyagramı · 25 mm/sn · 10 mm/mV',
+    clock: 'AV kavşak', figure: 'Kalpte ileti yolları ve uyarının yayılımı', strip: 'EKG ve merdiven diyagramı · 25 mm/sn · 10 mm/mV',
     groups: { sinus: 'Sinüs ritmi', avrt: 'Aksesuar yollu taşikardi (AVRT)', avnrt: 'AV düğüm reentrisi (AVNRT)' },
     map: { fast: 'Hızlı yol', slow: 'Yavaş yol', lens: 'AV düğüm', pseudoS: 'yalancı S', pseudoR: 'yalancı r′' },
     legend: [['#ffe08a', 'His-Purkinje üzerinden uyarılan duvar'], ['#38d0a4', 'Aksesuar yol üzerinden uyarılan duvar'], ['#3b8be0', 'AV düğüm, hızlı yol'], ['#e08a1e', 'AV düğüm, yavaş yol'], ['#12a37c', 'Kent / Mahaim']],
@@ -33,11 +33,11 @@ export const REENTRY_TEXT = {
       ['Ne kadar sık?', 'Preeksitasyonlu 807 hastalık bir seride antidromik taşikardi hastaların %8\'inde uyarılabildi (Brembilla-Perrot 2013). Bu ritimlerde ortodromik AVRT en sık görülendir.'],
       ['Güvenlik uyarısı', 'Preeksite atriyal fibrilasyonda AV düğüm blokeri vermeyin: ileti Kent üzerinden hızlanabilir ve ventriküler fibrilasyon gelişebilir. Hemodinami bozuksa senkronize kardiyoversiyon uygulayın.']
     ],
-    scope: 'Öğretim çizimidir; ölçekli değildir ve hasta kaydı içermez. Kent demeti sol lateral duvarda örneklendi; başka konumda delta ve P dalgasının yönü değişir. Süreler model değerleridir.',
+    scope: 'Kalp gerçek atlas anatomisidir; ileti yolları ve üzerindeki yayılım şematik bir öğretim modelidir, hasta kaydı içermez. Kent demeti sol lateral mitral halkada, Mahaim lifi lateral triküspit halkada örneklendi; başka konumda delta ve P dalgasının yönü değişir. Süreler model değerleridir; 3B kalpte P ve QRS başlangıcı EKG şeridinden yaklaşık 30 ms kadar ayrılabilir.',
     sources: 'Kaynaklar'
   },
   en: {
-    clock: 'AV junction', figure: 'Heart section with a lens on the AV node', strip: 'ECG and ladder diagram · 25 mm/s · 10 mm/mV',
+    clock: 'AV junction', figure: 'Conduction pathways and the spread of activation in the heart', strip: 'ECG and ladder diagram · 25 mm/s · 10 mm/mV',
     groups: { sinus: 'Sinus rhythm', avrt: 'Accessory pathway tachycardia (AVRT)', avnrt: 'AV nodal reentry (AVNRT)' },
     map: { fast: 'Fast pathway', slow: 'Slow pathway', lens: 'AV node', pseudoS: 'pseudo S', pseudoR: 'pseudo r′' },
     legend: [['#ffe08a', 'Wall activated over His-Purkinje'], ['#38d0a4', 'Wall activated over the accessory pathway'], ['#3b8be0', 'AV node, fast pathway'], ['#e08a1e', 'AV node, slow pathway'], ['#12a37c', 'Kent / Mahaim']],
@@ -68,7 +68,7 @@ export const REENTRY_TEXT = {
       ['How common?', 'In a series of 807 patients with preexcitation, antidromic tachycardia was inducible in 8% (Brembilla-Perrot 2013). Orthodromic AVRT is the most common of these tachycardias.'],
       ['Safety warning', 'Do not give an AV nodal blocker in preexcited atrial fibrillation: conduction over Kent can speed up and ventricular fibrillation can follow. If the patient is unstable, use synchronized cardioversion.']
     ],
-    scope: 'A teaching drawing; not to scale and without patient recordings. The Kent bundle is placed on the left lateral wall as an example; elsewhere the delta and P wave directions change. The intervals are model values.',
+    scope: 'The heart is real atlas anatomy; the conduction pathways and the spread on it are a schematic teaching model without patient recordings. The Kent bundle is placed on the left lateral mitral annulus and the Mahaim fibre on the lateral tricuspid annulus as examples; elsewhere the delta and P wave directions change. The intervals are model values; on the 3D heart the onset of the P wave and of the QRS can differ from the ECG strip by up to about 30 ms.',
     sources: 'Sources'
   }
 };

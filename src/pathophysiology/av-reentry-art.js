@@ -5,7 +5,7 @@ import { HEART_SECTION, heartArt, heartGradients, leafletPath } from './av-conce
 import { createCellPainter, meshMarkup } from './activation-paint.js';
 import { loopBeats, pathPoints, pointAlong } from './activation-mesh.js';
 import { ECG, WINDOW_MS, ecgX, stripArt } from './rhythm-ecg.js';
-import { REENTRY_LEADS, WALLS, reentryLead, reentryRhythm } from './av-reentry-model.js';
+import { REENTRY_LEADS, WALLS, cyclePhase, reentryLead, reentryRhythm, runHead } from './av-reentry-model.js';
 
 export const REENTRY_VIEW = Object.freeze({ width: 520, height: 400 });
 const { ATRIA, VENTRICLES, RA, LA, RV, LV, HIS, BRANCHES, OPENINGS, FAT, FIBROUS_BODY, VALVES } = HEART_SECTION;
@@ -94,13 +94,11 @@ function runFrame(svg, rhythm) {
     return { runs: rhythm.runs.filter(r => r.path === path), points: pathPoints((inHeart ? shapes : LENS_RUNS)[path].d), trail: node.querySelector('[data-avr-trail]'), spark: node.querySelector('[data-avr-spark]') };
   }).filter(item => item.runs.length);
   return now => items.forEach(({ runs, points, trail, spark }) => {
-    // A run can start before its cycle does (AV node before the QRS), so try the neighbouring cycles too.
-    const phases = [-1, 0, 1].map(k => now - rhythm.starts[0] - (Math.floor((now - rhythm.starts[0]) / rhythm.cycle) + k) * rhythm.cycle);
-    const hit = runs.flatMap(r => phases.map(p => ({ r, f: (p - r.t0) / (r.t1 - r.t0) }))).find(({ f }) => f >= 0 && f <= 1);
-    trail.setAttribute('opacity', hit ? '.9' : '0');
-    spark.setAttribute('opacity', hit ? '1' : '0');
-    if (!hit) return;
-    const at = hit.r.reverse ? 1 - hit.f : hit.f, from = hit.r.reverse ? at * 100 : Math.max(0, at * 100 - TRAIL), to = hit.r.reverse ? Math.min(100, at * 100 + TRAIL) : at * 100;
+    const head = runHead(runs, cyclePhase(rhythm, now), rhythm.cycle);
+    trail.setAttribute('opacity', head ? '.9' : '0');
+    spark.setAttribute('opacity', head ? '1' : '0');
+    if (!head) return;
+    const { at, reverse } = head, from = reverse ? at * 100 : Math.max(0, at * 100 - TRAIL), to = reverse ? Math.min(100, at * 100 + TRAIL) : at * 100;
     trail.setAttribute('stroke-dasharray', `${n1(Math.max(0.1, to - from))} 300`);
     trail.setAttribute('stroke-dashoffset', n1(-from));
     const [x, y] = pointAlong(points, at);

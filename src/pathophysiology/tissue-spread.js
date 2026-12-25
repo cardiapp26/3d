@@ -56,38 +56,51 @@ function around({ origin, strides, cellAt, steps }, p, visit) {
   }
 }
 
-/** Length of the shortest way through the tissue from the nearest focus to every cell. */
-function travel(tissue, foci) {
-  const { cellAt, slots, steps } = tissue, way = new Float64Array(slots.length).fill(Infinity);
+/** Length of the shortest way through the tissue to every cell, and the seed that way starts from. */
+function travel(tissue, seeds) {
+  const { cellAt, slots, steps } = tissue, way = new Float64Array(slots.length).fill(Infinity), from = new Int32Array(slots.length).fill(-1);
   const width = SIZE / 4, queue = []; // buckets of cells, nearest first
-  const reach = (cell, length) => {
+  const reach = (cell, length, seed) => {
     if (length >= way[cell]) return;
     way[cell] = length;
+    from[cell] = seed;
     (queue[Math.floor(length / width)] ??= []).push(cell);
   };
-  foci.forEach(focus => around(tissue, focus, reach));
+  seeds.forEach(({ at, lead = 0 }, seed) => around(tissue, at, (cell, distance) => reach(cell, lead + distance, seed)));
   for (let b = 0; b < queue.length; b++) for (const cell of queue[b] ?? []) {
     if (Math.floor(way[cell] / width) !== b) continue; // reached earlier by a shorter way
     for (const step of steps) {
       const next = cellAt[slots[cell] + step.slot];
-      if (next >= 0) reach(next, way[cell] + step.length);
+      if (next >= 0) reach(next, way[cell] + step.length, from[cell]);
     }
   }
-  return way;
+  return { way, from };
 }
 
 /**
- * Way of the wave to every vertex of the parts, in atlas units; Infinity where no muscle leads to it.
+ * Way of the wave to every vertex of the parts, and the seed it comes from. A seed with a `lead`
+ * starts as if the wave had already travelled that length, so a late source loses to an early one.
  * @param {ReturnType<typeof tissueCells>} tissue
  * @param {{ position: ArrayLike<number> }[]} parts the meshes the cells were made from
+ * @param {{ at: number[], lead?: number }[]} seeds points where the activation starts
+ * @returns {{ way: Float32Array, from: Int32Array }[]} one for each part; way is Infinity and from is -1 where no muscle leads
+ */
+export function spreadFrom(tissue, parts, seeds) {
+  const { way, from } = travel(tissue, seeds);
+  return parts.map(({ position }) => {
+    const count = position.length / 3, out = { way: new Float32Array(count).fill(Infinity), from: new Int32Array(count).fill(-1) };
+    for (let i = 0; i < count; i++) around(tissue, point(position, i), (cell, distance) => {
+      if (way[cell] + distance >= out.way[i]) return;
+      out.way[i] = way[cell] + distance;
+      out.from[i] = from[cell];
+    });
+    return out;
+  });
+}
+
+/**
+ * Way of the wave from the nearest focus to every vertex of the parts, in atlas units; Infinity where no muscle leads to it.
  * @param {number[][]} foci points where the activation starts
  * @returns {Float32Array[]} one array for each part
  */
-export function arrivals(tissue, parts, foci) {
-  const way = travel(tissue, foci);
-  return parts.map(({ position }) => Float32Array.from({ length: position.length / 3 }, (_, i) => {
-    let best = Infinity;
-    around(tissue, point(position, i), (cell, distance) => { best = Math.min(best, way[cell] + distance); });
-    return best;
-  }));
-}
+export const arrivals = (tissue, parts, foci) => spreadFrom(tissue, parts, foci.map(at => ({ at }))).map(part => part.way);

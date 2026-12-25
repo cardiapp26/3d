@@ -50,12 +50,12 @@
   .rl-figures { grid-template-columns: minmax(0, 1fr); }
 }
 
-.pvc-stage { position:relative; aspect-ratio: 1.3; overflow:hidden; border-radius:12px; background:radial-gradient(ellipse at 53% 40%,#305554,#0a2023); }
-.pvc-stage canvas,.pvc-stage svg { position:absolute; inset:0; width:100%; height:100%; }
-.pvc-stage canvas { cursor:grab; touch-action:none; }
-.pvc-stage canvas:active { cursor:grabbing; }
-.pvc-stage svg { pointer-events:none; user-select:none; }
-.pvc-stage .rl-site { pointer-events:auto; }
-.pvc-stage output { position:absolute; inset:40% 6% auto; color:white; text-align:center; pointer-events:none; }
-.pvc-tools button:last-of-type { width:auto; padding-inline:10px; font-size:12px!important; }
-.pvc-tools button[aria-pressed=true] { background:#204a40; color:white; }
+.rl-stage { position:relative; aspect-ratio: 1.3; overflow:hidden; border-radius:12px; background:radial-gradient(ellipse at 53% 40%,#305554,#0a2023); }
+.rl-stage canvas,.rl-stage svg { position:absolute; inset:0; width:100%; height:100%; }
+.rl-stage canvas { cursor:grab; touch-action:none; }
+.rl-stage canvas:active { cursor:grabbing; }
+.rl-stage svg { pointer-events:none; user-select:none; }
+.rl-stage .rl-site { pointer-events:auto; }
+.rl-stage output { position:absolute; inset:40% 6% auto; color:white; text-align:center; pointer-events:none; }
+.rl-tools button:last-of-type { width:auto; padding-inline:10px; font-size:12px!important; }
+.rl-tools button[aria-pressed=true] { background:#204a40; color:white; }

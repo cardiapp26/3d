@@ -51,7 +51,7 @@ export function frontAngle(circuit, tau, cycle, direction) {
   return { angle: wrap(limb.a0 + ((limb.a1 - limb.a0) * (phase - limb.t0)) / (limb.t1 - limb.t0), 360), limb: limb.id };
 }
 /** Time of the front at a clock angle, in 0..cycle. */
-function angleTime(circuit, angle, cycle, direction) {
+export function angleTime(circuit, angle, cycle, direction) {
   const start = circuit.limbs[0][1], turned = wrap(start - angle, 360), at = start - turned;
   const limb = limbTimes(circuit, cycle).find(l => at >= l.a1) || limbTimes(circuit, cycle).at(-1);
   const t = limb.t0 + ((limb.a0 - at) / (limb.a0 - limb.a1)) * (limb.t1 - limb.t0);
@@ -133,7 +133,7 @@ function flutter(circuit, direction, cycle, delays) {
   const beats = steady(cycle, circuitMap({ circuit, direction, cycle, delays }));
   // One in four flutter waves reaches the ventricles here, so the waves stay visible between the QRS complexes.
   const ventricular = [0, 1, 2].map(i => 130 + i * 4 * cycle);
-  return { id, kind: 'circuit', circuit, direction, cycle, beats, ventricular, wave: (lead, t) => flutterWave(F_WAVES[id][lead], t / cycle, id === 'typical-ccw' && lead === 'II' ? SAWTOOTH : 0) };
+  return { id, kind: 'circuit', circuit, direction, cycle, delays, beats, ventricular, wave: (lead, t) => flutterWave(F_WAVES[id][lead], t / cycle, id === 'typical-ccw' && lead === 'II' ? SAWTOOTH : 0) };
 }
 function focal(id, atrial) {
   const beats = atrial.map(({ t, site, pr }) => ({ t, site, pr, map: focusMap(site) }));

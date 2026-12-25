@@ -3,35 +3,11 @@
 // the muscle volume (the QRS-area vector of a uniform conductor), so a thick wall weighs more than a thin one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import vm from 'node:vm';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadAtlas } from './lib/atlas-node.mjs';
 import { VES_REGIONS, vesFrontalAxis } from '../src/eps/ves-loc-model.js';
 import { buildVentricles } from '../src/pathophysiology/pvc-heart.js';
 import { arrivals, tissueCells } from '../src/pathophysiology/tissue-spread.js';
-
-const file = path => new URL(`../${path}`, import.meta.url);
-const arrayBuffer = bytes => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-
-/** Draco decoder without a worker, with the one method GLTFLoader calls. */
-async function dracoLoader() {
-  const sandbox = { module: { exports: {} }, exports: {}, require: createRequire(import.meta.url), process, console, __dirname: file('public/draco').pathname, TextDecoder, setTimeout, clearTimeout };
-  vm.runInNewContext(readFileSync(file('public/draco/draco_decoder.js'), 'utf8'), sandbox);
-  const draco = await sandbox.module.exports(), decoder = new draco.Decoder();
-  const geometryOf = (data, attributeId) => {
-    const buffer = new draco.DecoderBuffer(), mesh = new draco.Mesh(), values = new draco.DracoFloat32Array(), face = new draco.DracoInt32Array();
-    buffer.Init(new Int8Array(data), data.byteLength);
-    assert.ok(decoder.DecodeBufferToMesh(buffer, mesh).ok());
-    decoder.GetAttributeFloatForAllPoints(mesh, decoder.GetAttributeByUniqueId(mesh, attributeId), values);
-    const position = Float32Array.from({ length: values.size() }, (_, i) => values.GetValue(i)), index = [];
-    for (let f = 0; f < mesh.num_faces(); f++) { decoder.GetFaceFromMesh(mesh, f, face); index.push(face.GetValue(0), face.GetValue(1), face.GetValue(2)); }
-    [buffer, mesh, values, face].forEach(item => draco.destroy(item));
-    return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(position, 3)).setIndex(index);
-  };
-  return { preload() { return this; }, decodeDracoFile(data, done, ids) { done(geometryOf(data, ids.position)); } };
-}
 
 const STEP = 0.06;
 /** Solid muscle on a grid: a point is inside when rays along two of the three axes cross the surface an odd number of times before it. */
@@ -98,8 +74,7 @@ test('Tissue spread: a wave goes round a gap, not across it', () => {
 });
 
 test('3D PVC spread points the way of the frontal QRS vector at all twelve sites', async () => {
-  const gltf = await new GLTFLoader().setDRACOLoader(await dracoLoader()).parseAsync(arrayBuffer(readFileSync(file('public/models/cardiovascular.glb'))), '');
-  const { tissue, activate } = buildVentricles(gltf, new THREE.Scene(), { value: new THREE.Vector2() });
+  const { tissue, activate } = buildVentricles(await loadAtlas(), new THREE.Scene());
   const meshes = tissue.map(({ geo, id }) => ({ id, geo, position: geo.attributes.position.array, index: geo.index.array, box: new THREE.Box3().setFromBufferAttribute(geo.attributes.position) }));
   // The two ventricular meshes close each other along the grooves, so they are filled as one surface.
   const isWall = m => m.id === 'lv' || m.id === 'rv';

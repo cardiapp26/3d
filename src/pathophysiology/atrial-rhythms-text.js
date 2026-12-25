@@ -2,7 +2,7 @@
 // cases: [name, reading, short name on the button]; rows: [circuit or focus, II III aVF, V1, target].
 export const ATRIAL_TEXT = {
   tr: {
-    clock: 'Atriyal aktivasyon', figure: 'Atriyum haritası (LAO, kapaklar karşıdan)', strip: 'Yüzey EKG · 25 mm/sn · 10 mm/mV',
+    clock: 'Atriyal aktivasyon', figure: 'Atriyum haritası (devreler LAO görünümünde, kapaklar karşıdan)', strip: 'Yüzey EKG · 25 mm/sn · 10 mm/mV',
     groups: { reference: 'Karşılaştırma', macro: 'Makroreentran flutter', focal: 'Fokal atriyal taşikardi', multi: 'Multifokal' },
     map: { view: 'LAO · ventriküllerden bakış', cs: 'Koroner sinüs', crista: 'Krista terminalis', septum: 'Septum', lateral: 'Lateral', pp: 'P-P (ms)' },
     legend: [['#ffe08a', 'Uyarı cephesi'], ['#dd5148', 'Yeni uyarılmış doku'], ['#a05a69', 'Uyarılabilir doku']],
@@ -36,11 +36,11 @@ export const ATRIAL_TEXT = {
       ['Yüzey EKG\'nin sınırı', 'Ablasyon veya cerrahi sonrası F dalgası yanıltıcı olabilir. Perimitral flutter tipik flutterı taklit edebilir. Kesin tanı aktivasyon haritası ve entrainment ile konur.'],
       ['Devre mi, odak mı?', 'Makroreentride aktivasyon siklusun tamamını kaplar. Fokal taşikardide yayılım merkezkaçtır ve siklusun yalnız bir bölümünü kaplar; haritada dalgalar arasında sessiz bir süre görülür.']
     ],
-    scope: 'Öğretim çizimidir; ölçekli değildir ve hasta kaydı içermez. Flutter siklusu 240 ms seçildi. F dalgaları görünsün diye AV ileti 4:1 çizildi; klinikte 2:1 daha sıktır.',
+    scope: 'Öğretim modelidir; hasta kaydı içermez. Kalp gerçek atlas anatomisidir; üzerindeki yayılım şematiktir: dalga kasın içinden ilerler ve ileti hızı istmuslar dışında her yerde aynıdır. Flutter siklusu 240 ms seçildi. F dalgaları görünsün diye AV ileti 4:1 çizildi; klinikte 2:1 daha sıktır.',
     sources: 'Kaynaklar'
   },
   en: {
-    clock: 'Atrial activation', figure: 'Atrial map (LAO, valves en face)', strip: 'Surface ECG · 25 mm/s · 10 mm/mV',
+    clock: 'Atrial activation', figure: 'Atrial map (circuits in LAO, valves en face)', strip: 'Surface ECG · 25 mm/s · 10 mm/mV',
     groups: { reference: 'Reference', macro: 'Macroreentrant flutter', focal: 'Focal atrial tachycardia', multi: 'Multifocal' },
     map: { view: 'LAO · seen from the ventricles', cs: 'Coronary sinus', crista: 'Crista terminalis', septum: 'Septum', lateral: 'Lateral', pp: 'P-P (ms)' },
     legend: [['#ffe08a', 'Wavefront'], ['#dd5148', 'Tissue just activated'], ['#a05a69', 'Excitable tissue']],
@@ -74,7 +74,7 @@ export const ATRIAL_TEXT = {
       ['The limit of the surface ECG', 'After ablation or surgery the F wave can mislead. Perimitral flutter can mimic typical flutter. Activation mapping and entrainment make the diagnosis.'],
       ['Circuit or focus?', 'In macroreentry the activation covers the whole cycle. In a focal tachycardia it spreads out from a point and covers only part of the cycle; the map is silent between the waves.']
     ],
-    scope: 'A teaching drawing; not to scale and without patient recordings. The flutter cycle was set to 240 ms. AV conduction is drawn 4:1 to keep the F waves visible; 2:1 is more common in practice.',
+    scope: 'A teaching model without patient recordings. The heart is real atlas anatomy; the spread on it is schematic: the wave travels through the muscle at the same speed everywhere except the isthmuses. The flutter cycle was set to 240 ms. AV conduction is drawn 4:1 to keep the F waves visible; 2:1 is more common in practice.',
     sources: 'Sources'
   }
 };

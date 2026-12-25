@@ -7,7 +7,7 @@ import { ATRIAL_VIEW, CIRCUITS, FOCI, LA_PATH, LEADS, MESH, MITRAL, RA_PATH, TRI
 
 const n1 = x => x.toFixed(1);
 const REST = { ra: ['#7d3d50', '#a05a69'], la: ['#863a47', '#ab5860'] };
-const FOCUS_COLOR = Object.freeze({ sinus: '#0f766e', crista: '#1d6fd1', csos: '#7a3fd0', lspv: '#0b7f4f', rspv: '#c2410c' });
+export const FOCUS_COLOR = Object.freeze({ sinus: '#0f766e', crista: '#1d6fd1', csos: '#7a3fd0', lspv: '#0b7f4f', rspv: '#c2410c' });
 const ellipsePath = ({ cx, cy, rx, ry }) => `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
 const TISSUE = [RA_PATH, LA_PATH, ellipsePath(TRICUSPID), ellipsePath(MITRAL), ...VEINS.map(ellipsePath)].join('');
 const CRISTA = 'M150 82C104 96 82 138 74 186C68 236 78 292 112 330';
@@ -105,16 +105,13 @@ export function focusNumbers(rhythm) {
   const sites = [...new Set(rhythm.beats.map(b => b.site))];
   return Object.fromEntries(sites.map((site, i) => [site, sites.length > 1 ? `P${i + 1}` : 'P']));
 }
-function fociArt(rhythm) {
-  return Object.entries(focusNumbers(rhythm)).map(([site, name]) => {
-    const [x, y] = FOCI[site].at;
-    return `<g transform="translate(${x} ${y})" data-atr-focus="${site}">
+/** Mark of a focus: its name in a disc, with the rings that fociFrame sends out. `place` is the attribute that puts it on the map. */
+export const focusMark = (site, name, place) => `<g ${place} data-atr-focus="${site}">
       <circle data-atr-ripple r="10" fill="none" stroke="#fff" stroke-width="2" opacity="0"/><circle data-atr-ripple r="10" fill="none" stroke="#fff" stroke-width="1.4" opacity="0"/>
       <circle r="11" fill="${FOCUS_COLOR[site]}" stroke="#fff" stroke-width="2"/>
       <text y="4" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">${name}</text>
     </g>`;
-  }).join('');
-}
+const fociArt = rhythm => Object.entries(focusNumbers(rhythm)).map(([site, name]) => focusMark(site, name, `transform="translate(${FOCI[site].at[0]} ${FOCI[site].at[1]})"`)).join('');
 
 export function atrialMapArt(id, rhythmId, t) {
   const rhythm = atrialRhythm(rhythmId), { width, height } = ATRIAL_VIEW;
@@ -139,7 +136,8 @@ function circuitFrame(svg, { circuit: name, direction, cycle }) {
   };
 }
 const RIPPLE_MS = 170;
-function fociFrame(svg, beats) {
+/** Frame function of the focus marks: a ring leaves a focus at each of its beats. */
+export function fociFrame(svg, beats) {
   const marks = [...svg.querySelectorAll('[data-atr-focus]')].map(node => ({ site: node.dataset.atrFocus, ripples: [...node.querySelectorAll('[data-atr-ripple]')] }));
   return now => marks.forEach(({ site, ripples }) => {
     const beat = beats.findLast(b => b.site === site && b.t <= now), age = beat ? now - beat.t : Infinity;
