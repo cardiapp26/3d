@@ -130,3 +130,43 @@
   .exam-card-row{grid-template-columns:1fr;gap:0}
   .exam-axis{grid-template-columns:1fr;gap:2px}
 }
+
+/* Neck and pulse card: reclined patient with the moving venous column, and the bedside rows */
+.exam-neck{display:grid;gap:5px;border:1px solid #dce4d7;border-radius:6px;padding:8px 10px;background:#fff}
+.exam-neck .exam-section-title{margin:0}
+.exam-neck-body{display:grid;grid-template-columns:minmax(200px,340px) 1fr;gap:10px;align-items:center}
+.exam-neck-rows{display:grid;grid-template-columns:minmax(80px,38%) 1fr;gap:3px 8px;margin:0;min-width:0}
+.exam-neck-rows dt{color:#748276}
+.exam-neck-rows dd{margin:0;color:#263e3b;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.exam-neck-open{justify-self:start;border:1px solid #cbd7c5;border-radius:5px;background:#fff;color:#244f43;padding:4px 9px;font-size:10.5px;font-weight:600;cursor:pointer}
+.exam-neck-open:hover{background:#eef3ec}
+.exam-neck-note{margin:0;font-size:10px;color:#748276}
+.exam-view-jvp>.neck-figure{max-width:380px;margin:0 auto 6px}
+.neck-figure{display:block;width:100%;height:auto;font-size:9px;font-family:inherit}
+.neck-figure text{fill:#5c7267}
+.neck-skin{fill:#f1d9c6;stroke:#d9b79d;stroke-width:1}
+.neck-bed{stroke:#b9c4b6;stroke-width:2;stroke-linecap:round}
+.neck-leg{fill:none;stroke:#9fb4c9;stroke-width:24;stroke-linecap:round;stroke-linejoin:round}
+.neck-pillow{fill:#fff;stroke:#b9c4b6;stroke-width:1}
+.neck-gown{fill:#c5d6e6;stroke:#9fb4c9;stroke-width:1}
+.neck-hair{fill:#6b5445}
+.neck-eye{fill:#263e3b}
+.neck-ear{fill:#e9c8b1;stroke:#d9b79d;stroke-width:1}
+.neck-line{fill:none;stroke:#b98f74;stroke-width:1}
+.neck-ruler line{stroke:#8a988e;stroke-width:1}
+.neck-ruler .neck-zero{stroke-dasharray:2 3}
+.neck-vein-track{fill:none;stroke:#c9dcee;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.neck-vein{fill:none;stroke:#2f6fb3;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.neck-meniscus{fill:#fff;stroke:#2f6fb3;stroke-width:1.6}
+.neck-level{stroke:#2f6fb3;stroke-width:1;stroke-dasharray:3 3}
+.neck-mean{stroke:#2f6fb3;stroke-width:2}
+.neck-figure .neck-readout{fill:#2f6fb3;font-weight:600;font-variant-numeric:tabular-nums}
+.neck-figure.is-raised .neck-readout{fill:#b3413a}
+.neck-carotid{fill:#b3413a;fill-opacity:.75}
+.neck-ra{fill:#c9dcee;stroke:#2f6fb3;stroke-width:1}
+.neck-figure .neck-ra-text{fill:#244f43;font-size:7px;font-weight:600}
+.neck-sa{fill:#263e3b}
+@media (max-width:520px){
+  .exam-neck-body{grid-template-columns:1fr}
+  .exam-neck-figure{max-width:260px;justify-self:center;width:100%}
+}

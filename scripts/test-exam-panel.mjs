@@ -217,3 +217,53 @@ const walk = v => (typeof v === 'string' ? [v] : typeof v === 'function' ? [v(['
 assert.ok(!walk(TEXT).some(s => s.includes('\u2014')), 'no em dash in TEXT');
 
 console.log('exam-panel tests passed');
+
+// Neck and pulse card: the venous column on a 45 degree figure, the carotid, the pulse and palpation
+{
+  const { NECK_RULER_MAX, RAISED_ABOVE_CM, NECK_TEXT, columnPoint, neckModel, venousHeightAt } = await import('../src/exam-neck-card.js');
+  const { heightAboveSternalAngle } = await import('../src/jvp-physiology.js');
+  const { FINDINGS } = await import('../src/exam-findings.js');
+  const rest = neckModel(examState({}));
+  assert.ok(Object.isFrozen(rest));
+  assert.equal(rest.jvpScenario, 'normal');
+  assert.equal(rest.heightCm, heightAboveSternalAngle(jvpCurve('normal').mean), 'ruler height is the JVP module height');
+  assert.equal(rest.raised, false);
+  assert.equal(NECK_RULER_MAX, 12);
+  const tr = neckModel(examState({ lesionId: 'tricuspid_regurgitation' }));
+  assert.equal(tr.jvpScenario, 'tr');
+  assert.equal(tr.heightCm, heightAboveSternalAngle(jvpCurve('tr').mean));
+  assert.ok(tr.raised && tr.heightCm > RAISED_ABOVE_CM);
+  assert.equal(tr.apex, 'rv_heave');
+  assert.equal(neckModel(examState({ rhythm: 'afib' })).jvpScenario, 'af');
+  assert.ok(neckModel(examState({ respiration: 'insp-hold' })).heightCm < rest.heightCm, 'inspiration lowers the column');
+  // The moving column is the venous curve read as a height
+  for (const u of [0, 0.1, 0.4, 0.72, 0.97]) {
+    assert.equal(venousHeightAt(tr, u), heightAboveSternalAngle(jvpCurve('tr').pressure(u)));
+  }
+  assert.ok(venousHeightAt(rest, 0.40) > venousHeightAt(rest, 0.72), 'a wave above the x descent');
+  // Carotid, pulse and palpation follow the state
+  assert.equal(neckModel(examState({ lesionId: 'aortic_stenosis' })).carotid, 'parvus_tardus');
+  assert.equal(neckModel(examState({ lesionId: 'hocm' })).carotid, 'spike_and_dome');
+  assert.equal(neckModel(examState({ lesionId: 'aortic_regurgitation' })).carotid, 'wide_pulse_pressure');
+  assert.equal(neckModel(examState({ lesionId: 'aortic_stenosis' })).apex, 'sustained');
+  assert.equal(neckModel(examState({ lesionId: 'mitral_stenosis' })).apex, 'tapping');
+  assert.equal(neckModel(examState({ lesionId: 'vsd' })).thrill, true, 'grade 4: a thrill');
+  assert.equal(rest.thrill, false);
+  assert.equal(neckModel(examState({ lesionId: 'hocm', maneuverId: 'squat' })).thrill, false);
+  assert.equal(rest.vitals.sbp, examState({}).vitals.sbp);
+  // Geometry: the column climbs a 45 degree neck, so height and run are equal; the ruler is vertical
+  const p0 = columnPoint(0), p6 = columnPoint(6), p12 = columnPoint(12);
+  assert.ok(Math.abs((p0.y - p6.y) - (p6.x - p0.x)) < 1e-6, '45 degrees');
+  assert.ok(Math.abs((p0.y - p12.y) - 2 * (p0.y - p6.y)) < 1e-6, 'linear in cm');
+  assert.deepEqual(columnPoint(20), p12, 'clamped at the top of the ruler');
+  assert.ok(columnPoint(-9).y > p0.y && columnPoint(-9).y <= columnPoint(-50).y, 'below the sternal angle: inside the chest, clamped');
+  // Text parity
+  const keysOf = o => Object.keys(o).sort();
+  assert.deepEqual(keysOf(NECK_TEXT.tr), keysOf(NECK_TEXT.en));
+  for (const key of ['apex', 'carotid', 'pattern']) assert.deepEqual(keysOf(NECK_TEXT.tr[key]), keysOf(NECK_TEXT.en[key]), key);
+  for (const id of Object.keys(FINDINGS)) {
+    const m = neckModel(examState({ lesionId: id }));
+    for (const lang of ['tr', 'en']) assert.ok(NECK_TEXT[lang].apex[m.apex] && NECK_TEXT[lang].carotid[m.carotid] && NECK_TEXT[lang].pattern[m.jvpScenario], `${id}: words in ${lang}`);
+  }
+}
+console.log('exam neck card tests passed');

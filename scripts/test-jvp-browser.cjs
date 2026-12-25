@@ -37,7 +37,7 @@ const APP = process.env.APP_URL || 'http://127.0.0.1:5173';
     await page.locator('[data-exam-view=maneuvers]').dispatchEvent('click');
     assert.equal(await visible('.exam-maneuvers'), true, 'maneuvers tab: buttons shown');
     assert.equal(await visible('.exam-table'), true, 'maneuvers tab: response table shown');
-    assert.equal(await visible('.exam-areas'), false, 'maneuvers tab: areas hidden');
+    assert.equal(await visible('.exam-areas'), true, 'maneuvers tab: the listening site stays, both tabs share it');
     assert.equal(await chapter('Manevralar').getAttribute('aria-expanded'), 'true', 'lesson moved to the maneuvers section');
     // A maneuvers step opens the maneuvers tab; an auscultation step goes back.
     await leaf(8).click();

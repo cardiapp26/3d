@@ -1,4 +1,6 @@
 import { createAcuteValves } from './exam-acute-valves.js';
+import { linksFor } from './exam-lesion-links.js';
+import { createNeckFigure, venousModel } from './exam-neck-card.js';
 import { createExamPanel } from './exam-panel.js';
 import { createJvpPanel } from './jvp-panel.js';
 import { JVP_TEXT } from './jvp-content.js';
@@ -15,7 +17,8 @@ import { JVP_TEXT } from './jvp-content.js';
  *   onOpenCath: the JVP scenario's catheterization case is requested.
  */
 export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCath }) {
-  let panel = null, jvp = null, tabs = null, acute = null;
+  let panel = null, jvp = null, tabs = null, acute = null, figure = null;
+  let jvpLesion = null, figureKey = '';
   let active = false, view = 'auscultation';
   const sections = {};
 
@@ -43,7 +46,9 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       onAreaFocus(areaId) {
         heart.highlightAuscultation(areaId);
         onArea?.(areaId);
-      }
+      },
+      onFindingChange: syncJvp,
+      onOpenJvp() { showView('jvp'); onView?.('jvp'); }
     });
     // The acute valvular emergencies comparison sits under the auscultation tab; a row opens its finding.
     acute = createAcuteValves(sections.acute, {
@@ -51,6 +56,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       getCycleState: () => heart.getCycleState(),
       onSelect(findingId) {
         if (!panel.setFinding(findingId)) return;
+        syncJvp(findingId);
         heart.highlightAuscultation(panel.getArea());
         onArea?.(panel.getArea());
       },
@@ -58,6 +64,8 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     });
     // One sound at a time: turning on the panel's sound stops a playing row.
     panel.element.addEventListener('change', event => { if (event.target.closest('.exam-audio')?.querySelector('input')?.checked) acute.stopAudio(); });
+    // The reclined patient above the JVP graph shows the same venous curve as a moving column.
+    figure = createNeckFigure(sections.jvp, { lang: getLang() });
     jvp = createJvpPanel(sections.jvp, {
       getLang,
       getCycleState: () => heart.getCycleState(),
@@ -68,6 +76,21 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     });
     showView(view);
     return panel;
+  }
+
+  /** A new lesion opens its own venous pattern in the JVP tab (exam-lesion-links.js). */
+  function syncJvp(lesionId) {
+    if (!jvp || lesionId === jvpLesion) return;
+    jvpLesion = lesionId;
+    jvp.apply({ scenario: linksFor(lesionId).jvpScenario });
+  }
+
+  /** Move the reclined patient's venous column: the single beat curve, or the strip's pressure at its clock. */
+  function drawFigure(state) {
+    const js = jvp.getState(), strip = jvp.getStrip();
+    const key = `${js.scenario}|${js.respiration}`;
+    if (key !== figureKey) { figureKey = key; figure.set(venousModel(js)); }
+    figure.draw(state, strip ? { pressure: strip.pressure?.(js.t) } : undefined);
   }
 
   function showView(id) {
@@ -84,7 +107,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     sections.acute.hidden = id !== 'auscultation';
     if (id !== 'auscultation') acute?.stopAudio();
     if (id !== 'jvp') panel?.setSection(id);
-    if (id === 'jvp') { panel?.setAudioEnabled?.(false); heart.highlightAuscultation(null); jvp.draw(heart.getCycleState()); }
+    if (id === 'jvp') { panel?.setAudioEnabled?.(false); heart.highlightAuscultation(null); jvp.draw(heart.getCycleState()); drawFigure(heart.getCycleState()); }
     else jvp?.pause();
   }
 
@@ -114,7 +137,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
         return;
       }
       showView(section === 'maneuvers' ? 'maneuvers' : 'auscultation');
-      if (step.finding) p.setFinding(step.finding);
+      if (step.finding && p.setFinding(step.finding)) syncJvp(step.finding);
       if (step.maneuver) p.setManeuver(step.maneuver, { autoplay: false });
       if (step.area) p.setArea(step.area);
       // The 3D focus follows the panel: the step's area, else the finding's own area.
@@ -131,7 +154,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     },
     tick(state) {
       if (!active || !panel) return;
-      if (view === 'jvp') { jvp.draw(state); return; }
+      if (view === 'jvp') { jvp.draw(state); drawFigure(state); return; }
       panel.draw(state);
       if (view === 'auscultation') { acute.setActive(panel.getFinding()); acute.draw(state); }
     },
@@ -139,6 +162,7 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
       panel?.setLanguage(lang);
       acute?.setLanguage(lang);
       jvp?.setLanguage(lang);
+      figure?.setLanguage(lang);
       showView(view);
     },
     getView: () => view,

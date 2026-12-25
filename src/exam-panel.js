@@ -18,6 +18,7 @@ import {
 } from './exam-panel-parts.js';
 import { COLORS, paintStrip, stripGeometry } from './exam-strip.js';
 import { sampleHeardStrip } from './exam-strip-model.js';
+import { createNeckCard } from './exam-neck-card.js';
 
 export { responseTable } from './exam-panel-parts.js';
 export { sampleExamStrip } from './exam-strip-model.js';
@@ -163,7 +164,8 @@ function buildDom() {
   r.groups = { maneuvers: [el('div', 'exam-group exam-group-maneuvers'), el('div', 'exam-group exam-group-maneuvers')], auscultation: [el('div', 'exam-group exam-group-auscultation')] };
   r.groups.maneuvers[0].append(textEl('h4', 'exam-section-title', 'maneuvers'), r.maneuvers);
   r.groups.maneuvers[1].append(r.lvot.box, textEl('h4', 'exam-section-title', 'table'), r.tableWrap, r.citation);
-  r.groups.auscultation[0].append(textEl('h4', 'exam-section-title', 'card'), r.card);
+  r.neck = el('div', 'exam-neck-mount');
+  r.groups.auscultation[0].append(r.neck, textEl('h4', 'exam-section-title', 'card'), r.card);
   r.element.append(header, r.bedside, r.groups.maneuvers[0], r.progress, r.note, r.canvasWrap, audioRow, r.listen, r.s2, r.hint,
     r.groups.auscultation[0], r.groups.maneuvers[1]);
   return r;
@@ -197,6 +199,7 @@ export function createExamPanel(root, options = {}) {
   const { element, select, canvas, canvasWrap } = refs;
   root.append(element);
   const audio = createExamAudio({ getParams: audioParams });
+  const neck = createNeckCard(refs.neck, { lang, onOpenJvp: options.onOpenJvp });
   if (!audioSupported()) refs.audioLabel.hidden = true;
 
   const finding = () => FINDINGS[state.findingId];
@@ -343,6 +346,7 @@ export function createExamPanel(root, options = {}) {
     refs.listen.textContent = notice;
     refs.listen.hidden = !notice;
     refs.s2.textContent = s2Text(st, lang);
+    neck.update(st, lang);
     refs.s2.hidden = !refs.s2.textContent;
     refs.grade.textContent = f.grade ? `${fmtNum(r.grade, lang)}/6` : T.noMurmur;
     refs.badge.title = T.gradeTitle;
@@ -424,6 +428,7 @@ export function createExamPanel(root, options = {}) {
     updateProgress();
     updateLevelUi(level, st);
     drawCanvas(cs, st);
+    neck.draw(cs);
   }
 
   function animating() {
@@ -542,6 +547,8 @@ export function createExamPanel(root, options = {}) {
     setPiece: value => applyAxis('piece', value),
     setPosition: value => applyAxis('position', value),
     setRespiration: value => applyAxis('respiration', value),
+    /** The examination state last drawn (exam-state.js). */
+    getState: () => memo.st,
     getBedside: () => ({ areaId: state.areaId, piece: state.piece, position: state.position, respiration: state.respiration }),
     setHint(text) { refs.hint.textContent = text || ''; refs.hint.hidden = !text; },
     /** Show the auscultation (areas) or the maneuvers (buttons, gauge, table) section. */
