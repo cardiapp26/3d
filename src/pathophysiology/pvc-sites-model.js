@@ -17,7 +17,7 @@ export const PVC_PLACES = Object.freeze({
   'lvot-cusp': { at: [262, 158], deep: true }, 'lv-summit': { at: [343, 130], deep: false },
   'para-his': { at: [240, 200], deep: true }, tricuspid: { at: [187, 306], deep: true },
   mitral: { at: [362, 161], deep: true }, crux: { at: [230, 325], deep: true },
-  'papillary-al': { at: [388, 207], deep: true }, 'papillary-pm': { at: [298, 316], deep: true },
+  'papillary-al': { at: [388, 207], deep: true }, 'papillary-pm': { at: [370, 314], deep: true },
   fascicle: { at: [290, 276], deep: true }, moderator: { at: [246, 286], deep: true }
 });
 export const PVC_IDS = Object.freeze(VES_REGIONS.map(r => r.id));

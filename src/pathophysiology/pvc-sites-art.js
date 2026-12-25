@@ -37,7 +37,7 @@ const inside = `<g fill="none" stroke-linecap="round">
     </g>
     <path d="M247 196C272 212 284 236 290 262C296 286 300 304 312 322M262 206C300 216 344 226 392 222" stroke="#ffe2a0" stroke-width="1.8" opacity=".75"/>
     <path d="M286 262C268 268 250 282 232 304" stroke="#f3b9a8" stroke-width="7" opacity=".5"/>
-    <path d="M404 226C402 206 396 192 384 186M284 330C292 318 302 308 312 300" stroke="#f3b9a8" stroke-width="9" opacity=".45"/>
+    <path d="M404 226C402 206 396 192 384 186M386 338C380 324 368 308 356 296" stroke="#f3b9a8" stroke-width="9" opacity=".45"/>
   </g>`;
 const surface = id => `
     <path d="${VENTRICLES_FRONT}" fill="url(#${id}-shade)" stroke="#f0b9ae" stroke-width="1.5"/>

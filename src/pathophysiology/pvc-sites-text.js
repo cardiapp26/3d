@@ -23,7 +23,7 @@ export const PVC_TEXT = {
       ['3. Geçiş ve genişlik', 'LBBB benzeri ve inferior akslı VES’te geçiş V4 veya sonrasıysa RVOT, V2 veya öncesiyse LVOT olasıdır. V3 geçişi ayırt ettirmez; sinüs ritmindeki geçişle karşılaştırın. Dar QRS, Purkinje ağına yakın odağı destekler.'],
       ['EKG yalnız yaklaşık yer gösterir', '7’de V1–V6 boyunca R baskın. 9’da V4’ten itibaren S baskın, II negatif ve III pozitif. Bu fark her hastada görülmez. Göğüs yapısı, elektrot yeri ve skar da QRS’i değiştirir. Kesin yer aktivasyon haritası ve pace map ile bulunur.']
     ],
-    scope: 'Numaralar yaklaşık odaklardır. Kesik çerçeve, merkezin kameraya uzak tarafını gösterir. Odak seçildiğinde kamera döner ve iç odaklarda ilgili ventrikül duvarı saydamlaşır. ↺ ile odak görünümüne dönün. Frontal eksen modelle dönmez. Uyarı, üç boyutlu uzaklığa göre QRS süresine ölçeklenir. İzler sentetiktir. Bu bir klinik aktivasyon haritası değildir.',
+    scope: 'Numaralar yaklaşık odaklardır. Kesik çerçeve, merkezin kameraya uzak tarafını gösterir. Odak seçildiğinde kamera döner ve iç odaklarda ilgili ventrikül duvarı saydamlaşır. ↺ ile odak görünümüne dönün. Frontal eksen modelle dönmez. Uyarı kasın içinden en kısa yolla ilerler ve kan dolu boşlukları atlamaz. Hız her yerde aynıdır; süre QRS süresine ölçeklenir. İzler sentetiktir. Bu bir klinik aktivasyon haritası değildir.',
     sources: 'Kaynaklar'
   },
   en: {
@@ -39,7 +39,7 @@ export const PVC_TEXT = {
       ['3. Transition and width', 'In an LBBB-like PVC with an inferior axis, a transition at V4 or later favours the RVOT, at V2 or earlier the LVOT. A V3 transition does not separate them; compare it with the transition in sinus rhythm. A narrow QRS supports a focus close to the Purkinje network.'],
       ['The ECG gives only an approximate site', 'In 7, R dominates throughout V1–V6. In 9, S dominates from V4, with negative II and positive III. These patterns can overlap in patients. Chest shape, electrode position and scar also change the QRS. Activation mapping and pace mapping find the exact site.']
     ],
-    scope: 'Sites are approximate. Dashed markers lie beyond the model centre from this view. Selecting a site rotates the heart and makes the corresponding wall transparent for internal sites. Use ↺ to restore the site view. The frontal axis stays fixed. Spread uses 3D distance scaled to QRS duration. Traces are synthetic. This is not a clinical activation map.',
+    scope: 'Sites are approximate. Dashed markers lie beyond the model centre from this view. Selecting a site rotates the heart and makes the corresponding wall transparent for internal sites. Use ↺ to restore the site view. The frontal axis stays fixed. The wave takes the shortest way through the muscle and does not cross the blood-filled cavities. Its speed is the same everywhere, scaled to the QRS duration. Traces are synthetic. This is not a clinical activation map.',
     sources: 'Sources'
   }
 };

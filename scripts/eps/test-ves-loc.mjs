@@ -192,6 +192,8 @@ for (const [id, expected] of [['mitral', '++++++++'], ['papillary-al', '-++++---
   assert.equal(['II','III','V1','V2','V3','V4','V5','V6'].map(l => polarity(id, l)).join(''), expected, id);
 }
 assert.equal(vesFeatures('para-his').width, 'narrow');
+// Right superior axis: apart from the left superior axis of the posterior fascicle.
+assert.deepEqual(['papillary-pm', 'fascicle'].map(id => polarity(id, 'I')), ['-', '+']);
 assert.ok(Math.min(...segment('fascicle','I',0,20)) < -.1);
 assert.ok(Math.max(...segment('fascicle','V1',0,25)) > .2);
 assert.ok(Math.min(...segment('fascicle','V1',30,55)) < -.3);

@@ -6,7 +6,7 @@ import { PVC_VIEW } from './pvc-sites-model.js';
 import { pvcMapAnimator, pvcMapArt, pvcStrip, pvcStripAnimator } from './pvc-sites-art.js';
 import { PVC_TEXT, pvcRow } from './pvc-sites-text.js';
 
-const CITED = ['morphology', 'crux', 'stepwise', 'consensus', 'ratio', 'dixit', 'park', 'asirvatham', 'aortic-root'];
+const CITED = ['morphology', 'anatomy', 'crux', 'stepwise', 'consensus', 'ratio', 'dixit', 'park', 'asirvatham', 'aortic-root'];
 const SCENE = {
   key: 'pvc', text: PVC_TEXT, initial: 'rvot-septal',
   groups: [

@@ -12,7 +12,7 @@ export const VES_REGIONS = Object.freeze([
   region('para-his', 5, 'base', [164, 185], 'septal', 'lbbb', 'inferior', 'v3', 'positive', 125, -25),
   region('tricuspid', 6, 'base', [60, 258], 'annular', 'rs', 'superior', 'late', 'positive', 165, -31),
   region('mitral', 7, 'base', [305, 176], 'annular', 'rbbb', 'inferior', 'positive', 'negative', 160, -29),
-  region('papillary-pm', 8, 'chambers', [636, 284], 'papillary', 'rbbb', 'superior', 'positive', 'positive', 165, -27),
+  region('papillary-pm', 8, 'chambers', [636, 284], 'papillary', 'rbbb', 'superior', 'positive', 'negative', 165, -27),
   region('papillary-al', 9, 'chambers', [702, 214], 'papillary', 'rbbb', 'disc-iii', 'positive', 'negative', 160, -26),
   region('fascicle', 10, 'chambers', [606, 232], 'fascicular', 'rbbb', 'superior', 'positive', 'positive', 115, -22, true),
   region('moderator', 11, 'chambers', [540, 244], 'band', 'lbbb', 'superior', 'late', 'positive', 155, -26, true),
@@ -29,7 +29,8 @@ export const VES_OPTIONS = Object.freeze({
   width: ['narrow', 'wide']
 });
 // Illustrative R/S amplitudes (mV), V1 through V6. Papillary reverse transition
-// and the discordant II/III variant follow Diagnostics 2021 §3.6.
+// and the discordant II/III variant follow Diagnostics 2021 §3.6. The axis of a posteromedial PVC is
+// left or right superior; the example is the right superior one, which fits a muscle left of the midline.
 const PAPILLARY = {
   'papillary-al': [[1.32,.12],[1.18,.25],[.92,.63],[.64,.93],[.48,1.1],[.38,1.15]],
   'papillary-pm': [[1.28,.18],[1.17,.3],[1.03,.51],[.89,.72],[.57,1.03],[.32,1.12]]
@@ -37,6 +38,7 @@ const PAPILLARY = {
 export const VES_INPUTS = Object.freeze(Object.keys(VES_OPTIONS));
 export const VES_SOURCES = Object.freeze([
   { id: 'morphology', title: 'Muser et al. · Idiopathic PVCs, §§3.3–3.6 (Diagnostics 2021)', url: 'https://www.mdpi.com/2075-4418/11/10/1840' },
+  { id: 'anatomy', title: 'Xiong & Zhu · ECG characteristics of idiopathic ventricular arrhythmias based on anatomy (Ann Noninvasive Electrocardiol 2020)', url: 'https://doi.org/10.1111/anec.12782' },
   { id: 'crux', title: 'Kawamura et al. · Basal and apical crux (2014)', url: 'https://pubmed.ncbi.nlm.nih.gov/25225238/' },
   { id: 'easy', title: 'EasyECG · Easy PVC', url: 'https://www.easy-ecg.com/diagnostic/dUBqGUnQNGjIZA907FT1' },
   { id: 'abstract', title: 'Nageler et al. · EASY-PVC (ESC 2025 abstract)', url: 'https://doi.org/10.1093/eurheartj/ehaf784.621' },

@@ -7,6 +7,7 @@ import { ATLAS_URL, normalizedParts, normalizeAtlasName } from '../atlas.js';
 import { VES_REGIONS, vesRegion } from '../eps/ves-loc-model.js';
 import { TIMELINE, pvcAxis } from './pvc-sites-model.js';
 import { dial, pvcMapArt, pvcMapAnimator } from './pvc-sites-art.js';
+import { arrivals, tissueCells } from './tissue-spread.js';
 
 // Same chamber-centred coordinates as heart.js. Approximate ventricular exits,
 // not leaflet centres. Snap each target to tissue on the specified mesh.
@@ -22,7 +23,28 @@ const muscle = new Set(['moderator-band','lv','rv','lv-papillary','rv-papillary'
 const v = (x,y,z) => new T.Vector3(x,y,z);
 const focus = v(.12,-.06,.18);
 
-function anatomy(gltf, world, time) {
+/** Writes the sinus beat into the `arrival` attribute; returns the function that writes the PVC from a site. */
+function activation(tissue, sites) {
+  const meshes = tissue.map(({geo}) => ({position:geo.attributes.position.array, index:geo.index.array}));
+  const cells = tissueCells(meshes);
+  for (const {geo} of tissue) geo.setAttribute('arrival',new T.BufferAttribute(new Float32Array(geo.attributes.position.count*2),2));
+  // Component 0 holds the sinus beat, component 1 the PVC. The last muscle is reached after `duration` ms.
+  function setArrival(component, foci, duration) {
+    const ways = arrivals(cells,meshes,foci.map(p => p.toArray()));
+    let last = 0;
+    for (const way of ways) for (const d of way) if (d < Infinity) last = Math.max(last,d);
+    tissue.forEach(({geo},k) => {
+      const a = geo.attributes.arrival;
+      ways[k].forEach((d,i) => a.setComponent(i,component,duration*Math.min(1,d/last)));
+      a.needsUpdate = true;
+    });
+  }
+  setArrival(0,[sites.fascicle,sites.moderator,v(.13,-.24,.38)],90);
+  return id => setArrival(1,[sites[id]],vesRegion(id).width);
+}
+
+/** Adds the ventricles of the atlas to a scene; `activate` writes the arrival times of the PVC from a site. */
+export function buildVentricles(gltf, world, time) {
   const bounds = new T.Box3(), parts = [], tissue = [];
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse(obj => {
@@ -76,40 +98,7 @@ function anatomy(gltf, world, time) {
     }
     if (!sites[id]) throw Error('Missing atlas landmark ' + id);
   }
-  const sinus = [sites.fascicle,sites.moderator,v(.13,-.24,.38)];
-  let maxSinus = 0;
-  const point = v();
-  for (const {geo} of tissue) {
-    const p = geo.attributes.position, attr = new T.BufferAttribute(new Float32Array(p.count*2),2);
-    geo.setAttribute('arrival',attr);
-    for (let i=0;i<p.count;i++) {
-      point.fromBufferAttribute(p,i);
-      const d = Math.min(...sinus.map(s => point.distanceTo(s)));
-      attr.setX(i,d);
-      maxSinus = Math.max(maxSinus,d);
-    }
-  }
-  for (const {geo} of tissue) {
-    const a = geo.attributes.arrival;
-    for (let i=0;i<a.count;i++) a.setX(i,90*a.getX(i)/maxSinus);
-  }
-  function activate(id) {
-    let far = 0;
-    for (const {geo} of tissue) {
-      const {arrival,position} = geo.attributes;
-      for (let i=0;i<position.count;i++) {
-        const d = point.fromBufferAttribute(position,i).distanceTo(sites[id]);
-        arrival.setY(i,d);
-        far = Math.max(far,d);
-      }
-    }
-    for (const {geo} of tissue) {
-      const a = geo.attributes.arrival, k = vesRegion(id).width / far;
-      for (let i=0;i<a.count;i++) a.setY(i,k*a.getY(i));
-      a.needsUpdate = true;
-    }
-  }
-  return {sites,activate,tissue};
+  return {sites,tissue,activate:activation(tissue,sites)};
 }
 
 // Atlas view presets: azimuth from anterior, elevation above the transverse
@@ -314,7 +303,7 @@ export function mountPvcHeart(svg) {
       observer.observe(stage);
       const gltf = await new GLTFLoader().setDRACOLoader(decoder).loadAsync(ATLAS_URL);
       if (stopped) return;
-      model = anatomy(gltf,world,time);
+      model = buildVentricles(gltf,world,time);
       glass.disabled=false;
       glass.onclick=()=>showWall(transparent ? 'none' : views[current][2] ?? 'both');
       status.hidden=true;
