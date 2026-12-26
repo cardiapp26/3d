@@ -1,8 +1,60 @@
 import { baseline, pressures } from './pressure-model.js';
-// Projected teaching anatomy. Targets indicate representative sites of action.
+import atlas from './pressure-atlas.webp';
+
+// Each viewport isolates one illustration from the transparent atlas.
+function organ(x,y,width,height,viewBox) {
+  return `<svg x="${x}" y="${y}" width="${width}" height="${height}" viewBox="${viewBox}" overflow="hidden" aria-hidden="true">
+    <image href="${atlas}" width="1774" height="887"/>
+  </svg>`;
+}
+
+function route(key,d,color) {
+  return `<g stroke="${color}">
+    <path d="${d}" opacity=".32" stroke-width="1.5"/>
+    <path data-${key} d="${d}" stroke-width="4" stroke-dasharray="2 18"/>
+  </g>`;
+}
+
+// Enlarged sensory endings in the adventitia, with a qualitative afferent recording.
+function receptorDetail(t) {
+  return `<div class="bp-receptors">
+    <div>
+      <strong>${t('Baroreseptörler','Baroreceptors')}</strong>
+      <div>${t('Karotis sinüsü → IX (glossofaringeal)','Carotid sinus → IX (glossopharyngeal)')}</div>
+      <div>${t('Aort kavsi → X (vagus)','Aortic arch → X (vagus)')}</div>
+      <div>→ ${t('Medulla · Soliter traktus çekirdeği (NTS)','Medulla · Nucleus tractus solitarius (NTS)')}</div>
+    </div>
+    <div>
+      <svg viewBox="0 0 310 98" aria-hidden="true" fill="none">
+        <g data-stretch>
+          <circle cx="50" cy="49" r="39" stroke="#e79573" stroke-width="8"/>
+          <circle cx="50" cy="49" r="31" stroke="#b94848" stroke-width="11" fill="#681b2a"/>
+          <circle cx="50" cy="49" r="25" stroke="#ffbc98" stroke-width="2"/>
+          <g stroke="#ffe58c" stroke-width="2.6" stroke-linecap="round">
+            <path d="M111 49H92Q87 16 62 10M92 49Q85 77 54 90M85 29L70 22M78 76L60 80M92 48L82 41M90 58L80 63"/>
+            <path d="M73 14L58 17M74 81L64 91"/>
+          </g>
+        </g>
+        <path d="M102 49H305" stroke="#ffe58c" opacity=".48"/>
+        <path data-firing stroke="#ffe58c" stroke-width="1.8" stroke-linejoin="round"/>
+        <text x="203" y="90">${t('Aferent uyarı','Afferent firing')}</text>
+      </svg>
+      <div data-stretch-label></div>
+    </div>
+  </div>`;
+}
+
+function endings(x,y,rotation) {
+  return `<g transform="translate(${x} ${y}) rotate(${rotation})">
+    <circle r="16" fill="#632019" fill-opacity=".44" stroke-width="1.2"/>
+    <path d="M16 0H6Q-1 -11 -10 -10M6 0Q-1 11 -10 10M6 0H-9M-3 -7L-5 -13M-3 7L-5 13M-3 0L-8 -4M-3 0L-8 4"/>
+  </g>`;
+}
+
+// Representative sites of action, not histological localizations.
 const sites = {
-  ace:[288,170,'ACE'], at1:[343,277,'AT₁'], calcium:[279,277,'Ca²⁺'],
-  ncc:[546,149,'NCC'], heart:[108,206,'β₁'], kidney:[471,180,'β₁'], mr:[525,220,'MR']
+  ace:[357,226,'ACE'], at1:[303,286,'AT₁'], calcium:[402,286,'Ca²⁺'],
+  ncc:[668,192,'NCC'], heart:[149,265,'β₁'], kidney:[589,173,'β₁'], mr:[627,267,'MR']
 };
 const targets = [['ace'],['at1'],['calcium'],['ncc'],['heart','kidney'],['mr']];
 export function pathwayMarkup(drug,lang) {
@@ -15,49 +67,56 @@ export function pathwayMarkup(drug,lang) {
   };
   return `<div class="bp-live"><span>${t('Başlangıç','Baseline')} <b>120/80</b></span>
     <span>→ <b data-live></b> mmHg</span><span data-hr></span></div>
-    <svg viewBox="0 0 620 350" aria-hidden="true" fill="none" stroke-linecap="round">
+    <svg viewBox="0 0 720 405" role="img" aria-label="${t('Barorefleks ve RAAS etki bölgeleri','Baroreflex and RAAS target sites')}" fill="none" stroke-linecap="round">
     <defs>
-      <radialGradient id="bp-muscle" cx=".36" cy=".24" r=".8"><stop stop-color="#ffaba0"/><stop offset=".52" stop-color="#c95859"/><stop offset="1" stop-color="#742738"/></radialGradient>
-      <linearGradient id="bp-tube" x2="0" y2="1"><stop stop-color="#962e39"/><stop offset=".34" stop-color="#ff9281"/><stop offset="1" stop-color="#a13740"/></linearGradient>
+      <linearGradient id="bp-tube" x2="0" y2="1">
+        <stop stop-color="#ffba9e"/><stop offset=".12" stop-color="#bc5755"/><stop offset=".5" stop-color="#742b39"/>
+        <stop offset=".87" stop-color="#b84b52"/><stop offset="1" stop-color="#f79480"/>
+      </linearGradient>
+      <linearGradient id="bp-blood" x2="0" y2="1">
+        <stop stop-color="#420e22"/><stop offset=".5" stop-color="#962b39"/><stop offset="1" stop-color="#4a1125"/>
+      </linearGradient>
+      <radialGradient id="bp-cell"><stop stop-color="#a6292e"/><stop offset=".7" stop-color="#ff8772"/><stop offset="1" stop-color="#de4436"/></radialGradient>
+      <clipPath id="bp-channel"><rect data-lumen x="251" y="298" width="217" height="30"/></clipPath>
     </defs>
-    <g stroke="#d46a62" stroke-width="15">
-      <path d="M114 177C82 67 211 66 211 145V278H415" stroke-width="28"/>
-      <path d="M210 197H495M139 100L127 51L105 31M127 51L145 25M167 95L170 54M196 109L216 74"/>
+    <g data-heart>${organ(12,30,210,342,'0 0 518 844')}</g>
+    ${organ(285,12,158,154,'520 145 665 648')}
+    ${organ(493,65,213,290,'1218 90 556 757')}
+    <g data-node="pressure" stroke="#ffe58c" stroke-width="2">
+      ${endings(146,60,-15)}${endings(126,125,0)}
     </g>
-    <path d="M112 164C89 77 202 69 207 143V260M227 194H476" stroke="#ffaaa1" stroke-width="5"/>
-    <g data-node="pressure" stroke="#ffe58c" stroke-width="4"><circle cx="127" cy="51" r="10"/><circle cx="161" cy="95" r="9"/></g>
-    <text x="67" y="65">${t('Karotis','Carotid')}</text>
-    <g fill="#d69a8b" stroke="#ffceb3" stroke-width="2">
-      <path d="M316 96L314 72C287 79 271 62 283 43Q285 25 307 24Q321 6 343 23Q368 19 374 42Q395 61 368 75L339 75L334 96Z"/>
-      <path d="M306 25Q292 42 314 51L306 67M343 24Q326 34 338 54L331 69M369 44Q350 38 354 59" fill="none"/>
+    <path d="M79 36H107L137 57M188 101L141 119M603 52L593 79M326 163L370 139" stroke="#d8ede7" stroke-width="1.2"/>
+    <text x="79" y="27">${t('Karotis sinüsü','Carotid sinus')}</text>
+    <text x="218" y="102">${t('Aort kavsi','Aortic arch')}</text>
+    <text x="605" y="43">${t('Adrenal korteks','Adrenal cortex')}</text>
+    <text x="302" y="181">${t('Beyin sapı','Brainstem')}</text>
+    ${route('aff','M161 56C246 27 245 137 376 138M142 125Q241 119 376 138','#ffe58c')}
+    ${route('sym','M376 140C340 212 242 179 157 260M380 141Q462 183 401 286M382 141Q507 106 589 173','#79e7d3')}
+    ${route('raas','M589 173C555 235 461 225 357 226Q310 236 303 286M357 226C434 225 465 63 594 84M596 84Q734 158 627 267','#ffb668')}
+    <text x="467" y="245">Renin</text>
+    <text x="269" y="246">Ang II</text>
+    <g aria-hidden="true">
+      <rect x="251" y="278" width="217" height="70" rx="5" fill="url(#bp-tube)" stroke="#ffa992"/>
+      <path d="M255 285H464M255 341H464" stroke="#ffd3a8" opacity=".55" stroke-width="2"/>
+      <path d="M259 289H461M259 337H461" stroke="#75232f" stroke-width="3" stroke-dasharray="11 6"/>
+      <g clip-path="url(#bp-channel)">
+        <rect x="251" y="278" width="217" height="70" fill="url(#bp-blood)"/>
+        <g data-cells fill="url(#bp-cell)">${Array.from({length:8},(_,i)=>`<ellipse rx="9" ry="5" cy="${308+10*(i%2)}"/>`).join('')}</g>
+      </g>
+      <path data-intima stroke="#ffc5a4" stroke-width="2"/>
     </g>
-    <text x="328" y="118">${t('Beyin sapı','Brainstem')}</text>
-    <path data-aff d="M138 51Q220 5 312 83M171 95Q227 54 312 83" stroke="#ffe58c" stroke-width="3" stroke-dasharray="4 9"/>
-    <path data-sym d="M317 86Q186 93 113 206M337 85Q428 84 469 180M337 85Q420 134 341 267" stroke="#79e7d3" stroke-width="3" stroke-dasharray="5 9"/>
-    <g stroke="#75acc6" stroke-width="25"><path d="M65 119L69 201M107 194Q130 120 175 137"/></g>
-    <g data-heart>
-      <path d="M51 183C62 152 97 155 112 168Q138 123 165 173C202 184 206 245 182 277Q165 300 114 270C62 252 27 218 51 183Z" fill="url(#bp-muscle)" stroke="#f09983" stroke-width="2"/>
-      <path d="M126 163Q143 184 153 223L179 274M146 205Q164 203 183 216M153 224L133 248M131 178Q75 183 62 215" stroke="#ffcd8f" stroke-width="4"/>
-      <path d="M133 167Q145 182 159 222L183 264" stroke="#6a3855" stroke-width="3"/>
-    </g>
-    <text x="111" y="318">${t('Kalp','Heart')}</text>
-    <path d="M485 180Q445 161 467 115Q487 76 538 95C609 115 600 263 533 279Q459 297 457 240Q454 213 485 208Z" fill="url(#bp-muscle)" stroke="#f6a18e" stroke-width="3"/>
-    <path d="M480 96Q503 44 548 86Q517 81 480 96Z" fill="#ffc877"/>
-    <path d="M480 136Q506 98 546 130Q581 173 547 243Q512 270 484 239L506 206L508 162Z" fill="#823043"/>
-    <path d="M493 129L512 166L548 130M558 176L515 191L548 238M487 237L515 191L512 166M515 191Q484 193 483 278" stroke="#ffc295" stroke-width="8"/>
-    <path d="M480 190Q496 143 532 151Q569 139 550 168L524 178V236" stroke="#ffeab7" stroke-width="4"/>
-    <text x="520" y="49">${t('Adrenal bez','Adrenal gland')}</text>
-    <text x="530" y="318">${t('Böbrek','Kidney')}</text>
-    <path data-raas d="M471 180Q391 207 288 170Q313 236 343 277M288 170Q371 107 495 83M526 85Q591 114 525 220" stroke="#ffbc6d" stroke-dasharray="4 10" stroke-width="4"/>
-    <text x="386" y="221">Ang II</text>
-    <rect x="238" y="247" width="188" height="62" rx="18" fill="url(#bp-tube)"/>
-    <rect data-lumen x="237" y="262" width="190" height="32" fill="#762136"/>
-    <g data-cells fill="#ff9589">${Array.from({length:6},(_,i)=>`<ellipse rx="8" ry="4" cy="${275+6*(i%2)}"/>`).join('')}</g>
-    <text x="332" y="333">${t('Arteriyol','Arteriole')}</text>
-    <g data-urine fill="#a2e8f7"><path d="M483 283q-15 21 0 21q15 0 0-21"/></g>
+    <text x="360" y="376">${t('Direnç arteriyolü','Resistance arteriole')}</text>
+    <text x="112" y="392">${t('Kalp','Heart')}</text>
+    <text x="618" y="376">${t('Böbrek','Kidney')}</text>
+    <g data-urine fill="#a2e8f7"><path d="M537 353q-12 18 0 18q12 0 0-18"/></g>
     ${(targets[drug]||[]).map(mark).join('')}
     </svg>
-    <div class="bp-key">${t('Sarı · Baroreseptörler　 Turkuaz · Sempatik sinyaller　 Turuncu · RAAS','Yellow · Baroreceptors　 Teal · Sympathetic signals　 Orange · RAAS')}</div>
+    <div class="bp-key">
+      <span style="color:#ffe58c">${t('Baroreseptör uyarısı','Baroreceptor input')}</span>
+      <span style="color:#79e7d3">${t('Sempatik yanıt','Sympathetic output')}</span>
+      <span style="color:#ffb668">RAAS</span>
+    </div>
+    ${receptorDetail(t)}
     <p data-response></p>`;
 }
 
@@ -72,6 +131,8 @@ export function animateOrgans(host,drug,lang,values) {
     t('Aldosteron · Böbrekte sodyum ve su tutulumu artar. Venöz dönüş ve atım hacmi toparlanır.','Aldosterone · Renal sodium and water retention rise. Venous return and stroke volume recover.')
   ];
   let elapsed=0, last=0, raf, angle=0, frozen=false, visible=false;
+  let firing=0, previous=0, signalTravel=0;
+  const spikes=[];
   const manual=drug<0 && values.some((x,i)=>x!==baseline[i]);
   const draw=()=>{
     const sec=elapsed%16, step=Math.floor(sec/4);
@@ -79,22 +140,40 @@ export function animateOrgans(host,drug,lang,values) {
     const k=Math.min(1,elapsed/3);
     const mix=(a,b,f)=>a+(b-a)*f;
     const stops=[[70,70,19],[70,56,19],[84,56,20],[80,56,21],[70,70,19]];
-    const state=values.map((x,i)=>reflex && i<3 ? mix(stops[step][i],stops[step+1][i],sec/4):mix(baseline[i],x,k));
-    const {sys,dia}=pressures(state);
+    const state=values.map((x,i)=>reflex && i<3 ? mix(stops[step][i],stops[step+1][i],sec/4-step):mix(baseline[i],x,k));
+    const {sys,dia,map}=pressures(state);
     find('[data-live]').textContent=sys+'/'+dia;
     find('[data-hr]').textContent=Math.round(state[0])+' /min';
     find('[data-response]').textContent=reflex ? messages[step] : t('Debi','Output')+' '+(state[0]*state[1]/1000).toFixed(2)+' L/min · '+t('Direnç','Resistance')+' '+state[2].toFixed(1)+' mmHg·min/L · '+t('Atım hacmi','Stroke volume')+' '+Math.round(state[1])+' mL';
     const pulse=Math.max(0,Math.sin(angle))**4;
-    const scale=1-.09*pulse*state[1]/70;
-    find('[data-heart]').setAttribute('transform',`translate(122 218) scale(${scale}) translate(-122 -218)`);
-    const width=Math.max(12,30+(19-state[2])*3+3*pulse);
+    // Illustrative stretch and pulse-synchronous discharges, not measured firing rates.
+    const stretch=Math.max(-1,Math.min(1,(map-93)/25));
+    const radius=0.94+.09*stretch+.07*pulse;
+    find('[data-stretch]').setAttribute('transform',`translate(50 49) scale(${radius}) translate(-50 -49)`);
+    find('[data-stretch-label]').textContent= Math.abs(map-93)<3
+      ? t('Duvar gerilimi ve uyarı sıklığı ≈ başlangıç','Stretch and firing near baseline')
+      : map<93 ? t('Duvar gerilimi ↓ · Uyarı sıklığı ↓','Wall stretch ↓ · Firing rate ↓')
+        : t('Duvar gerilimi ↑ · Uyarı sıklığı ↑','Wall stretch ↑ · Firing rate ↑');
+    const drive=(1+.8*stretch)*(1.4+8*pulse);
+    signalTravel+=(elapsed-previous)*(35+15*stretch);
+    firing+=Math.min(.08,elapsed-previous)*drive;
+    previous=elapsed;
+    if(firing>=1){spikes.push(elapsed); firing%=1;}
+    while(spikes.length && elapsed-spikes[0]>3) spikes.shift();
+    find('[data-firing]').setAttribute('d',spikes.map(time=>
+      `M${106+64*(elapsed-time)} 49l1 -34 2 43 2 -9`).join(' '));
+    const scale=1-.045*pulse*state[1]/70;
+    find('[data-heart]').setAttribute('transform',`translate(146 88) scale(${scale}) translate(-146 -88)`);
+    const width=Math.min(54,Math.max(12,30+(19-state[2])*3+3*pulse));
     find('[data-lumen]').setAttribute('height',width);
-    find('[data-lumen]').setAttribute('y',278-width/2);
-    cells.forEach((e,i)=>e.setAttribute('cx',246+(i*29+elapsed*75)%172));
+    find('[data-lumen]').setAttribute('y',313-width/2);
+    find('[data-intima]').setAttribute('d',`M251 ${313-width/2}H468M251 ${313+width/2}H468`);
+    cells.forEach((e,i)=>e.setAttribute('cx',241+(i*30+elapsed*75)%237));
     for(const [key,active,speed] of [['aff',step===0,14],['sym',step===1,42],['raas',step>=2,28]]){
       const path=find('[data-'+key+']');
-      path.style.strokeDashoffset=-elapsed*speed;
-      path.style.opacity=reflex ? active?1:.2 : key==='raas' && [0,1,4].includes(drug) ? .35 : .85;
+      path.style.strokeDashoffset=key==='aff' ? -signalTravel : -elapsed*speed;
+      if(key==='aff') path.style.strokeDasharray='2 '+(19-10*stretch);
+      path.style.opacity=reflex ? (active ? 1 : key==='aff' ? .65 : .2) : (key==='raas' && [0,1,4].includes(drug) ? .35 : .85);
     }
     const kidneyLoss=drug===3 || drug===5;
 
