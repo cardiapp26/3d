@@ -2,8 +2,12 @@
 // rhythm buttons, one clock, the heart map and the ECG in step, a reading and a comparison table.
 // A scene supplies the content:
 //   { key, text, groups: [[group, [ids]]], initial, sources: [[url, name]],
-//     map: { view, art(prefix, id, t), animator(svg, id) }, strip(prefix, id, t) => { markup, height, rows },
+//     map: { view, art(prefix, id, t), animator(svg, id), mount?(svg, { changed }) },
+//     strip(prefix, id, t, timing?) => { markup, height, rows },
 //     stripAnimator(svg, rows, id)?, followCursor?, rows(id, t) => [cells] }
+// A map with mount draws itself: mount gives { select(id, t, lang, refocus) => draw(ms), destroy(), timing?(id) }.
+// timing(id) gives the times the map shows when it has its own (a 3D heart that closes a circuit on its
+// own walls), or null; the strip is then drawn with them. The map calls changed() when they arrive.
 import { createCycleClock, createMotionBar } from './cycle-clock.js';
 import { ECG, WINDOW_MS, ecgX, stripAnimator } from './rhythm-ecg.js';
 import './rhythm-lab.css';
@@ -49,7 +53,7 @@ export function createRhythmLab({ container, lang = 'tr', scene }) {
   $('.rl-reading').after(motion.element);
   const buttons = [...root.querySelectorAll('[data-rl-case]')], mapSvg = $('[data-rl-map]'), stripSvg = $('[data-rl-strip]'), scroller = $('.rl-strip-scroll');
 
-  const model = scene.map.mount?.(mapSvg);
+  const model = scene.map.mount?.(mapSvg, { changed: () => { if (drawMap) { renderStrip(); draw(); } } });
   function draw(state = clock.getState()) {
     motion.render(state);
     if (!drawMap) return;
@@ -60,6 +64,14 @@ export function createRhythmLab({ container, lang = 'tr', scene }) {
     if (scene.followCursor !== false && scroller.scrollWidth > scroller.clientWidth) {
       scroller.scrollLeft = (ecgX(now) / ECG.width) * scroller.scrollWidth - scroller.clientWidth / 2;
     }
+  }
+
+  /** Draws the ECG of the current case, with the times of the mounted map when it has its own. */
+  function renderStrip() {
+    const strip = scene.strip(`${prefix}-s`, current, scene.text[language], model?.timing?.(current) ?? undefined);
+    stripSvg.setAttribute('viewBox', `0 0 ${ECG.width} ${strip.height}`);
+    stripSvg.innerHTML = strip.markup;
+    drawStrip = (scene.stripAnimator ?? stripAnimator)(stripSvg, strip.rows, current);
   }
 
   function renderCase(refocus = true) {
@@ -74,11 +86,8 @@ export function createRhythmLab({ container, lang = 'tr', scene }) {
     });
     root.querySelectorAll('[data-rl-row]').forEach(row => row.classList.toggle('is-current', row.dataset.rlRow === current));
     if (!model) mapSvg.innerHTML = scene.map.art(`${prefix}-m`, current, t);
-    const strip = scene.strip(`${prefix}-s`, current, t);
-    stripSvg.setAttribute('viewBox', `0 0 ${ECG.width} ${strip.height}`);
-    stripSvg.innerHTML = strip.markup;
+    renderStrip();
     drawMap = model ? model.select(current, t, language, refocus) : scene.map.animator(mapSvg, current);
-    drawStrip = (scene.stripAnimator ?? stripAnimator)(stripSvg, strip.rows, current);
     clock.refresh();
     draw();
   }

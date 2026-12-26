@@ -47,6 +47,8 @@ async function checkStation(page, { id, num, first, cases, names, atlas = false,
       const stage = page.locator('.rl-stage:not([data-turning])');
       assert.equal(await stage.getAttribute('data-wall'), AV_NAMES.slow.includes(item) ? 'ra' : 'none', item);
       for (const [name, rhythms] of Object.entries(AV_NAMES)) assert.equal(await stage.locator(`[data-avr-name="${name}"]`).count(), Number(rhythms.includes(item)), `${item} ${name}`);
+      // The strip is drawn with the times of the heart on the screen: on the atlas the left lateral Kent bundle gives RP 120 ms.
+      if (item === 'orthodromic') assert.match(await page.locator('[data-rl-strip]').textContent(), /RP 120 ms/, 'the strip takes the times of the atlas');
     }
     if (id === 'pvc-sites') {
       const stage = page.locator('.rl-stage:not([data-turning])');
@@ -127,6 +129,7 @@ async function checkAtlasStates(browser, url) {
   assert.ok(await junction.page.locator('[data-rl-map] [data-rl-cell]').count() > 500, 'the 2D heart section has its tissue cells');
   await junction.page.click('[data-rl-case="orthodromic"]');
   assert.equal(await junction.page.locator('[data-rl-map] [data-avr-run="kent"]').count(), 1, 'the 2D section draws the Kent bundle');
+  assert.match(await junction.page.locator('[data-rl-strip]').textContent(), /RP 90 ms/, 'without the atlas the strip takes the times of the section');
   await seek(junction.page, .03);
   const systole = await fills(junction.page);
   await seek(junction.page, .07);
