@@ -1,3 +1,4 @@
+import armUrl from './cuff-arm.webp';
 import { pathwayMarkup, animateOrgans } from './pressure-pathways.js';
 import { baseline, pressures, phaseAt, pulse, soundSamples } from './pressure-model.js';
 import { agents } from './pressure-drugs.js';
@@ -22,6 +23,8 @@ export function createPressureLab({container,lang}) {
   const $=s=>root.querySelector(s);
   let values=[...baseline], bp=pressures(values), cuff=100, drug=-1;
   let audio, audible=false, running=false, beat=0, last=0, raf, visible=true, struck=false, flash=0;
+  const arm=new Image();
+  arm.src=armUrl;
   const buffers=[];
   let organs;
   let frozen=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -49,7 +52,7 @@ export function createPressureLab({container,lang}) {
         <div class="bp-actions"><button data-auto></button><button data-sound></button>
           <button data-reset>${tr('Sıfırla','Reset')}</button></div>
         <div class="bp-read"><div>${tr('Manşet','Cuff')} <b data-cuff></b> mmHg</div><strong data-phase></strong></div>
-        <canvas width="1200" height="650" role="img" aria-label="${tr('Manşet altındaki brakiyal arter ve basınç eğrisi','Brachial artery under the cuff and pressure trace')}"></canvas>
+        <canvas width="1200" height="1090" role="img" aria-label="${tr('Manşet altındaki brakiyal arter ve basınç eğrisi','Brachial artery under the cuff and pressure trace')}"></canvas>
         <label>${tr('Manşet basıncı','Cuff pressure')} · mmHg<input data-slider type="range" min="0" step="1"></label>
         <div class="bp-actions">${['> SKB','I','II','III','IV','V'].map((x,i)=>`<button data-jump="${i}">${!i?tr('Kapalı','Closed'):x}</button>`).join('')}</div>
         <p data-explain></p>
@@ -83,7 +86,7 @@ export function createPressureLab({container,lang}) {
     root.prepend($('[data-pathways]').closest('section'));
     $('canvas').getContext('2d').scale(2,2);
     update();
-    draw(0);
+    draw(clamp((bp.dia+bp.pp*pulse(beat)-cuff+1)/8));
   }
 
   function update() {
@@ -127,43 +130,85 @@ export function createPressureLab({container,lang}) {
     $('[data-cuff]').textContent=Math.ceil(cuff);
     $('[data-phase]').textContent=phases[lang==='en'?1:0][n];
     root.querySelectorAll('[data-jump]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.jump===n)));
-    $('[data-explain]').textContent=n===0?tr('Manşet sistolik basıncın üzerinde. Arter kapalı, ses yok.', 'Cuff above systolic pressure. The artery is closed and silent.'):n===5?tr('Manşet diyastolik basınca indiğinde ses kaybolur. Erişkinde genellikle bu değer diyastolik basınçtır.','Sounds disappear at diastolic pressure in this example. This usually marks adult diastolic pressure.'):tr('İlk vuruş sistolik basıncı işaretler. Arter her nabızda açılırken çevre dokuya iletilen titreşimleri duyarsınız. IV. fazda ses boğuklaşır.','First taps mark systolic pressure. Each pulse opens the artery, transmitting vibrations to surrounding tissue. Sounds soften in phase IV.');
+    $('[data-explain]').textContent=n===0?tr('Manşet sistolik basıncın üzerinde. Arter kapalı, ses yok.', 'Cuff above systolic pressure. The artery is closed and silent.'):n===5?tr('Manşet diyastolik basınca indiğinde arter tüm döngü boyunca açık kalır ve ses kaybolur. Erişkinde genellikle bu değer diyastolik basınçtır.','At diastolic pressure the artery stays open throughout the beat and sounds disappear. This usually marks adult diastolic pressure.'):tr('İlk vuruş sistolik basıncı işaretler. Arter her nabızda açılırken çevre dokuya iletilen titreşimleri duyarsınız. IV. fazda ses boğuklaşır.','First taps mark systolic pressure. Each pulse opens the artery, transmitting vibrations to surrounding tissue. Sounds soften in phase IV.');
   }
 
   function draw(open) {
     const c=$('canvas').getContext('2d');
-    c.fillStyle='#102f34'; c.fillRect(0,0,600,325);
+    c.fillStyle='#102f34'; c.fillRect(0,0,600,545);
     const label=(s,x,y,color='#eff8ef')=>{
       c.fillStyle=color; c.font='600 17px system-ui'; c.fillText(s,x,y);
     };
     const line=(x,y,x2,y2,color,width=1)=>{
       c.beginPath(); c.moveTo(x,y); c.lineTo(x2,y2); c.strokeStyle=color; c.lineWidth=width; c.stroke();
     };
-    label(tr('Brakiyal arter','Brachial artery'),16,27);
-    label(tr('Manşet','Cuff'),264,27,'#ffda84');
-    label(tr('Stetoskop','Stethoscope'),452,24);
-    const radius=x=>25-(1-open)*25*clamp((x-100)/90)*clamp((470-x)/90);
+    const pressure=bp.dia+bp.pp*pulse(beat);
+    if(arm.naturalWidth)c.drawImage(arm,0,-25,600,300);
+    label(tr('Manşet','Cuff'),112,27,'#ffda84');
+    label(tr('Stetoskop','Stethoscope'),228,27);
+    label(tr('Brakiyal arter','Brachial artery'),390,27,'#ffb5a3');
+    line(149,35,149,73,'#ffda84',1.6);
+    line(272,35,241,103,'#fff',1.5);
+    line(418,34,276,123,'#ffb5a3',1.5);
+    const oval=(x,y,w,h,fill,stroke,width=1)=>{
+      c.beginPath();c.ellipse(x,y,w,h,0,0,2*Math.PI);
+      if(fill){c.fillStyle=fill;c.fill();}
+      if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke();}
+    };
+    // The viewing window is aligned with the artery beneath the cuff.
+    c.fillStyle='#071c29';c.beginPath();c.roundRect(91,107,112,27,8);c.fill();
     for(const side of [-1,1]){
-      c.fillStyle='#4b6e72'; c.beginPath();
-      c.roundRect(163,side<0?36:86+25*open,244,42-25*open,7); c.fill();
-      for(let x=180;x<400;x+=16) line(x,side<0?39:125,x,82+side*(9+25*open),'#88a8a8',2);
+      const y=121+side*(1.5+open*6);
+      line(92,y-2,203,y+2,'#ff927e',3);
     }
-    for(const pad of [6,0]){
+    if(open)line(92,119,203,123,'#b82f40',12*open);
+    if(flash>0){
+      c.save();c.globalAlpha=flash;
+      for(let i=0;i<3;i++){
+        const r=18+6*i+(1-flash)*16;
+        oval(239,124,r,r,null,'#ffec87',2);
+      }
+      c.restore();
+    }
+    c.fillStyle='#0b242b';c.fillRect(0,202,600,153);
+    for(const x of [95,200])line(x,138,x===95?92:310,235,'#ffd57899',1.3);
+    label(tr('Manşet altında','Under the cuff'),131,225,'#ffda84');
+    label(tr('Enine kesit','Cross section'),466,225);
+    const radius=x=>24-(1-open)*24*clamp((x-39)/78)*clamp((372-x)/80);
+    for(const side of [-1,1]){
+      const edge=285+side*(10+24*open);
+      const outside=285+side*49;
+      const g=c.createLinearGradient(0,outside,0,edge);
+      g.addColorStop(0,'#253c5a');g.addColorStop(1,'#7395a7');
+      c.fillStyle=g;c.beginPath();c.roundRect(92,Math.min(edge,outside),218,Math.abs(edge-outside),6);c.fill();
+      for(const x of [127,201,275]){
+        line(x,outside,x,edge,'#ffe0a0',2);
+        for(const dx of [-4,4])line(x+dx,edge+side*5,x,edge,'#ffe0a0',2);
+      }
+    }
+    const blood=c.createLinearGradient(0,261,0,309);
+    blood.addColorStop(0,'#491026');blood.addColorStop(.5,'#a62d40');blood.addColorStop(1,'#531729');
+    for(const [pad,color] of [[8,'#d37168'],[4,'#ffc2a2'],[0,blood]]){
       c.beginPath();
-      for(let x=10;x<=590;x+=2)c.lineTo(x,82-radius(x)-pad);
-      for(let x=590;x>=10;x-=2)c.lineTo(x,82+radius(x)+pad);
-      c.closePath();c.fillStyle=pad?'#ee9384':'#922f39';c.fill();
+      for(let x=12;x<=412;x+=2)c.lineTo(x,285-radius(x)-pad);
+      for(let x=412;x>=12;x-=2)c.lineTo(x,285+radius(x)+pad);
+      c.closePath();c.fillStyle=color;c.fill();
     }
-    for(let i=0;i<15;i++){
-      const x=18+(i*38+travel)%558, r=radius(x);
-      if(r<2)continue;
-      c.fillStyle='#ffb09a';c.beginPath();
-      c.ellipse(x,82+Math.sin(i*9)*r*.55,8,Math.min(4,r*.37),-.14,0,Math.PI*2);c.fill();
+    c.save();c.clip();
+    for(let i=0;i<14;i++){
+      const x=10+(i*30+travel)%420, r=radius(x);
+      if(r<1)continue;
+      oval(x,285+Math.sin(i*9)*r*.55,8,Math.min(4,r*.37),'#cf4744','#ff9484',1.6);
     }
-    line(483,47,496,29,'#c4dadd',5);
-    line(459,49,506,49,flash>0?'#ffd66e':'#c4dadd',9);
-    if(flash>0)for(let i=0;i<3;i++)line(522+i*12,47-16*flash,522+i*12,47+16*flash,'#ffcf6a',4);
-    label(tr('Arter · mmHg','Artery · mmHg'),16,160,'#ff9e90');
+    c.restore();
+    const ry=32*open,rx=47-15*open;
+    oval(515,285,rx+10,ry+10,'#ca665b','#f69f84',3);
+    oval(515,285,rx+4,ry+4,'#ffc29d');
+    if(open)oval(515,285,rx,ry,blood);
+    else line(469,285,561,285,'#742436',2);
+    label(open===0?tr('Kapalı','Closed'):open<1?tr('Kısmen açık','Partial'):tr('Açık','Open'),469,347,'#ffda84');
+    c.save();c.translate(0,220);
+    label(tr('Arter · mmHg','Artery · mmHg')+'  '+Math.round(pressure),16,160,'#ff9e90');
     label(tr('Manşet','Cuff')+' '+Math.ceil(cuff),391,160,'#ffda84');
     const y=p=>194+90*(bp.sys-p)/bp.pp;
     for(const p of [bp.sys,bp.dia]){
@@ -178,7 +223,9 @@ export function createPressureLab({container,lang}) {
     c.strokeStyle='#ff9e90';c.lineWidth=3;c.stroke();
     const h=Math.max(172,Math.min(309,y(cuff)));
     c.setLineDash([8,5]);line(58,h,580,h,'#ffda84',2);c.setLineDash([]);
+    oval(580,y(pressure),5,5,'#fff','#ff9e90',2);
     if(h!==y(cuff))label(h===172?'↑':'↓',580,h+4,'#ffda84');
+    c.restore();
   }
 
   let travel=0;
@@ -197,8 +244,9 @@ export function createPressureLab({container,lang}) {
     const n=phaseAt(cuff,bp), pressure=bp.dia+bp.pp*pulse(beat);
     // Catch the systolic peak even if two animation frames straddle it.
     const crossedPeak=beat>=.2 && beat-dt*values[0]/60<.2;
-    const open=n===5?1:n===0?0:clamp(((crossedPeak?bp.sys:pressure)-cuff+1)/8);
-    flash=Math.max(0,flash-dt*6);
+    const peak=crossedPeak?bp.sys:pressure;
+    const open=n===5?1:n===0||peak<cuff?0:clamp((peak-cuff+2)/10);
+    flash=n===0||n===5?0:Math.max(0,flash-dt*4);
     if(!struck && n>0 && n<5 && open>0){
       struck=true; flash=1; sound(n);
     }
