@@ -201,6 +201,14 @@ export const PATHOPHYS_STATIONS = [
     )
   },
   {
+    id: 'blood-pressure',
+    group: 'valvular-vascular-congenital',
+    title: t('Kan basıncı ve Korotkoff sesleri', 'Blood pressure and Korotkoff sounds'),
+    shortTitle: t('Kan basıncı & Korotkoff', 'Blood pressure & Korotkoff'),
+    intro: t('Manşeti indirirken brakiyal arteri izleyin. İlk ses ve sesin kaybolduğu basınç arasındaki farkı dinleyin. Ardından kalp, damar ve böbreğin basıncı nasıl değiştirdiğini inceleyin.',
+      'Watch the brachial artery as the cuff deflates. Listen for the first sound and its disappearance, then explore how the heart, vessels and kidneys regulate pressure.')
+  },
+  {
     id: 'hypertension-vascular',
     group: 'valvular-vascular-congenital',
     title: t('Hipertansiyon Patofizyolojisi, Guyton Basınç-Natriürezi ve Arteriyel Sertlik', 'Hypertension Pathophysiology, Guyton Pressure-Natriuresis & Arterial Stiffness'),

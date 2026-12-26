@@ -30,10 +30,10 @@ const { startApp } = require('./lib/app-server.cjs');
 
     // Verify all stations are numbered in sidebar order.
     const stations = await page.$$eval('.pathophys-nav-item', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
-    assert.equal(stations.length, 20, `Should have 20 stations in nav, found: ${stations.length}`);
+    assert.equal(stations.length, 21, `Should have 21 stations in nav, found: ${stations.length}`);
     assert.equal(await page.locator('.pathophys-nav-group').count(), 5, 'five station groups');
     assert.equal(await page.locator('[data-station]').first().getAttribute('data-station'), 'electrophys');
-    assert.deepEqual(await page.locator('.nav-item-num').allTextContents(), Array.from({ length: 20 }, (_, i) => String(i + 1).padStart(2, '0')));
+    assert.deepEqual(await page.locator('.nav-item-num').allTextContents(), Array.from({ length: 21 }, (_, i) => String(i + 1).padStart(2, '0')));
     await page.waitForSelector('[data-ep-film] svg');
     assert.equal(await page.locator('[data-pathophys-station-num]').textContent(), 'İSTASYON 01');
 
@@ -83,6 +83,24 @@ const { startApp } = require('./lib/app-server.cjs');
 
     // New source-based stations
     const shots = '/Users/yh/.gemini/antigravity/brain/65400f76-60ad-41ef-8e98-3578bd82623f';
+    await page.click('[data-station="blood-pressure"]');
+    const bp = page.locator('.bp-lab');
+    assert.equal(await bp.locator('[data-bp]').innerText(), '120 / 80 mmHg');
+    await bp.locator('[data-sound]').click();
+    assert.equal(await bp.locator('[data-sound]').getAttribute('aria-pressed'), 'true');
+    for (let i=0; i<=5; i++) {
+      const btn = bp.locator(`[data-jump="${i}"]`);
+      await btn.click();
+      assert.equal(await btn.getAttribute('aria-pressed'), 'true');
+    }
+    await bp.locator('[data-auto]').click();
+    await page.waitForFunction(() => Number(document.querySelector('[data-cuff]').textContent)<132);
+    await bp.locator('[data-auto]').click();
+    for (let i=0; i<6; i++) {
+      await bp.locator(`[data-drug="${i}"]`).click();
+      assert.ok(parseInt(await bp.locator('[data-bp]').innerText()) < 120);
+      assert.equal(await bp.locator('[data-effect] .bp-columns>div').count(),2);
+    }
     await page.click('[data-station="hypertension-vascular"]');
     const raas = page.locator('[data-salt-raas-lab]');
     await raas.locator('[data-raas-step="2"]').click();

@@ -24,6 +24,8 @@ import { createForresterLab } from './forrester-lab.js';
 import { createValvularLab } from './valvular-lab.js';
 import { createRegurgitationLab } from './regurgitation-lab.js';
 import { createAcuteValveHemoLab } from './acute-valve-hemo-lab.js';
+import { createPressureLab } from './pressure-lab.js';
+import './pressure-lab.css';
 import { createHypertensionLab } from './hypertension-lab.js';
 import { createSaltRaasLab } from './salt-raas-lab.js';
 import { createPahRvLab } from './pah-rv-lab.js';
@@ -61,6 +63,7 @@ const LAB_FACTORIES = {
   'atrial-rhythms': createAtrialRhythmsLab,
   'av-reentry': createAvReentryLab,
   'pvc-sites': createPvcSitesLab,
+  'blood-pressure': createPressureLab,
   'hypertension-vascular': createVascularStation,
   'pah-rv': createPahRvLab,
   'achd-shunts': createAchdShuntsLab
