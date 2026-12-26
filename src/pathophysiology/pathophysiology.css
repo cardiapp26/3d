@@ -1485,3 +1485,50 @@ body.pathophys-app {
   .pathophys-app .pathophys-nav[data-sublist] { flex-direction: column; overflow: visible; padding: 0; }
   .pathophys-app .pathophys-nav[data-sublist] > .sublist-body { flex-direction: row; overflow-x: auto; gap: 8px; padding: 5px 0 10px; }
 }
+
+/* Subtopics share the station's controls, with only the selected view in flow. */
+.pathophys-content[data-topic]:not([data-topic=organs]) .bp-organs,
+.pathophys-content[data-topic]:not([data-topic=cuff]) :is(.bp-sim,.bp-model),
+.pathophys-content[data-topic]:not([data-topic=regulation]) .bp-regulation,
+.pathophys-content[data-topic=load] .lvf,
+.pathophys-content[data-topic=systolic] .hemo-loads,
+.pathophys-content[data-topic=laplace] .pathophys-sl-grid > section:first-child,
+.pathophys-content[data-topic=starling] .pathophys-sl-grid > section:last-child,
+.pathophys-content[data-topic]:not([data-topic=congestion]) .hf-congestion-view,
+.pathophys-content[data-topic]:not([data-topic=remodeling]) .hf-remodeling-view,
+.pathophys-content[data-topic]:not([data-topic=gallops]) .hf-grid > .patho-callout-card,
+.pathophys-content[data-topic=gallops] .heart-failure-lab > .pathophys-cycle-bar { display:none; }
+.pathophys-content[data-topic] .pathophys-sl-grid { grid-template-columns:minmax(0,1fr); }
+.pathophys-header { scroll-margin-top:calc(var(--site-header-h) + 16px); }
+.station-topics:not([hidden]) {
+  position:sticky; top:calc(var(--site-header-h) + 16px); align-self:start;
+  padding:16px 10px; border:1px solid var(--border); border-radius:var(--radius-lg);
+  background:var(--bg-surface); box-shadow:var(--shadow-sm); min-width:0;
+}
+.station-topics h2 { margin:0 8px 12px; font-size:12px; letter-spacing:.06em; color:#486e62; }
+.station-topics [data-topic-list], .station-topics .preset-pill-group {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:6px; margin:0; padding:0; background:none; border:0;
+}
+.station-topics button {
+  color:#26463e; background:transparent; font:inherit; font-weight:600; font-size:14px;
+  line-height:1.4; text-align:left; white-space:normal; padding:11px 10px;
+  border:1px solid transparent; border-radius:9px; cursor:pointer; width:100%;
+}
+.station-topics button:hover { background:#edf6ef; }
+.station-topics button:is([aria-pressed=true],[aria-selected=true]) { color:#fff; background:#185c4e; }
+@media(min-width:1025px){
+  .pathophys-workspace:has(.station-topics:not([hidden])) {
+    grid-template-columns:clamp(220px,19vw,290px) clamp(170px,14vw,215px) minmax(0,1fr);
+    gap:16px; max-width:1750px;
+  }
+  .pathophys-workspace:has(.station-topics:not([hidden])):has(.pathophys-nav[data-sublist-collapsed=true]){
+    grid-template-columns:auto clamp(170px,14vw,215px) minmax(0,1fr);
+  }
+}
+@media(max-width:1024px){
+  .pathophys-workspace:has(.station-topics:not([hidden])) {grid-template-columns:minmax(0,1fr);gap:12px}
+  .station-topics:not([hidden]) {position:static;padding:10px}
+  .station-topics h2 {margin:0 4px 6px}
+  .station-topics [data-topic-list],.station-topics .preset-pill-group {display:flex;flex-wrap:wrap}
+  .station-topics button {width:auto;flex:1 1 120px;padding:8px;font-size:13px}
+}

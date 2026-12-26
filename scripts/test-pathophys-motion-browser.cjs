@@ -52,6 +52,7 @@ const OUT = process.env.SHOT_DIR || '/tmp/cardia-pathophys-motion';
     await page.waitForTimeout(300);
     const s3 = [await sar(), await lap()];
     assert.ok(s1.join() !== s2.join() || s2.join() !== s3.join(), 'sarcomere and ring should beat');
+    await page.click('button[data-topic=laplace]');
     await page.click('[data-lap-preset="eccentric"]');
     await page.waitForTimeout(700);
     await page.click('[data-motion-toggle]');

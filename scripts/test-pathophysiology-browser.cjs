@@ -63,6 +63,9 @@ const { startApp } = require('./lib/app-server.cjs');
     await page.waitForTimeout(200);
     assert.ok(await page.$('.starling-svg'), 'Starling SVG should render');
     assert.ok(await page.$('.laplace-svg'), 'Laplace SVG should render');
+    const topic = id => page.locator(`.station-topics [data-topic="${id}"]`).click();
+    await topic('laplace');
+    assert.ok(await page.locator('.starling-svg').isHidden());
     await page.click('[data-lap-preset="radius"]');
     assert.match(await page.locator('[data-laplace-comparison]').textContent(), /150 → 210 mmHg.*P, h sabit/);
     await page.click('[data-lap-preset="thickness"]');
@@ -85,6 +88,9 @@ const { startApp } = require('./lib/app-server.cjs');
     const shots = '/Users/yh/.gemini/antigravity/brain/65400f76-60ad-41ef-8e98-3578bd82623f';
     await page.click('[data-station="blood-pressure"]');
     const bp = page.locator('.bp-lab');
+    assert.ok(await bp.locator('.bp-sim').isHidden());
+    await topic('cuff');
+    assert.ok(await bp.locator('.bp-organs').isHidden());
     assert.equal(await bp.locator('[data-bp]').innerText(), '120 / 80 mmHg');
     await bp.locator('[data-sound]').click();
     assert.equal(await bp.locator('[data-sound]').getAttribute('aria-pressed'), 'true');
@@ -96,6 +102,9 @@ const { startApp } = require('./lib/app-server.cjs');
     await bp.locator('[data-auto]').click();
     await page.waitForFunction(() => Number(document.querySelector('[data-cuff]').textContent)<132);
     await bp.locator('[data-auto]').click();
+    await topic('regulation');
+    assert.ok(await bp.locator('.bp-regulation').isVisible());
+    await topic('organs');
     const targets = [['ace'],['at1'],['calcium'],['ncc'],['heart','kidney'],['mr']];
     for (let i=0; i<6; i++) {
       await bp.locator(`[data-drug="${i}"]`).click();
@@ -131,6 +140,9 @@ const { startApp } = require('./lib/app-server.cjs');
     assert.equal(await raas.getAttribute('data-raas-stage'), '4', 'language retains salt stage');
     assert.match(await raas.locator('[data-raas-title]').textContent(), /lower intake/);
     await page.locator('[data-pathophys-lang="tr"]').click();
+    assert.equal(await page.locator('.htn-svg').count(),0);
+    await topic('pwv');
+    assert.equal(await raas.count(),0);
     await page.waitForSelector('.htn-svg');
     const bpBefore = await page.locator('.pathophys-htn-lab .readout-value').first().textContent();
     await page.click('[data-htn-drug="baxdrostat"]');
@@ -138,6 +150,8 @@ const { startApp } = require('./lib/app-server.cjs');
     await page.screenshot({ path: `${shots}/htn_screenshot.png` });
 
     // Vessel wall stresses (Laplace + Hagen-Poiseuille) under the vascular station
+    await topic('wall');
+    assert.equal(await page.locator('.htn-svg').count(),0);
     await page.waitForSelector('[data-vessel-wall-lab] [data-vw-hoop]');
     const toggleVw = page.locator('[data-vw-toggle]');
     if ((await toggleVw.getAttribute('aria-pressed')) !== 'true') await toggleVw.click();
@@ -178,7 +192,7 @@ const { startApp } = require('./lib/app-server.cjs');
     assert.ok(await page.$('.cascade-stepper'), 'Ischemic cascade stepper should render');
     await page.click('[data-workload="heavy"]');
     await page.screenshot({ path: `${shots}/ischemia_screenshot.png` });
-    const tabs = page.locator('.ischemic-cascade-lab > .preset-pill-group button');
+    const tabs = page.locator('.station-topics button');
     await tabs.last().click();
     assert.equal(await page.locator('.stemi-rows canvas').count(), 5);
     await page.locator('[data-mi="acute"]').click();
@@ -190,6 +204,7 @@ const { startApp } = require('./lib/app-server.cjs');
     assert.ok(await page.locator('.mvo2-scale-svg').isVisible());
 
     await page.click('[data-station="heart-failure"]');
+    await topic('remodeling');
     await page.waitForSelector('.starling-curve-svg');
     assert.ok(await page.$('.geom-svg'), 'Heart failure geometry should render');
     await page.click('[data-phenotype="hcm"]');
@@ -221,6 +236,12 @@ const { startApp } = require('./lib/app-server.cjs');
     await page.waitForTimeout(200);
     assert.ok(await page.$('.valvular-svg'), 'Valvular SVG should render');
     await page.screenshot({ path: '/Users/yh/.gemini/antigravity/brain/65400f76-60ad-41ef-8e98-3578bd82623f/valvular_screenshot.png' });
+
+    await topic('regurgitation');
+    assert.ok(await page.locator('.rg-lab').isVisible());
+    await topic('emergencies');
+    assert.ok(await page.locator('.avh-lab').isVisible());
+    assert.equal(await page.locator('.rg-lab').count(),0);
 
     // Test Language switch to EN
     await page.click('[data-pathophys-lang="en"]');

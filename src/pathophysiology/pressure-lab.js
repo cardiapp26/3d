@@ -61,14 +61,14 @@ export function createPressureLab({container,lang}) {
         <p>${tr('Debi = hız × atım hacmi. Ortalama arter basıncı (OAB) ≈ debi × direnç. Nabız basıncı ≈ atım hacmi / arteriyel uyum.','Output = rate × stroke volume. Mean arterial pressure (MAP) ≈ output × resistance. Pulse pressure ≈ stroke volume / arterial compliance.')}</p>
         <small>${tr('Uyumu azaltın. Aynı debide sert arter daha az genişler, sistolik ve diyastolik basınç farkı artar.','Reduce compliance. At fixed output a stiff artery expands less, widening pulse pressure.')}</small>
       </section>
-      <section class="bp-wide"><h3>${tr('Basınç düşünce vücut nasıl yanıt verir?', 'How does the body respond to falling pressure?')}</h3>
+      <section class="bp-wide bp-regulation"><h3>${tr('Basınç düşünce vücut nasıl yanıt verir?', 'How does the body respond to falling pressure?')}</h3>
         <div class="bp-columns">
           <div><b>${tr('Saniyeler · Barorefleks','Seconds · Baroreflex')}</b><p>${tr('Karotis sinüsü ve aort kavsi daha az gerilir → beyin sapına uyarı azalır → sempatik etkinlik artar, vagal etkinlik azalır. Kalp hızlanır, kasılma artar. Venler ve arteriyoller daralır. Basınç yükselince yanıt tersine döner.','Less stretch in the carotid sinus and aortic arch reduces brainstem input. Sympathetic activity rises and vagal tone falls. Rate and contractility rise, veins and arterioles constrict. Rising pressure reverses this response.')}</p></div>
           <div><b>${tr('Dakikalar · RAAS ve ADH','Minutes · RAAS and ADH')}</b><p>${tr('Böbrek perfüzyonu düşünce renin artar → anjiyotensin II damarları daraltır ve aldosteronu artırır. Aldosteron sodyum tutar. Belirgin hacim kaybında ADH suyun geri emilimini artırır.','Reduced renal perfusion stimulates renin. Angiotensin II constricts vessels and stimulates aldosterone, retaining sodium. With substantial volume loss, ADH increases water reabsorption.')}</p></div>
           <div><b>${tr('Saatler ve günler · Hacim','Hours to days · Volume')}</b><p>${tr('Sodyum ve su tutulumu → venöz dönüş ve dolum artar → atım hacmi artabilir. Basınç yükseldiğinde böbreğin sodyum atılımı artar. Atriyum gerilince ANP de sodyum atılımını destekler.','Sodium and water retention increase venous return and filling, which can increase stroke volume. Higher pressure promotes renal sodium loss. Atrial stretch releases ANP, also promoting sodium excretion.')}</p></div>
         </div>
       </section>
-      <section class="bp-wide"><h3>${tr('Kalp, damar ve böbrek · Barorefleks ve RAAS', 'Heart, vessels and kidneys · Baroreflex and RAAS')}</h3>
+      <section class="bp-wide bp-organs"><h3>${tr('Kalp, damar ve böbrek · Barorefleks ve RAAS', 'Heart, vessels and kidneys · Baroreflex and RAAS')}</h3>
         <div class="bp-actions">${agents.map((a,i)=>`<button data-drug="${i}">${tr(a[0],a[1])}</button>`).join('')}</div>
         <div class="bp-flow-tools"><button data-drug="-1">${tr('İlaçsız karşılaştır','Without drug')}</button>
           <button data-motion-bp></button></div>

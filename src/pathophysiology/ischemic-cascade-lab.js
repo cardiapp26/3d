@@ -80,7 +80,7 @@ export function createIschemicCascadeLab(opts = {}) {
   const cascade = document.createElement('div');
   cascade.append(motionBar.element, content);
   root.append(cascade);
-  const stemi = createStemiTimeline(root, cascade, clock, lang);
+  const stemi = createStemiTimeline(root, cascade, clock, lang, opts.topicList);
 
   function tr(obj) {
     if (!obj) return '';
