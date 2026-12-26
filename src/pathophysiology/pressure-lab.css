@@ -27,12 +27,19 @@
 .bp-live{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;background:#0b282d;font-variant-numeric:tabular-nums}
 .bp-live b{font-size:18px}
 .bp-live [data-live]{font-size:26px;color:#9cf3ce}
-.bp-lab [data-pathways] svg{display:block;width:100%;max-height:420px}
-.bp-lab [data-pathways] text{text-anchor:middle;fill:#fffaf1;font:bold 15px system-ui;paint-order:stroke;stroke:#102e30;stroke-width:3px}
-.bp-lab [data-mode=block] circle,.bp-lab [data-node=pressure]{animation:bp-ring 1.4s ease-in-out infinite alternate}
+.bp-lab [data-pathways] > svg{display:block;width:100%}
+.bp-lab [data-pathways] text{text-anchor:middle;fill:#fffaf1;font:600 16px system-ui;paint-order:stroke;stroke:#102e30;stroke-width:3px}
+.bp-lab [data-mode=block] circle,.bp-lab [data-node=pressure] circle{animation:bp-ring 1.4s ease-in-out infinite alternate}
 @keyframes bp-ring{to{stroke-width:6px}}
 .bp-lab .bp-frozen *{animation-play-state:paused!important}
-.bp-key{font-size:13px;color:#c1e7dd;text-align:center;padding:8px}
+.bp-key{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px;font-weight:600;font-size:13px;color:#c1e7dd;text-align:center;padding:8px}
 .bp-lab [data-response]{margin:0;padding:12px 18px;background:#0b282d;min-height:3em}
 .bp-flow-tools{margin-bottom:10px}
-@media(max-width:560px){.bp-live{font-size:12px;padding:8px}.bp-live b,.bp-live [data-live]{font-size:16px}.bp-lab [data-pathways] text{font-size:20px}}
+@media(max-width:560px){.bp-live{font-size:12px;padding:8px}.bp-live b,.bp-live [data-live]{font-size:16px}}
+.bp-lab [data-pathways] .visual-tools {padding:6px 12px;margin:0}
+.bp-lab [data-pathways] .visual-tools span {color:#c1e7dd}
+.bp-receptors {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:8px;align-items:center;padding:12px 16px;font-size:13px;line-height:1.6;border-top:1px solid #ffffff30}
+.bp-receptors strong {color:#ffe58c;font-size:16px}
+.bp-receptors svg {display:block;width:100%;max-height:112px}
+.bp-receptors [data-stretch-label] {text-align:center;color:#ffe58c}
+@media(max-width:560px){.bp-lab [data-pathways] > svg text{font-size:19px}}
