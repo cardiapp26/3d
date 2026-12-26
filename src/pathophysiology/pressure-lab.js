@@ -1,3 +1,4 @@
+import { pathwayMarkup } from './pressure-pathways.js';
 import { baseline, pressures, phaseAt, pulse, soundSamples } from './pressure-model.js';
 import { agents } from './pressure-drugs.js';
 
@@ -22,6 +23,11 @@ export function createPressureLab({container,lang}) {
   let values=[...baseline], bp=pressures(values), cuff=100, drug=-1;
   let audio, audible=false, running=false, beat=0, last=0, raf, visible=true, struck=false, flash=0;
   const buffers=[];
+  let frozen=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function motion() {
+    $('[data-pathways]').classList.toggle('bp-frozen',frozen);
+    $('[data-motion-bp]').textContent=frozen?tr('Akışı oynat','Play flow'):tr('Akışı duraklat','Pause flow');
+  }
   function sound(n) {
     if (!audible || audio?.state!=='running') return;
     if (!buffers[n]) {
@@ -62,9 +68,15 @@ export function createPressureLab({container,lang}) {
       </section>
       <section class="bp-wide"><h3>${tr('Antihipertansifler nasıl etki eder?', 'How do antihypertensives work?')}</h3>
         <div class="bp-actions">${agents.map((a,i)=>`<button data-drug="${i}">${tr(a[0],a[1])}</button>`).join('')}</div>
+        <div class="bp-flow-tools"><button data-drug="-1">${tr('İlaçsız karşılaştır','Without drug')}</button>
+          <button data-motion-bp></button></div>
+        <div data-target-summary aria-live="polite"></div>
+        <p>${tr('Basınç düşüşüne yanıtı izleyin. Kırmızı hedefi, kehribar rengi ilaçsız yanıta göre zayıflayan basamakları gösterir. Noktalar sinyal sırasını gösterir, gerçek süreleri değil.',
+          'Follow the response to a pressure drop. Red marks the drug target. Amber marks effects weakened relative to the untreated response. Dots show order, not actual timing.')}</p>
+        <div data-pathways></div>
         <div data-effect aria-live="polite"></div>
         <small>${tr('Her seçim başlangıç değerlerinden tek bir değişkeni örnek olarak azaltır. Refleksler otomatik uygulanmaz. Sağ atriyum basıncı ihmal edilir. İlaç dozu, etki büyüklüğü veya hasta yanıtı tahmin edilmez.','Each selection lowers one variable from baseline for illustration. Reflexes are not applied automatically. Right atrial pressure is omitted. This does not predict dosing, drug potency or patient response.')}</small>
-        <p class="bp-sources"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11409525/">AHA · ${tr('Ölçüm','Measurement')}</a> · <a href="https://doi.org/10.1126/sciadv.adi4252">Korotkoff</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK538509/">${tr('Regülasyon','Regulation')}</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK554579/">${tr('İlaçlar','Drugs')}</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8099365/">${tr('Ödem','Edema')}</a></p>
+        <p class="bp-sources"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11409525/">AHA · ${tr('Ölçüm','Measurement')}</a> · <a href="https://doi.org/10.1126/sciadv.adi4252">Korotkoff</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK538172/">${tr('Barorefleks','Baroreflex')}</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK556056/">Renin</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK538509/">${tr('Regülasyon','Regulation')}</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK554579/">${tr('İlaçlar','Drugs')}</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8099365/">${tr('Ödem','Edema')}</a></p>
       </section>`;
     $('canvas').getContext('2d').scale(2,2);
     update();
@@ -82,7 +94,19 @@ export function createPressureLab({container,lang}) {
       $(`[data-val="${i}"]`).textContent=values[i];
     });
     root.querySelectorAll('[data-drug]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.drug===drug)));
+    const flow=$('[data-pathways]');
+    if(flow.dataset.selection!==String(drug)){
+      flow.dataset.selection=drug;
+      flow.innerHTML=pathwayMarkup(drug,lang);
+      motion();
+    }
     const a=agents[drug];
+    const summary=$('[data-target-summary]');
+    summary.hidden=!a;
+    if(a) {
+      const labels=[...flow.querySelectorAll('[data-mode="block"] b')].map(b=>b.textContent);
+      summary.innerHTML=`<b>${tr(a[0],a[1])} ⊣ ${labels.join(' + ')}</b><br>${tr(a[3],a[4])}`;
+    }
     $('[data-effect]').innerHTML=a ? `<p><b>${tr('Modelde','Model')} · ${tr(...controls[a[2]])} ↓</b> · 120/80 → ${bp.sys}/${bp.dia} mmHg</p><div class="bp-columns"><div><b>${tr('Etki yolu','Action')}</b><p>${tr(a[3],a[4])}</p></div><div><b>${tr('Olası yan etkilerin mekanizması','Possible adverse effects')}</b><p>${tr(a[5],a[6])}</p></div></div>` : `<p>${tr('Etki ve yan etki mekanizmalarını karşılaştırmak için bir sınıf seçin.', 'Select a class to compare mechanisms of action and adverse effects.')}</p>`;
     $('[data-slider]').max=bp.sys+30;
     $('[data-auto]').textContent=running?tr('Duraklat','Pause'):paused?tr('Devam','Resume'):tr('Manşeti indir','Deflate cuff');
@@ -193,6 +217,7 @@ export function createPressureLab({container,lang}) {
     const b=e.target.closest('button');
     if(!b)return;
     const d=b.dataset;
+    if(d.motionBp!=null){frozen=!frozen;motion();return;}
     if(d.sound!=null){
       if(audible){audible=false;await audio.suspend();}
       else {

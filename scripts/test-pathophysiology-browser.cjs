@@ -96,11 +96,18 @@ const { startApp } = require('./lib/app-server.cjs');
     await bp.locator('[data-auto]').click();
     await page.waitForFunction(() => Number(document.querySelector('[data-cuff]').textContent)<132);
     await bp.locator('[data-auto]').click();
+    const targets = [['ace'],['at1'],['calcium'],['ncc'],['heart','kidney'],['mr']];
     for (let i=0; i<6; i++) {
       await bp.locator(`[data-drug="${i}"]`).click();
+      assert.deepEqual(await bp.locator('[data-mode="block"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.node)), targets[i]);
+      assert.ok(await bp.locator('[data-mode="lower"]').count()>0);
       assert.ok(parseInt(await bp.locator('[data-bp]').innerText()) < 120);
       assert.equal(await bp.locator('[data-effect] .bp-columns>div').count(),2);
     }
+    await bp.locator('[data-motion-bp]').click();
+    assert.equal(await bp.locator('[data-node="pressure"]').evaluate(n=>getComputedStyle(n).animationPlayState),'paused');
+    await bp.locator('[data-drug="-1"]').click();
+    assert.equal(await bp.locator('[data-mode="block"]').count(),0);
     await page.click('[data-station="hypertension-vascular"]');
     const raas = page.locator('[data-salt-raas-lab]');
     await raas.locator('[data-raas-step="2"]').click();
