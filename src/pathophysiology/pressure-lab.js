@@ -1,4 +1,4 @@
-import { pathwayMarkup } from './pressure-pathways.js';
+import { pathwayMarkup, animateOrgans } from './pressure-pathways.js';
 import { baseline, pressures, phaseAt, pulse, soundSamples } from './pressure-model.js';
 import { agents } from './pressure-drugs.js';
 
@@ -23,8 +23,10 @@ export function createPressureLab({container,lang}) {
   let values=[...baseline], bp=pressures(values), cuff=100, drug=-1;
   let audio, audible=false, running=false, beat=0, last=0, raf, visible=true, struck=false, flash=0;
   const buffers=[];
+  let organs;
   let frozen=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function motion() {
+    organs?.pause(frozen);
     $('[data-pathways]').classList.toggle('bp-frozen',frozen);
     $('[data-motion-bp]').textContent=frozen?tr('Akışı oynat','Play flow'):tr('Akışı duraklat','Pause flow');
   }
@@ -66,18 +68,19 @@ export function createPressureLab({container,lang}) {
           <div><b>${tr('Saatler ve günler · Hacim','Hours to days · Volume')}</b><p>${tr('Sodyum ve su tutulumu → venöz dönüş ve dolum artar → atım hacmi artabilir. Basınç yükseldiğinde böbreğin sodyum atılımı artar. Atriyum gerilince ANP de sodyum atılımını destekler.','Sodium and water retention increase venous return and filling, which can increase stroke volume. Higher pressure promotes renal sodium loss. Atrial stretch releases ANP, also promoting sodium excretion.')}</p></div>
         </div>
       </section>
-      <section class="bp-wide"><h3>${tr('Antihipertansifler nasıl etki eder?', 'How do antihypertensives work?')}</h3>
+      <section class="bp-wide"><h3>${tr('Kalp, damar ve böbrek · Barorefleks ve RAAS', 'Heart, vessels and kidneys · Baroreflex and RAAS')}</h3>
         <div class="bp-actions">${agents.map((a,i)=>`<button data-drug="${i}">${tr(a[0],a[1])}</button>`).join('')}</div>
         <div class="bp-flow-tools"><button data-drug="-1">${tr('İlaçsız karşılaştır','Without drug')}</button>
           <button data-motion-bp></button></div>
         <div data-target-summary aria-live="polite"></div>
-        <p>${tr('Basınç düşüşüne yanıtı izleyin. Kırmızı hedefi, kehribar rengi ilaçsız yanıta göre zayıflayan basamakları gösterir. Noktalar sinyal sırasını gösterir, gerçek süreleri değil.',
-          'Follow the response to a pressure drop. Red marks the drug target. Amber marks effects weakened relative to the untreated response. Dots show order, not actual timing.')}</p>
+        <small>${tr('İlaçsız döngüde basınç düşüşü ve toparlanmayı izleyin. İlaç seçildiğinde kırmızı halkalar hedefleri gösterir. Süreler ve değerler örnektir.',
+          'Watch pressure fall and recover without medication. Choose a drug to see its targets in red. Timing and values are illustrative.')}</small>
         <div data-pathways></div>
         <div data-effect aria-live="polite"></div>
         <small>${tr('Her seçim başlangıç değerlerinden tek bir değişkeni örnek olarak azaltır. Refleksler otomatik uygulanmaz. Sağ atriyum basıncı ihmal edilir. İlaç dozu, etki büyüklüğü veya hasta yanıtı tahmin edilmez.','Each selection lowers one variable from baseline for illustration. Reflexes are not applied automatically. Right atrial pressure is omitted. This does not predict dosing, drug potency or patient response.')}</small>
         <p class="bp-sources"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11409525/">AHA · ${tr('Ölçüm','Measurement')}</a> · <a href="https://doi.org/10.1126/sciadv.adi4252">Korotkoff</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK538172/">${tr('Barorefleks','Baroreflex')}</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK556056/">Renin</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK538509/">${tr('Regülasyon','Regulation')}</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK554579/">${tr('İlaçlar','Drugs')}</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8099365/">${tr('Ödem','Edema')}</a></p>
       </section>`;
+    root.prepend($('[data-pathways]').closest('section'));
     $('canvas').getContext('2d').scale(2,2);
     update();
     draw(0);
@@ -95,16 +98,19 @@ export function createPressureLab({container,lang}) {
     });
     root.querySelectorAll('[data-drug]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.drug===drug)));
     const flow=$('[data-pathways]');
-    if(flow.dataset.selection!==String(drug)){
-      flow.dataset.selection=drug;
+    const key=[drug,lang,...values].join('/');
+    if(flow.dataset.selection!==key){
+      organs?.destroy();
+      flow.dataset.selection=key;
       flow.innerHTML=pathwayMarkup(drug,lang);
+      organs=animateOrgans(flow,drug,lang,values);
       motion();
     }
     const a=agents[drug];
     const summary=$('[data-target-summary]');
     summary.hidden=!a;
     if(a) {
-      const labels=[...flow.querySelectorAll('[data-mode="block"] b')].map(b=>b.textContent);
+      const labels=[...flow.querySelectorAll('[data-mode="block"] text')].map(b=>b.textContent);
       summary.innerHTML=`<b>${tr(a[0],a[1])} ⊣ ${labels.join(' + ')}</b><br>${tr(a[3],a[4])}`;
     }
     $('[data-effect]').innerHTML=a ? `<p><b>${tr('Modelde','Model')} · ${tr(...controls[a[2]])} ↓</b> · 120/80 → ${bp.sys}/${bp.dia} mmHg</p><div class="bp-columns"><div><b>${tr('Etki yolu','Action')}</b><p>${tr(a[3],a[4])}</p></div><div><b>${tr('Olası yan etkilerin mekanizması','Possible adverse effects')}</b><p>${tr(a[5],a[6])}</p></div></div>` : `<p>${tr('Etki ve yan etki mekanizmalarını karşılaştırmak için bir sınıf seçin.', 'Select a class to compare mechanisms of action and adverse effects.')}</p>`;
@@ -232,6 +238,7 @@ export function createPressureLab({container,lang}) {
       running=false;
       if(d.jump!=null)cuff=Math.round(bp.sys-[ -12,0,.32*bp.pp,.62*bp.pp,.91*bp.pp,bp.pp ][+d.jump]);
       if(d.drug!=null||d.reset!=null){
+        if(d.drug!=null) delete $('[data-pathways]').dataset.selection;
         drug=d.drug!=null?+d.drug:-1;
         values=[...baseline];
         if(drug>=0){
@@ -252,6 +259,6 @@ export function createPressureLab({container,lang}) {
   observer.observe($('.bp-sim'));
   return {
     updateLanguage(next){lang=next;observer.disconnect();render();observer.observe($('.bp-sim'));},
-    destroy(){visible=false;observer.disconnect();cancelAnimationFrame(raf);audio?.close();root.remove();}
+    destroy(){organs?.destroy();visible=false;observer.disconnect();cancelAnimationFrame(raf);audio?.close();root.remove();}
   };
 }
