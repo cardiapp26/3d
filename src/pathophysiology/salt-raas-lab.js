@@ -149,6 +149,8 @@ function diagram() {
     <path d="M541 163 C535 175 526 181 526 189 A15 15 0 0 0 556 189 C556 181 547 174 541 163Z" fill="#6abfba" stroke="#b5f0df" stroke-width="1.2"/>
     <path d="M534 186 Q530 194 537 197" fill="none" stroke="#d8fff1" stroke-linecap="round" stroke-width="1.7"/>
     <g fill="#e9f4ef" font-family="system-ui, sans-serif" font-size="17" font-weight="700" text-anchor="middle">
+      <text x="435" y="29" data-salt-renal fill="#ffd39c"></text>
+      <text x="253" y="177" data-salt-water></text>
       <text x="83" y="65" data-raas-copy="intake"></text>
       <text x="253" y="65" data-raas-copy="circulation"></text>
       <text x="440" y="65" data-raas-copy="kidney"></text>
@@ -170,11 +172,26 @@ export function createSaltRaasLab({ container, lang = 'tr' }) {
       </div>
       <button class="preset-pill raas-play" type="button" data-raas-play></button>
     </div>
-    ${diagram()}
+    <div class="raas-duo">
+      <div>${diagram()}<div class="raas-explainer" aria-live="polite"><h4 data-raas-title></h4><p data-raas-detail></p></div></div>
+      <div class="raas-trends">
+        <strong data-salt-delta></strong>
+        <div data-salt-caption></div>
+        <div data-salt-legend></div>
+        <svg aria-hidden="true" viewBox="0 0 340 192">
+          <path d="M18 51H322M18 147H322" stroke="#76948c" stroke-dasharray="4 4"/>
+          <path data-salt-line="intake" stroke="#ae4e15"/>
+          <path data-salt-line="output" stroke="#00786c"/>
+          <path data-salt-line="volume" stroke="#664caa"/>
+          <path data-salt-now stroke="#17352f"/>
+          <g data-salt-dots></g>
+        </svg>
+        <div data-salt-result></div>
+      </div>
+    </div>
     <div class="raas-metrics">${METRICS.map(key => `<div><span data-raas-metric="${key}"></span><strong data-raas-value="${key}"></strong></div>`).join('')}</div>
     <label class="raas-scrub"><span data-raas-copy="scrub"></span><input type="range" min="0" max="1000" value="0" data-raas-scrub></label>
     <ol class="raas-steps">${STAGES.map((_, index) => `<li><button type="button" data-raas-step="${index}"><span>${index + 1}</span><b></b></button></li>`).join('')}</ol>
-    <div class="raas-explainer" aria-live="polite"><h4 data-raas-title></h4><p data-raas-detail></p></div>
     <p class="raas-note" data-raas-copy="note"></p>
     <details class="raas-sources"><summary data-raas-copy="sources"></summary>
       <a href="https://doi.org/10.1152/ajprenal.1980.239.3.F271" target="_blank" rel="noopener noreferrer">Hall et al. · 1980</a>
@@ -198,10 +215,43 @@ export function createSaltRaasLab({ container, lang = 'tr' }) {
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let t = COPY[lang] ?? COPY.tr;
   let scenario = 'high', progress = 0, playing = false, raf = null, last = null, shownStage = -1;
-  const duration = 13500;
+  const duration = 22000;
+
+  // Relative rates share a scale. The lower curve integrates their difference.
+  const traces = ['intake','output','volume'].map(key=>{
+    const line = $(`[data-salt-line="${key}"]`);
+    const dot = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    dot.setAttribute('r','4');
+    dot.setAttribute('fill',line.getAttribute('stroke'));
+    $('[data-salt-dots]').append(dot);
+    return {key,line,dot,y:f=>key==='volume'?147-30*f.volume:51-15*f[key]};
+  });
+  let plotted;
+  function trends(frame) {
+    const en=t===COPY.en;
+    const x=18+304*progress;
+    for(const {line,dot,y} of traces){
+      if(plotted!==scenario)line.setAttribute('d',Array.from({length:101},(_,i)=>
+        (i?'L':'M')+(18+i*3.04)+' '+y(saltRaasFrame(i/100,scenario))).join(''));
+      dot.setAttribute('cx',x);
+      dot.setAttribute('cy',y(frame));
+    }
+    plotted=scenario;
+    $('[data-salt-now]').setAttribute('d',`M${x} 5V188`);
+    const input=100+Math.round(25*frame.intake), output=100+Math.round(25*frame.output);
+    const net=input-output;
+    $('[data-salt-caption]').textContent=en?'Na⁺ index · baseline 100 · time →':'Na⁺ endeksi · başlangıç 100 · zaman →';
+    $('[data-salt-legend]').textContent=en?'Solid green: urinary loss · Dashed orange: intake':'Yeşil düz çizgi atılımı, turuncu kesik çizgi alımı gösterir.';
+    $('[data-salt-delta]').textContent=(en?'Intake ':'Alım ')+input+' − '+(en?'urinary loss ':'idrarla atılım ')+output+' = '+(net>0?'+':'')+net;
+    const balance=net>0?(en?'Sodium accumulates. Water follows.':'Sodyum birikiyor, su da tutuluyor.'):net<0?(en?'Net sodium loss reduces volume.':'Net sodyum kaybı hacmi azaltıyor.'):(en?'Intake matches loss. Volume stabilizes.':'Alım atılıma eşit. Hacim sabitlenir.');
+    $('[data-salt-result]').textContent=(en?'Purple · Extracellular volume. ':'Mor · Hücre dışı hacim. ')+balance;
+    $('[data-salt-renal]').textContent='Renin / Ang II '+(frame.raas>.05?'↑':frame.raas<-.05?'↓':'↔');
+    $('[data-salt-water]').textContent=(en?'Volume ':'Hacim ')+(frame.volume>.1?'↑':frame.volume<-.1?'↓':'↔');
+  }
 
   function paint() {
     const frame = saltRaasFrame(progress, scenario);
+    trends(frame);
     scrub.value = String(Math.round(progress * 1000));
     volume.setAttribute('rx', 68 + 12 * frame.volume);
     volume.setAttribute('ry', 52 + 8 * frame.volume);
@@ -211,6 +261,7 @@ export function createSaltRaasLab({ container, lang = 'tr' }) {
       const intensity = id === 'intake' ? frame.intake : id === 'urine' ? frame.output : frame.pressure;
       particles.forEach((particle, index) => {
         const position = path.getPointAtLength(((progress * 6 + index / particles.length) % 1) * length);
+        particle.setAttribute('r',3+.85*intensity);
         particle.setAttribute('cx', position.x);
         particle.setAttribute('cy', position.y);
         particle.setAttribute('opacity', Math.max(0.09, Math.min(1, 0.76 + 0.35 * intensity - index * 0.14)));
