@@ -57,14 +57,13 @@ const LAB_FACTORIES = {
   'pericardial': createPericardialLab,
   'myocardial-ckm': createMyocardialCkmLab,
   'forrester': createForresterLab,
-  'valvular': createValvularStation,
   'electrophys': createElectrophysLab,
   'flutter-af': createAvConcealmentLab,
   'atrial-rhythms': createAtrialRhythmsLab,
   'av-reentry': createAvReentryLab,
   'pvc-sites': createPvcSitesLab,
   'blood-pressure': createPressureLab,
-  'hypertension-vascular': createVascularStation,
+
   'pah-rv': createPahRvLab,
   'achd-shunts': createAchdShuntsLab
 };
@@ -88,7 +87,8 @@ function createPvStation(opts) {
   tabBar.setAttribute('role', 'tablist');
   const hosts = { explore: document.createElement('div'), lessons: document.createElement('div') };
   hosts.lessons.className = 'pv-station-lessons';
-  opts.container.append(tabBar, hosts.explore, hosts.lessons);
+  opts.topicList.append(tabBar);
+  opts.container.append(hosts.explore, hosts.lessons);
   const lab = createPVLoopLab({ ...opts, container: hosts.explore, mount: hosts.explore });
   const lessons = createPvLessonsLab({ container: hosts.lessons, lang });
   const buttons = PV_TABS.map(tab => {
@@ -123,29 +123,78 @@ function createPvStation(opts) {
   };
 }
 
-/** Valvular station: the lesion lab (own host, it re-renders its container), then acute vs chronic MR/AR and acute valvular emergency hemodynamics. */
-function createValvularStation(opts) {
-  const host = document.createElement('div');
-  opts.container.append(host);
-  const lab = createValvularLab({ ...opts, container: host });
-  const regurg = createRegurgitationLab({ container: opts.container, lang: opts.lang });
-  const acute = createAcuteValveHemoLab({ container: opts.container, lang: opts.lang });
-  return {
-    updateLanguage(next) { lab.updateLanguage?.(next); regurg.updateLanguage(next); acute.updateLanguage(next); },
-    destroy() { lab.destroy?.(); regurg.destroy(); acute.destroy(); }
-  };
+// Independent labs mount on demand. Views sharing controls keep their lab
+// mounted so a switch preserves the same patient and parameter settings.
+const topics = {
+  valvular: [
+    ['gradients', 'Gradyanlar ve oskültasyon', 'Gradients and auscultation', createValvularLab],
+    ['regurgitation', 'Akut ve kronik MR/AR', 'Acute and chronic MR/AR', createRegurgitationLab],
+    ['emergencies', 'Akut kapak acilleri', 'Acute valve emergencies', createAcuteValveHemoLab]
+  ],
+  'hypertension-vascular': [
+    ['salt', 'Tuz dengesi ve RAAS', 'Salt balance and RAAS', createSaltRaasLab],
+    ['pwv', 'Arteriyel sertlik ve PWV', 'Arterial stiffness and PWV', createHypertensionLab],
+    ['wall', 'Damar duvarı gerilimi', 'Vessel wall stress', createVesselWallLab]
+  ],
+  'blood-pressure': [
+    ['organs', 'Barorefleks, RAAS ve ilaçlar', 'Baroreflex, RAAS and drugs'],
+    ['cuff', 'Korotkoff ve ölçüm', 'Korotkoff and measurement'],
+    ['regulation', 'Basınç regülasyonu', 'Pressure regulation']
+  ],
+  loads: [
+    ['load', 'Ön yük ve ard yük', 'Preload and afterload'],
+    ['systolic', 'Sol ventrikül performansı', 'LV performance']
+  ],
+  'starling-laplace': [
+    ['starling', 'Frank-Starling yasası', 'Frank-Starling law'],
+    ['laplace', 'Laplace ve duvar gerilimi', 'Laplace and wall stress']
+  ],
+  'heart-failure': [
+    ['congestion', 'P-V döngüsü ve konjesyon', 'P-V loop and congestion'],
+    ['remodeling', 'Mekanik ve yeniden şekillenme', 'Mechanics and remodeling'],
+    ['gallops', 'S3 ve S4 oskültasyonu', 'S3 and S4 auscultation']
+  ]
+};
+
+const topicNav = document.querySelector('.station-topics');
+const topicList = topicNav.querySelector('[data-topic-list]');
+const content = document.querySelector('[data-pathophys-content]');
+
+function labelTopics() {
+  const heading = lang === 'tr' ? 'Alt başlıklar' : 'Topics';
+  topicNav.querySelector('h2').textContent = heading;
+  topicNav.setAttribute('aria-label', heading);
+  const items = topics[currentStationId];
+  if (items) Array.from(topicList.children).forEach((btn,i) => {
+    btn.textContent = items[i][lang === 'tr' ? 1 : 2];
+  });
 }
 
-/** Vascular station: salt adaptation, wave reflection and vessel wall stress. */
-function createVascularStation(opts) {
-  const raas = createSaltRaasLab(opts);
-  const lab = createHypertensionLab(opts);
-  const wall = createVesselWallLab({ container: opts.container, lang: opts.lang });
-  return {
-    updateLanguage(next) { raas.updateLanguage(next); lab.updateLanguage?.(next); wall.setLanguage(next); },
-    destroy() { raas.destroy(); lab.destroy?.(); wall.destroy(); }
-  };
+function mountLab(factory) {
+  visualInteraction?.destroy();
+  activeLabInstance?.destroy?.();
+  content.replaceChildren();
+  activeLabInstance = factory({ container:content, lang, topicList });
+  visualInteraction = createVisualInteraction({ container:content, lang });
 }
+
+function chooseTopic(item) {
+  const [id,,,factory] = item;
+  content.dataset.topic = id;
+  for (const button of topicList.children) {
+    button.setAttribute('aria-pressed', String(button.dataset.topic === id));
+  }
+  if (factory) mountLab(factory);
+}
+
+topicList.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const item = topics[currentStationId]?.find(([id]) => id === button.dataset.topic);
+  if (item && content.dataset.topic !== item[0]) chooseTopic(item);
+  const header = document.querySelector('.pathophys-header');
+  if (header.getBoundingClientRect().top < 0) header.scrollIntoView({ block:'start' });
+});
 
 function getStationFromHash() {
   const hash = window.location.hash.replace(/^#\/?/, '').trim();
@@ -234,22 +283,40 @@ function renderNav() {
     });
   });
   navFold.render();
+  const active = nav.querySelector('.pathophys-nav-item.active');
+  if (!active?.offsetWidth) return;
+  const rect = active.getBoundingClientRect();
+  if (nav.scrollWidth > nav.clientWidth) {
+    const bounds = nav.getBoundingClientRect();
+    if (rect.left < bounds.left || rect.right > bounds.right) {
+      nav.scrollLeft += rect.left - bounds.left + (rect.width - bounds.width) / 2;
+    }
+  } else {
+    const sidebar = host.closest('.pathophys-sidebar');
+    const bounds = sidebar.getBoundingClientRect();
+    if (rect.top < bounds.top || rect.bottom > bounds.bottom) {
+      sidebar.scrollTop += rect.top - bounds.top + (rect.height - bounds.height) / 2;
+    }
+  }
 }
 
 function switchStation(stationId) {
   currentStationId = stationId;
-  const content = document.querySelector('[data-pathophys-content]');
-  if (!content) return;
-
-  visualInteraction?.destroy();
-  activeLabInstance?.destroy?.();
-  content.innerHTML = '';
-  activeLabInstance = null;
-
-  const factory = LAB_FACTORIES[stationId] || LAB_FACTORIES['pv-loop'];
-  activeLabInstance = factory({ container: content, lang });
-  visualInteraction = createVisualInteraction({ container: content, lang });
-
+  topicList.replaceChildren();
+  delete content.dataset.topic;
+  const items = topics[stationId];
+  topicNav.hidden = !items && !['pv-loop','ischemic-cascade'].includes(stationId);
+  if (items) {
+    for (const [id] of items) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.topic = id;
+      topicList.append(button);
+    }
+    chooseTopic(items[0]);
+  }
+  if (!items?.[0][3]) mountLab(LAB_FACTORIES[stationId] || createPvStation);
+  labelTopics();
   updateStaticText();
   renderNav();
 }
@@ -275,6 +342,7 @@ function initLanguage() {
       }
 
       updateStaticText();
+      labelTopics();
       renderNav();
 
       if (activeLabInstance) {
@@ -297,8 +365,6 @@ function init() {
   }
 
   initLanguage();
-  updateStaticText();
-  renderNav();
   switchStation(currentStationId);
 
   window.addEventListener('hashchange', () => {

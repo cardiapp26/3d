@@ -55,13 +55,13 @@ function plot(canvas, index, reference) {
   }
 }
 
-export function createStemiTimeline(root, cascade, clock, initialLang) {
+export function createStemiTimeline(root, cascade, clock, initialLang, topicList = root) {
   const nav = document.createElement('div'), panel = document.createElement('section');
   nav.className = 'preset-pill-group';
   nav.innerHTML = '<button type="button" class="preset-pill"></button><button type="button" class="preset-pill"></button>';
   panel.className = 'stemi-sequence';
   panel.hidden = true;
-  root.prepend(nav);
+  topicList.prepend(nav);
   root.append(panel);
   const [first, second] = nav.children;
   let lang = initialLang, index = 0, elapsed = 0, frame = 0, last, resume = false;

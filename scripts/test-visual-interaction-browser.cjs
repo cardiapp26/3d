@@ -13,9 +13,10 @@ const assert = require('node:assert/strict');
  const svg=page.locator('.pathophys-pv-svg'),box=await svg.getAttribute('viewBox');
  await svg.locator('..').locator('[data-visual-action=plus]').first().click();assert.notEqual(await svg.getAttribute('viewBox'),box);
  await svg.locator('..').locator('[data-visual-action=reset]').first().click();assert.equal(await svg.getAttribute('viewBox'),box);
- await page.locator('[data-station=starling-laplace]').click();await page.waitForSelector('.laplace-svg [data-visual-handle]');
+ await page.locator('[data-station=starling-laplace]').click();await page.click('button[data-topic=laplace]');await page.waitForSelector('.laplace-svg [data-visual-handle]');
  const r=Number(await page.locator('[data-laplace-slider=r]').inputValue());await drag('.laplace-svg [data-visual-handle="0"]',15);assert.ok(Number(await page.locator('[data-laplace-slider=r]').inputValue())>r);
  const h=Number(await page.locator('[data-laplace-slider=h]').inputValue());await page.locator('.laplace-svg [data-visual-handle="1"]').focus();await page.keyboard.press('ArrowRight');assert.ok(Number(await page.locator('[data-laplace-slider=h]').inputValue())>h);
+ await page.click('button[data-topic=starling]');
  const edv=Number(await page.locator('[data-starling-edv]').inputValue());await drag('.starling-svg [data-visual-handle]',35);assert.ok(Number(await page.locator('[data-starling-edv]').inputValue())>edv);
  await page.locator('[data-pathophys-lang=en]').click();assert.match(await page.locator('.visual-tools span').first().textContent(),/Drag/);
  const stations=await page.locator('[data-station]').evaluateAll(nodes=>nodes.map(n=>n.dataset.station));for(const id of stations){await page.locator(`[data-station="${id}"]`).click();assert.equal(await page.locator('.learning-studio').count(),0);}

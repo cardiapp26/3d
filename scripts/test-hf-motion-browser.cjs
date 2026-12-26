@@ -27,6 +27,7 @@ const moved=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)>4||a.markup!==b.markup;
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     for(const station of STATIONS){
       await page.goto(`${app.url}/pathophysiology/?lang=en#${station}`);
+      if(station==='hypertension-vascular')await page.click('button[data-topic=pwv]');
       const toggle=page.locator('[data-motion-toggle]').first();
       await toggle.waitFor();
       if((await toggle.getAttribute('aria-pressed'))==='false'||/Play|Oynat/.test(await toggle.textContent()))await toggle.click();

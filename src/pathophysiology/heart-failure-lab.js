@@ -461,8 +461,8 @@ export function createHeartFailureLab(opts = {}) {
     body.innerHTML = `
       ${tpl.toolbar(currentId, preloadState, hcmManeuver)}
       ${tpl.status(pt, workingPoint(currentId, preloadState, hcmManeuver))}
-      <div class="hf-panels-row">${tpl.pvCard(normalLoop, SPEC[currentId]?.gallop)}${tpl.congestionCard()}</div>
-      <div class="hf-panels-row">${starlingCardHtml(currentId, en)}${geometryCardHtml(pt, currentId === 'hcm' ? hcmManeuver : '', t, en)}${cycleCardHtml(therapy, t, en)}</div>
+      <div class="hf-panels-row hf-congestion-view">${tpl.pvCard(normalLoop, SPEC[currentId]?.gallop)}${tpl.congestionCard()}</div>
+      <div class="hf-panels-row hf-remodeling-view">${starlingCardHtml(currentId, en)}${geometryCardHtml(pt, currentId === 'hcm' ? hcmManeuver : '', t, en)}${cycleCardHtml(therapy, t, en)}</div>
       ${calloutHtml(en)}`;
     measureLinks();
     bindEvents();
