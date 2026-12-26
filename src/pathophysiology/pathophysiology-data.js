@@ -142,7 +142,7 @@ export const PATHOPHYS_STATIONS = [
     id: 'ischemic-cascade',
     group: 'coronary',
     title: t('İskemik Kalp Hastalığı, MVO2 ve İskemik Kaskad', 'Ischemic Heart Disease, MVO2 and the Ischemic Cascade'),
-    shortTitle: t('İskemik Kaskad & MVO2', 'Ischemic Cascade & MVO2'),
+    shortTitle: t('İskemik Kaskad & MVO2 · STEMI', 'Ischemic Cascade & MVO2 · STEMI'),
     intro: t(
       'Miyokard oksijen arz-talep terazisi (MVO2) ile zamansal iskemik kaskad simülatörü (perfüzyon uyuşmazlığı -> diyastolik gevşeme kusuru -> sistolik duvar kusuru -> EKG ST-T kaymaları -> angina pektoris).',
       'Myocardial oxygen supply-demand balance (MVO2) and the temporal ischemic cascade simulator (perfusion deficit -> diastolic relaxation failure -> systolic dyskinesia -> ECG ST-T shifts -> clinical angina).'
