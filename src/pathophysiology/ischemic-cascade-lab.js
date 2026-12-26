@@ -1,3 +1,4 @@
+import { createStemiTimeline } from './stemi-timeline.js';
 // Ischemic Heart Disease & The Ischemic Cascade Lab
 // Classical myocardial oxygen supply/demand mechanics and temporal cascade,
 // animated on the shared cardiac cycle clock: an ischemia time that advances
@@ -76,7 +77,10 @@ export function createIschemicCascadeLab(opts = {}) {
   const root = document.createElement('div');
   root.className = 'ischemic-cascade-lab';
   const content = document.createElement('div');
-  root.append(motionBar.element, content);
+  const cascade = document.createElement('div');
+  cascade.append(motionBar.element, content);
+  root.append(cascade);
+  const stemi = createStemiTimeline(root, cascade, clock, lang);
 
   function tr(obj) {
     if (!obj) return '';
@@ -650,6 +654,7 @@ export function createIschemicCascadeLab(opts = {}) {
 
   function updateLanguage(nextLang) {
     lang = (typeof nextLang === 'string' ? nextLang : getLangRaw()) === 'en' ? 'en' : 'tr';
+    stemi.updateLanguage(lang);
     motionBar.setLanguage();
     render();
   }
@@ -660,6 +665,7 @@ export function createIschemicCascadeLab(opts = {}) {
     destroy() {
       cancelTween();
       unsubscribe();
+      stemi.destroy();
       clock.destroy();
       root.remove();
     }

@@ -178,6 +178,16 @@ const { startApp } = require('./lib/app-server.cjs');
     assert.ok(await page.$('.cascade-stepper'), 'Ischemic cascade stepper should render');
     await page.click('[data-workload="heavy"]');
     await page.screenshot({ path: `${shots}/ischemia_screenshot.png` });
+    const tabs = page.locator('.ischemic-cascade-lab > .preset-pill-group button');
+    await tabs.last().click();
+    assert.equal(await page.locator('.stemi-rows canvas').count(), 5);
+    await page.locator('[data-mi="acute"]').click();
+    assert.equal(await page.locator('.stemi-sequence.is-playing').count(), 0);
+    await page.locator('.stemi-sequence header button').click();
+    await page.waitForSelector('[data-mi="subacute"][aria-pressed="true"]', {timeout:10000});
+    await page.locator('.stemi-sequence header button').click();
+    await tabs.first().click();
+    assert.ok(await page.locator('.mvo2-scale-svg').isVisible());
 
     await page.click('[data-station="heart-failure"]');
     await page.waitForSelector('.starling-curve-svg');

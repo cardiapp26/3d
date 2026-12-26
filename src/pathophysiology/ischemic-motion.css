@@ -35,3 +35,25 @@
 @media (prefers-reduced-motion: reduce) {
   .cascade-step-btn.ic-step-live, .ic-pulse, .ic-detail-enter { animation: none; }
 }
+
+.ischemic-cascade-lab > .preset-pill-group { display:flex; flex-wrap:wrap; gap:6px; }
+.ischemic-cascade-lab .preset-pill[aria-pressed=true], .stemi-sequence header button { background:#17594e; color:white; }
+.stemi-sequence { color:#153f37; min-width:0; }
+.stemi-sequence header { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.stemi-sequence h3 { margin:0; font-size:clamp(17px,2vw,23px); }
+.stemi-sequence p, .stemi-sequence footer { color:#49665f; font-size:13px; line-height:1.45; margin:10px 0; }
+.stemi-rows { display:grid; gap:7px; }
+.stemi-rows button { display:grid; grid-template-columns:minmax(160px,1fr) minmax(0,2fr); align-items:center; padding:0; text-align:left; color:inherit; background:#fff; border:1px solid #cbdcd7; border-radius:12px; overflow:hidden; cursor:pointer; font:inherit; }
+.stemi-rows button[aria-pressed=true] { background:#dcf3e9; border-color:#157768; box-shadow:0 0 0 1px #157768; }
+.stemi-rows button>span:first-child { padding:10px 16px; }
+.stemi-rows strong,.stemi-rows small { display:block; line-height:1.4; }
+.stemi-rows strong { font-size:15px; }
+.stemi-rows small { margin-top:4px; font-size:13px; }
+.stemi-paper { position:relative; background:#fffaf8; }
+.stemi-paper canvas { display:block; width:100%; }
+.stemi-sequence.is-playing .stemi-rows [aria-pressed=true] i { position:absolute; inset:0 0 0 var(--sweep); border-left:2px solid #087666; background:#fffaf8a6; }
+.stemi-sequence button:focus-visible { outline:2px solid #17685b; outline-offset:3px; }
+@media(max-width:760px) {
+  .stemi-rows button { grid-template-columns:minmax(0,1fr); }
+  .stemi-rows button>span:first-child { padding:7px 10px; }
+}
