@@ -207,3 +207,5 @@
 @media (prefers-reduced-motion:reduce){
   .exam-panel-mount *,.exam-panel-mount *::before,.exam-panel-mount *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
+.exam-mechanism-note{padding:10px 12px;border-left:3px solid #287565;background:#eff8f4;color:#183832;line-height:1.5;font-size:13px}
+.exam-mechanism[hidden],.exam-mechanism-note[hidden]{display:none}

@@ -1,3 +1,5 @@
+import { valveExamTopics } from './valve-exam.js';
+import { pulseTopics } from './pulse-station.js';
 // Cardiovascular Pathophysiology Studio: coordinator & navigation
 import { initialLanguage, rememberLanguage } from '../entry-language.js';
 import { mountSiteHeader } from '../site-header.js';
@@ -126,6 +128,8 @@ function createPvStation(opts) {
 // Independent labs mount on demand. Views sharing controls keep their lab
 // mounted so a switch preserves the same patient and parameter settings.
 const topics = {
+  'valvular-heart-disease': valveExamTopics,
+  pulse: pulseTopics,
   valvular: [
     ['gradients', 'Gradyanlar ve oskültasyon', 'Gradients and auscultation', createValvularLab],
     ['regurgitation', 'Akut ve kronik MR/AR', 'Acute and chronic MR/AR', createRegurgitationLab],
@@ -141,6 +145,7 @@ const topics = {
     ['cuff', 'Korotkoff ve ölçüm', 'Korotkoff and measurement'],
     ['pulse', 'Geniş nabız basıncı', 'Wide pulse pressure'],
     ['narrow', 'Dar nabız basıncı', 'Narrow pulse pressure'],
+    ['paradox', 'Pulsus paradoksus', 'Pulsus paradoxus'],
     ['regulation', 'Basınç regülasyonu', 'Pressure regulation']
   ],
   loads: [
@@ -193,7 +198,14 @@ topicList.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   const item = topics[currentStationId]?.find(([id]) => id === button.dataset.topic);
-  if (item && content.dataset.topic !== item[0]) chooseTopic(item);
+  if (item && content.dataset.topic !== item[0]) {
+    chooseTopic(item);
+    if(currentStationId==='valvular-heart-disease'){
+      const url=new URL(location.href);
+      url.searchParams.set('valve',item[0]);
+      history.replaceState({},'',url);
+    }
+  }
   const header = document.querySelector('.pathophys-header');
   if (header.getBoundingClientRect().top < 0) header.scrollIntoView({ block:'start' });
 });
@@ -315,7 +327,8 @@ function switchStation(stationId) {
       button.dataset.topic = id;
       topicList.append(button);
     }
-    chooseTopic(items[0]);
+    const valve = stationId === 'valvular-heart-disease' && new URLSearchParams(location.search).get('valve');
+    chooseTopic(items.find(([id])=>id===valve) || items[0]);
   }
   if (!items?.[0][3]) mountLab(LAB_FACTORIES[stationId] || createPvStation);
   labelTopics();

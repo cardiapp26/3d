@@ -30,10 +30,10 @@ const { startApp } = require('./lib/app-server.cjs');
 
     // Verify all stations are numbered in sidebar order.
     const stations = await page.$$eval('.pathophys-nav-item', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
-    assert.equal(stations.length, 21, `Should have 21 stations in nav, found: ${stations.length}`);
+    assert.equal(stations.length, 23, `Should have 23 stations in nav, found: ${stations.length}`);
     assert.equal(await page.locator('.pathophys-nav-group').count(), 5, 'five station groups');
     assert.equal(await page.locator('[data-station]').first().getAttribute('data-station'), 'electrophys');
-    assert.deepEqual(await page.locator('.nav-item-num').allTextContents(), Array.from({ length: 21 }, (_, i) => String(i + 1).padStart(2, '0')));
+    assert.deepEqual(await page.locator('.nav-item-num').allTextContents(), Array.from({ length: 23 }, (_, i) => String(i + 1).padStart(2, '0')));
     await page.waitForSelector('[data-ep-film] svg');
     assert.equal(await page.locator('[data-pathophys-station-num]').textContent(), 'İSTASYON 01');
 
@@ -111,6 +111,21 @@ const { startApp } = require('./lib/app-server.cjs');
       await narrow.locator('[data-at="0.6"]').click();
       assert.equal(await narrow.locator('[data-stream]').getAttribute('d'),'');
     }
+    await topic('paradox');
+    const paradox=bp.locator('.bp-paradox');
+    await paradox.locator('[data-position="0"]').click();
+    const septum=paradox.locator('[data-septum]');
+    const reference=await septum.getAttribute('d');
+    assert.match(await paradox.locator('[data-current]').textContent(), /102 mmHg/);
+    await paradox.locator('[data-position="3"]').click();
+    assert.notEqual(await septum.getAttribute('d'),reference);
+    assert.equal(await paradox.locator('[data-ref]').getAttribute('d'),reference);
+    assert.match(await paradox.locator('[data-current]').textContent(), /84 mmHg/);
+    assert.match(await paradox.locator('[data-drop]').textContent(), /= 18 mmHg/);
+    await paradox.locator('[data-mode-pp="normal"]').click();
+    assert.match(await paradox.locator('[data-drop]').textContent(), /= 5 mmHg/);
+    await paradox.locator('[data-run]').click();
+    await page.waitForFunction(()=>document.querySelector('[data-breath]').value!=='3');
     await topic('cuff');
     assert.ok(await bp.locator('.bp-organs').isHidden());
     assert.equal(await bp.locator('[data-bp]').innerText(), '120 / 80 mmHg');
@@ -208,6 +223,51 @@ const { startApp } = require('./lib/app-server.cjs');
     assert.match(await page.locator('.achd-svg').textContent(), /Eisenmenger/, 'Eisenmenger reversal shown');
     await page.screenshot({ path: `${shots}/achd_screenshot.png` });
 
+    await page.click('[data-station="valvular-heart-disease"]');
+    const valveExam=page.locator('.valve-exam');
+    await valveExam.locator('[data-listen]').click();
+    await page.waitForSelector('.valve-exam [data-listen]:has-text("Sesi kapat")');
+    for(const sign of ['murmur','apex','corrigan','quincke']){
+      await topic(sign);
+      await valveExam.locator('[data-time=".18"]').click();
+      const movement=()=>valveExam.locator('[data-motion]').evaluate(node=>node.outerHTML);
+      const systole=await movement();
+      await valveExam.locator('[data-time=".43"]').click();
+      assert.notEqual(await movement(),systole);
+      await valveExam.locator('[data-condition="normal"]').click();
+      assert.equal(await valveExam.locator('[data-condition="normal"]').getAttribute('aria-pressed'),'true');
+    }
+    for(const lesion of ['as','ms','mr','mvp','ts','tr','ps','pr']){
+      await topic(lesion);
+      assert.equal(await valveExam.locator('.ve-course>div').count(),3);
+      const trace=()=>valveExam.locator('.ve-stage path[stroke="#83efd0"]').getAttribute('d');
+      const rest=await trace();
+      if(await valveExam.locator('[data-maneuver]').count()){
+        await valveExam.locator('[data-maneuver]').click();
+        assert.notEqual(await trace(),rest);
+      }
+      await valveExam.locator('[data-condition="normal"]').click();
+      assert.notEqual(await trace(),rest);
+    }
+    await page.click('[data-station="pulse"]');
+    const pulsePanel=page.locator('.pulse-demo');
+    for(const id of ['regular','tardus','collapsing','alternans','bigeminy','irregular','respiratory','bisferiens','dicrotic']){
+      await topic(id);
+      assert.equal(await pulsePanel.count(),1);
+      await pulsePanel.locator('[data-rate="0.25"]').click();
+      await pulsePanel.locator('[data-scrub]').press('Home');
+      await pulsePanel.locator('[data-next]').click();
+      assert.ok(Number(await pulsePanel.locator('[data-radius]').getAttribute('r'))>26);
+      if(id==='bisferiens'||id==='dicrotic'){
+        await pulsePanel.locator('[data-next]').click();
+        assert.equal(Number(await pulsePanel.locator('[data-scrub]').inputValue()),id==='bisferiens' ? .3 : .55);
+      }
+    }
+    await page.click('[data-pathophys-lang="en"]');
+    assert.equal(await pulsePanel.locator('h3').innerText(),'Dicrotic pulse');
+    await pulsePanel.locator('[data-toggle]').click();
+    await page.waitForFunction(()=>Number(document.querySelector('.pulse-demo [data-scrub]').value)>.55);
+    await page.click('[data-pathophys-lang="tr"]');
     // Test Classic Pathophysiology Stations
     await page.click('[data-station="ischemic-cascade"]');
     await page.waitForSelector('.mvo2-scale-svg');

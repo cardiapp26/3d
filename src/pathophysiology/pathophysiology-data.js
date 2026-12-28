@@ -237,6 +237,22 @@ export const PATHOPHYS_STATIONS = [
       'ASD, VSD ve PDA kusurlarında sol-sağ şant hacmi, Qp/Qs oranı, odacık aşırı yükü, pulmoner vasküler direnç artışıyla Eisenmenger sendromu (sağ-sol ters şant, siyanoz) ve perkütan kapama kriterleri.',
       'Left-to-right shunt mechanics in ASD, VSD and PDA: Qp/Qs calculation, volume/pressure chamber overload, progression to Eisenmenger reversal with cyanosis, and transcatheter closure.'
     )
+  },
+  {
+    id: 'pulse',
+    group: 'valvular-vascular-congenital',
+    title: t('Nabız', 'Pulse'),
+    shortTitle: t('Nabız', 'Pulse'),
+    intro: t('Bir nabız tipi seçin. Bilekteki atımı arter dalgasıyla birlikte izleyin. Yükseliş hızını, tepe sayısını ve atımlar arasındaki süreyi karşılaştırın.',
+      'Choose a pulse pattern. Follow the wrist pulse alongside the arterial wave and compare the upstroke, number of peaks and spacing between beats.')
+  },
+  {
+    id: 'valvular-heart-disease',
+    group: 'valvular-vascular-congenital',
+    title: t('Kalp kapak hastalıkları', 'Valvular Heart Disease'),
+    shortTitle: t('Kalp kapak hastalıkları', 'Valvular Heart Disease'),
+    intro: t('Kapak lezyonunu seçin. Akım değişikliğinin muayene bulgusuna nasıl yol açtığını ve hastalığın nasıl ilerleyebileceğini izleyin.',
+      'Choose a valve lesion. Connect changes in flow to examination findings and follow the possible clinical course.')
   }
 ].map((station, index) => ({ ...station, num: String(index + 1).padStart(2, '0') }));
 

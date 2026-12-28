@@ -1,0 +1,12 @@
+.pulse-demo{background:white;border:1px solid #dae6df;border-radius:16px;padding:clamp(12px,2vw,24px);color:#173e35;line-height:1.5}
+.pulse-demo h3{margin:0;font-size:22px}
+.pulse-demo p{margin:8px 0 16px}
+.pulse-screen{border-radius:15px;overflow:hidden;background:radial-gradient(ellipse at top,#255456,#0b262d);color:#ffde96;text-align:center;padding-bottom:10px;font-size:14px}
+.pulse-screen svg{display:block;width:100%;max-height:270px;border-bottom:1px solid #ffffff23}
+.pulse-screen text{fill:#f6fff9;font:600 17px system-ui}
+.pulse-controls{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.pulse-controls button{background:#f4faf6;border:1px solid #aeccc1;border-radius:8px;color:#184c3d;font:inherit;cursor:pointer;padding:7px 12px}
+.pulse-controls button:first-child,.pulse-controls button[aria-pressed=true]{background:#175d4d;color:white}
+.pulse-demo input{display:block;width:100%;margin:12px 0;accent-color:#175d4d}
+.pulse-demo a{color:#175d4d}
+.pulse-demo small{color:#49675d}

@@ -11,8 +11,14 @@ const word = (tr, en) => ({ tr, en });
  */
 export const SITE_MODULES = Object.freeze([
   { id: 'anatomy', path: './#/mode/anatomy', label: word('3D Anatomi', '3D Anatomy') },
-  { id: 'pathophysiology', path: './pathophysiology/', label: word('Patofizyoloji', 'Pathophysiology') },
-  { id: 'exam', path: './exam/', label: word('Fizik muayene', 'Physical exam') },
+  {
+    id: 'pathophysiology', path: './pathophysiology/', label: word('Patofizyoloji ve muayene', 'Pathophysiology & Exam'),
+    keepLessons: true,
+    pages: [
+      { id: 'pathophysiology', path: './pathophysiology/', label: word('Mekanizmalar ve muayene bulguları', 'Mechanisms & physical findings') },
+      { id: 'exam', path: './exam/', label: word('3B fizik muayene', '3D physical examination') }
+    ]
+  },
   {
     id: 'hemo', path: './hemo/', label: word('Hemodinami', 'Hemodynamics'),
     pages: [

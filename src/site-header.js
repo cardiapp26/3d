@@ -149,7 +149,7 @@ export function mountSiteHeader(header, lang) {
   header.insertAdjacentHTML('afterbegin', markup);
   if (module.pages) {
     // 3D pages read this to leave their own lesson list out of the rail (the pages cover it).
-    document.body.dataset.modulePages = 'true';
+    document.body.dataset.modulePages = String(!module.keepLessons);
     ensureSideRail({ label: { tr: NAV_TEXT.tr.button, en: NAV_TEXT.en.button }, getLang: () => lang });
     document.body.insertAdjacentHTML('beforeend', drawerMarkup(module, page, lang));
     bindDrawer(header, module, page);
