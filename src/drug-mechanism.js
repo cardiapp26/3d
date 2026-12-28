@@ -100,7 +100,7 @@ function platelets(t,on,id){
 }
 
 export function drugMechanism(el,id,t,on){
-  const model=id==='ace'?cough(t,on):id==='gtn'?nitrate(t,on):['ufh','lmwh'].includes(id)?heparin(t,on,id==='lmwh'):platelets(t,on,id);
+  const model=['clopidogrel','prasugrel','ticagrelor'].includes(id)?p2y12(id,t,on):id==='ace'?cough(t,on):id==='gtn'?nitrate(t,on):['ufh','lmwh'].includes(id)?heparin(t,on,id==='lmwh'):platelets(t,on,id);
   el.innerHTML=`<div class="dm-dark"><svg viewBox="0 0 600 320" aria-hidden="true"></svg></div>
     <div class="dm-cards">${model.steps.map((v,i)=>`<div><b>${i+1}</b> · ${v}</div>`).join('')}</div>
     <p class="dm-info">${model.note}</p><a href="${model.source}">${t('Mekanizma kaynağı','Mechanism reference')}</a>`;
@@ -108,5 +108,40 @@ export function drugMechanism(el,id,t,on){
   return u=>{
     scene.innerHTML=model.art(u);
     cards.forEach((card,i)=>card.style.background=i===Math.floor(u*4)?'#cbefdc':'white');
+  };
+}
+
+function p2y12(id,t,on){
+  const direct=id==='ticagrelor',clop=id==='clopidogrel';
+  const route=direct?t('Tikagrelor · doğrudan aktif','Ticagrelor · directly active'):
+    clop?'CYP → CYP (CYP2C19)':t('Esteraz → CYP','Esterase → CYP');
+  const binding=direct?t('Geri dönüşümlü','Reversible'):t('Geri dönüşümsüz','Irreversible');
+  return {
+    source:'https://pmc.ncbi.nlm.nih.gov/articles/PMC11267341/',
+    steps:on?[route,binding+' · P2Y₁₂',t('ADP sinyali zayıflar','ADP signaling weakens'),t('Agregasyon azalır','Aggregation falls')]:
+      [t('ADP salınır','ADP released'),t('ADP, P2Y₁₂’ye bağlanır','ADP binds P2Y₁₂'),t('αIIbβ3 aktivasyonu artar','αIIbβ3 activation rises'),t('Fibrinojen köprü kurar','Fibrinogen bridges platelets')],
+    note:(on?(direct?t('Tikagrelor aktivasyon gerektirmez. ADP’den farklı bir bölgeye bağlanır ve reseptörden ayrılabilir.','Ticagrelor needs no activation. It binds at a site distinct from ADP and can dissociate.'):
+      clop?t('Klopidogrel iki oksidasyon basamağıyla etkinleşir. CYP2C19 işlevi azaldığında daha az aktif metabolit oluşabilir.','Clopidogrel needs two oxidation steps. Reduced CYP2C19 function can decrease active metabolite formation.'):
+      t('Prasugrel önce esterazlarla hidrolize olur. Ardından tek CYP oksidasyonu aktif metaboliti oluşturur.','Esterases hydrolyze prasugrel before a single CYP oxidation produces its active metabolite.'))+' ':'')+
+      t('P2Y₁₂, ADP’nin başlattığı trombosit yanıtını güçlendirir. Bu yolu engellemek GP IIb/IIIa aktivasyonunu azaltır. Diğer aktivasyon yolları çalışabilir. Süreler temsilidir.','P2Y₁₂ amplifies the platelet response to ADP. Blocking this pathway reduces GP IIb/IIIa activation. Other pathways remain available. Timing is illustrative.'),
+    art:u=>{
+      const stage=direct?2:Math.min(2,Math.floor(u*8.34));
+      const species=[t('Ön ilaç','Prodrug'),t('Ara ürün','Intermediate'),t('Aktif metabolit','Active metabolite')];
+      const bind=ramp(u,.24,.45),release=direct?ramp(u,.88,1):0;
+      const active=on?0:ramp(u,.5,.7),bridge=ramp(u,.68,.91);
+      const adp=on&&!direct?bind*(1-ramp(u,.5,.72)):bind;
+      const y=on?133-17*bridge:133+45*bridge;
+      return label(300,24,on?route:t('İlaçsız','Baseline'))+
+        [146,490].map(x=>`<ellipse cx="${x}" cy="192" rx="101" ry="75" fill="#763e59" stroke="#eda3ae" stroke-width="4"/>`+label(x,231,t('Trombosit','Platelet'))).join('')+
+        line('M95 101v30h38v-30',mint,9)+label(114,156,'P2Y₁₂')+
+        dot(114,59+55*adp,9,blue)+label(73,63+55*adp,'ADP')+
+        (on?dot(305-160*ramp(u,0,.24)+(direct?0:-31)*bind+48*release,56+(direct?68:58)*bind-62*release,10,[gold,mint,red][stage])+
+        label(445,61,direct?t('Tikagrelor','Ticagrelor'):species[stage]):'')+
+        line('M114 166Q146 198 221 178',on?'#bc889b':mint,4)+
+        (on&&bind>.9?cross(165,184):dot(114+107*active,166+12*active,5,mint))+
+        [1,-1].map(s=>line(`M${318-78*s} 178h${s*14}l${s*16*active} -12M${318-64*s} 178l${s*16*active} 12`,mint,6)).join('')+
+        line(`M270 ${y}H366`,gold,6)+dot(270,y,8,gold)+dot(366,y,8,gold)+label(318,on?96:y+27,t('Fibrinojen','Fibrinogen'))+
+        label(318,229,'αIIbβ3')+label(300,299,on?binding+' · P2Y₁₂':'ADP → P2Y₁₂ → αIIbβ3');
+    }
   };
 }

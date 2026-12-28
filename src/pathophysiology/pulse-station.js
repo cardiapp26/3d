@@ -3,7 +3,7 @@ import './pulse-station.css';
 
 // Dimensionless contours. Time is a fraction of one beat. Amplitude is relative
 // to a normal pulse, not arterial pressure or a calibrated peripheral recording.
-const normal=[[0,0],[.16,1],[.34,.56],[.39,.39],[.44,.46],[.7,.15],[1,0]];
+const normal=[[0,0],[.16,1],[.34,.56],[.39,.39],[.44,.46],[1,0]];
 const patterns=[
   ['regular','Normal nabız','Normal pulse',
     'Düzenli aralıklar ve benzer güçte atımlar. Hızlı yükselişi daha yavaş bir iniş izler. Küçük dikrotik çentik ikinci bir kalp atımı değildir.',
@@ -58,6 +58,8 @@ function mount({container,lang},[id,tr,en,explanation,english,points=normal]){
     const b=beatAt(u);
     const f=(u-b.start)/Math.min(1,b.duration);
     if(f>=1)return 0;
+    // Continuous diastolic runoff without spurious intermediate shoulders.
+    if(points===normal && f>=.44)return .46*b.strength*Math.expm1(3*(1-f))/Math.expm1(3*.56);
     const j=points.findIndex(([at])=>at>f);
     const [a,p]=points[j-1], [z,q]=points[j];
     const k=(f-a)/(z-a);
@@ -74,6 +76,32 @@ function mount({container,lang},[id,tr,en,explanation,english,points=normal]){
   let time=0, speed=1, running=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   let frame,last,visible=false;
   const get=name=>panel.querySelector('[data-'+name+']');
+  const phases=[
+    [.08,'Hızlı yükseliş','Upstroke','Sol ventrikül aortaya kan pompalar. Arter duvarı gerilir. Bileğe ulaşan basınç dalgası radyal arteri genişletir.','Left ventricular ejection stretches the aorta. The pressure wave reaches the wrist and distends the radial artery.'],
+    [.16,'Sistolik tepe','Systolic peak','Basınç en yüksek düzeye ulaşır. Tepeyi atım hacmi, arterlerin esnekliği ve geri yansıyan dalgalar şekillendirir. Ejeksiyon yavaşlayınca basınç düşmeye başlar.','Pressure peaks. Stroke volume, arterial compliance and reflected waves shape this peak. Pressure begins to fall as ejection slows.'],
+    [.39,'Dikrotik çentik','Dicrotic notch','Ejeksiyon biterken aort kökünde kısa süreli ters akım ve aort kapağının kapanması keskin bir çentik oluşturur. Dalga bileğe ilerlerken çentik gecikir ve yumuşar.','Brief flow reversal and aortic valve closure produce an incisura at the aortic root as ejection ends. The notch is delayed and smoothed on its way to the wrist.'],
+    [.44,'Dikrotik dalga','Dicrotic wave','Çentikten sonraki küçük yükselişi arterlerin elastik geri yaylanması ve yansıyan dalgalar şekillendirir. Aynı atımın erken diyastolik bölümüdür.','Elastic recoil and reflected waves shape the small rise after the notch. It belongs to early diastole of the same beat.'],
+    [.71,'Diyastolik iniş','Diastolic decay','Aort kapağı kapalıyken gerilmiş arterler kanı küçük damarlara doğru itmeye devam eder. Basınç giderek düşer. Düşüş hızını damar direnci ve arteriyel esneklik belirler.','With the aortic valve closed, stretched arteries continue driving blood into smaller vessels. Pressure falls at a rate determined by peripheral resistance and arterial compliance.']
+  ];
+  let selectedPhase=2;
+  function detail(){
+    const path=Array.from({length:401},(_,i)=> (i?'L':'M')+(20+i*1.3)+' '+(172-130*sample(i/400)).toFixed(2)).join('');
+    return `<h4>${t('Tek atımın şeklini ne belirler?','What shapes a single beat?')}</h4>
+      <div class="pulse-screen"><svg viewBox="0 0 560 200" aria-hidden="true">
+      <path d="M20 172H540" stroke="#719996"/><path d="${path}" stroke="#83f5cf" stroke-width="3" fill="none"/>
+      ${phases.map(([f],i)=>{
+        const x=20+520*f,y=172-130*sample(f),a=x+[27,0,-28,24,0][i],b=y+[0,-25,30,-34,-35][i];
+        return `<path d="M${x} ${y}L${a} ${b}" stroke="#ffd384"/><circle cx="${x}" cy="${y}" r="4" fill="#ffd384"/><text x="${a}" y="${b+6}" text-anchor="middle" stroke="#123337" paint-order="stroke" stroke-width="6">${i+1}</text>`;
+      }).join('')}
+      <circle data-zoom r="8" fill="#ffe0a2" stroke="#102f34" stroke-width="2"/></svg></div>
+      <div class="pulse-controls">${phases.map((v,i)=>`<button data-phase="${i}">${i+1} · ${t(v[1],v[2])}</button>`).join('')}</div>
+      <p data-reason aria-live="polite"></p><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7614613/">VascAgeNet · ${t('Nabız dalgası analizi','Pulse wave analysis')}</a><br>`;
+  }
+  function explain(){
+    const v=phases[selectedPhase];
+    panel.querySelectorAll('[data-phase]').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selectedPhase)));
+    get('reason').textContent=t(v[3],v[4]);
+  }
   function render(){
     const double=id==='bisferiens'||id==='dicrotic';
     const resp=id==='respiratory';
@@ -107,13 +135,19 @@ function mount({container,lang},[id,tr,en,explanation,english,points=normal]){
       <div class="pulse-controls"><button data-toggle></button><button data-next>${t('Sonraki tepe','Next peak')}</button>
       ${[.25,.5,1].map(v=>`<button data-rate="${v}" aria-pressed="${v===speed}">${v}×</button>`).join('')}</div>
       <label>${t('Dalga üzerinde ilerle','Scrub the waveform')}<input data-scrub type="range" min="0" max="8" step=".001"></label>
+      ${id==='regular'?detail():''}
       <small>${t('Öğretim modeli. Damar hareketi büyütülmüştür. Dalga biçimi ölçüm yerine göre değişir.','Teaching model with exaggerated vessel motion. Contours vary by recording site.')}</small>
       <p><a href="https://www.ncbi.nlm.nih.gov/books/NBK278/">Clinical Methods · Pulse</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK563208/">Pulsus Bisferiens</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7539677/">ESC</a></p>`;
+    if(id==='regular')explain();
     get('scrub').oninput=e=>{time=+e.target.value;running=false;sync();};
     sync();
   }
   function draw(){
     const amplitude=sample(time);
+    if(id==='regular'){
+      get('zoom').setAttribute('cx',20+520*(time===width?1:time%1));
+      get('zoom').setAttribute('cy',172-130*amplitude);
+    }
     get('point').setAttribute('cx',x(time));
     get('point').setAttribute('cy',y(amplitude));
     get('sweep').setAttribute('d',`M${x(time)} 37V191`);
@@ -140,6 +174,12 @@ function mount({container,lang},[id,tr,en,explanation,english,points=normal]){
   panel.onclick=e=>{
     const d=e.target.dataset;
     if(d.toggle!=null)running=!running;
+    else if(d.phase!=null){
+      selectedPhase=+d.phase;
+      time=Math.min(width-1,Math.floor(time))+phases[selectedPhase][0];
+      running=false;
+      explain();
+    }
     else if(d.next!=null){time=peaks.find(v=>v>time+.001)??peaks[0];running=false;}
     else if(d.rate){speed=+d.rate;panel.querySelectorAll('[data-rate]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.rate===speed)));}
     else return;

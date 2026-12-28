@@ -27,7 +27,7 @@ const { resolve } = require('node:path');
     for(const chapter of [10,11]){
       await page.locator('[data-pharma-chapter="'+chapter+'"]').click();
       const movie=page.locator('.drug-movie');
-      assert.equal(await movie.locator('[data-agent]').count(),chapter===10?20:7);
+      assert.equal(await movie.locator('[data-agent]').count(),chapter===10?20:10);
       for(const button of await movie.locator('[data-agent]').all()){
         await button.click();
         await movie.locator('input').fill('6.4');
