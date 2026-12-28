@@ -1,3 +1,6 @@
+import { createChestComparison, createSerialQrs, createWenckebach } from './ecg-comparison.js';
+import { createPacView, createStrainView } from './wave-lessons.js';
+import { miTopics } from "./mi-vector.js";
 import { valveExamTopics } from './valve-exam.js';
 import { pulseTopics } from './pulse-station.js';
 // Cardiovascular Pathophysiology Studio: coordinator & navigation
@@ -128,6 +131,12 @@ function createPvStation(opts) {
 // Independent labs mount on demand. Views sharing controls keep their lab
 // mounted so a switch preserves the same patient and parameter settings.
 const topics = {
+  'electrophys': [['ep','Elektrofizyoloji','Electrophysiology',createElectrophysLab],['wenckebach','Wenckebach · AV blok','Wenckebach · AV block',createWenckebach]],
+  'mi-ecg': [...miTopics,
+    ['chest','Posterior MI ve swirl','Posterior MI and swirl',createChestComparison],
+    ['serial','N dalgası · Seri EKG','N wave · Serial ECG',createSerialQrs],
+    ['strain','LVH · Strain paterni','LVH · Strain pattern',createStrainView]],
+  'atrial-rhythms': [['rhythms','Atriyal ritimler','Atrial rhythms',createAtrialRhythmsLab],['pac','PAC · Odak ve P dalgası','PAC · Origin and P wave',createPacView]],
   'valvular-heart-disease': valveExamTopics,
   pulse: pulseTopics,
   valvular: [
@@ -200,9 +209,9 @@ topicList.addEventListener('click', event => {
   const item = topics[currentStationId]?.find(([id]) => id === button.dataset.topic);
   if (item && content.dataset.topic !== item[0]) {
     chooseTopic(item);
-    if(currentStationId==='valvular-heart-disease'){
+    if(['valvular-heart-disease','mi-ecg','atrial-rhythms','electrophys'].includes(currentStationId)){
       const url=new URL(location.href);
-      url.searchParams.set('valve',item[0]);
+      url.searchParams.set(currentStationId==='valvular-heart-disease'?'valve':currentStationId,item[0]);
       history.replaceState({},'',url);
     }
   }
@@ -327,8 +336,8 @@ function switchStation(stationId) {
       button.dataset.topic = id;
       topicList.append(button);
     }
-    const valve = stationId === 'valvular-heart-disease' && new URLSearchParams(location.search).get('valve');
-    chooseTopic(items.find(([id])=>id===valve) || items[0]);
+    const requestedTopic = new URLSearchParams(location.search).get(stationId==='valvular-heart-disease'?'valve':stationId);
+    chooseTopic(items.find(([id])=>id===requestedTopic) || items[0]);
   }
   if (!items?.[0][3]) mountLab(LAB_FACTORIES[stationId] || createPvStation);
   labelTopics();
