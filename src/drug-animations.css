@@ -1,0 +1,14 @@
+.drug-movie{margin-top:20px;font-size:15px;line-height:1.5}
+.dm-controls{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.dm-controls input{flex:1;min-width:120px;accent-color:#146451}
+.dm-controls button{background:#fff;color:#244d41;border:1px solid #bdcfc4;border-radius:8px;cursor:pointer;padding:8px 11px;font:600 14px system-ui}
+.dm-controls button[aria-pressed=true],.dm-controls button[data-run]{background:#185c4e;color:white}
+.dm-dark{background:radial-gradient(ellipse at left,#235452,#0b282d);color:#ebfff7;border-radius:16px;padding:14px}
+.dm-dark svg{display:block;width:100%;max-height:410px}
+.dm-dark text{fill:#f2fff9;font:600 16px system-ui}
+.dm-ep{display:grid;grid-template-columns:1fr 2fr;align-items:center}
+.dm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px;margin:12px 0}
+.dm-cards>div,.dm-info{background:white;padding:14px;border-radius:12px;border:1px solid #d2e4d9}
+.drug-movie a{color:#126050}
+.drug-movie small{display:block;margin:10px 0}
+@media(max-width:760px){.dm-ep{grid-template-columns:1fr}.dm-ep svg:first-child{max-height:235px}.dm-dark{padding:6px}}
