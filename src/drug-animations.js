@@ -12,7 +12,9 @@ const mechanisms=[
   ['ace','ACE inhibitörü · Öksürük','ACE inhibitor · Cough'],
   ['gtn','Perlinganit','Perlinganit'],
   ['ufh','Standart heparin','Unfractionated heparin'],['lmwh','DMAH','LMWH'],
-  ['asa','Asetilsalisilik asit','Aspirin'],['tirofiban','Tirofiban','Tirofiban'],['abciximab','Abciximab','Abciximab']
+  ['asa','Asetilsalisilik asit','Aspirin'],
+  ['clopidogrel','Klopidogrel','Clopidogrel'],['prasugrel','Prasugrel','Prasugrel'],['ticagrelor','Tikagrelor','Ticagrelor'],
+  ['tirofiban','Tirofiban','Tirofiban'],['abciximab','Abciximab','Abciximab']
 ];
 
 export function createDrugAnimations(host,getLang){
