@@ -27,16 +27,19 @@ const { resolve } = require('node:path');
     for(const chapter of [10,11]){
       await page.locator('[data-pharma-chapter="'+chapter+'"]').click();
       const movie=page.locator('.drug-movie');
-      assert.equal(await movie.locator('[data-agent]').count(),chapter===10?20:10);
+      assert.equal(await movie.locator('[data-agent]').count(),chapter===10?20:14);
       for(const button of await movie.locator('[data-agent]').all()){
         await button.click();
         await movie.locator('input').fill('6.4');
         assert.equal(await movie.locator('[d*="NaN"]').count(),0);
         if(chapter===11){
           const scene=movie.locator('svg');
+          const target={warfarin:'VKORC1',dabigatran:'IIa',rivaroxaban:'Xa',apixaban:'Xa'}[await button.getAttribute('data-agent')];
+          if(target)assert.equal(await scene.locator('[data-block]').getAttribute('data-block'),target);
           const before=await scene.innerHTML();
           await movie.locator('[data-compare]').click();
           assert.notEqual(await scene.innerHTML(),before);
+          if(target)assert.equal(await scene.locator('[data-block]').count(),0);
         }
       }
     }

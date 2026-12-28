@@ -12,6 +12,8 @@ const mechanisms=[
   ['ace','ACE inhibitörü · Öksürük','ACE inhibitor · Cough'],
   ['gtn','Perlinganit','Perlinganit'],
   ['ufh','Standart heparin','Unfractionated heparin'],['lmwh','DMAH','LMWH'],
+  ['warfarin','Varfarin','Warfarin'],['dabigatran','Dabigatran','Dabigatran'],
+  ['rivaroxaban','Rivaroksaban','Rivaroxaban'],['apixaban','Apiksaban','Apixaban'],
   ['asa','Asetilsalisilik asit','Aspirin'],
   ['clopidogrel','Klopidogrel','Clopidogrel'],['prasugrel','Prasugrel','Prasugrel'],['ticagrelor','Tikagrelor','Ticagrelor'],
   ['tirofiban','Tirofiban','Tirofiban'],['abciximab','Abciximab','Abciximab']
