@@ -39,7 +39,23 @@ const { resolve } = require('node:path');
           const before=await scene.innerHTML();
           await movie.locator('[data-compare]').click();
           assert.notEqual(await scene.innerHTML(),before);
-          if(target)assert.equal(await scene.locator('[data-block]').count(),0);
+          if(target){
+            assert.equal(await scene.locator('[data-block]').count(),0);
+            const modes=movie.locator('[data-reversal]:not([data-reversal=""])');
+            assert.equal(await modes.count(),target==='IIa'?1:2);
+            for(const mode of await modes.all()){
+              await mode.click();
+              await movie.locator('input').fill('0');
+              const initial=await scene.innerHTML();
+              await movie.locator('input').fill('7.9');
+              assert.notEqual(await scene.innerHTML(),initial);
+              assert.equal(await scene.locator('[d*="NaN"]').count(),0);
+              assert.equal(await mode.getAttribute('aria-pressed'),'true');
+              await movie.locator('[data-compare]').click();
+              await movie.locator('[data-compare]').click();
+              assert.equal(await mode.getAttribute('aria-pressed'),'true');
+            }
+          }
         }
       }
     }

@@ -26,6 +26,7 @@ export function createDrugAnimations(host,getLang){
   const t=(tr,en)=>getLang()==='en'?en:tr;
   const selected={conduction:'atropine',mechanisms:'ace'};
   let topic,frame,visible=false,last,time=0,draw,treated=true;
+  let reversal='';
   let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const get=s=>el.querySelector(s);
   function paint(){
@@ -51,19 +52,28 @@ export function createDrugAnimations(host,getLang){
     el.hidden=!Object.hasOwn(selected,id);
     if(el.hidden){sync();return;}
     const ep=id==='conduction',options=ep?drugs:mechanisms;
-    if(options.some(([v])=>v===agent)){selected[id]=agent;treated=true;time=0;}
+    if(options.some(([v])=>v===agent)){selected[id]=agent;reversal='';treated=true;time=0;}
     const key=selected[id];
+    const antidote={
+      warfarin:t('K₁ vitamini','Vitamin K₁'),dabigatran:t('İdarusizumab','Idarucizumab'),
+      rivaroxaban:'Andexanet alfa',apixaban:'Andexanet alfa'
+    }[key];
+    const modes=antidote?[['specific',antidote]]:[];
+    if(antidote&&key!=='dabigatran')modes.push(['pcc',t('4 faktörlü PCC','4-factor PCC')]);
     el.innerHTML=`<div class="dm-controls">${options.map(([value,tr,en])=>`<button data-agent="${value}" aria-pressed="${key===value}">${t(tr,en)}</button>`).join('')}</div>
+      ${antidote?`<div class="dm-controls"><strong>${t('Etkiyi geri çevir','Reversal')}</strong>
+        ${[['',t('İlaç etkisi','Drug effect')],...modes].map(([mode,name])=>`<button data-reversal="${mode}" aria-pressed="${treated&&reversal===mode}">${name}</button>`).join('')}</div>`:''}
       <div class="dm-controls"><button data-run></button><button data-replay>↻ ${t('Başa al','Restart')}</button>
-      ${ep?'':`<button data-compare aria-pressed="${!treated}">${treated?t('İlaçsız göster','Show baseline'):t('İlacı göster','Show drug')}</button>`}
+      ${ep?'':`<button data-compare aria-pressed="${!treated}">${treated?t('İlaçsız göster','Show baseline'):reversal?t('Geri çevirmeyi göster','Show reversal'):t('İlacı göster','Show drug')}</button>`}
       <input aria-label="${t('Animasyon zamanı','Animation time')}" type="range" min="0" max="7.999" step=".001"></div>
       <div data-scene></div>`;
-    draw=(ep?drugConduction:drugMechanism)(get('[data-scene]'),key,t,treated);
+    draw=(ep?drugConduction:drugMechanism)(get('[data-scene]'),key,t,treated,treated?reversal:'');
     sync();
   }
   el.onclick=e=>{
     const d=e.target.dataset;
-    if(d.agent){history.replaceState(null,'','#/'+topic+'/'+d.agent);selected[topic]=d.agent;treated=true;time=playing?0:3.5;show(topic);return;}
+    if(d.agent){history.replaceState(null,'','#/'+topic+'/'+d.agent);selected[topic]=d.agent;reversal='';treated=true;time=playing?0:3.5;show(topic);return;}
+    if(d.reversal!=null){reversal=d.reversal;treated=true;time=playing?0:6.6;show(topic);return;}
     if(d.compare!=null){treated=!treated;show(topic);return;}
     if(d.run!=null)playing=!playing;
     if(d.replay!=null){time=0;playing=true;}
