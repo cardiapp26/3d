@@ -99,7 +99,7 @@ function platelets(t,on,id){
   };
 }
 
-export function drugMechanism(el,id,t,on){
+export function drugMechanism(el,id,t,on,reversal){
   const models={
     warfarin, dabigatran:directInhibitor, rivaroxaban:directInhibitor, apixaban:directInhibitor,
     clopidogrel:p2y12, prasugrel:p2y12, ticagrelor:p2y12,
@@ -107,10 +107,10 @@ export function drugMechanism(el,id,t,on){
     ufh:()=>heparin(t,on,false), lmwh:()=>heparin(t,on,true),
     asa:()=>platelets(t,on,id), tirofiban:()=>platelets(t,on,id), abciximab:()=>platelets(t,on,id)
   };
-  const model=models[id](id,t,on);
+  const model=reversal?reversalModel(id,t,reversal):models[id](id,t,on);
   el.innerHTML=`<div class="dm-dark"><svg viewBox="0 0 600 320" aria-hidden="true"></svg></div>
     <div class="dm-cards">${model.steps.map((v,i)=>`<div><b>${i+1}</b> · ${v}</div>`).join('')}</div>
-    <p class="dm-info">${model.note}</p><a href="${model.source}">${t('Mekanizma kaynağı','Mechanism reference')}</a>`;
+    <p class="dm-info">${model.note}${model.warning||''}</p><a href="${model.source}">${t('Mekanizma kaynağı','Mechanism reference')}</a>`;
   const scene=el.querySelector('svg'),cards=el.querySelectorAll('.dm-cards>div');
   return u=>{
     scene.innerHTML=model.art(u);
@@ -215,6 +215,57 @@ function directInhibitor(id,t,on){
         })+
         label(490,249,mesh>0?(on?'Fibrin ↓':t('Fibrin ağı','Fibrin mesh')):'')+
         label(300,298,t('Mavi · Protrombin     Altın · Trombin ve fibrinojen','Blue · Prothrombin     Gold · Thrombin and fibrinogen'));
+    }
+  };
+}
+
+function reversalModel(id,t,mode){
+  const war=id==='warfarin',dab=id==='dabigatran',pcc=mode==='pcc';
+  const drug={warfarin:t('Varfarin','Warfarin'),dabigatran:'Dabigatran',apixaban:t('Apiksaban','Apixaban'),rivaroxaban:t('Rivaroksaban','Rivaroxaban')}[id];
+  const target=dab?'IIa':'Xa';
+  const agent=pcc?'4F-PCC':war?t('K₁ vitamini','Vitamin K₁'):dab?t('İdarusizumab','Idarucizumab'):'Andexanet alfa';
+  const source=war||pcc?'https://www.acc.org/Latest-in-Cardiology/ten-points-to-remember/2020/07/10/11/26/2020-ACC-Expert-Consensus-Decision-Pathway-on-Bleeding':
+    'https://www.ema.europa.eu/en/medicines/human/EPAR/'+(dab?'praxbind':'ondexxya');
+  const warning=!war&&!dab&&!pcc?` <a href="https://www.fda.gov/vaccines-blood-biologics/safety-availability-biologics/update-safety-andexxa">${t('FDA uyarısı','FDA warning')}</a> ${t('Tromboemboli riski nedeniyle ABD’de satış Aralık 2025’te sona erdi. Ruhsat durumu ülkeye göre değişir.','US sales ended in December 2025 following thromboembolic safety concerns. Authorization varies by country.')}`:'';
+  const steps=pcc?[t('İlaç dolaşımda kalır','Drug remains in circulation'),'4F-PCC → II, VII, IX, X',t('Faktör düzeyleri artar','Factor levels rise'),t('Trombin oluşumu desteklenir','Thrombin generation supported')]:
+    war?[t('VKORC1 baskılanmış','VKORC1 inhibited'),t('K₁ indirgenir','Vitamin K₁ reduced'),t('γ-karboksilasyon artar','γ-carboxylation increases'),t('Yeni işlevsel faktörler','New functional factors')]:
+    [target+t(' inhibe',' inhibited'),agent+t(' ilacı bağlar',' binds drug'),t('Serbest ilaç azalır','Free drug falls'),dab?t('Fibrin oluşumu artabilir','Fibrin formation can increase'):t('Trombin oluşumu artabilir','Thrombin generation can increase')];
+  const note=pcc?t('Dört faktörlü protrombin kompleks konsantresi (4F-PCC) hazır faktör sağlar. İlacı bağlamaz. ','Four-factor prothrombin complex concentrate (4F-PCC) supplies preformed factors without binding the drug. ')+
+    (war?t('Hızlı ancak geçici replasman sağlar. K₁ vitamini ise yeni faktör üretimini destekler.','Replacement is rapid but temporary. Vitamin K₁ supports new factor synthesis.'):
+      t('Xa inhibitörlerinde özgül olmayan bir destek yöntemidir. Xa inhibisyonu sürerken trombin üretimini destekleyebilir.','This is nonspecific support for Xa inhibitors. It may improve thrombin generation despite ongoing Xa inhibition.')):
+    war?t('K₁ vitamini alternatif indirgenme yollarıyla kullanılabilir hale gelir. Karaciğerde yeni faktörlerin işlev kazanması saatler alır. K₁, varfarini doğrudan bağlamaz.','Alternative reduction pathways make vitamin K₁ available. Formation of functional factors in the liver takes hours. Vitamin K₁ does not bind warfarin.'):
+    dab?t('İdarusizumab, dabigatranı yüksek afiniteyle bağlayan bir antikor parçasıdır (Fab). Serbest dabigatran azalınca trombin yeniden fibrinojeni parçalayabilir.','Idarucizumab is an antibody fragment (Fab) that binds dabigatran with high affinity. As free drug falls, thrombin can again cleave fibrinogen.'):
+    t('Andexanet alfa, katalitik olarak etkisiz bir Xa benzeridir. İnhibitörü bağlayarak doğal Xa üzerindeki baskıyı azaltır. Kendisi trombin üretmez.','Andexanet alfa is a catalytically inactive Xa decoy. It binds the inhibitor, reducing inhibition of native Xa. It cannot generate thrombin itself.');
+  return {source,warning,steps,note:note+t(' Süreler temsilidir. Geri çevirme tromboz riski taşır.',' Timing is illustrative. Reversal carries thrombotic risk.'),
+    art:u=>{
+      const bind=ramp(u,.22,.5),restore=ramp(u,.5,.76),result=ramp(u,.73,.98);
+      const title=label(300,27,drug+'  ·  '+agent);
+      if(war||pcc){
+        const ready=pcc?bind:result;
+        return title+label(143,78,war?'VKORC1':'Xa')+cross(143,106)+
+          label(423,78,pcc?'4F-PCC':'K₁ → KH₂')+
+          (pcc?line('M370 95h106v41H370Z',blue,4):
+            line('M298 98Q358 179 554 117',mint,4)+label(152,173,'γ-'+t('karboksilasyon','carboxylation')))+
+          repeat(4,i=>{
+            const x=346+i*48;
+            return dot(x,113+bind*25,7,pcc?blue:bind>.5?mint:gold);
+          })+
+          '<rect x="18" y="203" width="564" height="70" rx="35" fill="#77344a"/>'+
+          label(133,244,t('Dolaşım','Circulation'))+
+          repeat(4,i=>{
+            const x=313+i*67,y=148+90*ready;
+            return `<g opacity="${pcc?1:restore}">`+dot(x,y,22,'#205663')+label(x,y+6,['II','VII','IX','X'][i])+dot(x,y-21,5,mint)+'</g>';
+          })+label(300,302,pcc?t('Hazır faktörler · hızlı destek','Preformed factors · rapid support'):t('Karaciğerde sentez · saatler','Hepatic synthesis · hours'));
+      }
+      const x=170+260*bind;
+      return title+label(155,83,dab?t('Trombin','Thrombin'):t('Doğal Xa','Native Xa'))+
+        dot(155,153,47,restore>.5?'#247161':'#52596b')+label(155,160,target)+
+        label(440,83,dab?'Fab':t('İnaktif Xa benzeri','Inactive Xa decoy'))+
+        (dab?line('M405 118L430 152L455 118M430 152V195',blue,15):dot(447,154,44,'#416f94'))+
+        dot(x,119,14,red)+label(300,53,t('Kırmızı · ilaç','Red · drug'))+
+        line('M65 251H530',mint,2)+
+        repeat(6,i=>dot(65+result*(170+i*54),251,7,gold))+
+        label(300,300,dab?t('Fibrinojen → Fibrin','Fibrinogen → Fibrin'):t('Protrombin → Trombin','Prothrombin → Thrombin'));
     }
   };
 }
