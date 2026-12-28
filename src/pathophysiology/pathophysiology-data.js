@@ -150,6 +150,12 @@ export const PATHOPHYS_STATIONS = [
   },
 
   {
+    id: 'mi-ecg', group: 'coronary',
+    title: t('Miyokart enfarktüsünde EKG ve hasar vektörü','ECG and injury vector in myocardial infarction'),
+    shortTitle: t('MI ve EKG değişiklikleri','MI and ECG changes'),
+    intro: t('Koroner bölgeyi seçin. Hasar vektörüne bakan derivasyonlarda ST yükselir, karşı yönde çökebilir.','Choose a territory. ST rises in leads facing the injury vector and may fall in opposing leads.')
+  },
+  {
     id: 'heart-failure',
     group: 'myocardial-pericardial',
     title: t('Kalp Yetersizliği: HFrEF vs HFpEF, Nörohormonlar ve Kardiyomiyopatiler', 'Heart Failure: HFrEF vs HFpEF, Neurohormones & Cardiomyopathies'),

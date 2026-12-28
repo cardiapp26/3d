@@ -30,10 +30,10 @@ const { startApp } = require('./lib/app-server.cjs');
 
     // Verify all stations are numbered in sidebar order.
     const stations = await page.$$eval('.pathophys-nav-item', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
-    assert.equal(stations.length, 23, `Should have 23 stations in nav, found: ${stations.length}`);
+    assert.equal(stations.length, 24, `Should have 24 stations in nav, found: ${stations.length}`);
     assert.equal(await page.locator('.pathophys-nav-group').count(), 5, 'five station groups');
     assert.equal(await page.locator('[data-station]').first().getAttribute('data-station'), 'electrophys');
-    assert.deepEqual(await page.locator('.nav-item-num').allTextContents(), Array.from({ length: 23 }, (_, i) => String(i + 1).padStart(2, '0')));
+    assert.deepEqual(await page.locator('.nav-item-num').allTextContents(), Array.from({ length: 24 }, (_, i) => String(i + 1).padStart(2, '0')));
     await page.waitForSelector('[data-ep-film] svg');
     assert.equal(await page.locator('[data-pathophys-station-num]').textContent(), 'İSTASYON 01');
 
@@ -268,6 +268,56 @@ const { startApp } = require('./lib/app-server.cjs');
     await pulsePanel.locator('[data-toggle]').click();
     await page.waitForFunction(()=>Number(document.querySelector('.pulse-demo [data-scrub]').value)>.55);
     await page.click('[data-pathophys-lang="tr"]');
+    await page.click('[data-station="mi-ecg"]');
+    const mi=page.locator('.mi-view');
+    await mi.locator('[data-phase="2"]').click();
+    assert.equal(await mi.locator('.mi-paper > svg').count(),12);
+    for(const lead of ['I','aVL','V2'])assert.match(await mi.locator('.mi-paper [data-ecg="'+lead+'"]').textContent(),/↑/);
+    assert.match(await mi.locator('.mi-pair').textContent(),/III.*↓.*−III.*↑/s);
+    for(const id of ['inferior','inferolateral','anterior']){
+      await topic(id);
+      for(let j=0;j<5;j++){
+        await mi.locator('[data-phase="'+j+'"]').click();
+        assert.equal(await mi.locator('[d*="NaN"]').count(),0);
+      }
+      await mi.locator('input').fill('90');
+      assert.equal(await mi.locator('output').textContent(),'90°');
+    }
+    await topic('coronary-map');
+    const selectCor = (key,value)=>mi.locator(`[data-action="${key}"][value="${value}"]`).click();
+    for(const [idx,lead] of ['V3','III','V6'].entries()){
+      await selectCor('vessel',idx);
+      assert.match(await mi.locator(`[data-ecg="${lead}"]`).textContent(),/↑/);
+    }
+    for(const prox of [0,1])for(const inf of [0,1]){
+      await selectCor('proximal',prox);
+      await selectCor('inferior',inf);
+      const ecg=await mi.locator('.mi-paper').innerHTML();
+      await selectCor('level',prox+inf);
+      assert.equal(await mi.locator('.mi-paper').innerHTML(),ecg);
+      assert.match(await mi.locator('[data-ecg="V2"]').textContent(),/↓/);
+    }
+    await mi.locator('[data-action=baseline]').click();
+    assert.doesNotMatch(await mi.locator('.mi-paper').textContent(),/↑|↓/);
+    await topic('chest');
+    assert.equal(await mi.locator('[data-chest]').count(),9);
+    await mi.locator('[data-step="1"]').click();
+    assert.equal(await mi.locator('[data-chest]').count(),6);
+    await topic('serial');
+    await mi.locator('[data-step="1"]').click();
+    assert.equal(await mi.locator('.ec-serial svg').count(),3);
+    await topic('quiz');
+    for(let q=0;q<6;q++){
+      await mi.locator('[data-answer="0"]').click();
+      assert.equal(await mi.locator('[data-answer]:disabled').count(),6);
+      await mi.locator('[data-next]').click();
+    }
+    assert.match(await mi.locator('h3').innerText(),/1\/6/);
+    await page.click('[data-station="electrophys"]');
+    await topic('wenckebach');
+    await page.locator('.ec-study [data-step="3"]').click();
+    assert.match(await page.locator('.ec-study .mi-reason').innerText(),/QRS/);
+    await topic("ep");
     // Test Classic Pathophysiology Stations
     await page.click('[data-station="ischemic-cascade"]');
     await page.waitForSelector('.mvo2-scale-svg');

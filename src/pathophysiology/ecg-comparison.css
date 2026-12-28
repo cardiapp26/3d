@@ -1,0 +1,18 @@
+.ec-chest{display:grid;grid-template-columns:repeat(3,1fr)}
+.ec-study svg{display:block;width:100%;font:600 16px system-ui}
+.ec-chest svg,.ec-serial svg{background-color:#fffaf6;background-image:linear-gradient(#e9afa955 1px,transparent 1px),linear-gradient(90deg,#e9afa955 1px,transparent 1px);background-size:5% 7.142857%;outline:1px solid #ecd2cd}
+.ec-serial{max-width:630px;margin:auto}
+.ec-serial svg{background-size:16px 16px}
+.ec-ladder{background:#113736;border-radius:12px}
+.ec-bars{display:flex;text-align:center;padding:8px;background:#eff6f4;border-radius:10px;margin-top:12px}
+.ec-bars div{flex:1;font-weight:700}
+.ec-bars span{display:block;height:96px;position:relative;background:linear-gradient(transparent 49%,#9eaeab 49% 51%,transparent 51%)}
+.ec-bars span:after{content:'';position:absolute;left:30%;width:40%;height:var(--shift);border-radius:3px}
+.ec-bars .positive:after{background:#b04732;bottom:50%;transform-origin:bottom}
+.ec-bars .negative:after{background:#21689c;top:50%;transform-origin:top}
+@keyframes ec-grow{from{transform:scaleY(0)}}
+@media(prefers-reduced-motion:no-preference){
+.ec-study:not(.ec-paused) .ec-scan{animation:mc-pass 2.1s linear infinite}
+.ec-bars span:after{animation:ec-grow .6s ease-out}
+}
+@container(max-width:500px){.ec-chest{grid-template-columns:repeat(2,1fr)}.ec-study svg{font-size:19px}.ec-bars{font-size:12px}}
