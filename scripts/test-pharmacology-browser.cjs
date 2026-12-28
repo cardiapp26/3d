@@ -16,7 +16,7 @@ const { resolve } = require('node:path');
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(`${APP}/pharmacology/?lang=tr`);
     await page.waitForSelector('.pharma-card');
-    assert.equal(await page.locator('[data-pharma-chapter]').count(), 10, 'ten chapters including vasoactive');
+    assert.equal(await page.locator('[data-pharma-chapter]').count(), 12, "twelve chapters");
     assert.equal(await page.locator('html').getAttribute('lang'), 'tr');
     assert.ok(await page.locator('.pharmaviz-map').isVisible());
     await page.locator('.pharmaviz-target[data-target=kidney]').click();
@@ -24,6 +24,22 @@ const { resolve } = require('node:path');
     await page.locator('[data-pharma-half-life]').fill('12');
     assert.equal(await page.locator('[data-pharma-remaining]').textContent(), '25.0%');
     assert.equal(await page.locator('[data-pharma-electrical]').isVisible(), false, 'EP lab belongs to antiarrhythmics only');
+    for(const chapter of [10,11]){
+      await page.locator('[data-pharma-chapter="'+chapter+'"]').click();
+      const movie=page.locator('.drug-movie');
+      assert.equal(await movie.locator('[data-agent]').count(),chapter===10?20:7);
+      for(const button of await movie.locator('[data-agent]').all()){
+        await button.click();
+        await movie.locator('input').fill('6.4');
+        assert.equal(await movie.locator('[d*="NaN"]').count(),0);
+        if(chapter===11){
+          const scene=movie.locator('svg');
+          const before=await scene.innerHTML();
+          await movie.locator('[data-compare]').click();
+          assert.notEqual(await scene.innerHTML(),before);
+        }
+      }
+    }
     const anti = PHARMA_TOPICS.findIndex(topic => topic.id === 'antiarrhythmics');
     await page.locator(`[data-pharma-chapter="${anti}"]`).click();
     assert.ok(page.url().endsWith('#/antiarrhythmics'));
@@ -209,7 +225,12 @@ const { resolve } = require('node:path');
     await page.locator('.hfpharma').screenshot({ path: '/tmp/hf-pharmacology-desktop.png' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('[data-pharma-lang=tr]').click();
+    async function openTopics(){
+      const toggle=page.locator('[data-pharma-chapters] [data-sublist-toggle]');
+      if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+    }
     const lipidIndex = PHARMA_TOPICS.findIndex(topic => topic.id === 'lipids');
+    await openTopics();
     await page.locator(`[data-pharma-chapter="${lipidIndex}"]`).click();
     assert.ok(await page.locator('[data-pharma-lipids]').isVisible());
     assert.ok(await page.locator('[data-pharma-lipoproteins]').isVisible());
@@ -285,6 +306,7 @@ const { resolve } = require('node:path');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('[data-pharma-lang=tr]').click();
     const anginaIndex = PHARMA_TOPICS.findIndex(topic => topic.id === 'antianginals');
+    await openTopics();
     await page.locator(`[data-pharma-chapter="${anginaIndex}"]`).click();
     assert.ok(await page.locator('[data-pharma-angina]').isVisible());
     assert.equal(await page.locator('[data-angina-drug]').count(), 8);
@@ -309,6 +331,7 @@ const { resolve } = require('node:path');
     await page.locator('.anginalab').screenshot({ path: '/tmp/angina-desktop.png' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('[data-pharma-lang=tr]').click();
+    await openTopics();
     await page.locator('[data-pharma-chapter="8"]').click();
     assert.equal(await page.locator('.pharma-interactions .pharma-card').count(), PHARMA_INTERACTIONS.length);
     assert.match(await page.locator('.pharma-interactions').textContent(), /Adenozin \+ metilksantinler/);
@@ -316,6 +339,7 @@ const { resolve } = require('node:path');
     assert.match(await page.locator('.pharma-interactions').textContent(), /Adenozin \+ karbamazepin/);
     const overflows = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     assert.equal(overflows, false, 'mobile page fits viewport');
+    await openTopics();
     await page.locator('[data-pharma-chapter="4"]').click();
     assert.equal(await page.locator('[data-pharma-electrical]').isVisible(), true);
     assert.equal(await page.locator('.pharmaep-phases button').count() >= 3, true);

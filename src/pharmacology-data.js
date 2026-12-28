@@ -1796,3 +1796,13 @@ export const PHARMA_QUESTIONS = [
     ]
   }
 ];
+
+PHARMA_TOPICS.push({
+  id:'conduction', cards:[],
+  title:{tr:'İlaçlar ve kalp iletimi',en:'Drugs and cardiac conduction'},
+  intro:{tr:'Sinüs düğümünden Purkinje liflerine uyarıyı izleyin. İlaçları ve hücresel hedeflerini karşılaştırın.',en:'Follow activation from the sinus node to the Purkinje fibers. Compare drugs and their cellular targets.'}
+},{
+  id:'mechanisms', cards:[],
+  title:{tr:'İlaç mekanizmaları ve yan etkiler',en:'Drug mechanisms and adverse effects'},
+  intro:{tr:'İlaç hedefini seçin. Normal işleyiş ile ilaç etkisini aynı aşamada karşılaştırın.',en:'Select a target. Compare normal physiology and drug effects at the same stage.'}
+});

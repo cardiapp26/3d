@@ -1,3 +1,4 @@
+import { createDrugAnimations } from './drug-animations.js';
 import { initialLanguage, rememberLanguage } from './entry-language.js';
 import { mountSiteHeader } from './site-header.js';
 import { createPersonalNotes } from './personal-notes.js';
@@ -46,6 +47,7 @@ const angina = createAnginaPanel({ mount: document.querySelector('[data-pharma-a
 const antihypertensive = createAntihypertensiveLab({ mount: document.querySelector('[data-pharma-antihypertensive]'), getLang: () => lang });
 const vasoactive = createVasoactivePanel({ mount: document.querySelector('[data-pharma-vasoactive]'), getLang: () => lang });
 const pressor = createPressorLab({ mount: document.querySelector('[data-pharma-pressor]'), getLang: () => lang });
+const animated = createDrugAnimations(document.querySelector(".pharma-main"),()=>lang);
 const panel = createPharmacologyPanel({
   mount: document.querySelector('[data-pharma-panel]'), getLang: () => lang,
   showTopicNav: false, onTopic: index => selectTopic(index),
@@ -103,7 +105,7 @@ function renderHeading() {
   document.querySelectorAll('[data-pharma-chapter]').forEach(button => button.setAttribute('aria-current', String(Number(button.dataset.pharmaChapter) === topicIndex)));
 }
 
-function selectTopic(index, updateUrl = true) {
+function selectTopic(index, updateUrl = true,agent) {
   if (!PHARMA_TOPICS[index]) return;
   topicIndex = index;
   renderHeading();
@@ -123,14 +125,16 @@ function selectTopic(index, updateUrl = true) {
   document.querySelector('[data-pharma-antihypertensive]').hidden = PHARMA_TOPICS[index].id !== 'antihypertensives';
   document.querySelector('[data-pharma-vasoactive]').hidden = PHARMA_TOPICS[index].id !== 'vasoactive';
   document.querySelector('[data-pharma-pressor]').hidden = PHARMA_TOPICS[index].id !== 'vasoactive';
-  document.querySelector('[data-pharma-panel]').hidden = PHARMA_TOPICS[index].id === 'vasoactive';
+  const id=PHARMA_TOPICS[index].id;
+  animated.show(id,agent);
+  document.querySelector('[data-pharma-panel]').hidden = ['vasoactive','conduction','mechanisms'].includes(id);
   if (updateUrl) history.replaceState(null, '', `#/${PHARMA_TOPICS[index].id}`);
 }
 
 function followHash() {
-  const id = location.hash.replace(/^#\/?/, '');
+  const [id,agent] = location.hash.replace(/^#\/?/, '').split('/');
   const index = PHARMA_TOPICS.findIndex(topic => topic.id === id);
-  selectTopic(index < 0 ? 0 : index, false);
+  selectTopic(index < 0 ? 0 : index, false,agent);
 }
 
 document.querySelectorAll('[data-pharma-lang]').forEach(button => button.addEventListener('click', () => {
@@ -156,6 +160,7 @@ document.querySelectorAll('[data-pharma-lang]').forEach(button => button.addEven
   angina.refresh();
   vasoactive.refresh();
   pressor.refresh();
+  animated.show(PHARMA_TOPICS[topicIndex].id);
   antihypertensive.refresh();
 }));
 window.addEventListener('hashchange', followHash);

@@ -1,0 +1,112 @@
+import heart from './assets/conduction-heart.webp';
+
+const ramp=(u,start,end)=>Math.max(0,Math.min(1,(u-start)/(end-start)));
+const label=(x,y,value)=>`<text x="${x}" y="${y}" text-anchor="middle">${value}</text>`;
+const dot=(x,y,r,color)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
+const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
+const gold='#ffcc78',mint='#87f2ce',red='#ff8179',blue='#70c8f1';
+const line=(d,color,w)=>`<path d="${d}" stroke="${color}" stroke-width="${w}" stroke-linecap="round" fill="none"/>`;
+const cross=(x,y)=>line(`M${x-12} ${y-12}l24 24m-24 0l24 -24`,red,6);
+
+function cough(t,on){
+  return {
+    source:'https://pmc.ncbi.nlm.nih.gov/articles/PMC4112303/',
+    steps:on?[t('ACE inhibe olur','ACE is inhibited'),t('Bradikinin ve P maddesi daha az yıkılır','Less bradykinin and substance P are degraded'),t('Vagal duyu lifleri duyarlılaşabilir','Vagal sensory fibers may become sensitized'),t('Kuru öksürük tetiklenebilir','Dry cough can be triggered')]:
+      [t('ACE aktif','ACE active'),t('Peptitler yıkılır','Peptides are degraded'),t('Daha az duyusal uyarı','Less sensory stimulation'),t('Öksürük eşiği korunur','Cough threshold maintained')],
+    note:t('ACE (kininaz II), anjiyotensin I dönüşümü yanında bradikinin ve P maddesinin yıkımına katılır. Hava yolu duyu liflerinin duyarlılaşması olası mekanizmalardan biridir. Her hastada öksürük gelişmez.','ACE (kininase II) participates in both angiotensin I conversion and peptide degradation. Sensitization of airway nerves is one proposed mechanism. Not everyone develops cough.'),
+    art:u=>{
+      const signal=ramp(u,.5,.85);
+      return label(155,30,t('Hava yolu mukozası','Airway mucosa'))+label(473,30,t('Vagal duyu lifi','Vagal sensory fiber'))+
+        repeat(17,i=>`<rect x="${12+i*34}" y="198" width="32" height="65" rx="10" fill="#c67d70"/>`+dot(28+i*34,243,7,'#854659')+line(`M${20+i*34} 197l-5 -15m16 15l-5 -15`,'#f2c4ab',3))+
+        line('M571 230Q475 210 412 167L368 135M412 167L411 104M390 151L348 165',gold,6)+
+        dot(177,145,32,'#357871')+label(177,150,'ACE')+(on?cross(177,145):'')+
+        repeat(14,i=>{const f=(i*.13+u*.9)%1;return dot(32+f*(on?360:149),73+25*Math.sin(i*7+u*9)+f*52,on?6:6*(1-f),i%2?mint:blue)})+
+        (on&&signal?dot(411+160*signal,166+63*signal,8,gold):'')+
+        (on&&u>.75?repeat(3,i=>line(`M${457+i*28} 80q${15+10*Math.sin(55*u)} 24 0 48`,gold,4)):'')+
+        label(300,293,t('Yeşil · Bradikinin      Mavi · P maddesi','Green · Bradykinin      Blue · Substance P'));
+    }
+  };
+}
+
+function nitrate(t,on){
+  return {
+    source:'https://www.ncbi.nlm.nih.gov/books/NBK482382/',
+    steps:on?[t('Nitrogliserin · NO','Nitroglycerin · NO'),'sGC ↑ → cGMP ↑',t('Venöz kapasite artar','Venous capacitance rises'),t('Venöz dönüş ve ön yük azalır','Venous return and preload fall')]:
+      [t('Başlangıç','Baseline'),t('Düz kas tonusu','Smooth muscle tone'),t('Venöz kapasite','Venous capacitance'),t('Kalbe dönüş','Venous return')],
+    note:t('Perlinganit (nitrogliserin) NO aracılığıyla çözünür guanilat siklazı uyarır. cGMP artışı damar düz kasını gevşetir. Özellikle venlerde kan depolanması artar. Sol ventrikül doluş basıncı ve duvar gerilimi azalabilir.','Perlinganit (nitroglycerin) stimulates soluble guanylate cyclase via NO. Rising cGMP relaxes vascular smooth muscle. Venous pooling increases, which can lower LV filling pressure and wall stress.'),
+    art:u=>{
+      const k=on?ramp(u,.3,.77):0,r=27+32*k;
+      return label(199,32,t('Venöz kan deposu','Venous reservoir'))+label(490,32,t('Kalp','Heart'))+
+        line('M26 155H452','#508daf',48)+line('M80 155H300','#71c8e0',2*r+12)+line('M80 155H300','#245884',2*r)+
+        repeat(26,i=>dot(69+(i*83+u*195)%240,155+Math.sin(i*7+u*4)*r*.74,6,'#f29489'))+
+        repeat(5,i=>dot(348+((u*340+i*23)%108),155,i<5-3*k?6:0,red))+
+        `<image href="${heart}" x="390" y="45" width="184" height="224"/>`+
+        label(184,268,on?'NO → sGC → cGMP ↑':t('Bazal tonus','Resting tone'))+label(474,283,k>.8?t('Ön yük ↓','Preload ↓'):t('Ön yük','Preload'));
+    }
+  };
+}
+
+function heparin(t,on,short){
+  return {
+    source:'https://pmc.ncbi.nlm.nih.gov/articles/PMC5531654/',
+    steps:on?[t('Pentasakkarit AT’ye bağlanır','Pentasaccharide binds AT'),t('Antitrombin etkinleşir','Antithrombin activates'),t('Xa inhibisyonu hızlanır','Xa inhibition accelerates'),short?t('Kısa zincir IIa’ya erişemez','Short chain cannot bridge IIa'):t('Uzun zincir IIa’yı da bağlar','Long chain also binds IIa')]:
+      [t('Heparin yok','No heparin'),t('Bazal antitrombin','Basal antithrombin'),t('Xa aktif','Xa active'),t('Trombin fibrin oluşumunu sağlar','Thrombin promotes fibrin formation')],
+    note:t('AT = antitrombin. Xa inhibisyonu için AT’ye bağlanan beşli dizi yeterlidir. Trombin (IIa) için aynı zincirin iki proteine köprü kurması gerekir (en az 18 şeker). DMAH farklı uzunluklarda zincirler içerir. Anti-Xa etkisi baskındır, anti-IIa etkisi sıfır değildir.','AT = antithrombin. The AT-binding pentasaccharide suffices for Xa inhibition. Thrombin (IIa) requires a bridge of at least 18 sugars. LMWH is a mixture of chain lengths with stronger anti-Xa than anti-IIa activity.'),
+    art:u=>[0,1].map(row=>{
+      const y=88+row*143,bridge=row&&!short,canBind=on&&(!row||bridge);
+      const k=canBind?ramp(u,row ? .64:.36,row ? .87:.63):0;
+      const x=446-206*k;
+      return label(63,y+5,row?'Anti-IIa':'Anti-Xa')+
+        (on?repeat(short?11:21,i=>dot(112+i*16,y+82-45*ramp(u,0,.28),7,i>=2&&i<7?gold:blue)):'')+
+        dot(176,y,34,on&&u>.24?'#267c68':'#53646e')+label(176,y+5,'AT')+
+        dot(x,y,30,'#943b52')+label(x,y+5,row?'IIa':'Xa')+(k===1?cross(x,y):'')+
+        (bridge&&on?line(`M${x} ${y+30}v7`,gold,4):'')+
+        label(504,y-32,k===1?t('İnhibe','Inhibited'):t('Aktif','Active'));
+    }).join('')
+  };
+}
+
+function platelets(t,on,id){
+  const asa=id==='asa',fab=id==='abciximab';
+  return {
+    source:asa?'https://www.ncbi.nlm.nih.gov/books/NBK261078/':'https://pmc.ncbi.nlm.nih.gov/articles/PMC6906352/',
+    steps:!on?['COX-1 → TXA₂',t('Trombosit aktivasyonu','Platelet activation'),'GP IIb/IIIa',t('Fibrinojen köprüsü','Fibrinogen bridge')]:
+      asa?[t('COX-1 asetillenir','COX-1 acetylation'),'TXA₂ ↓',t('Aktivasyon azalır','Activation reduced'),t('Agregasyon azalır','Aggregation reduced')]:
+      [t('Trombosit aktivasyonu','Platelet activation'),fab?'Abciximab · Fab':t('Tirofiban · Küçük molekül','Tirofiban · Small molecule'),t('GP IIb/IIIa bloke','GP IIb/IIIa blocked'),t('Fibrinojen bağlanamaz','Fibrinogen binding inhibited')],
+    note:asa?t('Aspirin trombosit COX-1 enzimini geri dönüşümsüz asetiller. Tromboksan A₂ üretimi azalır. Diğer aktivasyon yolları çalışabilir. GP IIb/IIIa doğrudan bloke edilmez.','Aspirin irreversibly acetylates platelet COX-1. Thromboxane A₂ production falls. Other activation pathways remain available. It does not directly block GP IIb/IIIa.'):
+      t('Fibrinojen iki aktif trombositin αIIbβ3 reseptörlerini bağlar. ','Fibrinogen links αIIbβ3 receptors on activated platelets. ')+(fab?t('Abciximab bir antikorun Fab parçasıdır. Reseptöre bağlanarak köprü oluşumunu engeller.','Abciximab is an antibody Fab fragment that binds the receptor to prevent bridging.'):t('Tirofiban bağlanma bölgesini geri dönüşümlü olarak işgal eden küçük bir moleküldür.','Tirofiban is a small molecule that reversibly occupies the binding site.')),
+    art:u=>{
+      const inhibited=asa&&on;
+      const tx=inhibited?1-.9*ramp(u,.25,.48):1;
+      const activation=inhibited ? .15*ramp(u,.5,.72):ramp(u,.05,.4);
+      const down=ramp(u,.45,.8);
+      const y=52+down*(on?43:103);
+      return label(300,23,t('Fibrinojen','Fibrinogen'))+
+        [1,-1].map(s=>{
+          const x=300-160*s,tip=x+87*s;
+          return `<ellipse cx="${x}" cy="155" rx="83" ry="62" fill="#83506a" stroke="#ecabb5" stroke-width="3"/>`+
+            label(x,141,'COX-1')+label(x,176,tx<1?'TXA₂ ↓':'TXA₂')+
+            (inhibited?dot(x-56+13*ramp(u,0,.18),135,8,red):'')+
+            (inhibited&&u>=.18?cross(x+44,135):'')+
+            repeat(7,i=>dot(x-36+i*12,194,4*tx,gold))+
+            line(`M${tip-s*12} 155h${s*18}l${s*14*activation} -14M${tip+s*6} 155l${s*14*activation} 14`,mint,7)+
+            (on&&!asa?dot(tip+s*18,70+85*ramp(u,.2,.45),fab?16:8,red):'')+
+            label(x,246,t('Trombosit','Platelet'));
+        }).join('')+
+        line(`M247 ${y}H353`,gold,6)+dot(247,y,9,gold)+dot(353,y,9,gold)+label(300,204,'αIIbβ3')+
+        label(300,283,on?(asa?'ASA → COX-1':fab?'Fab · Abciximab':'Tirofiban'):t('İlaçsız','Baseline'));
+    }
+  };
+}
+
+export function drugMechanism(el,id,t,on){
+  const model=id==='ace'?cough(t,on):id==='gtn'?nitrate(t,on):['ufh','lmwh'].includes(id)?heparin(t,on,id==='lmwh'):platelets(t,on,id);
+  el.innerHTML=`<div class="dm-dark"><svg viewBox="0 0 600 320" aria-hidden="true"></svg></div>
+    <div class="dm-cards">${model.steps.map((v,i)=>`<div><b>${i+1}</b> · ${v}</div>`).join('')}</div>
+    <p class="dm-info">${model.note}</p><a href="${model.source}">${t('Mekanizma kaynağı','Mechanism reference')}</a>`;
+  const scene=el.querySelector('svg'),cards=el.querySelectorAll('.dm-cards>div');
+  return u=>{
+    scene.innerHTML=model.art(u);
+    cards.forEach((card,i)=>card.style.background=i===Math.floor(u*4)?'#cbefdc':'white');
+  };
+}
