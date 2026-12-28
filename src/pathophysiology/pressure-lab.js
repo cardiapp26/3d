@@ -86,7 +86,9 @@ export function createPressureLab({container,lang}) {
         <p class="bp-sources"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11409525/">AHA · ${tr('Ölçüm','Measurement')}</a> · <a href="https://doi.org/10.1126/sciadv.adi4252">Korotkoff</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK538172/">${tr('Barorefleks','Baroreflex')}</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK556056/">Renin</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK538509/">${tr('Regülasyon','Regulation')}</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK554579/">${tr('İlaçlar','Drugs')}</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8099365/">${tr('Ödem','Edema')}</a></p>
       </section>`;
     root.prepend($('[data-pathways]').closest('section'));
-    stopPulse=mountPulsePressure(root,tr);
+    const wide=mountPulsePressure(root,tr);
+    const narrow=mountPulsePressure(root,tr,true);
+    stopPulse=()=>{wide();narrow();};
     $('canvas').getContext('2d').scale(2,2);
     update();
     draw(clamp((bp.dia+bp.pp*pulse(beat)-cuff+1)/8));
