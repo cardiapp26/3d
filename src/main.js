@@ -31,6 +31,8 @@ let rvotSectionPanel = null, rvFigure2Panel = null, rvFigure3Panel = null;
 import { rememberRoute as rememberAnyRoute } from './entry-route.js';
 import { CARDIA_PAGES, currentPageId, modeHref } from './cardia-pages.js';
 
+const examLanguage = currentPageId()==='exam' && new URLSearchParams(location.search).get('lang');
+if (['tr','en'].includes(examLanguage)) setContentLanguage(examLanguage);
 document.documentElement.lang = getContentLanguage();
 
 // Mode list grouped by learning domain: each page hosts its own groups
@@ -959,7 +961,7 @@ heart?.ready.then(() => {
   if (mode !== 'anatomy') {
     heart.setMode(mode);
     // A venous pulse case opened by a link (tamponade) can differ from its step: keep it.
-    const keepExamPanel = mode === 'exam' && examMode?.getView() === 'jvp';
+    const keepExamPanel = mode === 'exam' && (examMode?.getView() === 'jvp' || location.hash.includes('finding=pulmonic_stenosis'));
     if (lessons[mode]) showStep({ keepExamPanel });
   }
   inspect(currentSelectedId, Boolean(chamberMode(mode)) || mode === 'defects', false);
@@ -1344,6 +1346,15 @@ function handleHashChange() {
     // Cross-page case links: the JVP opens the catheter case and back.
     if (targetMode === 'cath' && urlParams.get('scenario')) { openCathCase(urlParams.get('scenario')); return; }
     if (targetMode === 'exam' && urlParams.get('jvp')) { openJvpCase(urlParams.get('jvp')); return; }
+    if (targetMode === 'exam' && urlParams.get('finding')) {
+      const index = lessons.exam.steps.findIndex(s => s.finding === urlParams.get('finding'));
+      if (index >= 0) { openLessonStep('exam', index); return; }
+      if (urlParams.get('finding') === 'pulmonic_stenosis') {
+        openLessonStep('exam', 0);
+        examMode?.applyStep({ finding: 'pulmonic_stenosis' }, 'auscultation');
+        return;
+      }
+    }
     const targetStructure = urlParams.get('structure') || (hash.match(/#\/structure\/([a-z0-9_-]+)/i)?.[1]);
 
     if (targetMode && modes.some(([id]) => id === targetMode)) {
@@ -2332,6 +2343,7 @@ document.querySelector('#lang-btn')?.addEventListener('click', () => {
 });
 
 async function applyCountryLanguage() {
+  if (['tr','en'].includes(examLanguage)) return;
   if (hasExplicitLanguageChoice()) return;
   try {
     const code = await fetchCountryCode();

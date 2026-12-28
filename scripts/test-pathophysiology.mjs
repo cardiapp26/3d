@@ -63,11 +63,11 @@ test('AV concealment: displayed strips match the lesson and the copy is complete
 });
 
 test('Pathophysiology: data structures and bilingual integrity', () => {
-  assert.equal(PATHOPHYS_STATIONS.length, 21, 'Should have exactly 21 didactic stations');
+  assert.equal(PATHOPHYS_STATIONS.length, 23, 'Should have exactly 23 didactic stations');
   const menuOrder = PATHOPHYS_GROUPS.flatMap(group => PATHOPHYS_STATIONS.filter(st => st.group === group.id));
   assert.equal(menuOrder[0].id, 'electrophys', 'Electrophysiology opens first');
   assert.deepEqual(menuOrder.filter(st => st.group === 'electrophysiology').map(st => st.id), ['electrophys', 'flutter-af', 'atrial-rhythms', 'av-reentry', 'pvc-sites'], 'rhythm stations follow in the same group');
-  assert.deepEqual(menuOrder.map(st => st.num), Array.from({ length: 21 }, (_, i) => String(i + 1).padStart(2, '0')));
+  assert.deepEqual(menuOrder.map(st => st.num), Array.from({ length: 23 }, (_, i) => String(i + 1).padStart(2, '0')));
   for (const st of PATHOPHYS_STATIONS) assert.ok(PATHOPHYS_GROUPS.some(g => g.id === st.group), `${st.id} belongs to a known group`);
   assert.equal(ATHEROMA_MODIFIERS.length, 4, 'four systemic atheroma phenotypes');
   for (const id of ['loads', 'physiology', 'wiggers', 'hypertension-vascular', 'pah-rv', 'myocardial-ckm', 'achd-shunts', 'ischemic-cascade', 'heart-failure', 'pericardial']) {

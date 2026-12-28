@@ -1,0 +1,18 @@
+.valve-exam{padding:clamp(12px,2vw,24px);border:1px solid #dae6df;border-radius:16px;background:white;color:#193e37;line-height:1.5}
+.valve-exam h3{margin:0 0 12px;font-size:22px}
+.ve-stage{display:grid;grid-template-columns:2fr 3fr;align-items:center;gap:10px;background:radial-gradient(ellipse at left,#26504e,#09242b);padding:14px;border-radius:14px}
+.ve-stage svg{width:100%;min-width:0;max-height:350px;overflow:hidden}
+.ve-stage text{text-anchor:middle;fill:#eefbf8;font:600 16px system-ui}
+.ve-tools{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.ve-tools button{font:inherit;color:#184739;border:1px solid #a7c7bc;background:#f4faf7;border-radius:8px;cursor:pointer;padding:8px 12px}
+.ve-tools button:is([aria-pressed=true],[data-play]){background:#175d4d;color:white}
+.valve-exam input{width:100%;accent-color:#175d4d}
+.ve-explain{padding:14px;background:#eef7f3;border-left:4px solid #26876e;border-radius:6px}
+.valve-exam a{color:#146252}
+@media(max-width:680px){.ve-stage{grid-template-columns:1fr}.ve-stage svg:first-child{max-height:245px}}
+.ve-course{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin:12px 0}
+.ve-course>div{background:#eef7f3;padding:14px;border-radius:10px}
+.ve-course p{margin:6px 0 0}
+.ve-tools [data-maneuver]{border-style:dashed;border-width:2px}
+@media(min-width:1025px){.station-topics:not([hidden]){max-height:calc(100vh - var(--site-header-h) - 36px);overflow-y:auto}}
+.ve-stage .ve-flow{grid-column:1/-1;max-height:140px;border-top:1px solid #ffffff30}

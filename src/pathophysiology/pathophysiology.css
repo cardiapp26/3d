@@ -1489,6 +1489,7 @@ body.pathophys-app {
 /* Subtopics share the station's controls, with only the selected view in flow. */
 .pathophys-content[data-topic]:not([data-topic=pulse]) .bp-wide-pulse,
 .pathophys-content[data-topic]:not([data-topic=narrow]) .bp-narrow,
+.pathophys-content[data-topic]:not([data-topic=paradox]) .bp-paradox,
 .pathophys-content[data-topic]:not([data-topic=organs]) .bp-organs,
 .pathophys-content[data-topic]:not([data-topic=cuff]) :is(.bp-sim,.bp-model),
 .pathophys-content[data-topic]:not([data-topic=regulation]) .bp-regulation,

@@ -1,3 +1,5 @@
+import { course } from './pathophysiology/valve-findings.js';
+import { examFindings } from './valve-links.js';
 import { createAcuteValves } from './exam-acute-valves.js';
 import { BODY_TEXT, createBodyMap } from './exam-body-map.js';
 import { createGuidePanel } from './exam-guide-panel.js';
@@ -25,6 +27,7 @@ const CROSSLINK_TEXT = Object.freeze({
 
 export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCath }) {
   let panel = null, jvp = null, tabs = null, acute = null, figure = null, bodyMap = null, guide = null;
+  let mechanismLink, mechanismText;
   let jvpLesion = null, figureKey = '', quizzing = false, concealed = false, crosslink = null, markerKey = null;
   let active = false, view = 'auscultation';
   const sections = {};
@@ -95,7 +98,13 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     crosslink.className = 'exam-neck-open exam-crosslink';
     crosslink.hidden = true;
     crosslink.addEventListener('click', () => { const link = linksFor(panel.getFinding()); if (link.exact) onOpenCath?.(link.hemoScenario); });
-    sections.auscultation.append(crosslink);
+    mechanismLink=document.createElement('a');
+    mechanismLink.className='exam-neck-open exam-mechanism';
+    mechanismLink.hidden=true;
+    mechanismText=document.createElement('p');
+    mechanismText.className='exam-mechanism-note';
+    mechanismText.hidden=true;
+    sections.auscultation.append(mechanismText,mechanismLink,crosslink);
     guide = createGuidePanel(guideMount, {
       lang: getLang(), getLesion: () => panel.getFinding(), onStep: applyTourStep, onMode: applyStudyMode, onCase: applyQuizCase
     });
@@ -179,6 +188,17 @@ export function createExamMode({ heart, mount, getLang, onArea, onView, onOpenCa
     markerKey = key;
     const shown = !concealed && st.murmur.grade > 0;
     heart.setAuscultationLoudness(shown ? st.areaGain : null);
+    const match=Object.entries(examFindings).find(([,finding])=>finding===st.input.lesionId);
+    mechanismLink.hidden=mechanismText.hidden=concealed || !match;
+    mechanismText.textContent='';
+    mechanismLink.removeAttribute('href');
+    if(!mechanismLink.hidden){
+      const details=course[match[0]];
+      const i=lang==='en'?1:0;
+      mechanismText.textContent=details[i]+' '+details[i+2];
+      mechanismLink.href='../pathophysiology/?lang='+lang+'&valve='+match[0]+'#valvular-heart-disease';
+      mechanismLink.textContent=lang==='en'?'Why this finding? Cause and course':'Bu bulgu neden oluşur? Neden ve seyir';
+    }
     crosslink.lang = lang;
     crosslink.hidden = concealed || !onOpenCath || !linksFor(st.input.lesionId).exact;
     crosslink.textContent = CROSSLINK_TEXT[lang === 'en' ? 'en' : 'tr'];

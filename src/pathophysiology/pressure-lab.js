@@ -1,4 +1,5 @@
 import { mountPulsePressure } from './pulse-pressure.js';
+import { mountParadox } from './pulsus-paradoxus.js';
 import armUrl from './cuff-arm.webp';
 import { pathwayMarkup, animateOrgans } from './pressure-pathways.js';
 import { baseline, pressures, phaseAt, pulse, soundSamples } from './pressure-model.js';
@@ -88,7 +89,8 @@ export function createPressureLab({container,lang}) {
     root.prepend($('[data-pathways]').closest('section'));
     const wide=mountPulsePressure(root,tr);
     const narrow=mountPulsePressure(root,tr,true);
-    stopPulse=()=>{wide();narrow();};
+    const paradox=mountParadox(root,tr);
+    stopPulse=()=>{wide();narrow();paradox();};
     $('canvas').getContext('2d').scale(2,2);
     update();
     draw(clamp((bp.dia+bp.pp*pulse(beat)-cuff+1)/8));
@@ -274,7 +276,7 @@ export function createPressureLab({container,lang}) {
   let paused=false;
   root.onclick=async e=>{
     const b=e.target.closest('button');
-    if(!b || b.closest('.bp-pulse'))return;
+    if(!b || b.closest('.bp-pulse,.bp-paradox'))return;
     const d=b.dataset;
     if(d.motionBp!=null){frozen=!frozen;motion();return;}
     if(d.sound!=null){
