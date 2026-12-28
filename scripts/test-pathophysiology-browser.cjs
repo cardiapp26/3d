@@ -89,6 +89,15 @@ const { startApp } = require('./lib/app-server.cjs');
     await page.click('[data-station="blood-pressure"]');
     const bp = page.locator('.bp-lab');
     assert.ok(await bp.locator('.bp-sim').isHidden());
+    await topic('pulse');
+    await bp.locator('[data-at="0.6"]').click();
+    for (const [i, gap] of [40,110,85,70].entries()) {
+      await bp.locator(`[data-case="${i}"]`).click();
+      assert.equal(await bp.locator('[data-gap]').textContent(), String(gap));
+      assert.equal((await bp.locator('[data-direction]').textContent()).includes('geri kaçış'), i === 1);
+    }
+    await bp.locator('[data-at="0.16"]').click();
+    assert.match(await bp.locator('[data-direction]').textContent(), /ileri akım/);
     await topic('cuff');
     assert.ok(await bp.locator('.bp-organs').isHidden());
     assert.equal(await bp.locator('[data-bp]').innerText(), '120 / 80 mmHg');

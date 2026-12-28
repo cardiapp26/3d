@@ -43,3 +43,7 @@
 .bp-receptors svg {display:block;width:100%;max-height:112px}
 .bp-receptors [data-stretch-label] {text-align:center;color:#ffe58c}
 @media(max-width:560px){.bp-lab [data-pathways] > svg text{font-size:19px}}
+.pp-stage{display:grid;grid-template-columns:7fr 10fr;align-items:center;padding:10px;margin:10px 0 14px;border-radius:14px;background:radial-gradient(ellipse at 20% 40%,#21484b,#09252a)}
+.pp-stage svg{display:block;width:100%;min-width:0}
+.pp-stage text{fill:#f1fffb;font:600 15px system-ui}
+@media(max-width:680px){.pp-stage{grid-template-columns:1fr}.pp-stage svg:first-child{max-width:270px;justify-self:center}}
