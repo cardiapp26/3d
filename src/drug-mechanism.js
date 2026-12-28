@@ -100,7 +100,14 @@ function platelets(t,on,id){
 }
 
 export function drugMechanism(el,id,t,on){
-  const model=['clopidogrel','prasugrel','ticagrelor'].includes(id)?p2y12(id,t,on):id==='ace'?cough(t,on):id==='gtn'?nitrate(t,on):['ufh','lmwh'].includes(id)?heparin(t,on,id==='lmwh'):platelets(t,on,id);
+  const models={
+    warfarin, dabigatran:directInhibitor, rivaroxaban:directInhibitor, apixaban:directInhibitor,
+    clopidogrel:p2y12, prasugrel:p2y12, ticagrelor:p2y12,
+    ace:()=>cough(t,on), gtn:()=>nitrate(t,on),
+    ufh:()=>heparin(t,on,false), lmwh:()=>heparin(t,on,true),
+    asa:()=>platelets(t,on,id), tirofiban:()=>platelets(t,on,id), abciximab:()=>platelets(t,on,id)
+  };
+  const model=models[id](id,t,on);
   el.innerHTML=`<div class="dm-dark"><svg viewBox="0 0 600 320" aria-hidden="true"></svg></div>
     <div class="dm-cards">${model.steps.map((v,i)=>`<div><b>${i+1}</b> · ${v}</div>`).join('')}</div>
     <p class="dm-info">${model.note}</p><a href="${model.source}">${t('Mekanizma kaynağı','Mechanism reference')}</a>`;
@@ -142,6 +149,72 @@ function p2y12(id,t,on){
         [1,-1].map(s=>line(`M${318-78*s} 178h${s*14}l${s*16*active} -12M${318-64*s} 178l${s*16*active} 12`,mint,6)).join('')+
         line(`M270 ${y}H366`,gold,6)+dot(270,y,8,gold)+dot(366,y,8,gold)+label(318,on?96:y+27,t('Fibrinojen','Fibrinogen'))+
         label(318,229,'αIIbβ3')+label(300,299,on?binding+' · P2Y₁₂':'ADP → P2Y₁₂ → αIIbβ3');
+    }
+  };
+}
+
+function inhibitor(target,x,y,u){
+  const progress=ramp(u,0,.24);
+  return `<g data-block="${target}">`+dot(x,y-43*(1-progress),10,red)+
+    (progress===1?cross(x,y):'')+'</g>';
+}
+
+function warfarin(id,t,on){
+  return {
+    source:'https://pmc.ncbi.nlm.nih.gov/articles/PMC7252850/',
+    steps:on?['VKORC1 ⊘',t('İndirgenmiş K vitamini azalır','Reduced vitamin K falls'),t('γ-karboksilasyon azalır','γ-carboxylation decreases'),t('İşlevsel faktörler zamanla azalır','Functional factors decline over time')]:
+      [t('VKORC1 çalışır','VKORC1 active'),t('K vitamini geri kazanılır','Vitamin K recycled'),t('γ-karboksilasyon gerçekleşir','γ-carboxylation proceeds'),t('İşlevsel faktörler dolaşıma katılır','Functional factors enter circulation')],
+    note:t('Varfarin karaciğerde K vitamini döngüsünü baskılar. Yeni sentezlenen II, VII, IX ve X faktörlerinin yanı sıra protein C ve S’nin de işlevi azalır. Dolaşımdaki işlevsel faktörler ömürlerini tamamladıkça etki belirginleşir. Süreler temsilidir.','Warfarin suppresses hepatic vitamin K recycling. Newly synthesized factors II, VII, IX and X and proteins C and S lose functional activity. The effect develops as existing factors clear from circulation. Timing is illustrative.'),
+    art:u=>{
+      const available=on?1-ramp(u,.25,.5):1;
+      const output=on?1-ramp(u,.5,.75):1;
+      return label(300,24,on?t('Varfarin · Karaciğer','Warfarin · Liver'):t('Karaciğer · İlaçsız','Liver · Baseline'))+
+        '<rect x="12" y="40" width="576" height="145" rx="58" fill="#653e46" stroke="#da9382" stroke-width="2"/>'+
+        label(116,69,t('K vitamini epoksidi','Vitamin K epoxide'))+
+        line('M65 111H330',gold,3)+label(197,151,'VKORC1')+
+        repeat(5,i=>{const f=(u*3+i/5)%1;return dot(65+265*f,111,7*(f>.5?available:1),f>.5?mint:gold)})+
+        (on?inhibitor('VKORC1',220,111,u):'')+
+        label(303,83,'KH₂')+label(455,79,t('γ-karboksilasyon','γ-carboxylation'))+
+        repeat(4,i=>dot(401+i*37,122,14,'#25445d')+dot(401+i*37,108,6*output,mint))+
+        label(456,162,'II · VII · IX · X')+
+        '<rect x="12" y="201" width="576" height="75" rx="36" fill="#7a2e44"/>'+
+        repeat(8,i=>{const x=44+64*((i+u*2)%8);return `<g opacity="${on&&i%3?1-ramp(u,.74,.98):1}">`+dot(x,239,21,'#25445d')+dot(x,218,6,mint)+label(x,245,['II','VII','IX','X'][i%4])+'</g>'})+
+        label(300,303,t('Dolaşımdaki işlevsel faktörler','Functional factors in circulation'));
+    }
+  };
+}
+
+function directInhibitor(id,t,on){
+  const thrombin=id==='dabigatran';
+  const target=thrombin?'IIa':'Xa';
+  const name=thrombin?'Dabigatran':id==='apixaban'?t('Apiksaban','Apixaban'):t('Rivaroksaban','Rivaroxaban');
+  return {
+    source:'https://pmc.ncbi.nlm.nih.gov/articles/PMC5404934/',
+    steps:on?[name+' → '+target,thrombin?t('Trombin inhibe olur','Thrombin inhibited'):t('Xa inhibe olur','Xa inhibited'),
+      thrombin?t('Fibrinojen daha az parçalanır','Less fibrinogen cleavage'):t('Daha az trombin oluşur','Less thrombin generated'),t('Fibrin ağı azalır','Reduced fibrin mesh')]:
+      [t('Xa ve Va birleşir','Xa combines with Va'),t('Protrombin trombine dönüşür','Prothrombin becomes thrombin'),t('Trombin fibrinojeni parçalar','Thrombin cleaves fibrinogen'),t('Fibrin ağı oluşur','Fibrin mesh forms')],
+    note:(thrombin?t('Dabigatran eteksilat bir ön ilaçtır. Aktif dabigatran, oluşmuş trombinin (IIa) aktif bölgesine bağlanır.','Dabigatran etexilate is a prodrug. Active dabigatran binds the active site of existing thrombin (IIa).'):
+      t('Rivaroksaban ve apiksaban aynı hedefe bağlanır. Xa inhibisyonu protrombinden yeni trombin oluşumunu azaltır. Mevcut trombin doğrudan inhibe edilmez.','Rivaroxaban and apixaban share a target. Xa inhibition reduces new thrombin generation from prothrombin. Existing thrombin is not directly inhibited.'))+
+      t(' Bağlanma geri dönüşümlüdür ve antitrombin gerektirmez. Görsel, yeni fibrin oluşumunu gösterir.',' Binding is reversible and independent of antithrombin. The animation shows new fibrin formation.'),
+    art:u=>{
+      const flow=ramp(u,.24,.6),mesh=ramp(u,.6,.94);
+      return label(300,25,on?name+' → '+target:t('İlaçsız','Baseline'))+
+        label(112,67,t('Protrombin · II','Prothrombin · II'))+
+        label(298,67,t('Trombin · IIa','Thrombin · IIa'))+label(490,67,t('Fibrinojen','Fibrinogen'))+
+        line('M47 151H370',blue,3)+dot(158,151,33,'#387263')+label(158,157,'Xa')+label(158,208,'+ Va')+
+        repeat(4,i=>{
+          const f=ramp(flow*1.7-i*.2,0,1);
+          const x=40+f*(on&&!thrombin&&i?78:245);
+          return dot(x,130+i*14,8*Math.min(1,Math.abs(x-158)/37),x<185?blue:gold);
+        })+
+        dot(316,151,28,'#a56836')+label(316,157,'IIa')+
+        (on?inhibitor(target,thrombin?345:158,thrombin?151:119,u):'')+
+        repeat(6,i=>{const y=103+i*21,k=(on&&i>0)?0:mesh;
+          return line(`M${425-18*k} ${y}l${112+36*k} ${(i%2?-1:1)*35*k}`,k?mint:gold,5)+
+            line(`M${420+25*i} 93l${25*k} ${125*k}`,mint,3*k);
+        })+
+        label(490,249,mesh>0?(on?'Fibrin ↓':t('Fibrin ağı','Fibrin mesh')):'')+
+        label(300,298,t('Mavi · Protrombin     Altın · Trombin ve fibrinojen','Blue · Prothrombin     Gold · Thrombin and fibrinogen'));
     }
   };
 }
