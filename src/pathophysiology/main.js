@@ -139,6 +139,7 @@ const topics = {
   'blood-pressure': [
     ['organs', 'Barorefleks, RAAS ve ilaçlar', 'Baroreflex, RAAS and drugs'],
     ['cuff', 'Korotkoff ve ölçüm', 'Korotkoff and measurement'],
+    ['pulse', 'Geniş nabız basıncı', 'Wide pulse pressure'],
     ['regulation', 'Basınç regülasyonu', 'Pressure regulation']
   ],
   loads: [

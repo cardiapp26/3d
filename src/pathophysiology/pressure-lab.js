@@ -1,3 +1,4 @@
+import { mountPulsePressure } from './pulse-pressure.js';
 import armUrl from './cuff-arm.webp';
 import { pathwayMarkup, animateOrgans } from './pressure-pathways.js';
 import { baseline, pressures, phaseAt, pulse, soundSamples } from './pressure-model.js';
@@ -26,7 +27,7 @@ export function createPressureLab({container,lang}) {
   const arm=new Image();
   arm.src=armUrl;
   const buffers=[];
-  let organs;
+  let organs, stopPulse;
   let frozen=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function motion() {
     organs?.pause(frozen);
@@ -47,6 +48,7 @@ export function createPressureLab({container,lang}) {
   }
 
   function render() {
+    stopPulse?.();
     root.innerHTML=`
       <section class="bp-sim">
         <div class="bp-actions"><button data-auto></button><button data-sound></button>
@@ -84,6 +86,7 @@ export function createPressureLab({container,lang}) {
         <p class="bp-sources"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11409525/">AHA · ${tr('Ölçüm','Measurement')}</a> · <a href="https://doi.org/10.1126/sciadv.adi4252">Korotkoff</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK538172/">${tr('Barorefleks','Baroreflex')}</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK556056/">Renin</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK538509/">${tr('Regülasyon','Regulation')}</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK554579/">${tr('İlaçlar','Drugs')}</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8099365/">${tr('Ödem','Edema')}</a></p>
       </section>`;
     root.prepend($('[data-pathways]').closest('section'));
+    stopPulse=mountPulsePressure(root,tr);
     $('canvas').getContext('2d').scale(2,2);
     update();
     draw(clamp((bp.dia+bp.pp*pulse(beat)-cuff+1)/8));
@@ -269,7 +272,7 @@ export function createPressureLab({container,lang}) {
   let paused=false;
   root.onclick=async e=>{
     const b=e.target.closest('button');
-    if(!b)return;
+    if(!b || b.closest('.bp-pulse'))return;
     const d=b.dataset;
     if(d.motionBp!=null){frozen=!frozen;motion();return;}
     if(d.sound!=null){
@@ -307,6 +310,6 @@ export function createPressureLab({container,lang}) {
   observer.observe($('.bp-sim'));
   return {
     updateLanguage(next){lang=next;observer.disconnect();render();observer.observe($('.bp-sim'));},
-    destroy(){organs?.destroy();visible=false;observer.disconnect();cancelAnimationFrame(raf);audio?.close();root.remove();}
+    destroy(){stopPulse();organs?.destroy();visible=false;observer.disconnect();cancelAnimationFrame(raf);audio?.close();root.remove();}
   };
 }
