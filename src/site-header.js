@@ -94,7 +94,7 @@ function placePanel() {
   const rail = document.querySelector('.side-rail .side-rail-body');
   if (wide && rail) {
     drawer.dataset.open = 'false';
-    rail.append(panel);
+    rail.prepend(panel);
     panel.dataset.inRail = 'true';
     panel.hidden = false;
   } else {

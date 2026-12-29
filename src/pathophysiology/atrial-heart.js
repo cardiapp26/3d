@@ -1,3 +1,4 @@
+import { laaOrifice } from '../la-landmarks.js';
 // 3D heart of the atrial rhythm station: the atria of the atlas with their veins, the wave of the
 // selected rhythm, the circuit round its annulus and the foci. The ventricles turn to glass when the
 // view is from their side. The stage (camera, tools, 2D fallback) is heart-stage.js.
@@ -170,7 +171,9 @@ function appendageSite(position){
 }
 
 export function mountPacHeart(svg,flat){
-  const views={raa:[-42,21,GLASS,1.02],rspv:[-166,14,undefined,.87],septum:[-72,10,'septum',.98]};
+  const views={raa:[-42,21,GLASS,1.02],rspv:[-166,14,undefined,.87],septum:[-72,10,'septum',.98],
+    ripv:[-157,-10,GLASS,.9],lspv:[165,12,undefined,.92],lipv:[155,-10,GLASS,.9],
+    laa:[70,24,GLASS,.95],crista:[-110,8,GLASS,.95],csos:[-165,-28,'septum',.94]};
   return mountHeartStage(svg,{
     focus:new T.Vector3(-.46,.4,-.32),radius:6.3,glass:.17,
     view:id=>views[id],
@@ -179,7 +182,14 @@ export function mountPacHeart(svg,flat){
       const model=build(gltf,world);
       const {tissue,points}=model;
       points.raa=appendageSite(model.atria.ra.attributes.position);
-      points.rspv=new T.Vector3(...tissue.foci.rspv.at);
+      for(const site of ['rspv','lspv','csos','crista']) points[site]=points['focus-'+site];
+      const pos=model.atria.la.attributes.position;
+      const vertices=Array.from({length:pos.count},(_,i)=>new T.Vector3().fromBufferAttribute(pos,i));
+      const snap=target=>vertices.reduce((a,b)=>a.distanceToSquared(target)<b.distanceToSquared(target)?a:b);
+      // Approximate inferior ostia on atrial tissue, proximal to the vein labels.
+      points.ripv=snap(new T.Vector3(-.64,.12,-1.18));
+      points.lipv=snap(new T.Vector3(.43,.12,-1.16));
+      points.laa=snap(laaOrifice(vertices)?.tip ?? new T.Vector3(.85,.45,.5));
       points.septum=new T.Vector3(...tissue.bridges.fossa.ra.at);
       world.traverse(o=>{
         if(o.geometry===model.atria.ra)model.walls.push({id:'ra',mat:o.material});
@@ -189,7 +199,7 @@ export function mountPacHeart(svg,flat){
     overlay:(id,label)=>`<g data-at="${id}"><circle r="12" stroke="white" fill="none" stroke-width="2"/><circle r="5" fill="#ffcd49" stroke="#502509"/><text y="-20" text-anchor="middle" font-size="16" font-weight="700" fill="white" ${halo}>${label}</text></g>`,
     select(id,{points,atria,tissue,wave}){
       if(!tissue.maps.has(id)){
-        const map=atrialSpread(tissue,id==='rspv'?'la':'ra',points[id].toArray());
+        const map=atrialSpread(tissue,['rspv','ripv','lspv','lipv','laa'].includes(id)?'la':'ra',points[id].toArray());
         // Normalize the two atria together to the illustrative 110 ms P′ window.
         let end=0;
         for(const times of Object.values(map))for(const ms of times)if(ms<NEVER)end=Math.max(end,ms);

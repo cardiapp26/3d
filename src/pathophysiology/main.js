@@ -1,3 +1,4 @@
+import { SIDE_RAIL_QUERY } from "../side-rail.js";
 import { createChestComparison, createSerialQrs, createWenckebach } from './ecg-comparison.js';
 import { createPacView, createStrainView } from './wave-lessons.js';
 import { miTopics } from "./mi-vector.js";
@@ -394,6 +395,15 @@ function init() {
     mountSiteHeader(header, lang);
   }
 
+  const wide = matchMedia(SIDE_RAIL_QUERY);
+  const sidebar = document.querySelector('.pathophys-sidebar');
+  function placeStations() {
+    const rail = document.querySelector('.side-rail-body');
+    if (wide.matches && rail) rail.append(sidebar);
+    else document.querySelector('.pathophys-workspace').prepend(sidebar);
+  }
+  wide.addEventListener('change', placeStations);
+  placeStations();
   initLanguage();
   switchStation(currentStationId);
 
