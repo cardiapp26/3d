@@ -334,6 +334,16 @@ const { startApp } = require('./lib/app-server.cjs');
       await pac.locator('[data-index="'+i+'"]').click();
       await pac.locator('[data-at="'+site+'"]').waitFor();
       assert.equal(await pac.locator('.wave-grid [data-lead]').count(),12);
+      assert.equal(await pac.locator('[data-axis]').count(),12);
+      if(site==='septum'){
+        await pac.locator('[data-axis="V1"]').click();
+        assert.equal(await pac.locator('.lv-detail button').count(),2);
+        for(const [i,sign] of ['↓','↑'].entries()){
+          await pac.locator('.lv-detail button').nth(i).click();
+          assert.ok((await pac.locator('.lv-detail span').innerText()).includes(sign));
+          assert.equal(await pac.locator('[data-pole] text').textContent(),'V1 +');
+        }
+      }
       await pac.locator('input').fill('55');
       assert.equal(await pac.locator('[data-pac-progress]').getAttribute('width'),'50');
       assert.equal(await pac.locator('[data-ms]').innerText(),'55 ms');

@@ -175,7 +175,7 @@ export function mountPacHeart(svg,flat){
     ripv:[-157,-10,GLASS,.9],lspv:[165,12,undefined,.92],lipv:[155,-10,GLASS,.9],
     laa:[70,24,GLASS,.95],crista:[-110,8,GLASS,.95],csos:[-165,-28,'septum',.94]};
   return mountHeartStage(svg,{
-    focus:new T.Vector3(-.46,.4,-.32),radius:6.3,glass:.17,
+    frontalVector:true, focus:new T.Vector3(-.46,.4,-.32),radius:6.3,glass:.17,
     view:id=>views[id],
     clear:wall=>wall==='none'?[]:wall==='septum'?[GLASS,'ra']:[GLASS],
     build(gltf,world){

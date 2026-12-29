@@ -127,7 +127,7 @@ function pvcFrame(id, {wave}, svg) {
 export function mountPvcHeart(svg) {
   let current;
   return mountHeartStage(svg, {
-    focus, radius: 6.7, apart: true, keepOut: [66,330,78],
+    frontalVector:true, focus, radius: 6.7, apart: true, keepOut: [66,330,78],
     view: id => views[id],
     clear: wall => (wall === 'both' ? ['lv','rv'] : wall === 'none' ? [] : [wall]),
     build(gltf, world) {
