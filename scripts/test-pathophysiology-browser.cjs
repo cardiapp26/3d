@@ -322,6 +322,21 @@ const { startApp } = require('./lib/app-server.cjs');
     }
     assert.match(await mi.locator('h3').innerText(),/1\/6/);
     await page.click('[data-station="electrophys"]');
+    await topic('sinus');
+    const sinusView=page.locator('.sinus-view');
+    await sinusView.locator('.rl-stage[data-ready=true]').waitFor();
+    assert.equal(await sinusView.locator('[data-sinus-lead]').count(),12);
+    const framesSinus=new Set();
+    for(const phase of ['P','PR','QRS','ST','T','TP']){
+      await sinusView.getByRole('button',{name:phase,exact:true}).click();
+      await sinusView.locator('.sinus-steps [aria-pressed=true]').filter({hasText:new RegExp('^'+phase+'$')}).waitFor();
+      const active=['P','QRS','T'].includes(phase);
+      assert.equal(await sinusView.locator('[data-frontal-arrow]').getAttribute('visibility'),active?'visible':'hidden');
+      if(active)framesSinus.add((await sinusView.locator('canvas').screenshot()).toString('base64'));
+    }
+    assert.equal(framesSinus.size,3);
+    await sinusView.locator('[data-sinus-lead="V1"]').click();
+    assert.equal(await sinusView.locator('[data-pole] text').textContent(),'V1 +');
     await topic('wenckebach');
     await page.locator('.ec-study [data-step="3"]').click();
     assert.match(await page.locator('.ec-study .mi-reason').innerText(),/QRS/);

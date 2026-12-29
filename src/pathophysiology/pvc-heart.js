@@ -45,7 +45,7 @@ function activation(tissue, sites) {
 }
 
 /** Adds the ventricles of the atlas to a scene; `activate` writes the arrival times of the PVC from a site. */
-export function buildVentricles(gltf, world, wave = waveClock()) {
+export function buildVentricles(gltf, world, wave = waveClock(), recovery = false) {
   const parts = atlasParts(gltf).filter(({id,layer,name}) => id !== 'la' && id !== 'ra' && (layer !== 'vessels' || ['Ascending aorta','Pulmonary trunk'].includes(name)));
   // Endpoints sampled from heart.js measured RBB, atlas SHA256 05f373a2…
   // His and posterior fascicle targets above use the same scene's tract paths.
@@ -56,7 +56,7 @@ export function buildVentricles(gltf, world, wave = waveClock()) {
   for (const {id,color,geometry} of [...parts, {id:'moderator-band', geometry:() => band.geometry}]) {
     const geo = geometry(), wall = muscle.has(id);
     // Arrival times are interpolated across the actual ventricular triangles.
-    const mat = wall ? waveMaterial(0xa64c48,wave) : new T.MeshStandardMaterial({color, roughness:.48, side:T.DoubleSide});
+    const mat = wall ? waveMaterial(0xa64c48,wave,recovery ? [5,25,200,240] : undefined,null,recovery) : new T.MeshStandardMaterial({color, roughness:.48, side:T.DoubleSide});
     if (wall) tissue.push({geo,id,mat});
     world.add(new T.Mesh(geo,mat));
   }

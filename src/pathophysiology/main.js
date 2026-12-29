@@ -1,3 +1,4 @@
+import { createSinusView } from './sinus-view.js';
 import { SIDE_RAIL_QUERY } from "../side-rail.js";
 import { createChestComparison, createSerialQrs, createWenckebach } from './ecg-comparison.js';
 import { createPacView, createStrainView } from './wave-lessons.js';
@@ -132,7 +133,7 @@ function createPvStation(opts) {
 // Independent labs mount on demand. Views sharing controls keep their lab
 // mounted so a switch preserves the same patient and parameter settings.
 const topics = {
-  'electrophys': [['ep','Elektrofizyoloji','Electrophysiology',createElectrophysLab],['wenckebach','Wenckebach · AV blok','Wenckebach · AV block',createWenckebach]],
+  'electrophys': [['ep','Elektrofizyoloji','Electrophysiology',createElectrophysLab],['sinus','Normal sinüs ritmi','Normal sinus rhythm',createSinusView],['wenckebach','Wenckebach · AV blok','Wenckebach · AV block',createWenckebach]],
   'mi-ecg': [...miTopics,
     ['chest','Posterior MI ve swirl','Posterior MI and swirl',createChestComparison],
     ['serial','N dalgası · Seri EKG','N wave · Serial ECG',createSerialQrs],

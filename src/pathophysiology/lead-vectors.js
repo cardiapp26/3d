@@ -3,7 +3,7 @@ import './lead-vectors.css';
 export const leads=['I','II','III','aVR','aVL','aVF','V1','V2','V3','V4','V5','V6'];
 
 // Limb axes in the frontal plane. Chest directions are approximate transverse radii.
-const axes=[0,60,120,-150,-30,90].map(deg=>{
+export const axes=[0,60,120,-150,-30,90].map(deg=>{
   const a=deg*Math.PI/180;
   return [Math.cos(a),-Math.sin(a),0];
 }).concat([-30,0,24,48,70,90].map(deg=>{
