@@ -55,6 +55,11 @@ async function checkStation(page, { id, num, first, cases, names, atlas = false,
       const wall = ['rvot-septal','para-his','tricuspid','moderator'].includes(item) ? 'rv'
         : ['lvot-cusp','mitral','papillary-al','papillary-pm','fascicle'].includes(item) ? 'lv' : 'none';
       assert.equal(await stage.getAttribute('data-wall'), wall, item);
+      assert.equal(await page.locator('.lv-cards [data-axis]').count(),12);
+      await page.locator('[data-axis="II"]').click();
+      await page.locator('.lv-detail button').first().click();
+      assert.equal(await stage.locator('[data-pole] text').textContent(),'II +');
+      await page.locator('.lead-vectors[data-active=true]').waitFor();
       views.add(await stage.locator('[data-rl-site=mitral]').getAttribute('transform'));
     }
     for (const phase of id === 'pvc-sites' ? [.35,.505,.525] : [0.03, 0.05, 0.35, 0.37, 0.505, 0.54, 0.57]) {

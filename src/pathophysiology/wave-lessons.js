@@ -1,3 +1,4 @@
+import { leads, vectorLesson } from './lead-vectors.js';
 import {mountPacHeart} from './atrial-heart.js';
 // Educational waveforms, normalized amplitudes. No clinical localization classifier.
 const curve=(x,y,f,n)=>Array.from({length:n+1},(_,j)=>(j?'L':'M')+(x+j)+' '+(y-f(j/n)).toFixed(2)).join('');
@@ -10,11 +11,12 @@ function lesson({container,lang},kind){
   let index=0,run=!matchMedia('(prefers-reduced-motion: reduce)').matches,visible=false,timer;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sites=['raa','rspv','septum','ripv','lspv','lipv','laa','crista','csos'];
-  let atlas,draw,frame,last,ms=reduced?48:0;
+  let atlas,draw,vectors,frame,last,ms=reduced?48:0;
   const host=document.createElement('div');
   host.className='mi-atlas';
   function paint(){
     draw(ms);
+    vectors(ms);
     const u=Math.min(1,ms/110);
     root.querySelector('[data-wave]').setAttribute('transform',`translate(${180+100*u} 0)`);
     root.querySelector('[data-pac-progress]').setAttribute('width',100*u);
@@ -58,7 +60,7 @@ function lesson({container,lang},kind){
     <div class="mi-buttons"><button data-play>${run?t('Duraklat','Pause'):t('Oynat','Play')}</button>${choices.map((v,i)=>`<button data-index="${i}" aria-pressed="${i===index}">${v}</button>`).join('')}</div>
     <p class="mi-reason">${text[index]}</p>
     ${pac?atrial(sites[index])+`<label class="pac-control">P′ <input type="range" min="0" max="160" step="1"><b data-ms></b></label>
-    <small>${t('Sarı · Uyarı cephesi / Kırmızı · Yeni uyarılmış atriyum','Yellow · Wavefront / Red · Recently activated atrium')}</small>`+timing(t,sites[index]):strain(index)}
+    <small>${t('Sarı · Uyarı cephesi / Kırmızı · Yeni uyarılmış atriyum','Yellow · Wavefront / Red · Recently activated atrium')}</small><div data-vectors></div>`+timing(t,sites[index]):strain(index)}
     <p>${pac?t('Solda sinüs P, sağda erken P′. Yalnızca atriyal dalgalar büyütülmüştür. P′ önceki T içinde gizlenebilir. P′ örnekleri temsili olup 110 ms’ye ölçeklenmiştir. Morfoloji odağı kesinleştirmez.','Sinus P on the left, premature P′ on the right. Only atrial waves are magnified. P′ may be buried in the preceding T. Illustrative P′ waves are scaled to 110 ms. Morphology cannot prove the origin.'):t('Gri çizgi karşılaştırma örneğidir. Strain ile akut iskemi birlikte bulunabilir. Bu çizim akut koroner sendromu dışlamaz.','Grey is a comparison trace. Strain and acute ischemia may coexist. This illustration cannot exclude acute coronary syndrome.')}</p>
     <a href="https://pmc.ncbi.nlm.nih.gov/articles/${pac?'PMC4356716':'PMC8101826'}/">${pac?'P wave morphology · Focal AT':'ECG · LVH'}</a>${pac?' · <a href="https://pubmed.ncbi.nlm.nih.gov/15862424/">CS ostium · Kistler et al.</a>':''}`;
     if(pac){
@@ -73,6 +75,10 @@ function lesson({container,lang},kind){
       host.querySelector('strong').textContent=choices[index];
       host.dataset.pacSite=sites[index];
       draw=atlas.select(sites[index],sites[index]==='septum'?'Septum':sites[index].toUpperCase(),lang);
+      vectors=vectorLesson(root.querySelector('[data-vectors]'),{
+        lang,width:110,signals:leads.map((_,j)=>k=>sample(sites[index],j,k/110)),
+        atlas,initial:'P′',seek
+      });
       paint();
     }
     root.classList.toggle('stopped',!run);
@@ -88,8 +94,10 @@ function lesson({container,lang},kind){
     if(run&&visible)timer=setTimeout(()=>{index=(index+1)%4;render();},6000);
   }
   root.oninput=e=>{
-    if(!pac||!e.target.matches('input'))return;
-    run=false;ms=+e.target.value;schedule();paint();
+    if(pac&&e.target.matches('.pac-control input'))seek(+e.target.value);
+  };
+  function seek(value){
+    run=false;ms=value;schedule();paint();
     root.querySelector('[data-play]').textContent=t('Oynat','Play');
   };
   root.onclick=e=>{
@@ -133,7 +141,7 @@ const profiles={
   crista:[11,16,0,10,12,13,14,15],
   csos:[3,-17,0,-6,-10,-12,-14,-15]
 };
-const leads=['I','II','III','aVR','aVL','aVF','V1','V2','V3','V4','V5','V6'];
+
 function sample(site,j,p){
   const [a,b,...chest]=profiles[site];
   const peak=g(p,.5,.14);

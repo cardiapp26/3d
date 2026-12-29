@@ -53,6 +53,9 @@ export function createRhythmLab({ container, lang = 'tr', scene }) {
   $('.rl-reading').after(motion.element);
   const buttons = [...root.querySelectorAll('[data-rl-case]')], mapSvg = $('[data-rl-map]'), stripSvg = $('[data-rl-strip]'), scroller = $('.rl-strip-scroll');
 
+  const vectorHost=document.createElement('div');
+  let drawVectors;
+  if(scene.vectors) $('.rl-figures').after(vectorHost);
   const model = scene.map.mount?.(mapSvg, { changed: () => { if (drawMap) { renderStrip(); draw(); } } });
   function draw(state = clock.getState()) {
     motion.render(state);
@@ -60,6 +63,7 @@ export function createRhythmLab({ container, lang = 'tr', scene }) {
     const now = state.phase * WINDOW_MS;
     drawMap(now);
     drawStrip(now);
+    drawVectors?.(now);
     // On narrow screens the strip is wider than its box: keep the cursor in view.
     if (scene.followCursor !== false && scroller.scrollWidth > scroller.clientWidth) {
       scroller.scrollLeft = (ecgX(now) / ECG.width) * scroller.scrollWidth - scroller.clientWidth / 2;
@@ -88,6 +92,7 @@ export function createRhythmLab({ container, lang = 'tr', scene }) {
     if (!model) mapSvg.innerHTML = scene.map.art(`${prefix}-m`, current, t);
     renderStrip();
     drawMap = model ? model.select(current, t, language, refocus) : scene.map.animator(mapSvg, current);
+    drawVectors=scene.vectors?.(vectorHost,current,language,model,ms=>clock.seek(ms/WINDOW_MS));
     clock.refresh();
     draw();
   }

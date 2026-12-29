@@ -94,6 +94,33 @@ export function mountHeartStage(svg, station) {
     }
     return [x, y];
   }
+  // Project the anatomical frontal plane through the same camera as the atlas.
+  let arrow, pole, component, vx=0, vy=0, selected;
+  function setArrow(node,dx,dy){
+    const length=Math.hypot(dx,dy);
+    node.setAttribute('visibility',length<4?'hidden':'visible');
+    node.setAttribute('transform',`rotate(${Math.atan2(dy,dx)*180/Math.PI})`);
+    const h=Math.min(12,length*.5);
+    const d=`M0 0H${length} M${length-h} ${-h*.6}L${length} 0L${length-h} ${h*.6}`;
+    for(const path of node.children)path.setAttribute('d',d);
+  }
+  function vector(x,y,lead){
+    vx=x; vy=y; selected=lead;
+    if(!model || !arrow || !lead)return;
+    const a=focus.clone().project(camera);
+    const project=(axis,k)=>{
+      const b=focus.clone().addScaledVector(axis,k).project(camera);
+      return [(b.x-a.x)*size.width/2,(a.y-b.y)*size.height/2];
+    };
+    arrow.parentNode.setAttribute('transform',`translate(${(1+a.x)*size.width/2} ${(1-a.y)*size.height/2})`);
+    setArrow(arrow,...project(new T.Vector3(x,y,0),1.05));
+    const axis=new T.Vector3(...lead.axis);
+    const [u,v]=project(axis,1.35);
+    pole.firstElementChild.setAttribute('d',`M0 0L${u} ${v}`);
+    pole.lastElementChild.setAttribute('transform',`translate(${u} ${v})`);
+    pole.lastElementChild.textContent=lead.lead+' +';
+    setArrow(component,...project(axis,lead.value*1.05));
+  }
   function paint() {
     if (!model || stopped) return;
     camera.updateMatrixWorld();
@@ -107,12 +134,24 @@ export function mountHeartStage(svg, station) {
       node.setAttribute('transform', `translate(${a} ${b})`);
       line?.setAttribute('d', `M${x} ${y}L${a} ${b}`);
     }
+    vector(vx,vy,selected);
     renderer.render(world, camera);
   }
   /** Draws the labels of the current case and writes its activation. */
   function refresh() {
     svg.innerHTML = station.overlay(current, text, model);
     // The last node in the drawing lies on top: it takes its place first.
+    if(station.frontalVector){
+      svg.insertAdjacentHTML('beforeend',`<g pointer-events="none" fill="none" stroke-linejoin="round" stroke-linecap="round">
+        <g data-pole><path stroke="#e3c7ff" stroke-width="2.5" stroke-dasharray="4 5"/>
+          <text fill="#f5e8ff" stroke="#422357" stroke-width="4" paint-order="stroke" text-anchor="middle" font-size="16" font-weight="800"/></g>
+        <g data-frontal-arrow><path stroke="#09353b" stroke-width="8"/><path stroke="#55ffe0" stroke-width="4"/></g>
+        <g data-component><path stroke="#451559" stroke-width="7"/><path stroke="#dfa4ff" stroke-width="3.5"/></g>
+      </g>`);
+      pole=svg.querySelector('[data-pole]');
+      component=svg.querySelector('[data-component]');
+      arrow=svg.querySelector('[data-frontal-arrow]');
+    }
     markers = [...svg.querySelectorAll('[data-at]')].reverse().map(node => ({ node, key: node.dataset.at, line: svg.querySelector(`[data-line="${node.dataset.at}"]`) }));
     frame = station.select(current, model, svg);
     paint();
@@ -225,5 +264,5 @@ export function mountHeartStage(svg, station) {
     return draw;
   }
   queueMicrotask(() => { if (!stopped) start(); });
-  return { select, timing: id => (model && station.timing ? station.timing(id, model) : null), destroy() { stopped = true; release(); } };
+  return { select, vector, timing: id => (model && station.timing ? station.timing(id, model) : null), destroy() { stopped = true; release(); } };
 }

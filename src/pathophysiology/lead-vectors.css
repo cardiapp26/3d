@@ -1,0 +1,15 @@
+.lead-vectors{margin:12px 0;padding:14px;background:#f4faf8;color:#173e38;border:1px solid #cce0da;border-radius:12px;container-type:inline-size;font-size:14px}
+.lead-vectors p{margin:6px 0 10px}
+.lv-cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.lead-vectors button{cursor:pointer;color:#16594f;background:white;border:1px solid #bad6cc;border-radius:7px;font:inherit;padding:5px}
+.lead-vectors .lv-cards button{display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:13px}
+.lead-vectors .lv-cards button[aria-pressed=true]{background:#d5f2ea;color:#094138;border-color:#086b59}
+.lv-cards svg{width:100%;min-width:0;max-width:122px}
+.lead-vectors[data-active=false] [data-now]{visibility:hidden}
+.lv-detail,.lv-detail div,.lead-vectors label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lv-detail{margin:10px 0}
+.lead-vectors input{flex:1;min-width:80px;accent-color:#126853}
+.lead-vectors output{min-width:60px}
+.lead-vectors small{display:block;margin-top:6px}
+@container(max-width:800px){.lv-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:360px){.lv-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
