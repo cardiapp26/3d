@@ -184,6 +184,12 @@ function labelTopics() {
   if (items) Array.from(topicList.children).forEach((btn,i) => {
     btn.textContent = items[i][lang === 'tr' ? 1 : 2];
   });
+  const active = topicList.querySelector('[aria-pressed=true], [aria-selected=true]');
+  if (active && topicNav.scrollWidth > topicNav.clientWidth) {
+    const tab = active.getBoundingClientRect();
+    const nav = topicNav.getBoundingClientRect();
+    topicNav.scrollLeft += tab.left - nav.left + (tab.width - nav.width) / 2;
+  }
 }
 
 function mountLab(factory) {
