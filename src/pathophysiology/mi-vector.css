@@ -29,12 +29,12 @@
 .mc-branch{display:block;width:100%;background:#153a3e;border-radius:12px;margin-bottom:8px;fill:white;font:bold 18px system-ui}
 @keyframes mc-flow{to{stroke-dashoffset:-50}}
 @media(prefers-reduced-motion:no-preference){.mc-flow{animation:mc-flow 1s linear infinite}}
-.wave-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wave-grid{display:grid;grid-template-columns:38fr 62fr;align-items:center;gap:10px}
 .wave-grid svg,.strain-trace{width:100%;font:bold 17px system-ui}
 .strain-trace{background:linear-gradient(#ffdcd7 1px,transparent 1px),linear-gradient(90deg,#ffdcd7 1px,transparent 1px);background-size:2% 3.27%}
 .wave-flow{stroke-dasharray:7 6}
 @media(prefers-reduced-motion:no-preference){.wave-lesson:not(.stopped) .wave-flow{animation:mc-flow 1.6s linear infinite}}
-@container(max-width:480px){.wave-grid{grid-template-columns:1fr}}
+@container(max-width:740px){.wave-grid{grid-template-columns:1fr}.wave-grid .mi-atlas{width:min(100%,440px);justify-self:center}}
 .pac-time{display:block;width:100%;background:#f2f8f6;margin-top:12px;text-anchor:middle;font:bold 16px system-ui}
 .mi-sync{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:14px;align-items:center;margin:12px 0}
 .mi-atlas .visual-tools button{padding:3px}

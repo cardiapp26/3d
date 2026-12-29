@@ -28,6 +28,11 @@ const { startApp } = require('./lib/app-server.cjs');
     const activeModule = await page.$eval('.site-module[aria-current="page"]', el => el.textContent.trim());
     assert.ok(activeModule.toLowerCase().includes('patofizyoloji') || activeModule.toLowerCase().includes('pathophysiology'), 'Active module should be Patofizyoloji');
 
+    assert.equal(await page.locator('.side-rail-body .pathophys-sidebar').count(),1);
+    await page.setViewportSize({ width:390,height:844 });
+    await page.locator('.pathophys-workspace .pathophys-sidebar').waitFor();
+    await page.setViewportSize({ width:1440,height:950 });
+    await page.locator('.side-rail-body .pathophys-sidebar').waitFor();
     // Verify all stations are numbered in sidebar order.
     const stations = await page.$$eval('.pathophys-nav-item', els => els.map(e => e.textContent.replace(/\s+/g, ' ').trim()));
     assert.equal(stations.length, 24, `Should have 24 stations in nav, found: ${stations.length}`);
@@ -325,9 +330,10 @@ const { startApp } = require('./lib/app-server.cjs');
     await topic('pac');
     const pac=page.locator('.wave-lesson');
     await pac.locator('[data-ready=true] canvas').waitFor();
-    for (const [i,site] of ['raa','rspv','septum'].entries()) {
+    for (const [i,site] of ['raa','rspv','septum','ripv','lspv','lipv','laa','crista','csos'].entries()) {
       await pac.locator('[data-index="'+i+'"]').click();
       await pac.locator('[data-at="'+site+'"]').waitFor();
+      assert.equal(await pac.locator('.wave-grid [data-lead]').count(),12);
       await pac.locator('input').fill('55');
       assert.equal(await pac.locator('[data-pac-progress]').getAttribute('width'),'50');
       assert.equal(await pac.locator('[data-ms]').innerText(),'55 ms');
