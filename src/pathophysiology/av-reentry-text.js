@@ -33,7 +33,7 @@ export const REENTRY_TEXT = {
       ['Ne kadar sık?', 'Preeksitasyonlu 807 hastalık bir seride antidromik taşikardi hastaların %8\'inde uyarılabildi (Brembilla-Perrot 2013). Bu ritimlerde ortodromik AVRT en sık görülendir.'],
       ['Güvenlik uyarısı', 'Preeksite atriyal fibrilasyonda AV düğüm blokeri vermeyin: ileti Kent üzerinden hızlanabilir ve ventriküler fibrilasyon gelişebilir. Hemodinami bozuksa senkronize kardiyoversiyon uygulayın.']
     ],
-    scope: 'Kalp gerçek atlas anatomisidir; ileti yolları ve üzerindeki yayılım şematik bir öğretim modelidir, hasta kaydı içermez. Kent demeti sol lateral mitral halkada, Mahaim lifi lateral triküspit halkada örneklendi; başka konumda delta ve P dalgasının yönü değişir. Süreler model değerleridir; 3B kalpte P ve QRS başlangıcı EKG şeridinden yaklaşık 30 ms kadar ayrılabilir.',
+    scope: 'Kalp gerçek atlas anatomisidir; ileti yolları ve üzerindeki yayılım şematik bir öğretim modelidir, hasta kaydı içermez. Kent demeti sol lateral mitral halkada, Mahaim lifi lateral triküspit halkada örneklendi; başka konumda delta ve P dalgasının yönü değişir. Süreler model değerleridir; EKG şeridi ve merdiven diyagramı ekrandaki kalbin süreleriyle çizilir.',
     sources: 'Kaynaklar'
   },
   en: {
@@ -68,7 +68,7 @@ export const REENTRY_TEXT = {
       ['How common?', 'In a series of 807 patients with preexcitation, antidromic tachycardia was inducible in 8% (Brembilla-Perrot 2013). Orthodromic AVRT is the most common of these tachycardias.'],
       ['Safety warning', 'Do not give an AV nodal blocker in preexcited atrial fibrillation: conduction over Kent can speed up and ventricular fibrillation can follow. If the patient is unstable, use synchronized cardioversion.']
     ],
-    scope: 'The heart is real atlas anatomy; the conduction pathways and the spread on it are a schematic teaching model without patient recordings. The Kent bundle is placed on the left lateral mitral annulus and the Mahaim fibre on the lateral tricuspid annulus as examples; elsewhere the delta and P wave directions change. The intervals are model values; on the 3D heart the onset of the P wave and of the QRS can differ from the ECG strip by up to about 30 ms.',
+    scope: 'The heart is real atlas anatomy; the conduction pathways and the spread on it are a schematic teaching model without patient recordings. The Kent bundle is placed on the left lateral mitral annulus and the Mahaim fibre on the lateral tricuspid annulus as examples; elsewhere the delta and P wave directions change. The intervals are model values; the ECG strip and the ladder diagram are drawn with the times of the heart on the screen.',
     sources: 'Sources'
   }
 };

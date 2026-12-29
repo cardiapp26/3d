@@ -7,6 +7,8 @@ import { atlasParts } from '../src/pathophysiology/heart-atlas.js';
 import { ATLAS_CONDUCTION } from '../src/ecg/ecg-atlas-conduction.js';
 import { NEVER, RINGS } from '../src/pathophysiology/atrial-heart-model.js';
 import { REENTRY_IDS, reentryRhythm, runHead } from '../src/pathophysiology/av-reentry-model.js';
+import { reentryStrip } from '../src/pathophysiology/av-reentry-art.js';
+import { REENTRY_TEXT } from '../src/pathophysiology/av-reentry-text.js';
 import { GLOW, SITES, VENTRICLES, beatClock, reentryOnAtlas, reentryWalls } from '../src/pathophysiology/av-reentry-heart-model.js';
 
 const parts = atlasParts(await loadAtlas());
@@ -120,11 +122,27 @@ test('every rhythm fits its cycle and keeps the cycle length of the section mode
       assert.ok(age >= GLOW[wall].at(-1), `${id} ${wall}: the glow of the last muscle is cut at ${age.toFixed(0)} ms`);
     }
     for (const run of r.runs) assert.ok(run.t1 > run.t0 && run.t0 > -r.cycle && run.t1 < 2 * r.cycle, `${id} ${run.path}`);
-    // The ECG strip is drawn from the section model: the P wave and the QRS on the atlas start close to it.
-    const paper = reentryRhythm(id), late = [a.first - (paper.atrial.start ?? 0), v.first - paper.ventricular.start];
-    assert.ok(late.every(ms => Math.abs(ms) < 35), `${id}: P and QRS start ${late.map(ms => ms.toFixed(0))} ms after the strip`);
+    // The ECG strip of the 3D heart is drawn from this rhythm: the first muscle lights as its P wave and its QRS start.
+    assert.deepEqual(r.starts, reentryRhythm(id).starts, `${id}: the cycles start where they do on the paper`);
+    const late = [a.first - (r.atrial.start ?? 0), v.first - r.ventricular.start];
+    assert.ok(late.every(ms => ms >= 0 && ms < 5), `${id}: the muscle lights ${late.map(ms => ms.toFixed(1))} ms after the P wave and the QRS of the strip`);
     assert.equal(on(id), r, 'a rhythm is built once');
   }
+});
+
+test('the ECG strip takes its times from the rhythm it is given, the section model by default', () => {
+  const text = REENTRY_TEXT.tr, round5 = ms => 5 * Math.round(ms / 5);
+  for (const id of REENTRY_IDS) {
+    const strip = reentryStrip('strip', id, text, on(id));
+    assert.ok(!/NaN|undefined|Infinity/.test(strip.markup), `${id}: the strip of the atlas is whole`);
+    assert.equal(reentryStrip('strip', id, text).markup, reentryStrip('strip', id, text, reentryRhythm(id)).markup, `${id}: the section model is the default`);
+  }
+  // A left lateral Kent bundle lies far from the Purkinje exits of the atlas: its RP is longer than on the section.
+  const atlas = on('orthodromic'), section = reentryRhythm('orthodromic');
+  assert.ok(round5(atlas.atrial.start) > round5(section.atrial.start));
+  assert.ok(reentryStrip('strip', 'orthodromic', text, atlas).markup.includes(`RP ${round5(atlas.atrial.start)} ms`), 'RP of the atlas on its strip');
+  assert.ok(reentryStrip('strip', 'orthodromic', text).markup.includes(`RP ${round5(section.atrial.start)} ms`), 'RP of the section on its strip');
+  assert.ok(reentryStrip('strip', 'normal', text, on('normal')).markup.includes(`PR ${round5(on('normal').ventricular.start)} ms`), 'PR of the atlas on its strip');
 });
 
 test('the clock of a beat and the head of a run repeat with the cycle', () => {

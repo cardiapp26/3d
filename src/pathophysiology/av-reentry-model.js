@@ -142,13 +142,15 @@ export function runHead(runs, phase, cycle) {
 }
 export const REENTRY_IDS = Object.freeze(Object.keys(BUILD));
 const OFFSET = 60; // the first QRS or P wave starts a little after the edge of the paper
+/** Starts of the cycles of a rhythm over the window of the strip (ms). */
+export const cycleStarts = cycle => Array.from({ length: WINDOW_MS / cycle }, (_, i) => OFFSET + i * cycle);
 const built = new Map();
 /** A rhythm with its beats laid out over the window (t of each cycle start in `starts`). */
 export function reentryRhythm(id) {
   if (!BUILD[id]) throw new Error(`Unknown rhythm: ${id}`);
   if (!built.has(id)) {
     const rhythm = BUILD[id]();
-    const starts = Array.from({ length: WINDOW_MS / rhythm.cycle }, (_, i) => OFFSET + i * rhythm.cycle);
+    const starts = cycleStarts(rhythm.cycle);
     const cells = rhythm.ventricular.map.sources.filter((_, i) => WALLS.cells[i].region === 'ventricles');
     built.set(id, {
       ...rhythm, starts,

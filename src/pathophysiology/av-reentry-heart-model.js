@@ -5,7 +5,7 @@
 import { ATLAS_CONDUCTION as C } from '../ecg/ecg-atlas-conduction.js';
 import { ATLAS_CONDUCTION_EXTRAS } from '../eps/conduction-atlas-extras.js';
 import { NEVER, RINGS, atrialSpread, atrialTissue, ringPoint3d } from './atrial-heart-model.js';
-import { reentryCycles } from './av-reentry-model.js';
+import { cycleStarts, reentryCycles } from './av-reentry-model.js';
 import { spreadFrom, tissueCells } from './tissue-spread.js';
 
 const VENTRICLE_MS_PER_UNIT = 45; // a beat over the His-Purkinje system fills the ventricles in about 80 ms
@@ -111,11 +111,18 @@ export function reentryWalls({ ra, la, ventricles }) {
 }
 
 /**
- * A rhythm on the atlas: one cycle, times in ms from its start.
- * @returns {{ cycle: number, atrial: { map: { times: { ra: Float32Array, la: Float32Array } } },
- *   ventricular: { start: number, map: { times: Float32Array[], pathway: Uint8Array[] } }, runs: { path: string, t0: number, t1: number, reverse: boolean }[] }}
+ * A rhythm on the atlas: one cycle, times in ms from its start, and the starts of its cycles over the
+ * window. It has the waves, the ladder and the intervals of reentryRhythm, so the ECG strip can be
+ * drawn from it (reentryStrip): the strip then starts its P wave and its QRS as the muscle lights.
+ * @returns {{ cycle: number, starts: number[], atrial: { start?: number, wave: string, map: { times: { ra: Float32Array, la: Float32Array } } },
+ *   ventricular: { start: number, wave: string, map: { times: Float32Array[], pathway: Uint8Array[] } },
+ *   runs: { path: string, t0: number, t1: number, reverse: boolean }[], ladder: unknown[][], intervals: object }}
  */
 export function reentryOnAtlas(model, id) {
-  if (!model.built.has(id)) model.built.set(id, model.cycles[id]());
+  if (!model.cycles[id]) throw new Error(`Unknown rhythm: ${id}`);
+  if (!model.built.has(id)) {
+    const rhythm = model.cycles[id]();
+    model.built.set(id, { ...rhythm, starts: cycleStarts(rhythm.cycle) });
+  }
   return model.built.get(id);
 }

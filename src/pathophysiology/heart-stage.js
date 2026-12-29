@@ -5,11 +5,13 @@
 //   view(id)                 => [azimuth, elevation, wall, zoom]: degrees from anterior and above the transverse plane;
 //                            zoom is optional, a factor on the camera distance (below 1: closer)
 //   clear(wall), glass       ids of the walls that turn transparent for a wall name, and their opacity (default .24)
-//   overlay(id, text)        => SVG markup; a node with data-at="key" follows model.points[key]
+//   overlay(id, text, model) => SVG markup; a node with data-at="key" follows model.points[key]
 //   apart, keepOut           true keeps the nodes from overlapping (leader in data-line="key"); [x, y, r] stays free
 //   mark(node, state)        optional styling of a node; state = { key, far, transparent, facing }: facing points to the camera
 //   select(id, model, svg)   writes the activation of a case; => frame(ms) => true when the picture changed
 //   flat: { art, animator }  the 2D figure
+//   timing(id, model)        optional: the times the model shows for a case; the stage gives them as timing(id), null without the atlas
+//   ready()                  optional: called once, when the atlas model is built
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -185,6 +187,7 @@ export function mountHeartStage(svg, station) {
       refresh();
       focusCase(false);
       draw(now);
+      station.ready?.();
       stage.dataset.ready = 'true';
     } catch (error) {
       if (stopped) return;
@@ -222,5 +225,5 @@ export function mountHeartStage(svg, station) {
     return draw;
   }
   queueMicrotask(() => { if (!stopped) start(); });
-  return { select, destroy() { stopped = true; release(); } };
+  return { select, timing: id => (model && station.timing ? station.timing(id, model) : null), destroy() { stopped = true; release(); } };
 }

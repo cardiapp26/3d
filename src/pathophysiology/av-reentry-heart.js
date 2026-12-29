@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { ATLAS_CONDUCTION as C } from '../ecg/ecg-atlas-conduction.js';
 import { reentryMapAnimator, reentryMapArt } from './av-reentry-art.js';
-import { cyclePhase, reentryRhythm, runHead } from './av-reentry-model.js';
+import { cyclePhase, runHead } from './av-reentry-model.js';
 import { GLOW, VENTRICLES, beatClock, reentryOnAtlas, reentryWalls } from './av-reentry-heart-model.js';
 import { NEVER, arrivalAttribute, atlasParts, waveClock, waveMaterial } from './heart-atlas.js';
 import { mountHeartStage } from './heart-stage.js';
@@ -117,8 +117,8 @@ function build(gltf, world) {
 
 const halo = 'stroke="#10201d" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round"';
 const uses = (rhythm, path) => rhythm.runs.some(run => run.path === path);
-function overlay(id, text) {
-  const rhythm = reentryRhythm(id);
+function overlay(id, text, model) {
+  const rhythm = reentryOnAtlas(model.heart, id);
   const chamber = key => `<g data-at="${key}" data-avr-chamber="${key}"><text y="5" text-anchor="middle" fill="#fff" font-size="16" font-weight="800" ${halo}>${key.toUpperCase()}</text></g>`;
   const name = (key, word, fill, x = 9, y = 4) => `<g data-at="${key}" data-avr-name="${key}"><text x="${x}" y="${y}" text-anchor="${x < 0 ? 'end' : 'start'}" fill="${fill}" font-size="11.5" font-weight="700" ${halo}>${word}</text></g>`;
   return [
@@ -147,7 +147,7 @@ function writeMap(parts, times, pathway) {
 
 /** Frame function of a rhythm: sets the clocks of the atrial and the ventricular wave and moves the impulses. */
 function frame(id, model) {
-  const paper = reentryRhythm(id), rhythm = reentryOnAtlas(model.heart, id), { cycle } = rhythm, { clocks } = model;
+  const rhythm = reentryOnAtlas(model.heart, id), { cycle } = rhythm, { clocks } = model;
   const first = {
     atria: writeMap(ATRIA.map(key => model.atria[key]), ATRIA.map(key => rhythm.atrial.map.times[key])),
     ventricles: writeMap(model.ventricles, rhythm.ventricular.map.times, rhythm.ventricular.map.pathway)
@@ -161,7 +161,7 @@ function frame(id, model) {
   return now => {
     if (now === shown) return false;
     shown = now;
-    const phase = cyclePhase(paper, now);
+    const phase = cyclePhase(rhythm, now);
     clocks.atria.set([beatClock(phase, first.atria, cycle)]);
     clocks.ventricles.set([beatClock(phase, first.ventricles, cycle)]);
     lines.forEach(({ line, runs }) => line.run(runHead(runs, phase, cycle)));
@@ -169,9 +169,15 @@ function frame(id, model) {
   };
 }
 
-export function mountAvReentryHeart(svg) {
+/**
+ * @param {SVGSVGElement} svg the map of the station
+ * @param {{ changed?: () => void }} [lab] changed is called when the atlas is built: from then on
+ *   timing(id) of the result gives the rhythm on the atlas, and the ECG strip is drawn from it
+ */
+export function mountAvReentryHeart(svg, { changed } = {}) {
   return mountHeartStage(svg, {
     focus: new T.Vector3(-0.05, 0, 0.05), radius: 7.1,
+    timing: (id, model) => reentryOnAtlas(model.heart, id), ready: changed,
     view: id => VIEWS[id],
     clear: wall => (wall === 'none' ? [] : wall === 'both' ? CHAMBERS : [wall]),
     build, overlay, select: frame,
