@@ -321,6 +321,18 @@ const { startApp } = require('./lib/app-server.cjs');
     await page.locator('.ec-study [data-step="3"]').click();
     assert.match(await page.locator('.ec-study .mi-reason').innerText(),/QRS/);
     await topic("ep");
+    await page.click('[data-station="atrial-rhythms"]');
+    await topic('pac');
+    const pac=page.locator('.wave-lesson');
+    await pac.locator('[data-ready=true] canvas').waitFor();
+    for (const [i,site] of ['raa','rspv','septum'].entries()) {
+      await pac.locator('[data-index="'+i+'"]').click();
+      await pac.locator('[data-at="'+site+'"]').waitFor();
+      await pac.locator('input').fill('55');
+      assert.equal(await pac.locator('[data-pac-progress]').getAttribute('width'),'50');
+      assert.equal(await pac.locator('[data-ms]').innerText(),'55 ms');
+      assert.equal(await pac.locator('[data-wave]').getAttribute('transform'),'translate(230 0)');
+    }
     // Test Classic Pathophysiology Stations
     await page.click('[data-station="ischemic-cascade"]');
     await page.waitForSelector('.mvo2-scale-svg');

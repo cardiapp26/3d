@@ -7,7 +7,7 @@ import { loopBeats } from './activation-mesh.js';
 import { WINDOW_MS } from './rhythm-ecg.js';
 import { CIRCUITS, atrialRhythm, frontAngle } from './atrial-rhythms-model.js';
 import { atrialMapAnimator, atrialMapArt, fociFrame, focusMark, focusNumbers } from './atrial-rhythms-art.js';
-import { NEVER, RINGS, atrialMaps, atrialTissue, ringPoint3d } from './atrial-heart-model.js';
+import { NEVER, RINGS, atrialMaps, atrialSpread, atrialTissue, ringPoint3d } from './atrial-heart-model.js';
 import { arrivalAttribute, atlasParts, turnPhase, waveClock, waveMaterial } from './heart-atlas.js';
 import { mountHeartStage } from './heart-stage.js';
 
@@ -156,5 +156,49 @@ export function mountAtrialHeart(svg) {
       node.setAttribute('visibility', !side || facing.dot(new T.Vector3(...side).normalize()) > -0.1 ? 'visible' : 'hidden');
     },
     flat: { art: atrialMapArt, animator: atrialMapAnimator }
+  });
+}
+
+// PAC teaching sites on the chamber meshes. Follow the anterior pouch landmark
+// used in bachmann.js, then snap to a vertex so the marker and wave agree.
+function appendageSite(position){
+  const points=Array.from({length:position.count},(_,i)=>new T.Vector3().fromBufferAttribute(position,i));
+  const upper=points.sort((a,b)=>b.y-a.y).slice(0,Math.ceil(points.length*.45));
+  const pouch=upper.sort((a,b)=>b.z-a.z).slice(0,Math.ceil(upper.length*.08));
+  const centre=pouch.reduce((sum,p)=>sum.add(p),new T.Vector3()).divideScalar(pouch.length);
+  return pouch.reduce((a,b)=>a.distanceToSquared(centre)<b.distanceToSquared(centre)?a:b);
+}
+
+export function mountPacHeart(svg,flat){
+  const views={raa:[-42,21,GLASS,1.02],rspv:[-166,14,undefined,.87],septum:[-72,10,'septum',.98]};
+  return mountHeartStage(svg,{
+    focus:new T.Vector3(-.46,.4,-.32),radius:6.3,glass:.17,
+    view:id=>views[id],
+    clear:wall=>wall==='none'?[]:wall==='septum'?[GLASS,'ra']:[GLASS],
+    build(gltf,world){
+      const model=build(gltf,world);
+      const {tissue,points}=model;
+      points.raa=appendageSite(model.atria.ra.attributes.position);
+      points.rspv=new T.Vector3(...tissue.foci.rspv.at);
+      points.septum=new T.Vector3(...tissue.bridges.fossa.ra.at);
+      world.traverse(o=>{
+        if(o.geometry===model.atria.ra)model.walls.push({id:'ra',mat:o.material});
+      });
+      return model;
+    },
+    overlay:(id,label)=>`<g data-at="${id}"><circle r="12" stroke="white" fill="none" stroke-width="2"/><circle r="5" fill="#ffcd49" stroke="#502509"/><text y="-20" text-anchor="middle" font-size="16" font-weight="700" fill="white" ${halo}>${label}</text></g>`,
+    select(id,{points,atria,tissue,wave}){
+      if(!tissue.maps.has(id)){
+        const map=atrialSpread(tissue,id==='rspv'?'la':'ra',points[id].toArray());
+        // Normalize the two atria together to the illustrative 110 ms P′ window.
+        let end=0;
+        for(const times of Object.values(map))for(const ms of times)if(ms<NEVER)end=Math.max(end,ms);
+        for(const times of Object.values(map))times.forEach((ms,j)=>{if(ms<NEVER)times[j]=ms*110/end;});
+        tissue.maps.set(id,map);
+      }
+      writeMaps(atria,{period:0,maps:[tissue.maps.get(id)]});
+      return ms=>{wave.set([ms]);return true;};
+    },
+    flat
   });
 }
