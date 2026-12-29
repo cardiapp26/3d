@@ -26,3 +26,12 @@ for(const mode of retroModes){
   else assert.ok(b.v<b.k&&b.k<b.a);
   for(let t=0;t<=windowMs;t++)assert.ok(sample(b,t).every(Number.isFinite));
 }
+
+import {kentBeats} from '../../src/eps/kent-sequence.js';
+assert.deepEqual(kentBeats.map(b=>b.a===null?null:b.a-b.v),[52,36,18,null]);
+for(const b of kentBeats){
+  assert.equal(b.v,123);
+  if(b.auto)assert.equal(b.a-b.k,27);
+  if(b.blocked)assert.equal(b.k,null);
+  for(let t=0;t<=windowMs;t++)assert.ok(sample(b,t).every(Number.isFinite));
+}
