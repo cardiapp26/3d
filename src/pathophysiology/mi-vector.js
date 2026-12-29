@@ -1,5 +1,5 @@
 import { createCoronaryLesson } from './mi-coronary.js';
-import heart from '../assets/pharmacology-heart.webp';
+import {createMiHeart} from './mi-heart.js';
 import {axes,cases,offset,beat} from './mi-vector-model.js';
 import './mi-vector.css';
 
@@ -25,6 +25,7 @@ function mount({container,lang},c,i){
   container.append(root);
   const t=pair=>pair[lang==='en'?1:0];
   const get=s=>root.querySelector(s);
+  const atlas=createMiHeart();
   let angle=c.angle,stage=2,mirror=c.mirror,frame,then,elapsed=0,visible=false;
   let running=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   const xy=(a,r)=>[160+r*Math.cos(a*Math.PI/180),160+r*Math.sin(a*Math.PI/180)];
@@ -44,17 +45,17 @@ function mount({container,lang},c,i){
     });
     root.dataset.flag=String(i===0&&stage===2&&angle===c.angle);
     root.dataset.occluded=String(stage!==0);
-    get('output').textContent=angle+'°';
+    get('label output').textContent=angle+'°';
     get('.mi-arrow').setAttribute('transform',`rotate(${angle} 160 160)`);
     get('.mi-arrow').style.opacity=[0,.55,1,.5,0][stage];
-    get('.mi-focus').style.opacity=[0,.45,1,.7,.35][stage];
+    atlas.update(get('.mi-slot'),({anterior:'lad',inferior:'rca',inferolateral:'lcxInf',d1:'d1'})[c.id],stage,lang);
     get('.mi-reason').textContent=t(why[stage]);
     get('.mi-note').textContent=angle===c.angle?t(['Patofizyoloji · Akut örnek · ','Acute example · '])+t(notes[i]):t(['Serbest açı · Yalnızca ekstremite derivasyonları değişir. Göğüs derivasyonları seçilen olguda sabit kalır.','Free angle · Only limb leads change. Chest leads stay fixed for this case.']);
     root.querySelectorAll('[data-phase]').forEach((b,j)=>b.setAttribute('aria-pressed',j===stage));
     root.querySelectorAll('[data-mirror]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mirror===mirror));
     sweep();
   }
-  function sweep(){root.style.setProperty('--sweep',((elapsed%2000)/10)+'px');}
+  function sweep(){atlas.sweep(elapsed);root.style.setProperty('--sweep',((elapsed%2000)/10)+'px');}
   function tick(now){
     elapsed+=Math.min(100,now-then);then=now;
     if(elapsed>=6000){elapsed=0;stage=(stage+1)%5;plot(true);}
@@ -67,10 +68,13 @@ function mount({container,lang},c,i){
     if(visible&&running)frame=requestAnimationFrame(tick);
   }
   function render(){
-    const [x,y]=c.focus;
+
     root.innerHTML=`<h3>${t(names[i])}</h3>
       <div class="mi-buttons"><button data-play></button>${stages.map((s,j)=>`<button data-phase="${j}">${t(s)}</button>`).join('')}</div>
       <p class="mi-reason"></p>
+      <div class="mi-sync"><div class="mi-slot"></div>
+      <div><div class="mi-paper"></div><small>25 mm/s · 5 mm/mV · ${t(['ST (mm) · Gri çizgi başlangıç kaydı','ST (mm) · Grey trace shows baseline'])}</small></div></div>
+      <p class="mi-note"></p>
       <div class="mi-layout"><div>
       <svg class="mi-wheel" viewBox="0 0 320 320">
         <circle cx="160" cy="160" r="119" fill="none" stroke="#668482"/>
@@ -78,19 +82,14 @@ function mount({container,lang},c,i){
           const [cx,cy]=xy(a,137);
           return `<path d="M160 160L${xy(a,119)}" stroke="#86aaa3" stroke-dasharray="4 3"/><text x="${cx}" y="${cy+5}" fill="${l.startsWith('−')?'#ffd37b':'#efffff'}" text-anchor="middle">${l}</text>`;
         }).join('')}
-        <image href="${heart}" x="79" y="59" width="162" height="210"/>
-        <ellipse class="mi-focus" cx="${x}" cy="${y}" rx="29" ry="22" fill="#ff573a99" stroke="#ffae85" stroke-dasharray="4 3"/>
-        ${i===0?'<path d="M142 137Q192 132 208 192M142 137Q175 155 181 231" stroke="#f5c294" stroke-width="4" fill="none"/><circle class="mi-clot" cx="164" cy="139" r="7" fill="#a22421" stroke="white"/><text x="149" y="127" fill="white" stroke="#123c3b" stroke-width="3" paint-order="stroke">D1</text>':''}
-        <g class="mi-arrow"><path d="M160 160H251" stroke="#073431" stroke-width="10"/><path d="M160 160H251" stroke="#76ffdd" stroke-width="6"/><path d="M271 160L248 149V171Z" fill="#76ffdd"/></g>
+          <g class="mi-arrow"><path d="M160 160H251" stroke="#073431" stroke-width="10"/><path d="M160 160H251" stroke="#76ffdd" stroke-width="6"/><path d="M271 160L248 149V171Z" fill="#76ffdd"/></g>
       </svg>
       <label>${t(['Frontal ST açısı','Frontal ST angle'])} <output></output><input type="range" min="-180" max="180" value="${angle}"></label>
       <button data-reset>${t(['Olguya dön','Restore case'])}</button></div>
-      <div><div class="mi-paper"></div><small>25 mm/s · 5 mm/mV · ${t(['ST (mm) · Gri çizgi başlangıç kaydı','ST (mm) · Grey trace shows baseline'])}</small></div></div>
-      <p class="mi-note"></p>
-      <div class="mi-layout"><div><b>${t(['Karşı yönden bak','Reverse polarity'])}</b>
+      <div><b>${t(['Karşı yönden bak','Reverse polarity'])}</b>
       <div class="mi-buttons">${['III','aVL','aVR'].map(l=>`<button data-mirror="${l}">−${l}</button>`).join('')}</div>
       ${t(['Tüm kayıt ters çevrilir. ST çökmesi karşı yönden yükselme görünümü verir. Yeni bir elektrot veya bağımsız tanı ölçütü eklenmez.','The entire trace flips. ST depression appears as elevation from the opposite direction. This adds no electrode or independent diagnostic criterion.'])}</div>
-      <div class="mi-pair"></div></div>
+      <div class="mi-pair"></div></div></div>
       <p><small>${t(['Şematik örnekler. Evrelerin süresi ve sırası değişebilir. Canlandırma hızı klinik zamanı göstermez.','Illustrative examples. Stage timing and order vary. Playback does not represent clinical time.'])}</small></p>
       <a href="https://www.jacc.org/doi/full/10.1016/j.jacc.2007.01.024">AHA · Cabrera</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12040377/">D1 · South African flag</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10691881/">ACC · ECG</a>`;
     plot();sync();
@@ -107,7 +106,7 @@ function mount({container,lang},c,i){
   root.oninput=e=>{angle=+e.target.value;stage=2;running=false;plot();sync();};
   const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;sync();});
   render();observer.observe(root);
-  return {updateLanguage(next){lang=next;render();},destroy(){observer.disconnect();cancelAnimationFrame(frame);root.remove();}};
+  return {updateLanguage(next){lang=next;render();},destroy(){atlas.destroy();observer.disconnect();cancelAnimationFrame(frame);root.remove();}};
 }
 export const miTopics=cases.map((c,i)=>[c.id,...names[i],opts=>mount(opts,c,i)]);
 

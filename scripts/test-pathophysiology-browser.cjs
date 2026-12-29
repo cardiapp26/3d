@@ -271,6 +271,8 @@ const { startApp } = require('./lib/app-server.cjs');
     await page.click('[data-station="mi-ecg"]');
     const mi=page.locator('.mi-view');
     await mi.locator('[data-phase="2"]').click();
+    await mi.locator('.mi-atlas [data-ready=true] canvas').waitFor();
+    assert.equal(await mi.locator('.mi-atlas').getAttribute('data-vessel'),'d1');
     assert.equal(await mi.locator('.mi-paper > svg').count(),12);
     for(const lead of ['I','aVL','V2'])assert.match(await mi.locator('.mi-paper [data-ecg="'+lead+'"]').textContent(),/↑/);
     assert.match(await mi.locator('.mi-pair').textContent(),/III.*↓.*−III.*↑/s);
@@ -278,10 +280,11 @@ const { startApp } = require('./lib/app-server.cjs');
       await topic(id);
       for(let j=0;j<5;j++){
         await mi.locator('[data-phase="'+j+'"]').click();
+        assert.equal(await mi.locator('.mi-atlas').getAttribute('data-stage'),String(j));
         assert.equal(await mi.locator('[d*="NaN"]').count(),0);
       }
       await mi.locator('input').fill('90');
-      assert.equal(await mi.locator('output').textContent(),'90°');
+      assert.equal(await mi.locator('label output').textContent(),'90°');
     }
     await topic('coronary-map');
     const selectCor = (key,value)=>mi.locator(`[data-action="${key}"][value="${value}"]`).click();
