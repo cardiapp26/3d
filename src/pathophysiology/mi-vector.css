@@ -36,8 +36,6 @@
 @media(prefers-reduced-motion:no-preference){.wave-lesson:not(.stopped) .wave-flow{animation:mc-flow 1.6s linear infinite}}
 @container(max-width:480px){.wave-grid{grid-template-columns:1fr}}
 .pac-time{display:block;width:100%;background:#f2f8f6;margin-top:12px;text-anchor:middle;font:bold 16px system-ui}
-@keyframes pac-clock{to{transform:translateX(500px)}}
-@media(prefers-reduced-motion:no-preference){.wave-lesson:not(.stopped) .pac-time .mi-cursor{animation:pac-clock 3s linear infinite}}
 .mi-sync{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:14px;align-items:center;margin:12px 0}
 .mi-atlas .visual-tools button{padding:3px}
 .mi-atlas .visual-tools span{min-width:95px}
@@ -46,3 +44,7 @@
 .mi-atlas .rl-stage svg{pointer-events:none}
 .mi-sync .mi-paper svg{font-size:19px}
 @container(max-width:735px){.mi-sync{grid-template-columns:100%}.mi-atlas{max-width:440px;margin:auto}}
+.wave-grid .mi-atlas{min-width:0}
+.wave-grid .rl-stage canvas,.wave-grid .rl-stage svg{height:100%}
+.pac-control{display:flex;align-items:center;gap:10px}
+.pac-control b{min-width:68px;font-variant-numeric:tabular-nums}

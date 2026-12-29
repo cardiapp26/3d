@@ -1,3 +1,4 @@
+import {mountPacHeart} from './atrial-heart.js';
 // Educational waveforms, normalized amplitudes. No clinical localization classifier.
 const curve=(x,y,f,n)=>Array.from({length:n+1},(_,j)=>(j?'L':'M')+(x+j)+' '+(y-f(j/n)).toFixed(2)).join('');
 const g=(p,m,w)=>Math.exp(-.5*((p-m)/w)**2);
@@ -7,6 +8,28 @@ function lesson({container,lang},kind){
   container.append(root);
   const t=(tr,en)=>lang==='en'?en:tr;
   let index=0,run=!matchMedia('(prefers-reduced-motion: reduce)').matches,visible=false,timer;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sites=['raa','rspv','septum'];
+  let atlas,draw,frame,last,ms=reduced?48:0;
+  const host=document.createElement('div');
+  host.className='mi-atlas';
+  function paint(){
+    draw(ms);
+    const u=Math.min(1,ms/110);
+    root.querySelector('[data-wave]').setAttribute('transform',`translate(${180+100*u} 0)`);
+    root.querySelector('[data-pac-progress]').setAttribute('width',100*u);
+    root.querySelector('.pac-time .pac-cursor').setAttribute('transform',`translate(${351.25+ms*.25} 0)`);
+    root.querySelector('[data-ms]').textContent=Math.round(ms)+' ms';
+    root.querySelector('input').value=ms;
+  }
+  function tick(now){
+    if(!host.querySelector('[data-turning]')&&!host.querySelector('.rl-stage:not([data-ready])')){
+      ms=(ms+Math.min(now-last,80)/32)%160;
+      paint();
+    }
+    last=now;
+    frame=requestAnimationFrame(tick);
+  }
   function render(){
     const choices=pac?[t('Sağ atriyal apendiks','Right atrial appendage'),t('Sağ üst pulmoner ven','Right superior pulmonary vein'),t('Septal odak','Septal focus')]:
       [t('Yüksek R','Tall R'),t('ST çökmesi','ST depression'),t('Asimetrik T','Asymmetric T'),t('Bazale dönüş','Return to baseline')];
@@ -23,32 +46,60 @@ function lesson({container,lang},kind){
     root.innerHTML=`<h3>${pac?t('Atriyal erken vuru · P′ nereden geliyor?','Premature atrial beat · Where does P′ originate?'):t('V5–V6 · Sol ventrikül hipertrofisinde strain','V5–V6 · Left ventricular hypertrophy with strain')}</h3>
     <div class="mi-buttons"><button data-play>${run?t('Duraklat','Pause'):t('Oynat','Play')}</button>${choices.map((v,i)=>`<button data-index="${i}" aria-pressed="${i===index}">${v}</button>`).join('')}</div>
     <p class="mi-reason">${text[index]}</p>
-    ${pac?atrial(index,t)+timing(t):strain(index)}
-    <p>${pac?t('Baş tarafından görünüm · Ön göğüs aşağıda. Solda sinüs P, sağda erken P′. Yalnızca atriyal dalgalar büyütülmüştür. P′ önceki T içinde gizlenebilir. Morfoloji odağı kesinleştirmez.','View from the head · Anterior chest below. Sinus P on the left, premature P′ on the right. Only atrial waves are magnified. P′ may be buried in the preceding T. Morphology cannot prove the origin.'):t('Gri çizgi karşılaştırma örneğidir. Strain ile akut iskemi birlikte bulunabilir. Bu çizim akut koroner sendromu dışlamaz.','Grey is a comparison trace. Strain and acute ischemia may coexist. This illustration cannot exclude acute coronary syndrome.')}</p>
+    ${pac?atrial(index)+`<label class="pac-control">P′ <input type="range" min="0" max="160" step="1"><b data-ms></b></label>
+    <small>${t('Sarı · Uyarı cephesi / Kırmızı · Yeni uyarılmış atriyum','Yellow · Wavefront / Red · Recently activated atrium')}</small>`+timing(t):strain(index)}
+    <p>${pac?t('Solda sinüs P, sağda erken P′. Yalnızca atriyal dalgalar büyütülmüştür. P′ önceki T içinde gizlenebilir. P′ örnekleri temsili olup 110 ms’ye ölçeklenmiştir. Morfoloji odağı kesinleştirmez.','Sinus P on the left, premature P′ on the right. Only atrial waves are magnified. P′ may be buried in the preceding T. Illustrative P′ waves are scaled to 110 ms. Morphology cannot prove the origin.'):t('Gri çizgi karşılaştırma örneğidir. Strain ile akut iskemi birlikte bulunabilir. Bu çizim akut koroner sendromu dışlamaz.','Grey is a comparison trace. Strain and acute ischemia may coexist. This illustration cannot exclude acute coronary syndrome.')}</p>
     <a href="https://pmc.ncbi.nlm.nih.gov/articles/${pac?'PMC4356716':'PMC8101826'}/">${pac?'P wave morphology · Focal AT':'ECG · LVH'}</a>`;
+    if(pac){
+      root.querySelector('.wave-grid').prepend(host);
+      if(!atlas){
+        host.innerHTML='<strong id="pac-site"></strong><svg viewBox="0 0 520 400" aria-labelledby="pac-site"></svg>';
+        atlas=mountPacHeart(host.querySelector('svg'),{
+          art:()=>`<g transform="translate(55 0) scale(1.25)">${flatMap(index,t)}</g>`,
+          animator:()=>()=>{}
+        });
+      }
+      host.querySelector('strong').textContent=choices[index];
+      host.dataset.pacSite=sites[index];
+      draw=atlas.select(sites[index],['RAA','RSPV','Septum'][index],lang);
+      paint();
+    }
     root.classList.toggle('stopped',!run);
     schedule();
   }
   function schedule(){
     clearTimeout(timer);
-    if(run&&visible)timer=setTimeout(()=>{index=(index+1)%(pac?3:4);render();},6000);
+    cancelAnimationFrame(frame);
+    if(pac){
+      if(run&&visible){last=performance.now();frame=requestAnimationFrame(tick);}
+      return;
+    }
+    if(run&&visible)timer=setTimeout(()=>{index=(index+1)%4;render();},6000);
   }
+  root.oninput=e=>{
+    if(!pac||!e.target.matches('input'))return;
+    run=false;ms=+e.target.value;schedule();paint();
+    root.querySelector('[data-play]').textContent=t('Oynat','Play');
+  };
   root.onclick=e=>{
-    if(e.target.dataset.play!=null)run=!run;
-    else if(e.target.dataset.index!=null){run=false;index=+e.target.dataset.index;}
+    if(e.target.dataset.play!=null){
+      run=!run;
+      if(pac){e.target.textContent=run?t('Duraklat','Pause'):t('Oynat','Play');schedule();return;}
+    }
+    else if(e.target.dataset.index!=null){run=pac&&!reduced;ms=reduced?48:0;index=+e.target.dataset.index;}
     else return;
     render();
   };
   const obs=new IntersectionObserver(([e])=>{visible=e.isIntersecting;schedule();});
   render();obs.observe(root);
-  return {updateLanguage(next){lang=next;render();},destroy(){clearTimeout(timer);obs.disconnect();root.remove();}};
+  return {updateLanguage(next){lang=next;render();},destroy(){atlas?.destroy();cancelAnimationFrame(frame);clearTimeout(timer);obs.disconnect();root.remove();}};
 }
 export const createPacView=opts=>lesson(opts,'pac');
 export const createStrainView=opts=>lesson(opts,'strain');
 
-function atrial(i,t){
+function flatMap(i,t){
   const [x,y]=[[103,181],[146,85],[150,143]][i];
-  return `<div class="wave-grid"><svg viewBox="0 0 330 320" style="background:#113437;border-radius:14px;fill:white;text-anchor:middle">
+  return `<g fill="white" text-anchor="middle">
   <ellipse cx="165" cy="152" rx="149" ry="126" fill="none" stroke="#668f90" stroke-width="6"/>
   <text x="165" y="48">${t('Omurga','Spine')}</text>
   <path d="M148 84Q162 120 191 112L228 81M210 133L245 144" stroke="#dc8e89" stroke-width="17" fill="none"/>
@@ -56,13 +107,17 @@ function atrial(i,t){
   <text x="110" y="146">RA</text><text x="192" y="130">LA</text>
   <path d="M${x} ${y}L${[196,121,190][i]} ${[124,198,180][i]}" stroke="#ffe987" stroke-width="4" class="wave-flow"/>
   <circle cx="${x}" cy="${y}" r="7" fill="#ffcc64" stroke="white"/>
-  ${[[125,274],[178,278],[225,267],[268,243],[298,210],[313,167]].map(([a,b],j)=>`<circle cx="${a}" cy="${b}" r="6" fill="#74e6ca"/><text x="${a}" y="${b+23}">V${j+1}</text>`).join('')}</svg>
-  <svg viewBox="0 0 315 320"><text x="74" y="20">P</text><text x="224" y="20">P′</text>
+  ${[[125,274],[178,278],[225,267],[268,243],[298,210],[313,167]].map(([a,b],j)=>`<circle cx="${a}" cy="${b}" r="6" fill="#74e6ca"/><text x="${a}" y="${b+23}">V${j+1}</text>`).join('')}</g>`;
+}
+function atrial(i){
+  return `<div class="wave-grid"><svg viewBox="0 0 315 320">
+  <defs><clipPath id="pac-progress"><rect data-pac-progress x="180" y="26" height="290"/></clipPath></defs>
+  <path data-wave d="M0 26V310" stroke="#cb8614" stroke-width="1.6"/><text x="74" y="20">P</text><text x="224" y="20">P′</text>
   ${Array.from({length:6},(_,j)=>{
     const base=51+j*47;
     const sinus=p=>j===0?15*g(p,.41,.09)-11*g(p,.61,.09):14*g(p,.5,.13);
     const ectopic=p=>i===2&&j<2?-16*g(p,.38,.08)+14*g(p,.61,.1):[[-16,-8,4,10,14,17],[17,18,17,16,14,13],[0,0,8,10,13,14]][i][j]*g(p,.5,.14);
-    return `<text x="1" y="${base-5}">V${j+1}</text><path d="M30 ${base}H310" stroke="#abc4bd"/><path d="${curve(33,base,sinus,100)}" stroke="#697e83" fill="none" stroke-width="3"/><path d="${curve(180,base,ectopic,100)}" stroke="#a73332" stroke-width="3" fill="none"/>`;
+    return `<text x="1" y="${base-5}">V${j+1}</text><path d="M30 ${base}H310" stroke="#abc4bd"/><path d="${curve(33,base,sinus,100)}" stroke="#697e83" fill="none" stroke-width="3"/><path d="${curve(180,base,ectopic,100)}" stroke="#dfc7bf" stroke-width="2" fill="none"/><path clip-path="url(#pac-progress)" d="${curve(180,base,ectopic,100)}" stroke="#a73332" stroke-width="3" fill="none"/>`;
   }).join('')}</svg></div>`;
 }
 function strain(i){
@@ -86,6 +141,6 @@ function timing(t){
     <text x="440" y="24">${t('Beklenen P','Expected P')}</text>
     <text x="140" y="89">800 ms</text><text x="300" y="89">500 ms</text>
     <text x="403" y="110">${t('300 ms erken','300 ms early')}</text>
-    <path class="mi-cursor" d="M0 39V76" stroke="#d0832b" stroke-width="3"/>
+    <path class="pac-cursor" d="M0 39V76" stroke="#d0832b" stroke-width="3"/>
   </svg>`;
 }
