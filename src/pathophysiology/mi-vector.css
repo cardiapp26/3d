@@ -38,3 +38,11 @@
 .pac-time{display:block;width:100%;background:#f2f8f6;margin-top:12px;text-anchor:middle;font:bold 16px system-ui}
 @keyframes pac-clock{to{transform:translateX(500px)}}
 @media(prefers-reduced-motion:no-preference){.wave-lesson:not(.stopped) .pac-time .mi-cursor{animation:pac-clock 3s linear infinite}}
+.mi-sync{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:14px;align-items:center;margin:12px 0}
+.mi-atlas .visual-tools button{padding:3px}
+.mi-atlas .visual-tools span{min-width:95px}
+.mi-atlas small{display:block;margin-top:6px;line-height:1.35}
+.mi-atlas .rl-stage{aspect-ratio:1.3}
+.mi-atlas .rl-stage svg{pointer-events:none}
+.mi-sync .mi-paper svg{font-size:19px}
+@container(max-width:735px){.mi-sync{grid-template-columns:100%}.mi-atlas{max-width:440px;margin:auto}}

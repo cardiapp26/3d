@@ -1,3 +1,4 @@
+import { createMiHeart } from './mi-heart.js';
 import { CLINICAL_CONDITIONS, sampleConditionLeadMv } from '../ecg/clinical-ecg-simulator.js';
 import { MI_STAGES, applyMiStage } from '../ecg/ecg-mi-evolution.js';
 
@@ -68,19 +69,22 @@ export function createStemiTimeline(root, cascade, clock, initialLang, topicList
   const tr = (a,b) => lang === 'tr' ? a : b;
   const reference = stemiSamples(0);
   panel.innerHTML = `<header><h3></h3><button class="preset-pill" type="button"></button></header>
-    <p></p><div class="stemi-rows">${stages.map(s=>`<button type="button" data-mi="${s.id}">
+    <p></p><div class="mi-sync"><div class="mi-slot"></div><div class="stemi-rows">${stages.map(s=>`<button type="button" data-mi="${s.id}">
     <span><strong></strong><small></small></span>
     <span class="stemi-paper"><canvas width="1280" height="256" aria-hidden="true"></canvas><i></i></span>
-    </button>`).join('')}</div><footer><span></span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5063911/" target="_blank" rel="noopener noreferrer"></a></footer>`;
+    </button>`).join('')}</div></div><footer><span></span> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5063911/" target="_blank" rel="noopener noreferrer"></a></footer>`;
   const play = panel.querySelector('header button');
   const rows = [...panel.querySelectorAll('[data-mi]')];
+  let atlas;
   function display() {
+    atlas?.update(panel.querySelector('.mi-slot'),'lad',index,lang);
     panel.classList.toggle('is-playing', Boolean(frame));
     rows.forEach((row,i) => row.setAttribute('aria-pressed',String(index === i)));
     play.textContent = frame ? tr('Ⅱ Duraklat','Ⅱ Pause') : elapsed >= duration ? tr('↻ Tekrar','↻ Replay') : tr('▶ Oynat','▶ Play');
     sweep();
   }
   function sweep() {
+    atlas?.sweep(elapsed*8000/duration);
     rows[index].style.setProperty('--sweep', (100*elapsed/duration)+'%');
   }
   function stop() {
@@ -116,9 +120,11 @@ export function createStemiTimeline(root, cascade, clock, initialLang, topicList
     if (show === !panel.hidden) return;
     if (show) { resume = clock.getState().playing; clock.setPlaying(false); }
     panel.hidden = !show;
+    if(show)atlas??=createMiHeart();
     cascade.hidden = show;
     first.setAttribute('aria-pressed', String(!show));
     second.setAttribute('aria-pressed', String(show));
+    if(show)display();
     if (!show) { stop(); clock.setPlaying(resume); }
     else if (!matchMedia('(prefers-reduced-motion: reduce)').matches) start();
   }
@@ -141,5 +147,5 @@ export function createStemiTimeline(root, cascade, clock, initialLang, topicList
     display();
   }
   updateLanguage(lang);
-  return { updateLanguage, destroy:stop };
+  return { updateLanguage, destroy(){stop();atlas?.destroy();} };
 }

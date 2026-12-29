@@ -1,3 +1,4 @@
+import {createMiHeart} from './mi-heart.js';
 import heart from '../assets/pharmacology-heart.webp';
 import {territory,offset} from './mi-vector-model.js';
 
@@ -7,6 +8,7 @@ export function createCoronaryLesson({container,lang},paper){
   root.className='mi-view mi-cor';
   container.append(root);
   const t=(tr,en)=>lang==='en'?en:tr;
+  const atlas=createMiHeart();
   let rv=false;
   let vessel=0,level=1,proximal=true,inferior=false,baseline=false;
   let tour=!matchMedia('(prefers-reduced-motion: reduce)').matches,visible=false,timer;
@@ -81,13 +83,16 @@ export function createCoronaryLesson({container,lang},paper){
       <div>${baseline?'ST ≈ 0':rv?t('Sağ ventrikül hasarı vektörü öne çeker. V1’de çökme azalabilir veya ST yükselebilir. Sağ V4R ek bilgi verir.','RV injury pulls the vector anteriorly. V1 depression may decrease or reverse. V4R can add information.'):t('Posterior bileşen V1–V3’ten uzaklaşır. Bu örnekte ST çöker.','The posterior component points away from V1–V3, producing depression here.')}</div>
       </div>`:''}
       <p class="mi-reason">${baseline?t('Referans kaydı. Tıkanma örneğine dönmek için aynı düğmeye tekrar basın.','Reference ECG. Press again to restore the occlusion.'):clues[vessel]}</p>
+      <div class="mi-sync"><div class="mi-slot"></div><div>      <div class="mi-paper">${paper(model,baseline?0:2)}</div>
+      <small>25 mm/s · 5 mm/mV · ${t('ST (mm) · Gri çizgi referans','ST (mm) · Grey reference trace')}</small>
+</div></div>
       ${lcx?branch():''}
       ${anatomy()}${buttons('level',levels,level)}
       <p>${landmarks[level]} ${t('Turuncu alan olası risk bölgesinin şematik izdüşümüdür. Kesit seçimi EKG’yi değiştirmez.','Orange marks a schematic territory at risk. Slice selection does not change the ECG.')}</p>
-      <div class="mi-paper">${paper(model,baseline?0:2)}</div>
-      <small>25 mm/s · 5 mm/mV · ${t('ST (mm) · Gri çizgi referans','ST (mm) · Grey reference trace')}</small>
       <p class="mi-note">${lcx?t('V1–V3’te ST çökmesi posterior tutulumun karşılıklı bulgusu olabilir. V7–V9 ek bilgi sağlayabilir. Dört örnek, vektörlerin nasıl birleşebileceğini gösterir. aVL tek başına tıkanma düzeyini belirlemez.','V1–V3 depression may reflect posterior involvement. V7–V9 can add information. These four examples illustrate vector summation. aVL alone cannot determine the occlusion site.'):t('Koroner dağılım kişiden kişiye değişir. EKG bulguları sorumlu damarı kesinleştirmez.','Coronary supply varies. ECG findings alone cannot establish the culprit vessel.')}</p>
       <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6931954/">ST · RCA / LCx</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6931956/">ACS · ECG</a> · <a href="https://www.jacc.org/doi/full/10.1016/j.jacc.2019.02.027">ASE · TTE</a>`;
+    const site=lcx?(proximal?'lcx':'distal')+(inferior?'Inf':''):vessel===1?(rv?'rv':'rca'):'lad';
+    atlas.update(root.querySelector('.mi-slot'),site,baseline?0:2,lang);
     const plane=root.querySelector('.mc-plane');
     if(oldPlane&&!matchMedia('(prefers-reduced-motion: reduce)').matches)plane.animate([{transform:oldPlane},{transform:plane.style.transform}],{duration:600});
     if(!baseline)root.querySelectorAll('[data-ecg]').forEach(svg=>{
@@ -115,5 +120,5 @@ export function createCoronaryLesson({container,lang},paper){
   };
   const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;schedule();});
   render();observer.observe(root);
-  return {updateLanguage(next){lang=next;render();},destroy(){clearTimeout(timer);observer.disconnect();root.remove();}};
+  return {updateLanguage(next){lang=next;render();},destroy(){atlas.destroy();clearTimeout(timer);observer.disconnect();root.remove();}};
 }
