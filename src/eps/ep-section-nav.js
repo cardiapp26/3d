@@ -22,7 +22,7 @@ export const EP_NAV_GROUPS = Object.freeze([
   },
   { id: 'cases', label: word('Tanı ve vaka', 'Diagnosis and cases'), sections: ['maneuver', 'svt', 'wct', 'diagnosis', 'treatment', 'live'] },
   { id: 'mapping', label: word('Haritalama', 'Mapping'), sections: ['mapbasics', 'mapping', 'pacemap', 'substrate', 'afmap', 'eam3d'] },
-  { id: 'localization', label: word('Lokalizasyon', 'Localization'), sections: ['wpw', 'ves'] }
+  { id: 'localization', label: word('Lokalizasyon', 'Localization'), sections: ['wpw', 'ap-signals', 'ves'] }
 ]);
 
 const TEXT = {

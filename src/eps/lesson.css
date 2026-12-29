@@ -724,3 +724,33 @@
 .avn-his-box rect { fill: #1d63b8; stroke: #93c5fd; stroke-width: 1.2; }
 .avn-his-box text { fill: #ffffff; font: 700 11.5px sans-serif; text-anchor: middle; }
 .avn-leg-txt { fill: #cbd5e1; font: 600 10.5px sans-serif; }
+
+/* Accessory pathway electrograms */
+.aps{min-width:0;min-height:0;overflow:auto;padding:16px;line-height:1.5}
+.aps h2{font-size:clamp(19px,2vw,28px);margin:0 0 12px}
+.aps button{padding:7px 10px;background:#17294d;border:1px solid #36517b;border-radius:7px;color:#e8efff;cursor:pointer}
+.aps button[aria-pressed=true],.aps [data-play]{background:#14564e;border-color:#49cfa5;color:white}
+.aps-options>div,.aps-controls,.aps .rl-tools,.aps-answer>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.aps-controls{margin:14px 0}
+.aps input{flex:1;min-width:70px;accent-color:#54dabb}
+.aps output{min-width:65px}
+.aps-grid{display:grid;grid-template-columns: minmax(0,2fr) minmax(0,3fr);align-items:center;gap:12px}
+.aps .rl-stage{position:relative;aspect-ratio:1.3;background:radial-gradient(ellipse,#244765,#0c182b);border-radius:12px;overflow:hidden}
+.aps .rl-stage :is(canvas,svg){position:absolute;inset:0;width:100%;height:100%}
+.aps .rl-stage canvas{touch-action:none}
+.aps .rl-stage svg{pointer-events:none}
+.aps .rl-tools{font-size:12px}
+.aps-wave{overflow:auto}
+.aps-wave svg{width:100%;min-width:510px;background:#080f1f;border-radius:12px;font:bold 14px system-ui}
+.aps-answer{padding:12px 16px;margin-top:12px;border-left:3px solid #52e2bd;background:#122144;color:#deebff}
+.aps-answer p{margin:5px 0}
+.aps-note{color:#b4c4df;font-size:13px}
+.aps a{color:#7adfcf}
+.aps-quiz .aps-mark{visibility:hidden}
+@media(max-width:1060px){.aps-grid{grid-template-columns:minmax(0,1fr)}.aps-heart{width:min(100%,480px);justify-self:center}}
+.aps-phase{width:68px;color:#52ffc4}
+.aps-wave svg{cursor:crosshair}
+.aps-detail:not(:empty){margin-top:14px;overflow:auto}
+.aps-detail svg{display:block;width:100%;min-width:530px;max-width:1060px;background:#080f1f;border-radius:10px;margin-top:6px;font:bold 15px system-ui}
+.aps details{padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.aps summary{cursor:pointer;font-weight:bold}

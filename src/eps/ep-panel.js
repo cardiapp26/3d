@@ -1,3 +1,4 @@
+import { createApSignals } from './ap-signals.js';
 import { EP_SECTIONS, EP_CASES, EP_CHANNELS, CS_OSTIUM_COMPARISON, epRecording, epClips, measure } from './ep-cases.js';
 import { EP_TEXT, EP_CASE_TEXT, EP_CLIP_TEXT, EP_MANEUVERS, EP_ZONE_TEXT, EP_CITATION_NOTE, EP_COMPARE } from './ep-case-text.js';
 import { drawEgm, selectableChannels, timeAtX, channelAtY, eventsNear } from './ep-egm.js';
@@ -140,7 +141,7 @@ const ZOOMS = [1, 2, 4];
 
 const pick = (obj, lang) => (lang === 'en' ? obj.en : obj.tr);
 
-export const EP_VIEWS = Object.freeze([...EP_SECTIONS, 'live', 'mapping', 'pacemap', 'substrate', 'mapbasics', 'afmap', 'basics', 'stdeps', 'svt', 'wct', 'wpw', 'ves', 'svt-practice', 'ves-practice', 'recording', 'conduction', 'eam3d']);
+export const EP_VIEWS = Object.freeze([...EP_SECTIONS, 'live', 'mapping', 'pacemap', 'substrate', 'mapbasics', 'afmap', 'basics', 'stdeps', 'svt', 'wct', 'wpw', 'ap-signals', 'ves', 'svt-practice', 'ves-practice', 'recording', 'conduction', 'eam3d']);
 
 /**
  * @param {HTMLElement} mount
@@ -152,7 +153,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   const doc = mount?.ownerDocument || globalThis.document;
   if (!mount || !doc) return null;
   let lang = (typeof getLang === 'function' && getLang()) === 'en' ? 'en' : 'tr';
-  const state = { section: 'treatment', caseId: 'avnrt-typical', clipId: 'sinus', evidence: false, origin: false, sim: null, live: false, mapping: false, pacemap: false, substrate: false, mapbasics: false, afmap: false, basics: false, recording: false, conduction: false, eam3d: false, stdeps: false, svt: false, wct: false, wpw: false, ves: false, practice: null };
+  const state = { section: 'treatment', caseId: 'avnrt-typical', clipId: 'sinus', evidence: false, origin: false, sim: null, live: false, mapping: false, pacemap: false, substrate: false, mapbasics: false, afmap: false, basics: false, recording: false, conduction: false, eam3d: false, stdeps: false, svt: false, wct: false, wpw: false, apSignals: false, ves: false, practice: null };
   // View state shared with the full-screen view; channel overrides survive clip changes.
   // caliper: user calipers ({ a, b } ms) of `caliperFor`, the recording they were placed on.
   const view = { overrides: new Map(), zoom: 1, pan: 0, cursorMs: null, caliperOn: false, caliper: noCaliper(), caliperFor: null, waves: readFlag('waves'), ladder: readFlag('ladder'), links: readFlag('links'), impulse: readFlag('impulse', undefined, true) };
@@ -307,6 +308,13 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   wpwTab.addEventListener('click', () => { showView('wpw'); notifySection(); });
   tabs.appendChild(wpwTab);
   const wpwPanel = createWpwLocPanel(doc, { getLang: () => lang });
+  const signalTab = el('button');
+  signalTab.type = 'button';
+  signalTab.setAttribute('role', 'tab');
+  signalTab.setAttribute('data-ep-section', 'ap-signals');
+  signalTab.addEventListener('click', () => { showView('ap-signals'); notifySection(); });
+  tabs.appendChild(signalTab);
+  const signalPanel = createApSignals(doc);
   const vesTab = el('button');
   vesTab.type = 'button';
   vesTab.setAttribute('role', 'tab');
@@ -532,7 +540,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   lessonBody.append(readCol, labCol);
   const lessonBox = el('div', 'ep-lesson');
   lessonBox.append(lessonList.element, lessonBody);
-  root.append(sectionNav.element, lessonBox, livePanel.element, mappingPanel.element, paceMapPanel.element, substratePanel.element, vtMapLab.element, mapBasicsPanel.element, afMapPanel.element, afEndpointLab.element, basicsPanel.element, stdEpsPanel.element, svtPanel.element, wctPanel.element, wpwPanel.element, vesPanel.element, recordingPanel.element, conductionPanel.element, eam3dPanel.element, ablationLab.element);
+  root.append(sectionNav.element, lessonBox, livePanel.element, mappingPanel.element, paceMapPanel.element, substratePanel.element, vtMapLab.element, mapBasicsPanel.element, afMapPanel.element, afEndpointLab.element, basicsPanel.element, stdEpsPanel.element, svtPanel.element, wctPanel.element, wpwPanel.element, signalPanel.element, vesPanel.element, recordingPanel.element, conductionPanel.element, eam3dPanel.element, ablationLab.element);
   mount.appendChild(root);
 
   let lastDrawn = null;
@@ -628,6 +636,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   }
 
   function redraw() {
+    if (state.apSignals) return;
     if (state.recording) { recordingPanel.draw(); return; }
     if (state.conduction) { conductionPanel.draw(); return; }
     if (state.eam3d) { eam3dPanel.draw(); return; }
@@ -785,7 +794,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     sectionNav.render();
     sectionButtons.forEach((button, i) => {
       button.textContent = t.sections[EP_SECTIONS[i]];
-      button.setAttribute('aria-selected', String(!state.live && !state.mapping && !state.pacemap && !state.substrate && !state.mapbasics && !state.afmap && !state.basics && !state.recording && !state.conduction && !state.eam3d && !state.stdeps && !state.svt && !state.wct && !state.wpw && !state.ves && !state.practice && EP_SECTIONS[i] === state.section));
+      button.setAttribute('aria-selected', String(!state.live && !state.mapping && !state.pacemap && !state.substrate && !state.mapbasics && !state.afmap && !state.basics && !state.recording && !state.conduction && !state.eam3d && !state.stdeps && !state.svt && !state.wct && !state.wpw && !state.apSignals && !state.ves && !state.practice && EP_SECTIONS[i] === state.section));
     });
     liveTab.textContent = lang === 'en' ? 'Live recording' : 'Canlı kayıt';
     liveTab.setAttribute('aria-selected', String(state.live));
@@ -811,7 +820,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     wpwTab.setAttribute('aria-selected', String(state.wpw));
     vesTab.textContent = VES_TEXT[lang].tab;
     vesTab.setAttribute('aria-selected', String(state.ves || state.practice === 'ves'));
-    lessonBox.hidden = state.live || state.mapping || state.pacemap || state.substrate || state.mapbasics || state.afmap || state.basics || state.recording || state.conduction || state.eam3d || state.stdeps || state.svt || state.wct || state.wpw || state.ves;
+    lessonBox.hidden = state.live || state.mapping || state.pacemap || state.substrate || state.mapbasics || state.afmap || state.basics || state.recording || state.conduction || state.eam3d || state.stdeps || state.svt || state.wct || state.wpw || state.apSignals || state.ves;
     livePanel.setActive(state.live);
     mappingPanel.setActive(state.mapping);
     paceMapPanel.setActive(state.pacemap);
@@ -839,6 +848,9 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     svtPanel.setActive(state.svt);
     wctPanel.setActive(state.wct);
     wpwPanel.setActive(state.wpw);
+    signalTab.textContent = lang === 'en' ? 'AP potential · 3D' : 'AP potansiyeli · 3B';
+    signalTab.setAttribute('aria-selected', String(state.apSignals));
+    signalPanel.setActive(state.apSignals,lang);
     vesPanel.setActive(state.ves);
     // In diagnosis the case names stay hidden (numbered cases) until the evidence view.
     const cases = EP_CASES.filter((c) => inSection(c.id, state.section));
@@ -1021,7 +1033,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     view.waves = readFlag('waves');   // the live monitor may have changed the shared choices
     view.ladder = readFlag('ladder');
     view.links = readFlag('links');
-    const wasLab = state.live || state.mapping || state.pacemap || state.substrate || state.mapbasics || state.afmap || state.basics || state.recording || state.conduction || state.eam3d || state.stdeps || state.svt || state.wct || state.wpw || state.ves;
+    const wasLab = state.live || state.mapping || state.pacemap || state.substrate || state.mapbasics || state.afmap || state.basics || state.recording || state.conduction || state.eam3d || state.stdeps || state.svt || state.wct || state.wpw || state.apSignals || state.ves;
     state.live = id === 'live';
     state.mapping = id === 'mapping';
     state.pacemap = id === 'pacemap';
@@ -1036,8 +1048,9 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     state.svt = id === 'svt';
     state.wct = id === 'wct';
     state.wpw = id === 'wpw';
+    state.apSignals = id === 'ap-signals';
     state.ves = id === 'ves';
-    const lab = state.live || state.mapping || state.pacemap || state.substrate || state.mapbasics || state.afmap || state.basics || state.recording || state.conduction || state.eam3d || state.stdeps || state.svt || state.wct || state.wpw || state.ves;
+    const lab = state.live || state.mapping || state.pacemap || state.substrate || state.mapbasics || state.afmap || state.basics || state.recording || state.conduction || state.eam3d || state.stdeps || state.svt || state.wct || state.wpw || state.apSignals || state.ves;
     if (practice) {
       // A practice view is the Diagnosis strip with one exercise: resume it, or start one.
       setSection('diagnosis');
@@ -1053,7 +1066,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
     if (!lab) setSection(id);
     if (lab || wasLab || wasPractice) render();
   }
-  const currentView = () => (state.live ? 'live' : state.mapping ? 'mapping' : state.pacemap ? 'pacemap' : state.substrate ? 'substrate' : state.mapbasics ? 'mapbasics' : state.afmap ? 'afmap' : state.basics ? 'basics' : state.recording ? 'recording' : state.conduction ? 'conduction' : state.eam3d ? 'eam3d' : state.stdeps ? 'stdeps' : state.svt ? 'svt' : state.wct ? 'wct' : state.wpw ? 'wpw' : state.ves ? 'ves' : state.practice ? `${state.practice}-practice` : state.section);
+  const currentView = () => (state.live ? 'live' : state.mapping ? 'mapping' : state.pacemap ? 'pacemap' : state.substrate ? 'substrate' : state.mapbasics ? 'mapbasics' : state.afmap ? 'afmap' : state.basics ? 'basics' : state.recording ? 'recording' : state.conduction ? 'conduction' : state.eam3d ? 'eam3d' : state.stdeps ? 'stdeps' : state.svt ? 'svt' : state.wct ? 'wct' : state.wpw ? 'wpw' : state.apSignals ? 'ap-signals' : state.ves ? 'ves' : state.practice ? `${state.practice}-practice` : state.section);
   const notifySection = () => { if (typeof onSection === 'function') onSection(currentView()); };
 
   if (EP_SECTIONS.includes(initial) && initial !== state.section) setSection(initial);
@@ -1071,6 +1084,7 @@ export function createEpPanel(mount, { getLang, onScenario, onSection, initial =
   state.svt = initial === 'svt';
   state.wct = initial === 'wct';
   state.wpw = initial === 'wpw';
+  state.apSignals = initial === 'ap-signals';
   state.ves = initial === 'ves';
   if (String(initial).endsWith('-practice')) showView(initial); else render();
   return {
