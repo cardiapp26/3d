@@ -1,3 +1,4 @@
+import {kentBeats,kentOverview,kentText} from './kent-sequence.js';
 import {caseLinks} from './ap-signal-cases.js';
 import {beat,windowMs,signals,sites,maneuvers,retroModes,sample,distalComponents} from './ap-signal-model.js';
 import {mountSignalHeart} from './ap-signal-heart.js';
@@ -51,6 +52,7 @@ export function createApSignals(doc){
   let lang,site='lateral',signal='fusion',mode='baseline',ms=94,playing=false;
   let heart,draw,b,frame,last,quiz=false,feedback='';
   const t=(tr,en)=>lang==='en'?en:tr;
+  let kent=0;
   const q=s=>element.querySelector(s);
   function paint(){
     draw({beat:b,t:ms});
@@ -62,14 +64,21 @@ export function createApSignals(doc){
     }
     q('input').value=ms;
     q('.aps-controls output').textContent=Math.round(ms)+' ms';
-    const phase=b.stim!==null&&ms>=b.stim&&ms<b.stim+10?'S₂':
+    const phase=b.stim!==null&&ms>=b.stim&&ms<b.stim+10?(mode==='kent'?'RV':'S₂'):
       b.a!==null&&Math.abs(ms-b.a)<7?'A':Math.abs(ms-b.v)<6?'V':
       b.k!==null&&Math.abs(ms-b.k)<7?'AP':ms>b.a&&ms<b.v&&b.proximal?'A × AP':
       ms>94&&ms<b.v&&b.distal?'AP × V':'';
-    q('.aps-phase').textContent=phase;
+    q('.aps-phase').textContent=b.blocked&&ms>=b.v+12?t('Blok','Block'):phase;
   }
   function tick(now){
-    ms=(ms+Math.min(80,now-last)/24)%windowMs;
+    ms+=Math.min(80,now-last)/(mode==='kent'?13:24);
+    if(ms>=windowMs){
+      ms%=windowMs;
+      if(mode==='kent'){
+        kent=(kent+1)%kentBeats.length;
+        updateKent();
+      }
+    }
     last=now;
     paint();
     frame=requestAnimationFrame(tick);
@@ -107,6 +116,15 @@ export function createApSignals(doc){
     };
     return siteNote[site]+' '+reading[mode];
   }
+  function updateKent(){
+    b=kentBeats[kent];
+    q('.aps-wave').innerHTML=chart(b,kentBeats[0]);
+    q('.aps-wave').classList.toggle('kent-rf',b.rf);
+    q('.aps-answer').innerHTML=`<b>${kent+1}/4 · ${b.rf?'RF ON':'RF OFF'} · V 123 ms · Kent ${b.k??'—'} · A ${b.a??'—'} · <span class="kent-progress">VA ${b.blocked?'—':(b.a-b.v)+' ms'}</span></b><p>${kentText(kent,t)}</p>`;
+    element.querySelectorAll('[data-kent]').forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===kent)));
+    const svg=q('.aps-wave svg');
+    if(b.a!==null)svg.insertAdjacentHTML('beforeend',`<path stroke="#ffe074" stroke-width="2" d="M${x(b.v)} 389v8H${x(b.a)}v-8"/><text fill="#ffe074" x="${x(b.a)+12}" y="401">VA ${b.a-b.v} ms</text>`);
+  }
   function render(refocus=false){
     b=beat(signal,mode,site);
     const ref=beat(signal,b.retro?'ort':'baseline',site);
@@ -116,10 +134,12 @@ export function createApSignals(doc){
     if(b.retro){
       q('.aps-options').innerHTML=`<div>${buttons([...sites,'posterior'],'site',site)}</div><div>${buttons(retroModes,'mode',mode)}</div>`;
     }
+    q('.aps-options div').insertAdjacentHTML('beforeend',`<button data-mode="kent" aria-pressed="${mode==='kent'}">${t('Kent otomatisitesi · RF','Kent automaticity · RF')}</button>`);
+    q('.aps-wave').classList.remove('kent-rf');
     q('.aps-wave').innerHTML=chart(b,ref);
     q('.aps-detail').innerHTML=quiz?'':`<b>${t('ABL distal · Sentetik bileşenler ve toplam sinyal (40–240 ms)','Distal ABL · Synthetic components and sum (40–240 ms)')}</b>${detail(b)}`;
-    q('.aps-wave').querySelector('svg').onclick=e=>{
-      const bounds=e.currentTarget.getBoundingClientRect();
+    q('.aps-wave').onclick=e=>{
+      const bounds=q('.aps-wave svg').getBoundingClientRect();
       ms=Math.max(0,Math.min(windowMs,Math.round(((e.clientX-bounds.left)*760/bounds.width-104)/2)));
       play(false);paint();
     };
@@ -131,13 +151,30 @@ export function createApSignals(doc){
       ' <a href="https://pubmed.ncbi.nlm.nih.gov/7551303/">Pacing</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8835724/">Para-Hisian</a> · '+
       ['2137512366753432041','1972590005181882854','1968569357107097792'].map((id,i)=>`<a href="https://x.com/BozorgiAli/status/${id}">Bozorgi ${i+1}</a>`).join(' · ');
     if(b.retro)q('.aps-note').firstChild.textContent=t('Sentetik V–A kayıtları. Referans ORT vurusudur. Zamanlar ms cinsindendir. ','Synthetic V–A excerpts. Reference is an ORT beat. Times in ms. ');
+    if(mode==='kent'){
+      q('h2').textContent=t('Kent otomatisitesi · RF sırasında VA neden kısalır?','Kent automaticity · Why does VA shorten during RF?');
+      q('.aps-detail').innerHTML=kentOverview(t);
+      q('.aps-note').innerHTML=t('Sentetik örnek. VA, ABL distal lokal V ile A arasında ölçülür. Alt satır RF öncesi referanstır. VA kısalması tek başına otomatisiteyi veya kalıcı başarıyı kanıtlamaz.',
+        'Synthetic example. VA is measured between local V and A on distal ABL. Bottom row shows baseline. VA shortening alone cannot prove automaticity or durable success.')+
+        ' <a href="https://pubmed.ncbi.nlm.nih.gov/17707531/">RF</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/11942599/">Kent</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC1586161/">VA</a>';
+      updateKent();
+    }
     q('details').innerHTML=caseLinks(t);
     draw=heart.select(site,b,lang,refocus);
     paint();
     play(playing);
   }
   element.onclick=e=>{
-    const d=e.target.dataset;
+    const d=e.target.closest('button')?.dataset;
+    if(!d)return;
+    if('kent' in d){
+      play(false);kent=+d.kent;updateKent();ms=b.k??135;paint();return;
+    }
+    if(d.mode==='kent'){
+      site='posterior';mode='kent';quiz=false;kent=0;ms=0;
+      playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+      render(true);return;
+    }
     if('play' in d)return play(!playing);
     if(d.answer){
       if(d.answer!==signal){feedback=t('Tekrar deneyin. V ile birlikte kayan bileşeni arayın.','Try again. Look for the component that tracks V.');render();return;}

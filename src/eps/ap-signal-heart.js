@@ -53,10 +53,12 @@ function build(gltf,world){
     const block=new T.Mesh(new T.TorusGeometry(.105,.019,10,32),new T.MeshBasicMaterial({color:0xff403c}));
     block.quaternion.setFromUnitVectors(point([0,0,1]),n.clone().normalize());
     group.add(block);
+    const focus=ball(group,center,.093,0xff872b);
+    focus.visible=false;
     const stimulus=ball(group,a,.085,0xffdb47);
     const spread=new T.Mesh(new T.SphereGeometry(1,20,16),new T.MeshBasicMaterial({transparent:true,opacity:.45,depthWrite:false}));
     group.add(spread);
-    groups[site]={block,stimulus,spread,group,path,catheter,n,tip,a,v,center,lights,head};
+    groups[site]={focus,block,stimulus,spread,group,path,catheter,n,tip,a,v,center,lights,head};
     Object.assign(points,{[site+'A']:a,[site+'V']:v,[site+'AP']:center,[site+'ABL']:tip.clone()});
   }
   return {walls,groups,points,poles,csTube};
@@ -82,11 +84,13 @@ export function mountSignalHeart(svg){
     }).join('');},
     select(id,{groups,poles}){
       for(const [key,g] of Object.entries(groups))g.group.visible=key===id;
-      const {path,catheter,n,a,v,center,lights,head,block,stimulus,spread}=groups[id];
+      const {focus,path,catheter,n,a,v,center,lights,head,block,stimulus,spread}=groups[id];
 
       return state=>{
         if(!state?.beat)return false;
         const {beat:b,t}=state;
+        focus.visible=Boolean(b.rf);
+        if(b.rf)focus.scale.setScalar(.78+1.12*Math.exp(-(((t-b.k)/10)**2)));
         const shift=b.shift ? .22 : 0;
         const indices=b.mode==='shortCS'?[0,1,2]:[0,2,6];
         poles.forEach((m,i)=>{
@@ -108,10 +112,15 @@ export function mountSignalHeart(svg){
         spread.material.color.set(vent?0xff718e:0xffcd68);
         spread.material.opacity=.52*(1-age/50);
         spread.scale.setScalar(.08+Math.max(0,age)*.009);
-        path.material.color.set(b.proximal||b.distal?0xc77961:0x2ad89d);
+        path.material.color.set(b.proximal||b.distal||b.blocked?0xc77961:0x2ad89d);
         [b.a,b.k,b.v].forEach((ms,j)=>{
           lights[j].scale.setScalar(ms!==null&&Math.abs(t-ms)<9?1.85:.75);
         });
+        if(b.auto){
+          head.visible=t>=b.k&&t<=b.a;
+          head.position.lerpVectors(center,a,(t-b.k)/(b.a-b.k));
+          return true;
+        }
         if(b.retro){
           head.visible=t>=b.v&&t<=(b.blocked?b.v+12:b.a);
           if(t<b.v+25)head.position.lerpVectors(v,center,(t-b.v)/25);
