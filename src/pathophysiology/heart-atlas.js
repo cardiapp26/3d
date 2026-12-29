@@ -54,13 +54,14 @@ export const turnPhase = (ms, period) => [Math.cos((2 * Math.PI * ms) / period),
  * age at which the red starts and ends its fade: short for thin atria, long for the ventricles.
  * `tint` is for muscle with one map (the clock sets only its first time): two colours [front, tail],
  * each [r, g, b], for the wave where a vertex holds 1 in the second place of `arrival` and 0 elsewhere.
+ * With recovery enabled the second map instead stores recovery times in ms from T onset.
  */
-export function waveMaterial(color, { clock, period }, glow = [5, 29, 46, 158], tint = null) {
+export function waveMaterial(color, { clock, period }, glow = [5, 29, 46, 158], tint = null, recovery = false) {
   const [yellow, red, fade, dark] = glow.map(ms => ms.toFixed(1));
   const [front, tail] = (tint ?? []).map(rgb => `vec3(${rgb.map(x => x.toFixed(3)).join(',')})`);
   const material = new T.MeshStandardMaterial({ color, roughness: 0.48, side: T.DoubleSide });
   // three.js shares a compiled program between materials whose onBeforeCompile reads the same: name what differs.
-  material.customProgramCacheKey = () => `wave ${glow} ${tint}`;
+  material.customProgramCacheKey = () => `wave ${glow} ${tint} ${recovery}`;
   material.onBeforeCompile = shader => {
     shader.uniforms.clockMs = clock;
     shader.uniforms.periodMs = period;
@@ -69,10 +70,18 @@ export function waveMaterial(color, { clock, period }, glow = [5, 29, 46, 158], 
       vec4 age = mix(vec4(-1e4), clockMs - wave, step(-5e3, clockMs) * (1. - step(1e8, wave)));
       if (periodMs > 0.) age = vec4(length(wave.xy) > .5 ? mod(clockMs.x - atan(wave.y, wave.x) / 6.2831853 * periodMs, periodMs) : -1e4, vec3(-1e4));
       float a = 1e5;
-      for (int k = 0; k < 4; k++) if (age[k] > -2.) a = min(a, age[k]);
+      for (int k = 0; k < 4; k++) if (k < ${recovery ? 1 : 4} && age[k] > -2.) a = min(a, age[k]);
       vec3 glow = mix(vec3(1.0,.09,.045),vec3(1.,.82,.26),1.-smoothstep(${yellow},${red},a));
       ${tint ? `glow = mix(glow, mix(${tail},${front},1.-smoothstep(${yellow},${red},a)), clamp(wave.y,0.,1.));` : ''}
       outgoingLight = mix(outgoingLight,glow + outgoingLight*.24, smoothstep(-2.,1.,a)*(1.-smoothstep(${fade},${dark},a)));
+      ${recovery ? `// The second map holds recovery times relative to T onset.
+      if (clockMs.y >= 0.) {
+        float recovered = smoothstep(-2., 2., age.y);
+        vec3 resting = outgoingLight;
+        vec3 plateauColor = vec3(1.,.09,.045) + resting*.24;
+        vec3 front = vec3(.15,.66,1.);
+        outgoingLight = mix(plateauColor, mix(front, resting, smoothstep(4.,30.,age.y)), recovered);
+      }` : ''}
       #include <opaque_fragment>`);
   };
   return material;

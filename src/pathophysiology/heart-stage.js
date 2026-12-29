@@ -111,7 +111,7 @@ export function mountHeartStage(svg, station) {
       return [(b.x-a.x)*size.width/2,(a.y-b.y)*size.height/2];
     };
     arrow.parentNode.setAttribute('transform',`translate(${(1+a.x)*size.width/2} ${(1-a.y)*size.height/2})`);
-    setArrow(arrow,...project(new T.Vector3(x,y,0),1.05));
+    setArrow(arrow,...project(new T.Vector3(x,y,lead.z??0),1.05));
     const axis=new T.Vector3(...lead.axis);
     const [u,v]=project(axis,1.35);
     pole.firstElementChild.setAttribute('d',`M0 0L${u} ${v}`);
