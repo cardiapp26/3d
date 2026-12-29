@@ -129,7 +129,7 @@ export function mountHeartStage(svg, station) {
       const point = model.points[key], p = point.clone().project(camera);
       station.mark?.(node, { key, far: point.clone().sub(focus).dot(facing) < 0, transparent, facing });
       const x = (1 + p.x) * size.width / 2, y = (1 - p.y) * size.height / 2;
-      const [a, b] = station.apart ? freePlace(x, y, used) : [x, y];
+      const [a, b] = station.labelPosition?.(key, x, y) ?? (station.apart ? freePlace(x, y, used) : [x, y]);
       used.push([a, b]);
       node.setAttribute('transform', `translate(${a} ${b})`);
       line?.setAttribute('d', `M${x} ${y}L${a} ${b}`);

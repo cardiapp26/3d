@@ -48,7 +48,8 @@ const tabOf = (list, id) => list.children.find((b) => b.attributes['data-ep-sect
 const row = byClass('egm-scenarios');
 const text = byClass('egm-text');
 const title = byClass('egm-title');
-assert.equal(tabs.children.length, 18, 'three lesson sections, live recording, mapping, pace map, substrate, mapping basics, AF mapping, EGM basics, standard EPS, SVT, wide QRS, WPW, VES localization, EGM recording, conduction system and 3D map tabs (CSP / LBBAP moved to the CIED page)');
+assert.equal(tabs.children.length, 19, 'three lesson sections, live recording, mapping, pace map, substrate, mapping basics, AF mapping, EGM basics, standard EPS, SVT, wide QRS, WPW, AP signals, VES localization, EGM recording, conduction system and 3D map tabs (CSP / LBBAP moved to the CIED page)');
+assert.ok(tabOf(tabs, 'ap-signals'));
 assert.equal(tabOf(tabs, 'csp'), undefined, 'no CSP / LBBAP tab on the EPS page');
 assert.deepEqual(tabGroups.map((g) => g.attributes['data-ep-group']), ['foundations', 'cases', 'mapping', 'localization'], 'four section groups in learning order (pacing and devices moved to the CIED page)');
 const navOrder = (g) => g.children.filter((c) => c.attributes?.['data-ep-section'] || c.attributes?.['data-ep-lesson']).map((c) => c.attributes['data-ep-section'] || `3d:${c.attributes['data-ep-lesson']}`);
