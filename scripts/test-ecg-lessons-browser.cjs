@@ -43,6 +43,7 @@ const assert=require('node:assert/strict');
   await page.locator('.guyton-dynamic-view').screenshot({path:'/tmp/cardia-lesson-desktop.png'});
   await page.setViewportSize({width:390,height:844});
   for(let i=0;i<6;i++){
+   if (await page.locator('.guyton-chapters .sublist-body').isHidden()) await page.locator('.guyton-chapters .sublist-toggle').click();
    await page.locator(`[data-topic="${i}"]`).click();
    await choose(0);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`mobile overflow ${i}`);

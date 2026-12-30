@@ -58,3 +58,68 @@
 .pharma-chapters>.sublist-body{gap:var(--ui-space-2)}.pharma-chapters .sublist-toggle{flex:none;max-width:none;width:100%;padding:8px 10px;border:0;background:transparent;box-shadow:none;color:#6a7e67;font-size:11px}.pharma-chapters .sublist-toggle:hover{background:#e2eadb}.pharma-chapters .sublist-current{color:#205e48}
 @media(min-width:641px){.pharma-workspace:has(.pharma-chapters[data-sublist-collapsed=true]){grid-template-columns:auto minmax(0,1fr)}.pharma-sidebar:has(.pharma-chapters[data-sublist-collapsed=true]){padding:18px 8px}.pharma-sidebar:has(.pharma-chapters[data-sublist-collapsed=true])>:not(.pharma-chapters){display:none}.pharma-chapters[data-sublist-collapsed=true]{margin-top:0}}
 @media(max-width:640px){.pharma-chapters{display:block}.pharma-chapters>.sublist-body{flex-direction:row;overflow:auto;padding-bottom:6px;gap:6px}}
+
+/* Compact chapter heading and mechanism labs. */
+.pharma-app .pharma-main { padding: var(--ui-space-2) var(--ui-gutter); }
+.pharma-app .pharma-sidebar { padding: var(--ui-gutter); }
+.pharma-sidebar .pharma-chapters { margin-top: 8px; }
+.pharma-sidebar h1 { font-size: var(--ui-station-title); margin: 4px 0; letter-spacing: normal; }
+.pharma-topic-heading { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 8px; }
+.pharma-topic-heading .pharma-eyebrow { margin: 0; }
+.pharma-app .pharma-topic-heading h2 { margin: 0; font-size: var(--ui-station-title); line-height: 1.25; letter-spacing: normal; }
+.pharma-overview { font-size: var(--ui-intro); margin-left: auto; }
+.pharma-overview[open] { flex-basis: 100%; }
+.pharma-overview summary { cursor: pointer; color: #205e48; margin-left: auto; width: fit-content; padding: 4px; }
+.pharma-overview p { color: #48614d; margin: 4px 0; line-height: 1.45; }
+.pharma-app .pharma-main :is(.pharmaviz,.pharmaep,.coag,.diuretic,.hfpharma,.lipidlab,.lipidref,.anginalab,
+  .htnlab,.lpt,.vasolab,.aplab,.drug-movie) {
+  margin-top: 0;
+  padding: var(--ui-space-3);
+  border-radius: var(--ui-radius-panel);
+  min-width: 0;
+  gap: var(--ui-space-2);
+}
+.pharma-app .pharma-main section h2 { font-size: var(--ui-lesson-title); line-height: 1.25; margin: 4px 0; letter-spacing: normal; }
+.pharma-main :is(.diuretic-intro,.htnlab-intro,.anginalab-intro,.hfpharma-intro,.aplab-intro,.vaso-intro,.coag-intro,.lpt-intro) {
+  font-size: var(--ui-intro);
+  line-height: 1.4;
+  margin: 4px 0;
+}
+.pharma-main .dm-controls { margin: 6px 0; gap: 4px; }
+.pharma-main .dm-controls button { padding: 6px 10px; min-height: 32px; }
+.pharma-main .dm-controls:has([data-agent]) { position: relative; }
+.drug-movie [data-scene]:has(.dm-ep) { display: flex; flex-direction: column; gap: 6px; }
+.drug-movie [data-scene] .dm-ep { order: -1; }
+.pharma-main .dm-cards { margin: 0; gap: 6px; }
+.pharma-main :is(.dm-cards > div,.dm-info) { padding: 8px; font-size: var(--ui-intro); }
+.pharma-main .aplab-drugs { padding: 6px; gap: 4px; min-width: 0; }
+.pharma-main :is(.aplab-controls,.aplab-player,.aplab-cells) { gap: 4px 8px; }
+.pharma-main .aplab button { padding: 4px 8px; min-height: 32px; border-radius: var(--ui-radius-control); }
+.pharma-main .vaso-hero { gap: 6px; }
+.pharma-main [data-vaso-page="algorithm"]:not([hidden]) { display: flex; flex-direction: column; gap: 8px; }
+.pharma-main .vaso-interactive-bench { order: -1; margin: 0; padding: 8px; gap: 6px; }
+.pharma-main :is(.vaso-bench-grid,.vaso-bench-top,.vaso-formula-pill) { gap: 6px; min-width: 0; }
+@media (max-width: 900px) {
+  .pharma-app .pharma-main { padding: 8px 12px; }
+  .pharma-main .vaso-views { flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: thin; }
+  .pharma-main .vaso-views > button { flex: none; }
+  .pharma-main .aplab-drug-grid { display: flex; overflow-x: auto; scrollbar-width: thin; gap: 8px; }
+  .pharma-main .aplab-class { flex: none; display: grid; grid-auto-flow: column; grid-template-rows: auto auto; }
+  .pharma-main .aplab-class button { grid-row: 2; }
+  .pharma-main :is(.dm-controls:has([data-agent]),.htnlab-classes,.diuretic-class-tabs,.anginalab-drugs) {
+    display: grid;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    grid-template-columns: none;
+    overflow-x: auto;
+    min-width: 0;
+    gap: 4px;
+    scrollbar-width: thin;
+  }
+}
+@media (max-width: 640px) {
+  .pharma-app .pharma-sidebar { padding: 4px 12px; }
+  .pharma-sidebar .pharma-chapters { margin: 0; }
+  .pharma-sidebar > :is(h1,p) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

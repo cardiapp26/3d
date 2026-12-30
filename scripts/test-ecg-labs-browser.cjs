@@ -83,8 +83,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  await page.locator('[data-lab-rhythm=wenckebach]').click();assert.match(await page.locator('.ecg-rhythm-gallery .ecg-lab-result').textContent(),/160 → 200 → 240/);await page.locator('[data-lab-rhythm=af]').click();assert.match(await page.locator('.ecg-rhythm-gallery .ecg-lab-result').textContent(),/irregular RR/);
  await page.locator('[data-ecg-lang=tr]').click();assert.equal(await page.locator('[data-lab-param=erp]').inputValue(),'600');assert.equal(await page.locator('[data-lab-rhythm=af]').getAttribute('aria-pressed'),'true');
  await page.locator('.ecg-lab').screenshot({path:`${shots}/ring-rhythms.png`});
- await page.setViewportSize({width:390,height:844});for(let i=0;i<6;i++){await page.locator(`[data-topic="${i}"]`).click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`mobile overflow topic ${i}`);}
+ await page.setViewportSize({width:390,height:844});for(let i=0;i<6;i++){if (await page.locator('.guyton-chapters .sublist-body').isHidden()) await page.locator('.guyton-chapters .sublist-toggle').click();
+   await page.locator(`[data-topic="${i}"]`).click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`mobile overflow topic ${i}`);}
  await page.locator('.ecg-lab').screenshot({path:`${shots}/mobile.png`});
+ if (await page.locator('.guyton-chapters .sublist-body').isHidden()) await page.locator('.guyton-chapters .sublist-toggle').click();
  await page.locator('[data-topic="5"]').focus();await page.keyboard.press('Home');assert.equal(await page.locator('[data-topic="0"]').getAttribute('aria-selected'),'true');
  assert.deepEqual(errors,[]);console.log('PASS ECG browser: six visual labs, calibrated measurements, chest/limb selection, sequential traces, axis cases, ST references, reentry animation, rhythm gallery, naming, keyboard focus, TR/EN retention and mobile');console.log(`Screenshots: ${shots}`);
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1);});

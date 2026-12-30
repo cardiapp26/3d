@@ -159,7 +159,10 @@ export function createGuytonEcgStudio({ mount, getLang = () => 'tr' }) {
         <header class="guyton-header-block">
           <span class="guyton-badge">${currentBadge}</span>
           <h2 class="guyton-title">${currentTitle}</h2>
-          <p class="guyton-subtitle">${currentSubtitle}</p>
+          <details class="ecg-overview">
+            <summary>${isTr ? 'Genel bakış' : 'Overview'}</summary>
+            <p class="guyton-subtitle">${currentSubtitle}</p>
+          </details>
         </header>
 
         <div class="guyton-dynamic-view" id="guyton-view"></div>
