@@ -272,6 +272,9 @@ function updateStaticText() {
   const stationIntro = document.querySelector('[data-pathophys-station-intro]');
   if (stationIntro) {
     stationIntro.textContent = station.intro[lang];
+    const overview = stationIntro.closest('details');
+    overview.querySelector('summary').textContent = isTr ? 'Genel bakış' : 'Overview';
+    overview.hidden = !stationIntro.textContent.trim();
   }
 
   // Language buttons
@@ -314,6 +317,11 @@ function renderNav() {
     });
   });
   navFold.render();
+  revealActiveStation();
+}
+
+function revealActiveStation() {
+  const nav = navFold.body;
   const active = nav.querySelector('.pathophys-nav-item.active');
   if (!active?.offsetWidth) return;
   const rect = active.getBoundingClientRect();
@@ -323,7 +331,7 @@ function renderNav() {
       nav.scrollLeft += rect.left - bounds.left + (rect.width - bounds.width) / 2;
     }
   } else {
-    const sidebar = host.closest('.pathophys-sidebar');
+    const sidebar = nav.closest('.pathophys-sidebar');
     const bounds = sidebar.getBoundingClientRect();
     if (rect.top < bounds.top || rect.bottom > bounds.bottom) {
       sidebar.scrollTop += rect.top - bounds.top + (rect.height - bounds.height) / 2;
@@ -403,10 +411,14 @@ function init() {
     if (wide.matches && rail) rail.append(sidebar);
     else document.querySelector('.pathophys-workspace').prepend(sidebar);
   }
-  wide.addEventListener('change', placeStations);
+  wide.addEventListener('change', () => {
+    placeStations();
+    revealActiveStation();
+  });
   placeStations();
   initLanguage();
   switchStation(currentStationId);
+  window.addEventListener('resize', revealActiveStation);
 
   window.addEventListener('hashchange', () => {
     const newStation = getStationFromHash();

@@ -81,7 +81,7 @@ body.pathophys-app {
   max-width: 1540px;
   width: 100%;
   margin: 0 auto;
-  padding: 24px;
+  padding: var(--ui-space-3) var(--ui-gutter);
   flex: 1;
 }
 
@@ -200,17 +200,27 @@ body.pathophys-app {
 .pathophys-main {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--ui-space-2);
   min-width: 0;
 }
 
 .pathophys-header {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 20px 24px;
-  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--ui-space-1) var(--ui-space-3);
 }
+.station-overview { margin-left:auto; font-size:var(--ui-intro); }
+.station-overview[open] { flex-basis:100%; }
+.station-overview summary {
+  cursor:pointer;
+  color:var(--accent);
+  padding:var(--ui-space-1) var(--ui-space-2);
+  border-radius:var(--ui-radius-control);
+  width:fit-content;
+}
+.station-overview summary:hover { background:var(--bg-subtle); }
+.station-overview[open] summary { margin-left:auto; }
 
 .pathophys-station-number {
   font-family: 'JetBrains Mono', monospace;
@@ -218,20 +228,21 @@ body.pathophys-app {
   font-weight: 700;
   color: var(--accent);
   letter-spacing: 0.1em;
-  margin: 0 0 6px 0;
+  margin: 0;
 }
 
 .pathophys-header h2 {
-  font-size: 24px;
+  flex:1 1 50%;
+  font-size: var(--ui-station-title);
   font-weight: 800;
-  margin: 0 0 8px 0;
+  margin: 0;
   letter-spacing: -0.02em;
   color: var(--text-main);
   line-height: 1.25;
 }
 
 .pathophys-station-intro {
-  font-size: 14px;
+  font-size: var(--ui-intro);
   color: var(--text-muted);
   margin: 0;
   line-height: 1.55;
@@ -317,13 +328,19 @@ body.pathophys-app {
   border: 1px solid #fde68a;
 }
 
+/* Shared lesson surfaces keep the same inset when switching topics. */
+.pathophys-content { --lab-inset: var(--ui-space-4); }
+@media (max-width:640px) {
+  .pathophys-content { --lab-inset: var(--ui-space-3); }
+}
+
 /* Preset Pills */
 .preset-pill-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding-bottom: 8px;
+  gap: var(--ui-space-2);
+  padding-bottom: var(--ui-space-2);
   border-bottom: 1px solid var(--border);
 }
 
@@ -340,10 +357,11 @@ body.pathophys-app {
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 600;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
+  padding: 6px var(--ui-space-3);
+  min-height: 32px;
+  border-radius: var(--ui-radius-control);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .preset-pill:hover {
@@ -716,10 +734,11 @@ body.pathophys-app {
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 600;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
+  padding: 6px var(--ui-space-3);
+  min-height: 32px;
+  border-radius: var(--ui-radius-control);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .pathophys-presets-bar button:hover,
@@ -1360,7 +1379,7 @@ body.pathophys-app {
 .pathophys-motion-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--ui-space-2);
   flex-wrap: wrap;
 }
 .motion-speed-label {
@@ -1483,7 +1502,6 @@ body.pathophys-app {
 }
 @media (max-width: 640px) {
   .pathophys-app .pathophys-nav[data-sublist] { flex-direction: column; overflow: visible; padding: 0; }
-  .pathophys-app .pathophys-nav[data-sublist] > .sublist-body { flex-direction: row; overflow-x: auto; gap: 8px; padding: 5px 0 10px; }
 }
 
 /* Subtopics share the station's controls, with only the selected view in flow. */
@@ -1504,15 +1522,15 @@ body.pathophys-app {
 .pathophys-content[data-topic] .pathophys-sl-grid { grid-template-columns:minmax(0,1fr); }
 .pathophys-header { scroll-margin-top:calc(var(--site-header-h) + 16px); }
 .station-topics [data-topic-list], .station-topics .preset-pill-group {
-  display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; background:none; border:0;
+  display:flex; flex-wrap:wrap; gap:var(--ui-space-2); margin:0; padding:0; background:none; border:0;
 }
 .station-topics button {
   color:#26463e; background:var(--bg-surface); font:inherit; font-weight:600; font-size:14px;
-  line-height:1.4; padding:9px 14px; border:1px solid var(--border);
-  border-radius:9px; cursor:pointer; flex:none;
+  line-height:1.4; padding:6px var(--ui-space-3); border:1px solid var(--border-strong);
+  border-radius:var(--ui-radius-control); cursor:pointer; flex:none;
 }
 .station-topics button:hover { background:#edf6ef; }
-.station-topics button:is([aria-pressed=true],[aria-selected=true]) { color:#fff; background:#185c4e; }
+.station-topics button:is([aria-pressed=true],[aria-selected=true]) { color:#fff; background:var(--accent); border-color:var(--accent); }
 @media(min-width:1025px){
   .pathophys-workspace:has(.station-topics:not([hidden])) {
     grid-template-columns:clamp(220px,19vw,290px) minmax(0,1fr);
@@ -1525,7 +1543,7 @@ body.pathophys-app {
 @media(max-width:1024px){
   .station-topics {overflow-x:auto; scrollbar-width:thin; padding:3px 0 6px}
   .station-topics [data-topic-list],.station-topics .preset-pill-group {flex-wrap:nowrap;width:max-content}
-  .station-topics button {padding:8px 11px;font-size:13px}
+  .station-topics button {padding:var(--ui-space-2) var(--ui-space-3);font-size:13px}
 }
 
 @media (min-width:1100px) {
@@ -1543,4 +1561,30 @@ body.pathophys-app {
   }
   .side-rail-body .pathophys-nav-item { padding:8px 6px; gap:6px; font-size:13px; }
   .side-rail-body .pathophys-sidebar-note { display:none; }
+}
+
+.pathophys-app .pathophys-content :is(.avh-head,.pvl-head,.rg-head,.vw-head,.bp-lab,.mi-view,.pulse-demo,.valve-exam,.raas-header,.athero-story-head,.stemi-sequence) h3 {
+  font-size:var(--ui-lesson-title);
+  line-height:1.3;
+}
+.pathophys-content :is(.avh-head,.pvl-head,.rg-head,.vw-head,.raas-header,.athero-story-head,.stemi-sequence,.mi-view,.pulse-demo,.valve-exam,.bp-lab) h3 + p {
+  font-size:var(--ui-intro);
+  margin:var(--ui-space-1) 0;
+}
+@media(max-width:1024px){
+  .pathophys-app .pathophys-workspace { gap:var(--ui-space-2); grid-template-columns:minmax(0,1fr); }
+  .pathophys-app .pathophys-workspace .pathophys-sidebar {
+    padding:0; background:none; border:0; box-shadow:none; width:100%; min-width:0;
+  }
+  .pathophys-sidebar :is(.pathophys-nav-group,.pathophys-sidebar-note) { display:none; }
+  .pathophys-app .pathophys-nav[data-sublist] { gap:0; }
+  .pathophys-app .pathophys-nav[data-sublist] > .sublist-body {
+    flex-direction:row; overflow-x:auto; gap:var(--ui-space-1); padding:var(--ui-space-1) 0;
+  }
+  .pathophys-app .pathophys-nav .pathophys-nav-item { flex:0 0 auto; padding:6px 8px; gap:6px; }
+  .pathophys-nav[data-sublist] .sublist-toggle {writing-mode:horizontal-tb; width:100%; padding:4px 0}
+}
+@media(max-width:640px){
+  .pathophys-header h2 { flex-basis:100%; order:1; }
+  .station-overview[open] { order:2; }
 }

@@ -1,7 +1,8 @@
 /* Hemodynamics lesson panel (src/hemo-panel.js). Palette follows style.css. */
 .hemo-panel{display:grid;gap:8px;min-width:0;font-size:11px;color:#263e3b}
+.hemo-panel :is(.hemo-select,.hemo-input,.hemo-preset,.hemo-pvc,.hemo-pill){min-height:32px}
 .hemo-panel [hidden]{display:none}
-.hemo-panel select{display:block;margin:0;background:#fff;border:1px solid #d9e0d5;border-radius:4px;font-size:11px;color:#55704f}
+.hemo-panel select{display:block;margin:0;background:#fff;border:1px solid #d9e0d5;border-radius:var(--ui-radius-control);font-size:11px;color:#55704f}
 
 /* Header: scenario + HR/CO badge */
 .hemo-header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
@@ -10,7 +11,7 @@
 
 /* Channel pills */
 .hemo-channels{display:flex;flex-wrap:wrap;gap:4px}
-.hemo-pill{position:relative;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid #dce4d7;border-radius:20px;background:#fff;color:#748276;font-size:11px;cursor:pointer;user-select:none;transition:background .12s,border-color .12s,color .12s}
+.hemo-pill{position:relative;display:inline-flex;align-items:center;gap:5px;padding:var(--ui-space-1) var(--ui-space-2);border:1px solid #dce4d7;border-radius:20px;background:#fff;color:#748276;font-size:11px;cursor:pointer;user-select:none;transition:background .12s,border-color .12s,color .12s}
 .hemo-pill input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
 .hemo-pill:hover{border-color:#b7c8ad}
 .hemo-pill:focus-within{outline:2px solid #299f8a;outline-offset:1px}
@@ -20,11 +21,11 @@
 /* Presets */
 .hemo-presets{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .hemo-presets-label{font-size:10.5px;color:#748276;margin-right:2px}
-.hemo-preset{border:1px solid #dce4d7;background:transparent;border-radius:4px;padding:3px 7px;font-size:10.5px;color:#31573f}
+.hemo-preset{border:1px solid #dce4d7;background:transparent;border-radius:var(--ui-radius-control);padding:var(--ui-space-1) var(--ui-space-2);font-size:10.5px;color:#31573f}
 .hemo-preset:hover{background:#edf2e9;border-color:#b7c8ad}
 
 /* Tracing */
-.hemo-canvas-wrap{border:1px solid #dce4d7;border-radius:6px;overflow:hidden;background:#fcfdfb;min-width:0}
+.hemo-canvas-wrap{border:1px solid #dce4d7;border-radius:var(--ui-radius-panel);overflow:hidden;background:#fcfdfb;min-width:0}
 .hemo-canvas{display:block;width:100%;height:190px}
 
 /* P-V loop */
@@ -33,14 +34,14 @@
 .hemo-view[hidden]{display:none}
 
 /* Controls under the canvas */
-.hemo-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.hemo-controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-2) var(--ui-space-3)}
 .hemo-control{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#748276;cursor:pointer}
 .hemo-panel .hemo-beats{width:auto;padding:3px 6px}
 .hemo-toggle input{margin:0;accent-color:#315d4d;width:13px;height:13px}
-.hemo-pvc{margin-left:auto;border:1px solid #dce4d7;background:#fff;border-radius:4px;padding:4px 8px;font-size:10.5px;color:#31573f}
+.hemo-pvc{margin-left:auto;border:1px solid #dce4d7;background:#fff;border-radius:var(--ui-radius-control);padding:4px 8px;font-size:10.5px;color:#31573f}
 .hemo-pvc:hover{background:#edf2e9}
 .hemo-pvc[aria-pressed="true"]{background:#244f43;border-color:#244f43;color:#fff}
-.hemo-panel .hemo-hint{margin:0;font-size:11px;line-height:1.45;color:#62745f;background:#edf2e9;border-radius:6px;padding:6px 9px}
+.hemo-panel .hemo-hint{margin:0;font-size:11px;line-height:1.45;color:#62745f;background:#edf2e9;border-radius:var(--ui-radius-control);padding:var(--ui-space-2) var(--ui-space-3)}
 
 /* Metrics grid */
 .hemo-metrics-title,.hemo-calc-heading{margin:4px 0 0;font-size:11px;font-weight:600;color:#31573f}
@@ -51,21 +52,21 @@
 .hemo-metric-value{font-size:11px;font-weight:600;color:#263e3b;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 /* Calculators */
-.hemo-calc{border:1px solid #dce4d7;border-radius:6px;padding:0 10px;background:#fff}
+.hemo-calc{border:1px solid #dce4d7;border-radius:var(--ui-radius-control);padding:0 10px;background:#fff}
 .hemo-calc[open]{padding-bottom:10px}
 .hemo-calc-title{cursor:pointer;padding:8px 0;font-size:11.5px;font-weight:600;color:#244f43}
 .hemo-calc-block{border-top:1px solid #edf1eb;padding-top:8px;margin-top:6px}
 .hemo-calc-heading{margin:0 0 6px}
 .hemo-field{display:grid;gap:2px;font-size:11px;color:#748276;min-width:0}
 .hemo-field-label{overflow-wrap:anywhere}
-.hemo-panel .hemo-input{width:100%;border:1px solid #d9e0d5;padding:5px 7px;border-radius:4px;font-size:11px;margin:0;background:#fff;color:#263e3b}
+.hemo-panel .hemo-input{width:100%;border:1px solid #d9e0d5;padding:var(--ui-space-1) var(--ui-space-2);border-radius:var(--ui-radius-control);font-size:11px;margin:0;background:#fff;color:#263e3b}
 .hemo-input:focus-visible{outline:2px solid #299f8a;outline-offset:1px}
-.hemo-calc-out{display:grid;gap:2px;margin-top:6px;background:#f4f7f1;border-radius:6px;padding:6px 8px}
+.hemo-calc-out{display:grid;gap:2px;margin-top:6px;background:#f4f7f1;border-radius:var(--ui-radius-control);padding:6px 8px}
 .hemo-panel .hemo-formula{margin:5px 0 0;font-size:10px;line-height:1.45;color:#96a28e;overflow-wrap:anywhere}
 
 /* Shunt run (src/hemo-shunt-run.js): sampling sites, worked steps, verdict */
 .hemo-run-sites{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}
-.hemo-run-site{display:grid;gap:1px;justify-items:start;align-content:start;text-align:left;min-width:0;border:1px solid #dce4d7;border-left:3px solid var(--hemo-sat,#dce4d7);background:#fff;border-radius:6px;padding:5px 6px;font-size:10.5px;color:#748276;cursor:pointer;transition:background .12s,border-color .12s}
+.hemo-run-site{display:grid;gap:1px;justify-items:start;align-content:start;text-align:left;min-width:0;border:1px solid #dce4d7;border-left:3px solid var(--hemo-sat,#dce4d7);background:#fff;border-radius:var(--ui-radius-control);padding:5px 6px;font-size:10.5px;color:#748276;cursor:pointer;transition:background .12s,border-color .12s}
 .hemo-run-site:hover:not(:disabled){background:#f4f7f1}
 .hemo-run-site:focus-visible{outline:2px solid #299f8a;outline-offset:1px}
 .hemo-run-site:disabled{opacity:.5;cursor:not-allowed}
@@ -80,7 +81,7 @@
 .hemo-run-next:hover:not(:disabled){background:#1c4035;border-color:#1c4035}
 .hemo-run-locked .hemo-metric-label{color:#96a28e}
 .hemo-run-locked .hemo-metric-value{font-weight:400;color:#96a28e;white-space:normal;text-align:right}
-.hemo-run-verdict{margin-top:6px;border:1px solid #dce4d7;border-radius:6px;padding:7px 9px;font-size:11px;line-height:1.45;background:#f4f7f1;color:#62745f}
+.hemo-run-verdict{margin-top:6px;border:1px solid #dce4d7;border-radius:var(--ui-radius-control);padding:var(--ui-space-2) var(--ui-space-3);font-size:11px;line-height:1.45;background:#f4f7f1;color:#62745f}
 .hemo-run-verdict[data-class="closure"]{border-color:#9fc3b3;background:#e9f5ee;color:#1f5a41}
 .hemo-run-verdict[data-class="case_by_case"],.hemo-run-verdict[data-class="right_to_left"]{border-color:#e2c98f;background:#fbf4e2;color:#6d5212}
 .hemo-run-verdict[data-class="contraindicated"]{border-color:#e3a6ae;background:#fbecee;color:#8e2f47}

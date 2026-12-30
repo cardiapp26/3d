@@ -1,10 +1,10 @@
 .sinus-view{container-type:inline-size}
-.sinus-steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sinus-steps{display:flex;flex-wrap:wrap;gap:var(--ui-space-2);align-items:center}
 .sinus-steps output{margin-left:auto;font:700 15px monospace;color:#175444}
 .sinus-view .rl-reading{min-height:4.5em}
 .sinus-key,.sinus-value{font-size:14px;line-height:1.5}
-.sinus-leads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.sinus-leads button{border-radius:8px;border:1px solid #ecd5cd;background-color:#fffaf7;color:#193f3c;cursor:pointer;padding:3px;text-align:left;font-size:14px}
+.sinus-leads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--ui-space-1)}
+.sinus-leads button{border-radius:var(--ui-radius-control);border:1px solid #ecd5cd;background-color:#fffaf7;color:#193f3c;cursor:pointer;padding:3px;text-align:left;font-size:14px}
 .sinus-leads button[aria-pressed=true]{border-color:#08705d;box-shadow:inset 0 0 0 1px #08705d;background:#e4f4ef}
 .sinus-leads b{padding-left:4px}
 .sinus-leads svg{background-image:linear-gradient(#dc9b8838 1px,transparent 1px),linear-gradient(90deg,#dc9b8838 1px,transparent 1px);background-size:5% 15.15%}

@@ -63,6 +63,17 @@ const { startApp } = require('./lib/app-server.cjs');
     await page.click('[data-load-mode="afterload"]');
     assert.equal(Number(await page.getAttribute('[data-load-stress]', 'data-load-stress')), 125, 'baseline afterload wall stress');
 
+    await page.click('.station-topics [data-topic="systolic"]');
+    await page.waitForSelector('.lvf-scenes svg');
+    const sizes = await page.evaluate(() => [
+      '.pathophys-header h2', '.lvf-head h3', '.lvf-intro'
+    ].map(selector => getComputedStyle(document.querySelector(selector)).fontSize));
+    assert.deepEqual(sizes, ['18px', '16px', '14px']);
+    assert.ok(await page.locator('.pathophys-station-intro').isHidden());
+    await page.click('.station-overview summary');
+    assert.ok(await page.locator('.pathophys-station-intro').isVisible());
+    await page.click('.station-overview summary');
+
     // Click Station 3: Starling & Laplace
     await page.click('[data-station="starling-laplace"]');
     await page.waitForTimeout(200);

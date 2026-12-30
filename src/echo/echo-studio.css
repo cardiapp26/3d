@@ -24,7 +24,7 @@
 /* The page can grow past the body's height: the root carries the dark background too. */
 html:has(> body.echo-app) { background: #0a0d11; color-scheme: dark; }
 
-.echo-studio { order: 0; background: none; overflow: visible; min-height: 0; display: grid; gap: 12px; padding: 12px 16px 20px; max-width: 1720px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+.echo-studio { order: 0; background: none; overflow: visible; min-height: 0; display: grid; gap: 12px; padding: var(--ui-space-3) var(--ui-gutter) var(--ui-space-5); max-width: 1720px; width: 100%; box-sizing: border-box; margin: 0 auto; }
 .echo-studio[hidden] { display: none; }
 
 /* Top bar: modality switch, hint, cardiac cycle. */
