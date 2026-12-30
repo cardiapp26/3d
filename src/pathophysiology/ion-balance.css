@@ -9,3 +9,11 @@
 .ion-reading [data-key] { color:var(--text-muted); }
 .ion-lab summary { cursor:pointer; }
 @media(max-width:950px){.ion-layout { grid-template-columns:minmax(0,1fr); }}
+.ion-comparison:not([hidden]) { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.ion-comparison output { margin-left:auto; font-variant-numeric:tabular-nums; }
+.ion-toxic .ion-layout { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.ion-toxic .ion-reading { grid-column:1/-1; }
+.ion-toxic .ion-reading [data-phase] { font-weight:600; }
+@media(max-width:960px){
+  .ion-toxic .ion-layout { grid-template-columns:minmax(0,1fr); }
+}
