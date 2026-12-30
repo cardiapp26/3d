@@ -602,3 +602,57 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
     font-size: 12px;
   }
 }
+
+/* Keep the active tracing near its playback controls. */
+.ecg-app .ecg-workspace { padding: var(--ui-space-2) var(--ui-gutter); }
+.ecg-app .guyton-studio { gap: var(--ui-space-3); }
+.ecg-app .guyton-content-area { min-width: 0; gap: var(--ui-space-2); }
+.ecg-app .guyton-header-block {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  background: none;
+  border: none;
+  padding: 0;
+}
+.ecg-app .guyton-title { font-size: var(--ui-station-title); line-height: 1.25; }
+.ecg-overview { margin-left: auto; }
+.ecg-overview[open] { flex-basis: 100%; }
+.ecg-overview summary { color: #7dd3fc; cursor: pointer; padding: 4px; width: fit-content; margin-left: auto; }
+.ecg-overview,.ecg-overview .guyton-subtitle { font-size: var(--ui-intro); }
+.ecg-app .guyton-card { gap: var(--ui-space-2); padding: var(--ui-space-3); min-width: 0; }
+.ecg-app .guyton-card h3 { font-size: var(--ui-lesson-title); line-height: 1.3; }
+.ecg-app .clin-sim-shell { margin: 0; border-radius: var(--ui-radius-panel); }
+.ecg-app .clin-sim-topbar,.ecg-app .clin-sim-body { padding: 8px 12px; gap: 6px; }
+.ecg-app .clin-telemetry-strip { padding: 6px 8px; gap: 4px 8px; }
+.ecg-app .clin-monitor-toolbar { margin-bottom: 6px; gap: 4px; }
+.ecg-app .ecgc-controls { gap: 6px 10px; }
+.ecg-app .ecgc-cascade { gap: 8px; min-width: 0; grid-template-columns: minmax(0,1fr); }
+/* Preserve the order of multiple charts and keep numeric readouts below the first. */
+.ecgc-lab > :is(.ecgc-head,.ecgc-seg,.ecgc-controls),
+.ecgc-cascade > :is(.ecgc-head,.ecgc-controls) { order: -2; }
+.ecgc-lab > .ecgc-canvas:first-of-type,
+.ecgc-lab[data-ecg-chapter="qt"] > .ecgc-grid,
+.ecgc-cascade > .ecgc-cascade-grid { order: -1; }
+.guyton-dynamic-view:has(> .lesson-experiments + .guyton-grid-2col) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.guyton-dynamic-view > .lesson-experiments + .guyton-grid-2col { order: -1; }
+@media (max-width: 900px) {
+  .ecg-app .guyton-studio { gap: 4px; }
+  .ecg-app .guyton-card { padding: 8px; }
+  .ecg-app .clin-sim-topbar,.ecg-app .clin-sim-body { padding: 6px 8px; }
+  .ecg-app .clin-sim-topbar:has(+ .is-collapsed) .clin-sim-brand { display: none; }
+  .ecg-app .clin-sim-collapse-btn { flex: none; white-space: nowrap; }
+  .ecg-app .clin-sim-topbar:has(+ .is-collapsed) .clin-sim-collapse-btn { order: -1; }
+  .ecg-app .clin-monitor-card { display: flex; flex-direction: column; min-width: 0; }
+  .clin-monitor-card > .clin-canvas-box { order: -1; margin-bottom: 6px; }
+  .ecg-app .ecgc-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ecgc-controls .ecgc-cascade-play { grid-column: 1 / -1; }
+  .ecgc-controls .ecgc-seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .ecgc-controls .ecgc-seg button { white-space: nowrap; padding-inline: 8px; }
+  .ecgc-controls :is(.ecgc-field,.ecgc-range,select) { min-width: 0; max-width: 100%; }
+}

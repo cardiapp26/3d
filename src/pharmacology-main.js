@@ -101,6 +101,7 @@ function renderHeading() {
   const topic = PHARMA_TOPICS[topicIndex];
   text('[data-pharma-chapter-number]', `${WORDS[lang].chapter} ${String(topicIndex + 1).padStart(2, '0')} / ${String(PHARMA_TOPICS.length).padStart(2, '0')}`);
   text('[data-pharma-topic-title]', pharmaText(topic.title, lang));
+  text('.pharma-overview summary', lang === 'tr' ? 'Genel bakış' : 'Overview');
   text('[data-pharma-topic-intro]', pharmaText(topic.intro, lang));
   document.querySelectorAll('[data-pharma-chapter]').forEach(button => button.setAttribute('aria-current', String(Number(button.dataset.pharmaChapter) === topicIndex)));
 }

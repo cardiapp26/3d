@@ -67,6 +67,11 @@ export function createDrugAnimations(host,getLang){
       ${ep?'':`<button data-compare aria-pressed="${!treated}">${treated?t('İlaçsız göster','Show baseline'):reversal?t('Geri çevirmeyi göster','Show reversal'):t('İlacı göster','Show drug')}</button>`}
       <input aria-label="${t('Animasyon zamanı','Animation time')}" type="range" min="0" max="7.999" step=".001"></div>
       <div data-scene></div>`;
+    const active = get('[data-agent][aria-pressed=true]');
+    if (active) {
+      const row = active.parentElement;
+      row.scrollLeft = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2;
+    }
     draw=(ep?drugConduction:drugMechanism)(get('[data-scene]'),key,t,treated,treated?reversal:'');
     sync();
   }
