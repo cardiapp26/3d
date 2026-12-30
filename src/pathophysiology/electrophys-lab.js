@@ -467,15 +467,15 @@ export function createElectrophysLab(opts = {}) {
 
     svg.innerHTML = `
       <!-- TOP SCENE: Animated Sarcolemma Phospholipid Bilayer, Ion Channels & SR -->
-      <rect x="12" y="8" width="556" height="150" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
-      <text x="24" y="25" font-size="11" font-weight="800" fill="#0f172a">
+      <rect x="12" y="1" width="556" height="157" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+      <text x="24" y="15" font-size="11" font-weight="800" fill="#0f172a">
         ${en ? '1. Live Sarcolemmal Ion Channel Traffic & SR Ca²⁺ Cycling' : '1. Canlı Sarkolemma İyon Kanal Trafiği ve SR Ca²⁺ Döngüsü'}
       </text>
-      <text x="556" y="25" text-anchor="end" font-size="10.5" font-weight="800" fill="#0f766e" data-ep-live-phase></text>
+      <text x="24" y="29" font-size="10.5" font-weight="800" fill="#0f766e" data-ep-live-phase></text>
 
       <!-- Extracellular Space (top band) -->
       <rect x="20" y="32" width="540" height="36" rx="6" fill="#e0f2fe"/>
-      <text x="30" y="47" font-size="9.5" font-weight="800" fill="#0369a1">
+      <text x="30" y="44" font-size="9.5" font-weight="800" fill="#0369a1">
         ${en ? 'EXTRACELLULAR ([Na⁺] 140 mM · [Ca²⁺] 1.8 mM)' : 'HÜCRE DIŞI ([Na⁺] 140 mM · [Ca²⁺] 1.8 mM)'}
       </text>
 
@@ -484,29 +484,29 @@ export function createElectrophysLab(opts = {}) {
 
       <!-- Intracellular Cytosol (bottom band) -->
       <rect x="20" y="84" width="540" height="68" rx="6" fill="#fef2f2"/>
-      <text x="30" y="144" font-size="9.5" font-weight="800" fill="#991b1b">
+      <text x="30" y="148" font-size="9.5" font-weight="800" fill="#991b1b">
         ${en ? 'CYTOSOL ([K⁺] 140 mM)' : 'SİTOZOL ([K⁺] 140 mM)'}
       </text>
 
       <!-- Gate 1: Nav1.5 (INa) at x=105 -->
       <g data-ep-gate="na">
         <rect x="86" y="60" width="38" height="32" rx="6" fill="#2563eb" stroke="#1e3a8a" stroke-width="2"/>
-        <text x="105" y="79" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff">INa</text>
-        <text x="105" y="104" text-anchor="middle" font-size="8.5" font-weight="700" fill="#1e40af">${cell === 'nodal' ? (en ? 'Closed' : 'Kapalı') : 'Nav1.5'}</text>
+        <text x="80" y="79" text-anchor="end" font-size="9.5" font-weight="800" fill="#172f3d">INa</text>
+        <text x="80" y="99" text-anchor="end" font-size="8.5" font-weight="700" fill="#1e40af">${cell === 'nodal' ? (en ? 'Closed' : 'Kapalı') : 'Nav1.5'}</text>
       </g>
 
       <!-- Gate 2: Cav1.2 (ICa,L) at x=215 -->
       <g data-ep-gate="ca">
         <rect x="196" y="60" width="38" height="32" rx="6" fill="#d97706" stroke="#78350f" stroke-width="2"/>
-        <text x="215" y="79" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff">ICa,L</text>
-        <text x="215" y="104" text-anchor="middle" font-size="8.5" font-weight="700" fill="#92400e">Cav1.2</text>
+        <text x="190" y="79" text-anchor="end" font-size="9.5" font-weight="800" fill="#172f3d">ICa,L</text>
+        <text x="190" y="99" text-anchor="end" font-size="8.5" font-weight="700" fill="#92400e">Cav1.2</text>
       </g>
 
       <!-- Gate 3: hERG / IKr / IKs at x=325 -->
       <g data-ep-gate="k">
         <rect x="306" y="60" width="38" height="32" rx="6" fill="${trig === 'ead' ? '#dc2626' : '#0ca678'}" stroke="#065f46" stroke-width="2"/>
-        <text x="325" y="79" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff">${trig === 'ead' ? 'IKr ✕' : 'IK'}</text>
-        <text x="325" y="104" text-anchor="middle" font-size="8.5" font-weight="700" fill="${trig === 'ead' ? '#dc2626' : '#065f46'}">
+        <text x="300" y="79" text-anchor="end" font-size="9.5" font-weight="800" fill="#172f3d">${trig === 'ead' ? 'IKr ✕' : 'IK'}</text>
+        <text x="300" y="99" text-anchor="end" font-size="8.5" font-weight="700" fill="${trig === 'ead' ? '#dc2626' : '#065f46'}">
           ${trig === 'ead' ? (en ? 'hERG Block' : 'hERG Bloke') : 'hERG / IKs'}
         </text>
       </g>
@@ -514,8 +514,8 @@ export function createElectrophysLab(opts = {}) {
       <!-- Gate 4: NCX (3Na+/1Ca2+) or HCN4 (If) at x=435 -->
       <g data-ep-gate="if">
         <rect x="414" y="60" width="44" height="32" rx="6" fill="#7c3aed" stroke="#4c1d95" stroke-width="2"/>
-        <text x="436" y="79" text-anchor="middle" font-size="9.5" font-weight="800" fill="#ffffff">${cell === 'nodal' ? 'If' : 'NCX'}</text>
-        <text x="436" y="104" text-anchor="middle" font-size="8.5" font-weight="700" fill="#5b21b6">${cell === 'nodal' ? 'HCN4' : '3Na⁺/1Ca²⁺'}</text>
+        <text x="407" y="79" text-anchor="end" font-size="9.5" font-weight="800" fill="#172f3d">${cell === 'nodal' ? 'If' : 'NCX'}</text>
+        <text x="411" y="99" text-anchor="end" font-size="8.5" font-weight="700" fill="#5b21b6">${cell === 'nodal' ? 'HCN4' : '3Na⁺/1Ca²⁺'}</text>
       </g>
 
       <!-- Sarcoplasmic Reticulum (SR) & RyR2 organelle in Cytosol -->
@@ -531,7 +531,7 @@ export function createElectrophysLab(opts = {}) {
       <g data-ep-ion-particles>
         ${ionParticles.map(p => {
           const color = p.kind === 'na' ? '#2563eb' : p.kind === 'ca' ? '#d97706' : '#0ca678';
-          return `<circle class="ep-ion-particle hf-live-particle" data-ep-ion="${p.id}" cx="105" cy="48" r="4.8" fill="${color}" stroke="#ffffff" stroke-width="1.2"/>`;
+          return `<circle class="ep-ion-particle hf-live-particle" data-ep-ion="${p.id}" cx="105" cy="54" r="4.8" fill="${color}" stroke="#ffffff" stroke-width="1.2"/>`;
         }).join('')}
       </g>
 
@@ -660,27 +660,27 @@ export function createElectrophysLab(opts = {}) {
         if (cellType === 'nodal' || (triggerMode === 'dad' && animTimeMs > 315)) {
           // Flow inward through If / NCX gate at x=436
           x = 436 + p.jitter * 18;
-          y = 36 + p.progress * 96;
+          y = 54 + p.progress * 76;
         } else {
           // Flow inward through Nav1.5 gate at x=105
           x = 105 + p.jitter * 18;
-          y = 36 + p.progress * 96;
+          y = 54 + p.progress * 76;
         }
       } else if (p.kind === 'ca') {
         if (triggerMode === 'dad' && p.id % 2 === 0) {
           // SR RyR2 calcium leak into cytosol toward NCX (x=515 -> x=440)
-          x = 515 - p.progress * 78;
+          x = 470 - p.progress * 33;
           y = 118 + p.jitter * 18;
         } else {
           // Inward Ca2+ through Cav1.2 at x=215
           x = 215 + p.jitter * 18;
-          y = 36 + p.progress * 96;
+          y = 54 + p.progress * 76;
         }
       } else {
         // Outward K+ efflux from cytosol (y=135) to extracellular (y=36) at x=325
         const effProg = triggerMode === 'ead' ? (p.progress * 0.45) : p.progress;
         x = 325 + p.jitter * 18;
-        y = 136 - effProg * 98;
+        y = 130 - effProg * 76;
       }
 
       node.setAttribute('cx', x.toFixed(1));
