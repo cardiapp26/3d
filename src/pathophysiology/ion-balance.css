@@ -1,0 +1,11 @@
+.ion-lab { display:grid; gap:8px; min-width:0; grid-template-columns:minmax(0,1fr); font-size:var(--ui-intro); }
+.ion-layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(250px,1fr); gap:12px; }
+.ion-picture { min-width:0; }
+.ion-picture svg { display:block; width:100%; border-radius:12px; fill:white; font-size:17px; }
+.ion-reading { padding:12px; background:white; border:1px solid var(--border); border-radius:12px; }
+.ion-reading h3 { font-size:var(--ui-lesson-title); margin:0; }
+.ion-reading p { margin:8px 0; }
+.ion-reading [data-phase] { padding:8px; border-left:3px solid var(--accent); background:#edf6f2; }
+.ion-reading [data-key] { color:var(--text-muted); }
+.ion-lab summary { cursor:pointer; }
+@media(max-width:950px){.ion-layout { grid-template-columns:minmax(0,1fr); }}
