@@ -5,7 +5,7 @@ import { arrivalAttribute, atlasParts, waveClock, waveMaterial, NEVER } from './
 import { buildVentricles } from './pvc-heart.js';
 import { mountHeartStage } from './heart-stage.js';
 
-function build(gltf,world){
+export function buildSinusHeart(gltf,world,showTracts=true){
   const ventricles=buildVentricles(gltf,world,waveClock(),true);
   const walls=ventricles.tissue.filter(w=>['lv','rv'].includes(w.id));
   const atria=waveClock(), meshes={}, points={};
@@ -30,6 +30,7 @@ function build(gltf,world){
       arrival.setY(i,210*T.MathUtils.clamp((position.getY(i)+1.65)/2.35,0,1));
     }
   }
+  if(!showTracts)return {walls,atria,ventricles,points};
   const tracts=['his','lbb','rbb','laf','lpf'].map(key=>{
     const curve=new T.CatmullRomCurve3(paths[key].map(p=>new T.Vector3(...p)));
     const geo=new T.TubeGeometry(curve,36,.018,6,false);
@@ -47,7 +48,7 @@ export function mountSinusHeart(svg){
   return mountHeartStage(svg,{
     focus:new T.Vector3(0,0,0), radius:6.6, frontalVector:true,
     view:()=>[-12,8,'none'],clear:wall=>wall==='none'?[]:['ra','la','lv','rv'],
-    build,
+    build:buildSinusHeart,
     overlay:()=>['sa','av'].map(key=>`<g data-at="${key}" pointer-events="none">
       <circle r="6" fill="#ffe774" stroke="#362711" stroke-width="2"/>
       <text x="-10" y="-9" text-anchor="end" font-size="16" fill="white" stroke="#163535" stroke-width="4" paint-order="stroke">${key.toUpperCase()}</text></g>`).join(''),

@@ -1,3 +1,4 @@
+import {traceY,traces} from './rhythm-strip.js';
 import * as T from 'three';
 import {mountHeartStage} from './heart-stage.js';
 import {buildVentricles} from './pvc-heart.js';
@@ -65,16 +66,6 @@ function mount(svg,vf){
   });
 }
 
-
-const y=(i,frame)=>56+i*92-36*projectLead(frame,frontalLeads[i]);
-function traces(duration,x,frameAt){
-  return frontalLeads.map(({lead},i)=>{
-    let path='';
-    for(let ms=0;ms<=duration;ms+=2) path+=(ms?'L':'M')+x(ms).toFixed(2)+' '+y(i,frameAt(ms)).toFixed(2);
-    return `<g><text x="6" y="${61+i*92}" fill="currentColor" font-weight="700">${lead}</text>
-      <path d="${path}" fill="none" stroke="currentColor" stroke-width="2"/><circle r="5" fill="#ffdc86"/></g>`;
-  }).join('');
-}
 
 export function createFibrillation(options){
   return createTorsades({...options,vf:true});
@@ -166,7 +157,7 @@ export function createTorsades({container,lang,vf=false}){
     heart(ms);
     atlas.vector(f.active?f.x:0,f.active?f.y:0,{...lead,value:f.active?value:0});
     q('[data-cursor]').setAttribute('transform',`translate(${x(ms)} 0)`);
-    rows.forEach((row,i)=>row.querySelector('circle').setAttribute('transform',`translate(${x(ms)} ${y(i,f)})`));
+    rows.forEach((row,i)=>row.querySelector('circle').setAttribute('transform',`translate(${x(ms)} ${traceY(i,f)})`));
     const phase=f.stage==='vf'?'VF':f.stage==='break'?t('Geçiş','Transition'):f.beat<0?(ms<600?t('Sinüs','Sinus'):t('VES','PVC')):'TdP · '+(f.beat+1);
     const readout=lang+phase+lead.lead;
     if(readout===lastReadout)return;

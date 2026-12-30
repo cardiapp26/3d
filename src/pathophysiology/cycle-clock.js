@@ -51,7 +51,8 @@ export function loopPointAt(points, u) {
  * Cycle clock. Listeners get { phase, playing, speed, bpm } every animation
  * frame while playing, and once after any change while paused.
  */
-export function createCycleClock({ bpm = 75, speed = 0.5 } = {}) {
+export function createCycleClock({ bpm = 75, speed = 0.5, loop = true } = {}) {
+  const normalize = phase => loop ? wrap(phase) : Math.max(0, Math.min(1, phase));
   let state = { phase: 0, playing: !REDUCED, speed, bpm };
   const listeners = new Set();
   let raf = null, last = null, destroyed = false;
@@ -61,7 +62,8 @@ export function createCycleClock({ bpm = 75, speed = 0.5 } = {}) {
     if (destroyed) return;
     if (state.playing && last != null) {
       const dt = Math.min(0.1, (ts - last) / 1000);
-      state = { ...state, phase: wrap(state.phase + (dt * state.speed * state.bpm) / 60) };
+      const phase = normalize(state.phase + (dt * state.speed * state.bpm) / 60);
+      state = { ...state, phase, playing: loop || phase < 1 };
     }
     last = ts;
     emit();
@@ -69,13 +71,14 @@ export function createCycleClock({ bpm = 75, speed = 0.5 } = {}) {
   };
   const kick = () => { if (raf == null && !destroyed) { last = null; raf = requestAnimationFrame(frame); } };
   const set = patch => { state = { ...state, ...patch }; kick(); };
+  const setPlaying = playing => set({ playing: Boolean(playing), phase: playing && !loop && state.phase === 1 ? 0 : state.phase });
   return {
     getState: () => state,
     subscribe(fn) { listeners.add(fn); fn(state); kick(); return () => listeners.delete(fn); },
-    setPlaying: playing => set({ playing: Boolean(playing) }),
-    toggle: () => set({ playing: !state.playing }),
+    setPlaying,
+    toggle: () => setPlaying(!state.playing),
     setSpeed: value => set({ speed: Number(value) > 0 ? Number(value) : state.speed }),
-    seek: phase => set({ phase: wrap(Number(phase) || 0), playing: false }),
+    seek: phase => set({ phase: normalize(Number(phase) || 0), playing: false }),
     /** Request one emit (e.g. after the station redrew its static layer). */
     refresh: kick,
     destroy() { destroyed = true; listeners.clear(); if (raf != null) cancelAnimationFrame(raf); }
