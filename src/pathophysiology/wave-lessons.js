@@ -64,6 +64,11 @@ function lesson({container,lang},kind){
     <p>${pac?t('Solda sinüs P, sağda erken P′. Yalnızca atriyal dalgalar büyütülmüştür. P′ önceki T içinde gizlenebilir. P′ örnekleri temsili olup 110 ms’ye ölçeklenmiştir. Morfoloji odağı kesinleştirmez.','Sinus P on the left, premature P′ on the right. Only atrial waves are magnified. P′ may be buried in the preceding T. Illustrative P′ waves are scaled to 110 ms. Morphology cannot prove the origin.'):t('Gri çizgi karşılaştırma örneğidir. Strain ile akut iskemi birlikte bulunabilir. Bu çizim akut koroner sendromu dışlamaz.','Grey is a comparison trace. Strain and acute ischemia may coexist. This illustration cannot exclude acute coronary syndrome.')}</p>
     <a href="https://pmc.ncbi.nlm.nih.gov/articles/${pac?'PMC4356716':'PMC8101826'}/">${pac?'P wave morphology · Focal AT':'ECG · LVH'}</a>${pac?' · <a href="https://pubmed.ncbi.nlm.nih.gov/15862424/">CS ostium · Kistler et al.</a>':''}`;
     if(pac){
+      const selected = root.querySelector('.mi-buttons [aria-pressed=true]');
+      const strip = selected.parentElement;
+      if (strip.scrollWidth > strip.clientWidth) {
+        strip.scrollLeft = selected.offsetLeft - (strip.clientWidth - selected.offsetWidth) / 2;
+      }
       root.querySelector('.wave-grid').prepend(host);
       if(!atlas){
         host.innerHTML='<strong id="pac-site"></strong><svg viewBox="0 0 520 400" aria-labelledby="pac-site"></svg>';

@@ -691,7 +691,7 @@ export function createValvularLab(opts = {}) {
           <div class="lab-card-header">
             <div>
               <h2 class="lab-title">${isTr ? 'Kapak Patolojileri & Dinamik Basınç Gradyanları' : 'Valvular Disease & Dynamic Pressure Gradients'}</h2>
-              <p class="lab-desc">${isTr ? 'Eşzamanlı Sol Ventrikül (LV), Sol Atriyum (LA) ve Aort basınç traseleri üzerinde patolojik gradyanlar ve canlı kapak/akım animasyonu.' : 'Simultaneous LV, LA, and Aorta pressure waveforms with live valve leaflet motion, jet traffic, and phonocardiogram.'}</p>
+              <details class="lesson-note"><summary>${isTr ? "Ders özeti" : "Lesson summary"}</summary><p class="lab-desc">${isTr ? 'Eşzamanlı Sol Ventrikül (LV), Sol Atriyum (LA) ve Aort basınç traseleri üzerinde patolojik gradyanlar ve canlı kapak/akım animasyonu.' : 'Simultaneous LV, LA, and Aorta pressure waveforms with live valve leaflet motion, jet traffic, and phonocardiogram.'}</p></details>
             </div>
             <div class="lesion-badge">
               ${LESIONS.find(l => l.id === currentLesion)?.[isTr ? 'badgeTr' : 'badgeEn'] || ''}

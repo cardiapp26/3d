@@ -38,7 +38,10 @@ export function createAtherogenesisLab(opts = {}) {
   root.innerHTML = `
     <div class="athero-story-head">
       <div><span class="athero-eyebrow" data-athero-i18n="storyEyebrow"></span>
-      <h3 data-athero-i18n="storyTitle"></h3><p data-athero-i18n="storyHint"></p></div>
+      <h3 data-athero-i18n="storyTitle"></h3><details class="lesson-note">
+        <summary data-athero-i18n="storyHelp"></summary>
+        <p data-athero-i18n="storyHint"></p>
+      </details></div>
       <div class="athero-head-actions">
         <button type="button" class="preset-pill" data-athero-story aria-pressed="false"></button>
         <button type="button" class="preset-pill" data-athero-motion aria-pressed="false"></button>
@@ -494,6 +497,7 @@ export function createAtherogenesisLab(opts = {}) {
     const I18N = {
       storyEyebrow: en ? 'INSIDE THE ARTERY WALL' : 'DAMAR DUVARININ İÇİNDE',
       storyTitle: en ? 'Follow the life of a plaque' : 'Bir plağın gelişimini izle',
+      storyHelp: en ? 'How to follow the stages' : 'Evreleri nasıl izlerim?',
       storyHint: en ? 'Each stage plays as numbered steps; the dashed ring shows where to look. Select a step to replay it. Schematic stages, not a fixed timeline.' : 'Her evre numaralı adımlar halinde oynar; kesikli halka nereye bakacağını gösterir. Bir adımı yeniden izlemek için üzerine dokun. Evreler şematiktir; sabit bir zaman çizelgesi değildir.',
       beatTitle: en ? 'What is happening now' : 'Şu anda ne oluyor',
       simTitle: en ? 'Plaque Microenvironment & Exposure Parameters' : 'Plak Mikroçevresi ve Maruziyet Parametreleri',

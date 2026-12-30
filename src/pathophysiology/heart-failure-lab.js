@@ -185,7 +185,7 @@ function htmlTemplates(t, en) {
     const wet = wp.lvedp >= 18, low = wp.sv < 45;
     return `
     <div class="hf-status-bar">
-      <div class="status-col"><strong>${t(pt.name)}</strong><p>${t(pt.mechanism)}</p></div>
+      <details class="lesson-note"><summary>${t(pt.name)}</summary><p>${t(pt.mechanism)}</p></details>
       <div class="status-tags">
         <span class="badge ${wet ? 'badge-danger' : 'badge-ok'}">${wet ? (en ? 'BACKWARD FAILURE: CONGESTION (PCWP ≥18)' : 'GERİ YETERSİZLİK: AKCİĞER ÖDEMİ (PCWP ≥18)') : (en ? 'NO CONGESTION' : 'AKCİĞERLER TEMİZ')}</span>
         <span class="badge ${low ? 'badge-warning' : 'badge-ok'}">${low ? (en ? 'FORWARD FAILURE: LOW OUTPUT (SV <45 mL)' : 'İLERİ YETERSİZLİK: DÜŞÜK DEBİ (SV <45 mL)') : (en ? 'ADEQUATE PERFUSION' : 'PERFÜZYON YETERLİ')}</span>
@@ -460,9 +460,9 @@ export function createHeartFailureLab(opts = {}) {
     const tpl = htmlTemplates(t, en);
     body.innerHTML = `
       ${tpl.toolbar(currentId, preloadState, hcmManeuver)}
-      ${tpl.status(pt, workingPoint(currentId, preloadState, hcmManeuver))}
       <div class="hf-panels-row hf-congestion-view">${tpl.pvCard(normalLoop, SPEC[currentId]?.gallop)}${tpl.congestionCard()}</div>
       <div class="hf-panels-row hf-remodeling-view">${starlingCardHtml(currentId, en)}${geometryCardHtml(pt, currentId === 'hcm' ? hcmManeuver : '', t, en)}${cycleCardHtml(therapy, t, en)}</div>
+      ${tpl.status(pt, workingPoint(currentId, preloadState, hcmManeuver))}
       ${calloutHtml(en)}`;
     measureLinks();
     bindEvents();

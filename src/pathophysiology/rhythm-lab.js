@@ -22,7 +22,7 @@ function markup(prefix, scene) {
         <div class="preset-pill-group">${ids.map(id => `<button class="preset-pill" type="button" data-rl-case="${id}"></button>`).join('')}</div>
       </div>`).join('')}
     </div>
-    <p class="rl-reading" aria-live="polite"><strong data-rl-name></strong><span data-rl-insight></span></p>
+    <details class="rl-reading lesson-note"><summary><strong data-rl-name aria-live="polite"></strong></summary><span data-rl-insight></span></details>
     <div class="rl-figures">
       <figure><figcaption id="${prefix}-map" data-rl-label="figure"></figcaption>
         <svg viewBox="0 0 ${scene.map.view.width} ${scene.map.view.height}" role="img" aria-labelledby="${prefix}-map" data-rl-map></svg>

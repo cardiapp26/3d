@@ -245,6 +245,13 @@ export function createHypertensionLab(opts = {}) {
       });
     }
 
+    // The scenario controls are rebuilt on each selection.
+    root.querySelectorAll('[data-htn-pheno].active, [data-htn-drug].active').forEach(button => {
+      const row = button.parentElement;
+      if (row.scrollWidth > row.clientWidth) {
+        row.scrollLeft = button.offsetLeft - (row.clientWidth - button.offsetWidth) / 2;
+      }
+    });
     root.querySelectorAll('[data-htn-pheno]').forEach(btn => {
       btn.addEventListener('click', () => {
         const p = PHENOTYPES.find(item => item.id === btn.dataset.htnPheno);

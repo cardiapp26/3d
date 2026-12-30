@@ -38,7 +38,6 @@ export function createPvLoopLab(opts = {}) {
     <div class="pathophys-presets-bar pathophys-presets-grouped" role="group" aria-label="Scenarios"></div>
     <div class="pathophys-cath-row">
       <label><input type="checkbox" data-pv-cath-show checked> <span data-i18n-pv="cathShow"></span></label>
-      <p data-pv-cath-note></p>
     </div>
     <div class="pathophys-grid">
       <div class="pathophys-stage">
@@ -62,6 +61,7 @@ export function createPvLoopLab(opts = {}) {
           <span><i class="legend-color legend-ea"></i> <strong data-i18n-pv="ea"></strong></span>
           <span data-pv-cath-legend hidden><i class="legend-color legend-cath"></i> <strong data-i18n-pv="cathLoop"></strong></span>
         </div>
+        <p data-pv-cath-note></p>
         <section class="pathophys-pv-explain" data-pv-explain>
           <h4 data-i18n-pv="explainTitle"></h4>
           <ul>
@@ -264,6 +264,7 @@ export function createPvLoopLab(opts = {}) {
     // Catheter overlay: offered only for scenarios the catheterization module has.
     const cathName = scen.cath ? hemo.listScenarios().find(sc => sc.id === scen.cath)?.label : null;
     $('.pathophys-cath-row').hidden = !cathLoop;
+    $('[data-pv-cath-note]').hidden = !cathOn();
     $('[data-pv-cath-note]').textContent = cathName
       ? (en ? `Dashed purple: "${cathName.en}" drawn from the catheterization module pressures (forward volume in regurgitant lesions). Bring the solid loop toward it with the sliders.`
         : `Mor kesik: "${cathName.tr}" senaryosunun kateterizasyon modülündeki basınçlardan çizilen döngüsü (yetersizliklerde ileri hacim). Kaydırıcılarla düz döngüyü ona yaklaştırın.`)

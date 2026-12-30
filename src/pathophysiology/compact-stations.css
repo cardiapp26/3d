@@ -1,0 +1,123 @@
+/* Keep the first scene close to its controls. Clinical drawings keep their own scales. */
+.pathophys-content {
+  --lab-inset: var(--ui-space-3);
+  --row-gap: var(--ui-space-2);
+}
+.pathophys-app .pathophys-content :is(.pathophys-grid,.pathophys-sl-grid,.pathophys-controls,
+  .forrester-main-card,.valvular-main-card,.rl,.avc,.mi-view,.valve-exam,.pulse-demo,
+  .heart-failure-lab,.pericardial-lab,.ischemic-cascade-lab,.raas-lab,.phys-guide,.hf-grid,.ischemic-grid,.pericardial-grid,
+  .ischemic-card,.hf-card,.pericardial-card) {
+  gap: var(--row-gap);
+}
+.pathophys-content :is(.pathophys-stage,.pathophys-card,.forrester-main-card,
+  .valvular-main-card,.ischemic-card,.hf-card,.pericardial-card) {
+  padding: var(--lab-inset);
+  border-radius: var(--ui-radius-panel);
+}
+.pathophys-content .pathophys-grid { margin-top: var(--row-gap); }
+.pathophys-content .preset-pill-group { gap: 4px; padding-bottom: 4px; }
+.pathophys-content .preset-pill { padding: 5px 9px; }
+.pathophys-content .pathophys-motion-bar { margin-bottom: 4px; }
+.pathophys-content .visual-tools { margin-bottom: 4px; gap: 4px; }
+.pathophys-content .visual-tools span { min-width: 100px; }
+.pathophys-content :is(.lab-title,.phys-guide > h3,.hemo-loads > h3) {
+  font-size: var(--ui-lesson-title);
+  line-height: 1.3;
+  margin: 0;
+}
+.pathophys-content .lesson-note { font-size: var(--ui-intro); line-height: 1.45; }
+.lesson-note summary { cursor: pointer; color: var(--accent); font-weight: 600; padding-block: 4px; }
+.lesson-note summary:hover { text-decoration: underline; }
+.lesson-note summary strong { display: inline; }
+.pathophys-content .lesson-note p { font-size: var(--ui-intro); margin: 4px 0; }
+.pathophys-content .lab-card-header { flex-wrap: wrap; gap: 4px 8px; }
+.pathophys-content .lab-card-header > div:first-child { flex: 1 1 280px; }
+
+/* One scrollable strip per related set, without hiding choices behind another click. */
+.pathophys-content :is(.rl-cases,.pathophys-preset-group,.control-cluster .btn-group,
+  .bp-organs > .bp-actions,[data-athero-modifiers]) {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-block: 2px;
+}
+.rl-cases .rl-group { flex: none; }
+.rl-cases .preset-pill-group { flex-wrap: nowrap; }
+.pathophys-content :is(.pathophys-preset-group,.control-cluster .btn-group,
+  .bp-organs > .bp-actions,[data-athero-modifiers]) > * { flex: none; }
+.pathophys-content .pathophys-preset-group-label { width: 9em; }
+.pathophys-content .pathophys-presets-grouped { gap: 0; margin-bottom: 4px; }
+.pathophys-content .pathophys-cath-row { margin-bottom: 4px; }
+.pathophys-content :is(.ischemic-control-bar,.hf-toolbar,.pericardial-toolbar,.hf-status-bar) {
+  gap: 6px 12px;
+  padding: 8px 12px;
+}
+.pathophys-content .control-cluster { min-width: 0; max-width: 100%; gap: 4px; flex-wrap: wrap; }
+.pathophys-content .control-cluster .stage-btn { padding: 6px 8px; min-height: 32px; }
+.pathophys-content .athero-story-head { padding: 8px 12px; gap: 4px 12px; }
+.pathophys-athero-lab .athero-stepper { margin-top: 6px; gap: 4px; }
+.pathophys-athero-lab .stage-btn { padding: 4px; }
+.pathophys-athero-lab .stage-btn.active { padding: 3px; }
+.athero-stepper .athero-thumbnail { max-height: 38px; }
+.athero-story-nav { margin: 4px 0; }
+.athero-story-nav button { min-height: 34px; }
+
+@media (max-width: 900px) {
+  .pathophys-content { --lab-inset: 8px; }
+  .pathophys-content :is(.forrester-main-card,.valvular-main-card,.pathophys-pah-lab,
+    .pathophys-achd-lab,.pathophys-ckm-lab,.pathophys-htn-lab) .preset-pill-group:not(.pathophys-motion-bar) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    max-width: 100%;
+  }
+  .pathophys-content .preset-pill-group:not(.pathophys-motion-bar) > .preset-pill { flex: none; }
+  .pathophys-content .pathophys-preset-group-label { width: 7em; }
+  .pathophys-content .pathophys-cycle-phase { flex-basis: auto; }
+  .pathophys-content .pathophys-cycle-scrub { flex-basis: 140px; }
+  .pathophys-content .pathophys-cycle-scrub input { width: 100px; }
+  .pathophys-content :is(.ischemic-control-bar,.hf-toolbar,.pericardial-toolbar,.hf-status-bar) { padding: 6px; }
+  .pathophys-content :is(.forrester-main-card,.valvular-main-card) { min-width: 0; }
+  .athero-stepper .athero-thumbnail { display: none; }
+}
+.pathophys-stage [data-pv-cath-note] { font-size: var(--ui-intro); margin: 4px 0; }
+.pathophys-app .pathophys-content .control-cluster .btn-group { flex-wrap: nowrap; }
+.pathophys-content .pathophys-pv-lab .pathophys-cath-row[hidden] { display: none; }
+.pathophys-content .athero-story-head h3 { margin: 0; }
+.pathophys-content .athero-story-head button { min-height: 32px; }
+.pathophys-content .lesson-note > summary:focus-visible,
+.pathophys-content :is(.stage-btn,.preset-pill):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+@media (min-width: 901px) {
+  .pathophys-content .rl-cases { flex-wrap: wrap; gap: 4px 12px; }
+  .rl-cases .rl-group { max-width: 100%; }
+  .rl-cases .preset-pill-group { flex-wrap: wrap; }
+}
+
+.pathophys-content :is(.rg-lab,.vw-lab,.avh-lab) {
+  margin-top: 0;
+  padding: var(--lab-inset);
+}
+.pathophys-content :is(.rg-controls,.vw-head,.vw-presets) { gap: 4px; margin-bottom: 4px; }
+.pathophys-content .sinus-view h3 { font-size: var(--ui-lesson-title); line-height: 1.3; }
+.pathophys-content .mi-reason { font-size: var(--ui-intro); padding: 8px; margin: 6px 0; }
+.pathophys-htn-lab .preset-pill-group,.wave-lesson .mi-buttons { position: relative; }
+@media (max-width: 900px) {
+  .wave-lesson .mi-buttons {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-columns: max-content;
+    overflow-x: auto;
+    gap: 4px;
+    scrollbar-width: thin;
+  }
+  .wave-lesson .mi-buttons button { font-size: var(--ui-intro); min-height: 34px; }
+  .pathophys-content .vw-grid { grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
+  .pathophys-content .vw-card { padding: var(--lab-inset); }
+}
