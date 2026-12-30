@@ -24,10 +24,34 @@ export function rhythm(ms, mode) {
     return sinus(ms)*(1-ramp((ms-600)/40)) + wave(ms,645,26)-.8*wave(ms,706,38);
   }
   if (mode==='single') return -.32*wave(ms,880,57) + (ms>=1600 ? sinus((ms-1600)%1000) : 0);
-  // A rotating ventricular axis changes the projection of successive wide complexes.
-  const cycle = (ms-790)/246;
-  const angle = cycle*2*Math.PI/9;
-  const phase = 2*Math.PI*cycle;
-  return ramp((ms-790)/48) * (1.05*Math.cos(angle)*(Math.sin(phase)-.32*Math.sin(2*phase))
-    + .39*Math.sin(angle)*Math.cos(phase));
+  return torsadesFrame(ms).x;
+}
+
+export const onset = 790, interval = 246;
+export const frontalLeads = [
+  {lead:'I',axis:[1,0,0]}, {lead:'II',axis:[.5,-Math.sqrt(3)/2,0]}, {lead:'aVF',axis:[0,-1,0]}
+];
+
+// Atlas +Y points cranially. Clinical angles increase toward the feet.
+// Teaching model of changing activation direction, not an inverse ECG solution.
+export function torsadesFrame(ms) {
+  if(ms<onset){
+    const x=rhythm(ms,'single');
+    return {beat:-1,x,y:-x,active:(ms>=180&&ms<270)||ms>=600};
+  }
+  const beat=Math.floor((ms-onset)/interval);
+  const local=ms-onset-beat*interval;
+  const degrees=(beat*40+180)%360-180;
+  const angle=degrees*Math.PI/180;
+  const dx=Math.cos(angle),dy=-Math.sin(angle);
+  // Transverse component integrates to zero over the wide QRS.
+  const phase=Math.PI*local/144;
+  const active=local<144;
+  const along=active ? Math.sin(phase)**2 : -.42*Math.sin(Math.PI*(local-144)/(interval-144))**2;
+  const across=active ? .23*Math.sin(2*phase) : 0;
+  return {beat,local,degrees,dx,dy,active,x:dx*along-dy*across,y:dy*along+dx*across};
+}
+
+export function projectLead({x,y},{axis}) {
+  return x*axis[0]+y*axis[1];
 }

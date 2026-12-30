@@ -1,0 +1,15 @@
+.tdp-lab { container-type:inline-size; font-size:14px; }
+.tdp-lab h3 { font-size:16px; margin:0 0 8px; }
+.tdp-lab p { margin:6px 0; line-height:1.45; }
+.tdp-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.12fr); gap:14px; }
+.tdp-controls { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px; }
+.tdp-controls button { font:inherit; font-weight:600; border:1px solid #b5cfc5; background:#f5faf7; color:#154537; padding:6px 9px; border-radius:7px; cursor:pointer; }
+.tdp-controls button[aria-pressed=true] { background:#663983; color:white; }
+.tdp-controls button:disabled { opacity:.5; cursor:default; }
+.tdp-strip { display:block; width:100%; background:#102e31; border-radius:12px; }
+.tdp-info { display:flex; align-items:center; background:#eff7f3; border-radius:12px; padding:6px 10px; margin-top:8px; gap:8px; }
+.tdp-info svg { width:108px; flex:none; }
+@container (max-width:780px) {
+  .tdp-grid { grid-template-columns:minmax(0,1fr); }
+  .tdp-grid > :first-child { width:min(100%,440px); margin:auto; }
+}
