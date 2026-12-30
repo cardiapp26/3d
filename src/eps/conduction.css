@@ -1,17 +1,17 @@
 /* Conduction system lesson (conduction-panel.js): same dark look as the recording lesson. */
-.cond-lab { height: 100%; min-height: 0; overflow: auto; overflow-x: hidden; padding: 14px 18px 28px; background: #0b1530; color: #e2e8f5; }
+.cond-lab { height: 100%; min-height: 0; overflow: auto; overflow-x: hidden; padding: var(--ep-page-padding); background: #0b1530; color: #e2e8f5; }
 .cond-header { padding-bottom: 12px; }
 .cond-header > div { max-width: 900px; }
 .cond-header h2 { margin: 2px 0 6px; font-size: clamp(19px, 2vw, 27px); font-weight: 650; letter-spacing: -.5px; }
 .cond-header p { margin: 0; color: #a9b8d6; line-height: 1.55; }
 .cond-eyebrow { color: #7fb2ff; font-size: 10px; letter-spacing: 2px; font-weight: 700; }
-.cond-lab button, .cond-lab select { border: 1px solid #33497a; background: #16244a; color: inherit; border-radius: 6px; min-height: 34px; padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.cond-lab button, .cond-lab select { border: 1px solid #33497a; background: #16244a; color: inherit; border-radius: var(--ui-radius-control, 8px); min-height: 36px; padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; }
 .cond-lab button:hover { background: #1f3263; }
 .cond-lab button[aria-pressed=true] { border-color: #8ab8ff; color: #cfe0ff; background: #1e3466; }
 .cond-lab button:focus-visible, .cond-lab select:focus-visible { outline: 2px solid #8ab8ff; outline-offset: 2px; }
 .cond-lab a { color: #9cc2ff; text-underline-offset: 3px; }
 
-.cond-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+.cond-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--ui-space-4, 16px); align-items: start; }
 .cond-visual { min-width: 0; display: grid; gap: 8px; }
 .cond-toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cond-group { display: inline-flex; flex-wrap: wrap; gap: 4px; }
@@ -85,7 +85,6 @@
   .cond-sections { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
-  .cond-lab { padding: 10px 10px 24px; }
   .cond-stage { height: 58vh; min-height: 300px; }
   .cond-list { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .cond-card dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }

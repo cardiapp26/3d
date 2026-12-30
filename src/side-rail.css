@@ -8,7 +8,7 @@
   .side-rail {
     position: fixed; left: 0; top: var(--side-rail-top, 96px); bottom: 0; z-index: 110;
     display: flex; flex-direction: column; gap: 4px; width: var(--side-rail-w);
-    padding: 8px 8px 12px; overflow-y: auto; overscroll-behavior: contain;
+    padding: var(--ui-space-2) var(--ui-space-2) var(--ui-space-3); overflow-y: auto; overscroll-behavior: contain;
     background: #fbfcf9; border-right: 1px solid #dee4de;
     font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; color: #21493f;
     scrollbar-width: thin;
@@ -16,8 +16,8 @@
   .side-rail * { box-sizing: border-box; }
   .side-rail-toggle {
     display: flex; align-items: center; gap: 8px; width: 100%; flex: none;
-    border: 0; border-radius: 7px; background: transparent; color: #81908b;
-    padding: 7px 8px; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    border: 0; border-radius: var(--ui-radius-control); background: transparent; color: #526960;
+    padding: var(--ui-space-2); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
     text-align: left; cursor: pointer;
   }
   .side-rail-toggle:hover { background: #e8efe9; color: #21493f; }

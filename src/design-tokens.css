@@ -1,0 +1,19 @@
+/* Shared geometry. Each studio owns its palette and clinical drawing scales. */
+:root {
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+  --ui-radius-control: 8px;
+  --ui-radius-panel: 12px;
+  --ui-edge: 1px solid;
+  --ui-gutter: var(--ui-space-4);
+  --ui-station-title: 18px;
+  --ui-lesson-title: 16px;
+  --ui-intro: 14px;
+}
+@media (max-width:640px) {
+  :root { --ui-gutter: var(--ui-space-3); }
+}

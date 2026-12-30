@@ -1,7 +1,7 @@
-.ves { padding: 16px 20px 30px; gap: 14px; }
+.ves { padding: var(--ep-page-padding); gap: var(--ui-space-4, 16px); }
 .ves > .amap-title { margin: 0; font-size: clamp(22px, 2.3vw, 34px); line-height: 1.2; }
 .ves > .amap-note { margin: 0; max-width: 900px; font-size: 14px; line-height: 1.6; }
-.ves-page { padding: 20px; border-radius: 12px; display: grid; gap: 16px; min-width: 0; }
+.ves-page { padding: var(--ui-space-5, 20px); border-radius: var(--ui-radius-panel, 12px); display: grid; gap: var(--ui-space-4, 16px); min-width: 0; }
 .ves h4 { margin: 0; font-size: 17px; }
 /* Findings and atlas share the page; the atlas drawings share one size so map, V1 strip and frontal panel line up. */
 .ves { --ves-atlas-w: min(100%, 560px, 68vh); }
@@ -221,7 +221,6 @@
 .ves-sources li { margin: 6px 0; }
 @media (max-width: 1050px) { .ves-localize-layout, .ves-record-layout { grid-template-columns: 1fr; } .ves-localize-layout > .ves-atlas { grid-row: 1; position: static; } }
 @media (max-width: 560px) {
-  .ves { padding: 10px 3px 20px; }
   .ves-page { padding: 10px; gap: 12px; }
   .ves-atlas { padding: 7px; }
   .ves-site-list button { font-size: 11px; }

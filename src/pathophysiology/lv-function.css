@@ -3,19 +3,19 @@
   --lvf-muted: #4d675e;
   --lvf-edge: #d8e2d5;
   display: grid;
-  gap: 14px;
+  gap: var(--ui-space-2);
   min-width: 0;
   margin-bottom: 20px;
-  padding: clamp(12px, 2.5vw, 24px);
+  padding: var(--ui-space-3) var(--ui-gutter);
   border: 1px solid var(--lvf-edge);
-  border-radius: 17px;
+  border-radius: var(--ui-radius-panel);
   background: #fcfbf6;
   color: var(--lvf-ink);
 }
 .lvf h3, .lvf h4, .lvf p, .lvf dl, .lvf dd, .lvf figure { margin: 0; }
-.lvf-head { display: grid; gap: 5px; }
+.lvf-head { display: flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; }
 .lvf-kicker { color: #456b5b; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
-.lvf-head h3 { font-size: clamp(19px, 3.2vw, 28px); line-height: 1.2; }
+.lvf-head h3 { font-size: var(--ui-lesson-title); line-height: 1.2; }
 .lvf-intro, .lvf-reading p, .lvf-echo dd, .lvf-scope { color: var(--lvf-muted); line-height: 1.5; }
 .lvf-presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .lvf .preset-pill[aria-pressed="true"] { background: #204a40; border-color: #204a40; color: #fff; }
@@ -38,3 +38,6 @@
   .lvf-scenes, .lvf-reading { grid-template-columns: minmax(0, 1fr); }
   .lvf-reading p { min-height: 0; }
 }
+
+.lvf-intro { flex-basis:100%;font-size:var(--ui-intro); }
+.lvf .pathophys-cycle-bar { margin:0; padding:0 0 var(--ui-space-2); }

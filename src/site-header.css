@@ -1,4 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
+@import './design-tokens.css';
 /* Shared Cardia header (site-header.js): the same two rows on every page.
    Row 1: brand, page badge, the page's own controls.
    Row 2: the module menu, one line, scrolling sideways when narrow.
@@ -9,19 +10,19 @@
   --site-link:#4b6259;--site-hover:#e8efe9;--site-active:#21493f;--site-on-active:#fff;
   --site-control:#fff;--site-control-line:#cbd5cf;
   display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"brand . actions" "nav nav nav";
-  align-items:center;column-gap:16px;height:auto;min-height:0;padding:0 24px;margin:0;
-  background:var(--site-bg);color:var(--site-text);border:0;border-bottom:1px solid var(--site-line);box-sizing:border-box;overflow:visible;
+  align-items:center;column-gap:16px;height:auto;min-height:0;padding:0 var(--ui-gutter);margin:0;
+  background:var(--site-bg);color:var(--site-text);border:0;border-bottom:var(--ui-edge) var(--site-line);box-sizing:border-box;overflow:visible;
   position:sticky;top:0;z-index:90;font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.2
 }
 .site-header *{box-sizing:border-box}
-.site-brand-block{grid-area:brand;display:flex;align-items:center;gap:14px;min-width:0;max-width:100%;height:52px}
+.site-brand-block{grid-area:brand;display:flex;align-items:center;gap:var(--ui-space-3);min-width:0;max-width:100%;height:52px}
 .site-brand{display:flex;align-items:center;gap:7px;color:var(--site-text);text-decoration:none;font-size:20px;line-height:1;flex-shrink:0}
 .site-brand strong{font-size:17px;font-weight:800;letter-spacing:3px}
 .site-badge{font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--site-muted);white-space:nowrap;flex-shrink:0}
-.site-modules{grid-area:nav;display:flex;align-items:center;gap:4px;height:44px;min-width:0;margin:0 -24px;padding:0 20px;
-  border-top:1px solid var(--site-line);overflow-x:auto;scrollbar-width:none}
+.site-modules{grid-area:nav;display:flex;align-items:center;gap:4px;height:44px;min-width:0;margin:0 calc(-1 * var(--ui-gutter));padding:0 var(--ui-gutter);
+  border-top:var(--ui-edge) var(--site-line);overflow-x:auto;scrollbar-width:none}
 .site-modules::-webkit-scrollbar{display:none}
-.site-module{flex:0 0 auto;display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:7px;
+.site-module{flex:0 0 auto;display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:var(--ui-radius-control);
   font-size:13px;font-weight:600;color:var(--site-link);text-decoration:none;white-space:nowrap;transition:background .15s,color .15s}
 .site-module:hover{background:var(--site-hover);color:var(--site-text)}
 .site-module[aria-current=page]{background:var(--site-active);color:var(--site-on-active)}
@@ -30,8 +31,8 @@
 /* The page's own controls (language, search, tools) take the header colours. */
 .site-header-actions{grid-area:actions;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;height:52px;font-size:12px;color:var(--site-muted)}
 header.site-header .site-header-actions button,header.site-header .site-header-actions a{
-  display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 11px;margin:0;border-radius:7px;
-  border:1px solid var(--site-control-line);background:var(--site-control);color:var(--site-text);
+  display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:0 11px;margin:0;border-radius:var(--ui-radius-control);
+  border:var(--ui-edge) var(--site-control-line);background:var(--site-control);color:var(--site-text);
   font:inherit;font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer;box-shadow:none}
 header.site-header .site-header-actions button:hover,header.site-header .site-header-actions a:hover{background:var(--site-hover);color:var(--site-text)}
 header.site-header .site-header-actions :is(button,a)[aria-pressed=true],header.site-header .site-header-actions button.active{background:var(--site-active);color:var(--site-on-active);border-color:var(--site-active)}
@@ -40,29 +41,28 @@ header.site-header .site-header-actions :is(button,a)[aria-pressed=true],header.
 .site-header-actions > :is([role=group],.site-lang-toggle){order:100}
 /* One TR | EN look: the module pages' two-button group and the 3D page's toggle
    (#lang-btn keeps the current language as its text; both halves are drawn). */
-header.site-header .site-header-actions [role=group]{display:inline-flex;gap:0;border:1px solid var(--site-control-line);border-radius:7px;overflow:hidden;background:var(--site-control)}
+header.site-header .site-header-actions [role=group]{display:inline-flex;gap:0;border:var(--ui-edge) var(--site-control-line);border-radius:var(--ui-radius-control);overflow:hidden;background:var(--site-control)}
 header.site-header .site-header-actions [role=group]>button{border:0;border-radius:0;min-height:30px;padding:0 10px;background:transparent}
-header.site-header .site-header-actions [role=group]>button+button{border-left:1px solid var(--site-control-line)}
+header.site-header .site-header-actions [role=group]>button+button{border-left:var(--ui-edge) var(--site-control-line)}
 header.site-header .site-header-actions [role=group]>button[aria-pressed=true]{background:var(--site-active);color:var(--site-on-active)}
 header.site-header .site-header-actions .site-lang-toggle{padding:0;gap:0;overflow:hidden;font-size:0}
 header.site-header .site-header-actions .site-lang-toggle::before,header.site-header .site-header-actions .site-lang-toggle::after{display:inline-flex;align-items:center;align-self:stretch;padding:0 10px;font-size:12px;font-weight:600}
 header.site-header .site-header-actions .site-lang-toggle::before{content:'TR'}
-header.site-header .site-header-actions .site-lang-toggle::after{content:'EN';border-left:1px solid var(--site-control-line)}
+header.site-header .site-header-actions .site-lang-toggle::after{content:'EN';border-left:var(--ui-edge) var(--site-control-line)}
 header.site-header .site-header-actions .site-lang-toggle[data-lang=tr]::before,header.site-header .site-header-actions .site-lang-toggle[data-lang=en]::after{background:var(--site-active);color:var(--site-on-active)}
-header.site-header .site-header-actions kbd{background:#eef2ec;border:1px solid var(--site-control-line);color:var(--site-text);border-radius:4px;padding:0 4px;font-size:10px}
+header.site-header .site-header-actions kbd{background:#eef2ec;border:var(--ui-edge) var(--site-control-line);color:var(--site-text);border-radius:4px;padding:0 4px;font-size:10px}
 header.site-header .site-header-actions .quick-search input{min-height:32px;background:var(--site-control)}
 
 @media(max-width:1100px){
-  .site-header{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand actions" "nav nav";padding:0 14px;column-gap:10px}
+  .site-header{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand actions" "nav nav";column-gap:var(--ui-space-2)}
   .site-badge{display:none}
-  .site-modules{margin:0 -14px;padding:0 12px}
 }
 @media(max-width:640px){
-  .site-header{padding:0 10px;column-gap:8px}
+  .site-header{column-gap:var(--ui-space-2)}
   .site-brand-block{height:48px;gap:8px}
   .site-brand strong{font-size:15px;letter-spacing:1px}
   .site-badge{display:none}
-  .site-modules{height:48px;margin:0 -10px;padding:0 8px}
+  .site-modules{height:48px}
   .site-module{height:44px;padding:0 11px;font-size:12px}
   .site-header-actions{height:48px;gap:4px}
   header.site-header .site-header-actions button,header.site-header .site-header-actions a{min-height:44px;min-width:44px;padding:0 8px;justify-content:center}
@@ -70,7 +70,7 @@ header.site-header .site-header-actions .quick-search input{min-height:32px;back
 
 /* Left drawer of a module with several pages (site-header.js): the button sits
    before the brand; the panel opens from the left edge, under the header. */
-.module-nav-toggle{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border:1px solid var(--site-control-line);border-radius:7px;
+.module-nav-toggle{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border:var(--ui-edge) var(--site-control-line);border-radius:var(--ui-radius-control);
   background:var(--site-control);color:var(--site-text);font:inherit;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0}
 .module-nav-toggle:hover,.module-nav-toggle[aria-expanded=true]{background:var(--site-active);color:var(--site-on-active);border-color:var(--site-active)}
 .module-nav-icon{font-size:14px;line-height:1}
@@ -79,13 +79,13 @@ header.site-header .site-header-actions .quick-search input{min-height:32px;back
   position:fixed;left:0;top:var(--module-nav-top,96px);z-index:120;font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
 .module-nav *{box-sizing:border-box}
 .module-nav-panel{display:flex;flex-direction:column;gap:2px;width:272px;max-height:calc(100vh - var(--module-nav-top,96px) - 12px);overflow-y:auto;
-  padding:8px;background:var(--mn-bg);border:1px solid var(--mn-line);border-left:0;border-top:0;border-radius:0 0 12px 0;box-shadow:0 14px 34px rgba(24,59,48,.22)}
+  padding:8px;background:var(--mn-bg);border:var(--ui-edge) var(--mn-line);border-left:0;border-top:0;border-radius:0 0 12px 0;box-shadow:0 14px 34px rgba(24,59,48,.22)}
 .module-nav-panel[hidden]{display:none}
-.module-nav-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 8px 10px;margin-bottom:2px;border-bottom:1px solid var(--mn-line);color:var(--mn-muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.module-nav-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 8px 10px;margin-bottom:2px;border-bottom:var(--ui-edge) var(--mn-line);color:var(--mn-muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
 .module-nav-head strong{font-weight:700}
-.module-nav-close{width:30px;height:30px;border:0;border-radius:7px;background:transparent;color:var(--mn-muted);font-size:19px;line-height:1;cursor:pointer}
+.module-nav-close{width:36px;height:36px;border:0;border-radius:var(--ui-radius-control);background:transparent;color:var(--mn-muted);font-size:19px;line-height:1;cursor:pointer}
 .module-nav-close:hover{background:var(--mn-hover);color:var(--mn-text)}
-.module-nav-link{display:block;padding:9px 10px;border-radius:7px;color:var(--mn-text);text-decoration:none;font-size:13px;font-weight:600;line-height:1.3}
+.module-nav-link{display:block;padding:var(--ui-space-2) var(--ui-space-3);border-radius:var(--ui-radius-control);color:var(--mn-text);text-decoration:none;font-size:13px;font-weight:600;line-height:1.3}
 .module-nav-link:hover{background:var(--mn-hover)}
 .module-nav-link[aria-current=page]{background:var(--mn-active);color:#fff}
 .module-nav-toggle:focus-visible,.module-nav-close:focus-visible,.module-nav-link:focus-visible{outline:3px solid #299f8a;outline-offset:2px}
@@ -101,6 +101,14 @@ header.site-header .site-header-actions .quick-search input{min-height:32px;back
   .side-rail .module-nav-panel{width:auto;max-height:none;overflow:visible;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
   .side-rail .module-nav-head{padding:6px 8px 4px;margin:0;border:0}
   .side-rail .module-nav-close{display:none}
-  .side-rail .module-nav-link{padding:8px 10px;font-size:12.5px}
+  .side-rail .module-nav-link{padding:var(--ui-space-2);font-size:12.5px}
 }
 @media print{.module-nav,.module-nav-toggle{display:none}}
+
+/* Keep keyboard focus visible inside scrolling menus and clipped groups. */
+.site-header .site-header-actions :is(button,a,input):focus-visible,
+.site-modules .site-module:focus-visible,
+.module-nav-panel :is(button,a):focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:-3px;
+}
