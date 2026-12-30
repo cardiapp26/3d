@@ -2,7 +2,8 @@ import {modes} from './fibrillation-model.js';
 
 // Add a spatial phase field only to this instance of the ventricular material.
 // Object coordinates keep wavefronts attached to myocardium during camera orbit.
-export function addFibrillation(tissue){
+export function addFibrillation(tissue,withShock=false){
+  const fieldStrength={value:0},recovery={value:0};
   const blend={value:0}, phases={value:new Float32Array(modes.length)};
   const field=modes.map(([a,b,c],i)=>`
     theta=vfPhase[${i}]-dot(vfPosition,vec3(${a}.0,${b}.0,${c}.0));
@@ -10,15 +11,18 @@ export function addFibrillation(tissue){
   for(const {mat} of tissue){
     const compile=mat.onBeforeCompile;
     const key=mat.customProgramCacheKey();
-    mat.customProgramCacheKey=()=>key+' vf';
+    mat.customProgramCacheKey=()=>key+' vf '+withShock;
     mat.onBeforeCompile=shader=>{
       compile(shader);
       shader.uniforms.vfBlend=blend;
       shader.uniforms.vfPhase=phases;
+      shader.uniforms.shockField=fieldStrength;
+      shader.uniforms.shockRecovery=recovery;
       shader.vertexShader='varying vec3 vfPosition;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>','#include <begin_vertex>\nvfPosition=position;');
       shader.fragmentShader=`varying vec3 vfPosition;
         uniform float vfBlend;
+        uniform float shockField,shockRecovery;
         uniform float vfPhase[${modes.length}];
       `+shader.fragmentShader
         .replace('vec4 age =','vec3 restingLight=outgoingLight; vec4 age =')
@@ -33,11 +37,23 @@ export function addFibrillation(tissue){
           vec3 fragmented=mix(restingLight,colour+restingLight*.18,strength);
           outgoingLight=mix(outgoingLight,fragmented,vfBlend);
         }
+        ${withShock?`
+        // Stylised virtual electrode regions, fixed in myocardial coordinates.
+        if(shockField!=0.0){
+          vec3 p=vfPosition;
+          float polarity=shockField*(p.x-.6*p.y-.3+.6*sin(5.*p.y+2.*p.z)*cos(4.*p.x));
+          vec3 response=mix(vec3(.08,.45,1.),vec3(1.,.31,.05),smoothstep(-.12,.12,polarity));
+          outgoingLight=mix(outgoingLight,response+.25*restingLight,.8*abs(shockField));
+        }
+        outgoingLight=mix(outgoingLight,vec3(.48,.19,.82)+.28*restingLight,shockRecovery*.85);
+        `:''}
         #include <opaque_fragment>`);
     };
   }
   return frame=>{
     blend.value=frame.mix??0;
+    fieldStrength.value=frame.field??0;
+    recovery.value=frame.recovery??0;
     if(frame.phases)phases.value.set(frame.phases);
   };
 }

@@ -1,3 +1,4 @@
+import {createDefibrillation} from './defibrillation.js';
 import { createTorsades, createFibrillation } from './torsades.js';
 import { createAfterpotentials } from './afterpotentials.js';
 import { createIonBalance } from './ion-balance.js';
@@ -137,7 +138,7 @@ function createPvStation(opts) {
 // Independent labs mount on demand. Views sharing controls keep their lab
 // mounted so a switch preserves the same patient and parameter settings.
 const topics = {
-  'electrophys': [['ep','Elektrofizyoloji','Electrophysiology',createElectrophysLab],['ions','İyon dengesi ve aktif transport','Ion balance and active transport',createIonBalance],['ead-dad','EAD ve DAD · Torsades','EAD vs DAD · Torsades',createAfterpotentials],['tdp','Torsades · 3B','Torsades · 3D',createTorsades],['vf','Torsades → VF · 3B','Torsades → VF · 3D',createFibrillation],['sinus','Normal sinüs ritmi','Normal sinus rhythm',createSinusView],['wenckebach','Wenckebach · AV blok','Wenckebach · AV block',createWenckebach]],
+  'electrophys': [['ep','Elektrofizyoloji','Electrophysiology',createElectrophysLab],['ions','İyon dengesi ve aktif transport','Ion balance and active transport',createIonBalance],['ead-dad','EAD ve DAD · Torsades','EAD vs DAD · Torsades',createAfterpotentials],['tdp','Torsades · 3B','Torsades · 3D',createTorsades],['vf','Torsades → VF · 3B','Torsades → VF · 3D',createFibrillation],['defib','Defibrilasyon · 3B','Defibrillation · 3D',createDefibrillation],['sinus','Normal sinüs ritmi','Normal sinus rhythm',createSinusView],['wenckebach','Wenckebach · AV blok','Wenckebach · AV block',createWenckebach]],
   'mi-ecg': [...miTopics,
     ['chest','Posterior MI ve swirl','Posterior MI and swirl',createChestComparison],
     ['serial','N dalgası · Seri EKG','N wave · Serial ECG',createSerialQrs],
