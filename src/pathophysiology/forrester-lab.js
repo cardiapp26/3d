@@ -269,7 +269,7 @@ function layoutHtml(isTr, lang, ui) {
         <div class="lab-card-header">
           <div>
             <h2 class="lab-title">${isTr ? 'Forrester 2×2 Hemodinamik Sınıflandırma Matrisi' : 'Forrester 2×2 Hemodynamic Classification Matrix'}</h2>
-            <p class="lab-desc">${isTr ? 'Klinik perfüzyon (Kardiyak İndeks) ve pulmoner konjesyon (PCWP) kesişiminde hasta fenotipi ve tedavi algoritması.' : 'Intersection of systemic perfusion (CI) and pulmonary congestion (PCWP) determining heart failure phenotypes.'}</p>
+            <details class="lesson-note"><summary>${isTr ? "Ders özeti" : "Lesson summary"}</summary><p class="lab-desc">${isTr ? 'Klinik perfüzyon (Kardiyak İndeks) ve pulmoner konjesyon (PCWP) kesişiminde hasta fenotipi ve tedavi algoritması.' : 'Intersection of systemic perfusion (CI) and pulmonary congestion (PCWP) determining heart failure phenotypes.'}</p></details>
           </div>
           <div class="quadrant-badge" data-fx-badge></div>
         </div>

@@ -44,6 +44,7 @@ import './pathophysiology.css';
 import './salt-raas.css';
 import './vessel-wall.css';
 import { createVisualInteraction } from './visual-interaction.js';
+import './compact-stations.css';
 
 const params = new URLSearchParams(window.location.search);
 let lang = ['tr', 'en'].includes(params.get('lang')) ? params.get('lang') : initialLanguage();

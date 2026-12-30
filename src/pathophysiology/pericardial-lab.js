@@ -392,7 +392,7 @@ export function createPericardialLab(opts = {}) {
     body.innerHTML = `
       <div class="pericardial-grid">
         ${toolbarHtml()}
-        <div class="pericardial-desc-bar"><p><strong>${tr(dis.name)}:</strong> ${tr(dis.desc)}</p></div>
+        <details class="lesson-note"><summary>${tr(dis.name)}</summary><p>${tr(dis.desc)}</p></details>
         <div class="pericardial-panels-row">
           ${compliancePanelHtml(dis)}
           ${pulsusPanelHtml(hemo)}

@@ -19,3 +19,9 @@ The initial review covered 100 tracked stylesheets in src. Repeated inset values
 In Chrome at 1280 × 850 with reduced motion, the Turkish Station 07 LV performance figure moved from y=654 to y=418 CSS pixels. Measure the top of the first `.lvf-scenes svg` at scroll position zero. Compare identical viewport, language and menu state.
 
 Run `node scripts/test-pathophysiology-browser.cjs` to check heading sizes and overview disclosure. Run `APP_URL=http://localhost:5197 npm run test:mobile-layout` against a running development server using its actual port. Check both languages after changing text or breakpoints.
+
+## Station layouts
+
+Keep playback and case selection above the first scene. Use a labeled native disclosure for secondary explanations. On narrow screens, let related choices scroll within their own row. Keep the current selection visible when rebuilding the controls. Use the shared rules in `src/pathophysiology/compact-stations.css`.
+
+Run `node scripts/test-station-layout.cjs` for every station's initial view in Turkish and English at 1280 × 800 and 390 × 800. The check allows no page-level horizontal overflow and requires the first large illustration to start by y=700. It measures the top edge only. Check animation playback and alternative topics separately.
