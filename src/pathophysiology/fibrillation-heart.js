@@ -4,6 +4,7 @@ import {modes} from './fibrillation-model.js';
 // Object coordinates keep wavefronts attached to myocardium during camera orbit.
 export function addFibrillation(tissue,withShock=false){
   const fieldStrength={value:0},recovery={value:0};
+  const turn={value:-1};
   const blend={value:0}, phases={value:new Float32Array(modes.length)};
   const field=modes.map(([a,b,c],i)=>`
     theta=vfPhase[${i}]-dot(vfPosition,vec3(${a}.0,${b}.0,${c}.0));
@@ -18,11 +19,12 @@ export function addFibrillation(tissue,withShock=false){
       shader.uniforms.vfPhase=phases;
       shader.uniforms.shockField=fieldStrength;
       shader.uniforms.shockRecovery=recovery;
+      shader.uniforms.reentryTurn=turn;
       shader.vertexShader='varying vec3 vfPosition;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>','#include <begin_vertex>\nvfPosition=position;');
       shader.fragmentShader=`varying vec3 vfPosition;
         uniform float vfBlend;
-        uniform float shockField,shockRecovery;
+        uniform float shockField,shockRecovery,reentryTurn;
         uniform float vfPhase[${modes.length}];
       `+shader.fragmentShader
         .replace('vec4 age =','vec3 restingLight=outgoingLight; vec4 age =')
@@ -38,6 +40,19 @@ export function addFibrillation(tissue,withShock=false){
           outgoingLight=mix(outgoingLight,fragmented,vfBlend);
         }
         ${withShock?`
+        // A broken front curls around a transient refractory region before VF.
+        if(reentryTurn>=0.0){
+          vec2 d=vfPosition.xy-vec2(.32,-.58);
+          float r=length(d);
+          float phase=reentryTurn-atan(d.y,d.x+.00001)-4.2*r;
+          float age=mod(phase,6.2831853);
+          float mask=smoothstep(.05,.22,r)*(1.-smoothstep(reentryTurn*.35,reentryTurn*.35+.1,r));
+          vec3 front=mix(vec3(1.,.84,.14),vec3(.94,.07,.02),smoothstep(.2,1.,age));
+          float block=(1.-smoothstep(.08,.34,r))*(1.-smoothstep(3.,9.,reentryTurn));
+          vec3 tissue=mix(restingLight,vec3(.59,.24,.9),block);
+          vec3 spiral=mix(tissue,front+.2*restingLight,mask*(1.-smoothstep(.85,3.4,age)));
+          outgoingLight=mix(spiral,outgoingLight,vfBlend);
+        }
         // Stylised virtual electrode regions, fixed in myocardial coordinates.
         if(shockField!=0.0){
           vec3 p=vfPosition;
@@ -51,6 +66,7 @@ export function addFibrillation(tissue,withShock=false){
     };
   }
   return frame=>{
+    turn.value=frame.turn??-1;
     blend.value=frame.mix??0;
     fieldStrength.value=frame.field??0;
     recovery.value=frame.recovery??0;

@@ -1,7 +1,4 @@
-import {Vector3} from 'three';
-import {mountHeartStage} from './heart-stage.js';
-import {buildSinusHeart} from './sinus-heart.js';
-import {addFibrillation} from './fibrillation-heart.js';
+import {mountShockHeart} from './shock-heart.js';
 import {createCycleClock,createMotionBar} from './cycle-clock.js';
 import {defibFrame,duration,shock,reverse,end,restart,playDuration,timeAt,phaseAt} from './defibrillation-model.js';
 import {traces,traceY} from './rhythm-strip.js';
@@ -16,31 +13,6 @@ const stages={
   organised:['Organize ritim','Organized rhythm','Bu örnekte sinüs uyarısı atriyumlara (P), ardından ventriküllere (QRS) yayılır. Mavi cephe ventrikül repolarizasyonunu (T) gösterir.','In this example sinus activation spreads across the atria (P), then the ventricles (QRS). Blue marks ventricular repolarization (T).'],
   recur:['VF yeniden başladı','VF resumes','Yeni dalgalar toparlanma süreleri farklı bölgelerde yeniden giriş oluşturabilir. Düzenli QRS kompleksleri görülmez.','New waves can reinitiate reentry in regions with different recovery times. There are no regular QRS complexes.']
 };
-
-function mount(svg,frameAt,tr){
-  return mountHeartStage(svg,{
-    focus:new Vector3(),radius:6.6,view:()=>[-12,8],
-    clear:wall=>wall==='none'?[]:['lv','rv','la','ra'],
-    build(gltf,world){
-      const model=buildSinusHeart(gltf,world,false);
-      return {...model,field:addFibrillation(model.ventricles.tissue,true)};
-    },
-    overlay:()=>'',
-    select(id,{field,atria,ventricles}){
-      return ms=>{
-        const f=frameAt(ms),u=f.local;
-        field(f);
-        atria.set([u>=20 && u<180?u-20:undefined]);
-        ventricles.wave.set([u>=180 && u<350?u-180:undefined,u>=350 && u<590?u-350:undefined]);
-        return true;
-      };
-    },
-    flat:{
-      art:()=>'<text x="260" y="200" font-size="24" text-anchor="middle" fill="#154537"/>',
-      animator:layer=>ms=>{layer.firstChild.textContent=tr(...stages[frameAt(ms).stage]);}
-    }
-  });
-}
 
 export function createDefibrillation({container,lang}){
   let recurs=false,heart,rows,previous;
@@ -78,7 +50,7 @@ export function createDefibrillation({container,lang}){
     <p data-note></p>`;
   container.append(root);
   const q=s=>root.querySelector(s);
-  const atlas=mount(q('[data-heart]'),frameAt,tr);
+  const atlas=mountShockHeart(q('[data-heart]'),frameAt,id=>tr(...stages[id]));
   const clock=createCycleClock({bpm:60000/playDuration,speed:.5,loop:false});
   const bar=createMotionBar(clock,{getLang:()=>lang,label:{tr:'VF → Bifazik şok',en:'VF → Biphasic shock'}});
   q('h3').after(bar.element);
