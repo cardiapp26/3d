@@ -156,7 +156,8 @@ function mount({container,lang},[id,tr,en,explanation,english,points=normal]){
     get('scrub').value=time;
   }
   function tick(now){
-    time=(time+Math.min(80,now-last)*speed/800)%width;
+    // The first frame can carry a timestamp from before sync(): never step back past zero.
+    time=(time+Math.max(0,Math.min(80,now-last))*speed/800)%width;
     last=now;
     draw();
     frame=requestAnimationFrame(tick);
