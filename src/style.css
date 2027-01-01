@@ -105,6 +105,7 @@ main.fluoroscopy-active{background:#c9c9c9 !important}
 
 /* Cardiac Cycle Controller Bar */
 .cycle-panel {
+  container: cycle / inline-size;
   position: absolute;
   bottom: 12px;
   left: 20px;
@@ -120,6 +121,9 @@ main.fluoroscopy-active{background:#c9c9c9 !important}
   gap: 6px;
   z-index: 10;
 }
+@container cycle (max-width: 630px) {
+  .cycle-play-group kbd { display: none; }
+}
 .cycle-top-row {
   display: flex;
   justify-content: space-between;
@@ -129,6 +133,8 @@ main.fluoroscopy-active{background:#c9c9c9 !important}
 }
 .cycle-play-group {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: 8px;
 }
@@ -206,6 +212,8 @@ main.fluoroscopy-active{background:#c9c9c9 !important}
   font-family: ui-monospace, monospace;
 }
 .cycle-badge {
+  flex: 0 0 20.5em;
+  text-align: center;
   font-size: 10.5px;
   font-weight: 600;
   color: #244c34;
@@ -215,6 +223,9 @@ main.fluoroscopy-active{background:#c9c9c9 !important}
   border-radius: 12px;
 }
 .cycle-phase-tag {
+  flex: 0 0 5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
   font-size: 10.5px;
   font-family: ui-monospace, monospace;
   color: #647b6a;
