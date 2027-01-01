@@ -41,6 +41,28 @@ function label(ctx, text, target, x, y, fontSize, color = '#fff') {
   ctx.fillText(text, x, y);
 }
 
+// Radio-opacity by wire: the 0.014 inch shaft is faint with an opaque coil tip,
+// the J wire is even, the Amplatz has a dense body and a softer, thinner tip.
+const WIRE_INK = {
+  floppy: { body: [.34, 'rgba(18,22,27,.62)'], tip: [.62, 'rgba(6,8,11,.95)'] },
+  j032: { body: [.72, 'rgba(12,15,19,.9)'], tip: [.72, 'rgba(12,15,19,.9)'] },
+  amplatz: { body: [1.12, 'rgba(4,6,9,.97)'], tip: [.66, 'rgba(14,18,22,.86)'] }
+};
+
+function drawWire(ctx, wire, xy, shaft, unit) {
+  const ink = WIRE_INK[wire.id];
+  // Inside the sheath or needle the wire is the darker core of the shaft.
+  if (wire.push && shaft.length > 1) line(ctx, shaft, unit * ink.body[0] * .8, ink.body[1]);
+  const path = wire.points.map(xy);
+  if (path.length < 2) return;
+  const split = Math.max(1, Math.round((path.length - 1) * (1 - wire.soft)));
+  line(ctx, path, unit * (ink.body[0] + .8), 'rgba(246,249,252,.3)');
+  line(ctx, path.slice(0, split + 1), unit * ink.body[0], ink.body[1]);
+  line(ctx, path.slice(split), unit * ink.tip[0], ink.tip[1]);
+}
+
+const PLACES = { svc: 'SVC', ra: 'RA', la: 'LA', lspv: 'LSPV', laa: 'LAA' };
+
 export function drawFluoro(ctx, w, h, frame, view) {
   if (w <= 0 || h <= 0) return;
   // The atlas uses +X patient left, the coronary projection uses +X right.
@@ -115,6 +137,7 @@ export function drawFluoro(ctx, w, h, frame, view) {
   line(ctx, sheath, unit * 1.28, 'rgba(198,201,205,.88)');
   if (sheath.length > 1) electrode(ctx, sheath.at(-1), sheath.at(-2), unit * 1.8);
   line(ctx, needle, unit * .88, '#101317');
+  if (frame.wire) drawWire(ctx, frame.wire, xy, sheath, unit);
   drawNoise(ctx, view === 'RAO' ? 0 : 1, ctx.canvas.width, ctx.canvas.height);
 
   // Sample before drawing annotations so the small deposit is visible
@@ -141,7 +164,8 @@ export function drawFluoro(ctx, w, h, frame, view) {
   }
 
   const size = Math.max(10, Math.min(13, h / 21));
-  if (pigtail.length) label(ctx, 'NCC', pigtail.at(-1), w * .79, h * .20, size);
+  // The wire leaves the heart in the upper right, so NCC makes room for it.
+  if (pigtail.length) label(ctx, 'NCC', pigtail.at(-1), w * .79, h * (frame.wire?.points.length ? .5 : .20), size);
   if (rings.length) label(ctx, 'CS', rings.at(-1), w * .81, h * .84, size);
   if (frame.fossa.length) {
     const contour = frame.fossa.map(xy);
@@ -151,6 +175,17 @@ export function drawFluoro(ctx, w, h, frame, view) {
     line(ctx, contour, 1.6, '#8dffea', true);
     ctx.setLineDash([]);
     label(ctx, 'FO', left, w * .15, h * .32, size, '#8dffea');
+  }
+  if (frame.wire?.points.length) {
+    const end = xy(frame.wire.tip);
+    const text = (frame.wire.inch ?? frame.wire.size + '″') + ' · ' + PLACES[frame.wire.place];
+    const side = end[0] > w * .5 ? -.28 : .28;
+    label(ctx, text, end, Math.max(w * .2, Math.min(w * .8, end[0] + side * w)), Math.max(size * 1.1, Math.min(h * .9, end[1] - h * .06)), size, frame.wire.color);
+    ctx.beginPath();
+    ctx.arc(...end, Math.max(3.5, unit * 1.7), 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = frame.wire.color;
+    ctx.stroke();
   }
   if (frame.trail?.length) {
     const path = frame.trail.map(xy);

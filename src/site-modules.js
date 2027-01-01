@@ -6,7 +6,8 @@ const word = (tr, en) => ({ tr, en });
 /**
  * Module menu, in display order. A module with `pages` lists them in its left
  * drawer (site-header.js); a page entry with `mode` opens that 3D lesson on the
- * page `page` hosts. `aliases` are pages that belong to a module without being
+ * page `page` hosts, with `query` a view of that lesson with its own address;
+ * `badge` replaces the page badge while it is open. `aliases` are pages that belong to a module without being
  * listed (they light the module up in the menu).
  */
 export const SITE_MODULES = Object.freeze([
@@ -36,7 +37,8 @@ export const SITE_MODULES = Object.freeze([
       { id: 'angio-3d', path: './angio/3d/', label: word('3D koroner anatomi', '3D coronary anatomy') },
       { id: 'angio-virtual', path: './angio/virtual/', label: word('Sanal koroner', 'Virtual coronary') },
       { id: 'angio-quick', path: './angio/quick/', label: word('Hızlı anjiyo', 'Quick angio') },
-      { id: 'angio-transseptal', page: 'angio-3d', path: './angio/3d/', mode: 'transseptal', label: word('Transseptal geçiş ve septostomi', 'Transseptal access and septostomy') },
+      { id: 'angio-transseptal', page: 'angio-3d', path: './angio/3d/', mode: 'transseptal', label: word('Transseptal geçiş ve septostomi', 'Transseptal access and septostomy'), badge: word('TRANSSEPTAL GEÇİŞ', 'TRANSSEPTAL ACCESS') },
+      { id: 'angio-transseptal-simulator', page: 'angio-3d', path: './angio/3d/', mode: 'transseptal', query: 'panel=simulator', label: word('Transseptal simülatör', 'Transseptal simulator'), badge: word('TRANSSEPTAL SİMÜLATÖR', 'TRANSSEPTAL SIMULATOR') },
       { id: 'angio-physiology', path: './angio/physiology/', label: word('Koroner fizyoloji', 'Coronary physiology') },
       { id: 'angio-ivus', path: './angio/ivus/', label: word('Koroner IVUS', 'Coronary IVUS') },
       { id: 'angio-bifurcation', path: './angio/bifurcation/', label: word('Bifurkasyon PCI', 'Bifurcation PCI') },

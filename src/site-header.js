@@ -38,8 +38,13 @@ const currentMode = () => (typeof location === 'undefined' ? null : (location.ha
 function activeEntry(module, page) {
   const here = module.pages.filter(sub => (sub.page || sub.id) === page);
   const mode = currentMode();
-  return here.find(sub => sub.mode && sub.mode === mode) || here.find(sub => !sub.mode) || null;
+  const lesson = here.filter(sub => sub.mode && sub.mode === mode);
+  const query = typeof location === 'undefined' ? '' : location.hash.split('?')[1] || '';
+  return lesson.find(sub => sub.query && query.split('&').includes(sub.query)) || lesson.find(sub => !sub.query) || here.find(sub => !sub.mode) || null;
 }
+
+/** Badge of the open page; a lesson with its own badge names itself. */
+const badgeText = (module, page, lang) => pick((module.pages && activeEntry(module, page)?.badge) || SITE_BADGES[page] || SITE_BADGES.anatomy, lang);
 
 /** Header button that opens the drawer (left of the brand). */
 function drawerToggleMarkup(module, lang) {
@@ -48,7 +53,7 @@ function drawerToggleMarkup(module, lang) {
   return `<button type="button" class="module-nav-toggle" data-module-nav-toggle aria-expanded="false" aria-controls="module-nav-panel" title="${escapeAttr(t.open(label))}"><span class="module-nav-icon" aria-hidden="true">☰</span><span>${t.button}</span></button>`;
 }
 
-const entryHref = sub => `${fromRoot(sub.path)}${sub.mode ? `#/mode/${sub.mode}` : ''}`;
+const entryHref = sub => `${fromRoot(sub.path)}${sub.mode ? `#/mode/${sub.mode}${sub.query ? `?${sub.query}` : ''}` : ''}`;
 
 function drawerMarkup(module, page, lang) {
   const t = NAV_TEXT[lang === 'en' ? 'en' : 'tr'];
@@ -124,6 +129,8 @@ function bindDrawer(header, module, page) {
       if (active && a.dataset.siteSubpage === active.id) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
+    const badge = document.querySelector('[data-site-badge]');
+    if (badge) badge.textContent = badgeText(module, page, document.documentElement.lang === 'en' ? 'en' : 'tr');
   });
 }
 
@@ -143,7 +150,7 @@ export function mountSiteHeader(header, lang) {
     <div class="site-brand-block" data-site-part>
       ${module.pages ? drawerToggleMarkup(module, lang) : ''}
       <a class="site-brand" href="${fromRoot('./')}">✳ <strong>CARDIA</strong></a>
-      <span class="site-badge" data-site-badge>${pick(SITE_BADGES[page] || SITE_BADGES.anatomy, lang)}</span>
+      <span class="site-badge" data-site-badge>${badgeText(module, page, lang)}</span>
     </div>
     <nav class="site-modules" aria-label="${lang === 'en' ? 'Modules' : 'Modüller'}" data-site-part>${SITE_MODULES.map(m => moduleLink(m, module, lang)).join('')}</nav>`;
   header.insertAdjacentHTML('afterbegin', markup);

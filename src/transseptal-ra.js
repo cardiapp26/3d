@@ -149,6 +149,11 @@ export function createRaView(canvas){
   const ghostMaterial=new THREE.MeshBasicMaterial({
     color:0x5beaff,transparent:true,opacity:.79,depthTest:false,depthWrite:false
   });
+  const wireMaterial=new THREE.MeshPhongMaterial({specular:0xffffff,shininess:60});
+  const wire=makeTube(scene,wireMaterial,.03);
+  // Past the membrane the wire shows through it, like the needle tip.
+  const wireGhostMaterial=ghostMaterial.clone();
+  const wireGhost=makeTube(scene,wireGhostMaterial,.026);
   const ghost=makeTube(scene,ghostMaterial,.029);
   const ghostTip=new THREE.Mesh(new THREE.SphereGeometry(.041,16,10),ghostMaterial);
   ghostTip.renderOrder=5;
@@ -174,18 +179,23 @@ export function createRaView(canvas){
       camera.left=-camera.right;
       camera.updateProjectionMatrix();
     }
-    const {center,normal,up,anterior,radius,contact,crossed,inside}=frame;
+    const {center,normal,up,anterior,radius,contact,crossed,inside,rest=frame,shift}=frame;
     right.crossVectors(normal,up).normalize();
     const local=p=>{
       relative.subVectors(p,center);
       return v(relative.dot(right),relative.dot(up),-relative.dot(normal)).divideScalar(radius);
     };
-    const target=local(frame.target);
+    // The wall keeps its shape and rides the beat as one piece. Tenting is applied in the wall's own frame.
+    const beat=shift?local(center.clone().add(shift)):v();
+    surface.mesh.position.copy(beat);
+    const target=local(rest.target);
     target.z=-frame.tent/radius;
     surface.deform(target,frame.tent/radius,frame);
+    target.add(beat);
     const points=frame.sheath.map(local);
     sheath(points);
-    collar.visible=points.length>1;
+    // Once the sheath has followed, its end lies beyond the membrane.
+    collar.visible=points.length>1&&!frame.over;
     if(collar.visible){
       const end=points.at(-1), direction=end.clone().sub(points.at(-2)).normalize();
       collar.position.copy(end).addScaledVector(direction,-.075);
@@ -196,9 +206,19 @@ export function createRaView(canvas){
     marker.position.copy(target);
     marker.material.color.set(!inside||frame.resisted?0xff6359:0xffdf79);
     const tip=local(frame.tip);
-    ghost(crossed?[target,tip]:[]);
+    const beyond=crossed&&frame.sheath.at(-1).clone().sub(frame.target).dot(normal)>.01;
+    ghost(!crossed?[]:beyond?[target,points.at(-1),...(frame.needle.length?[tip]:[])]:frame.needle.length?[target,tip]:[]);
     ghostTip.visible=crossed;
     ghostTip.position.copy(tip);
+    const path=frame.wire?.points??[];
+    if(path.length){
+      wireMaterial.color.set(frame.wire.color);
+      wireGhostMaterial.color.set(frame.wire.color);
+    }
+    // Only the stretch near the membrane: the LA course belongs to the other views.
+    const way=(crossed?path.filter(p=>p.distanceTo(frame.target)<2.7*radius):path).map(local);
+    wire(crossed?[]:way);
+    wireGhost(crossed?way:[]);
     labels(camera,w,h,lang,crossed,right.dot(anterior)>0);
     renderer.render(scene,camera);
   }

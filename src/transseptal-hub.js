@@ -96,7 +96,7 @@ function cylinder(g,x,len,r,colors){
 
 // Side view. The entry remains stationary while the external sheath and
 // metal hub move relative to each other.
-function access(g,pull,advance,deg){
+function access(g,pull,advance,deg,needleOut,wire){
   g.save();
   g.translate(0,12);
   const skin=new Path2D('M166 -48 C150 -31 183 -5 163 15 Q153 32 152 48 H214V-48Z');
@@ -117,15 +117,23 @@ function access(g,pull,advance,deg){
   cylinder(g,0,38,3.5,steel);
   cylinder(g,26,14,6,teal);
   g.restore();
-  cylinder(g,hub,sleeve-hub+16,2.4,steel);
+  if(!needleOut)cylinder(g,hub,sleeve-hub+16,2.4,steel);
+  // The wire enters through the needle hub, or straight into the sheath once the needle is out.
+  if(wire){
+    const back=(needleOut?sleeve:hub-10)-2;
+    const tail=back-34*(1-wire.push)-4;
+    line(g,Math.max(-8,tail),0,back,0,wire.color,wire.thick?wire.stiff?3.4:2.6:1.5);
+  }
   cylinder(g,sleeve,17,10,pearl);
   cylinder(g,sleeve+9,37,12,teal);
   cylinder(g,sleeve+43,12,7,pearl);
   for(let i=12;i<26;i+=3)cylinder(g,sleeve+i,1.5,12,steel);
-  cylinder(g,hub-10,31,8,steel);
-  cylinder(g,hub-12,10,11,teal);
-  cylinder(g,hub,6,25,steel);
-  cylinder(g,hub,6,4,[gold,gold]);
+  if(!needleOut){
+    cylinder(g,hub-10,31,8,steel);
+    cylinder(g,hub-12,10,11,teal);
+    cylinder(g,hub,6,25,steel);
+    cylinder(g,hub,6,4,[gold,gold]);
+  }
   g.restore();
 }
 
@@ -148,10 +156,10 @@ export function drawHub(ctx,w,h,state,lang){
   disk(ctx,78*Math.sin(distal),-78*Math.cos(distal),5,'#76e2e3');
   ctx.restore();
   ctx.translate(8,0);
-  text(ctx,state.model,0,-89,18,'#c1dadd','left');
+  text(ctx,state.needleOut?(tr?'İğne yok':'No needle'):state.model,0,-89,state.needleOut?15:18,state.needleOut?'#ffb79f':'#c1dadd','left');
   text(ctx,`${Math.round(deg)%360}°`,131,-89,25,gold,'right',750);
   text(ctx,clock,212,-89,24,'#f4fbfb','right');
-  access(ctx,state.pull,state.advance,deg);
+  access(ctx,Math.max(0,state.pull-.55*state.over),state.advance,deg,state.needleOut,state.wire);
   text(ctx,(tr?'Uç ':'Tip ')+Math.round(state.distal)+'°',0,-54,18,'#76e2e3','left');
   // Side profile inset, with a fixed arc length for comparing curves.
   const sweep=(90+state.delta)*tau/360, radius=43/sweep;
@@ -164,9 +172,10 @@ export function drawHub(ctx,w,h,state,lang){
   ctx.stroke();
   disk(ctx,118+radius*Math.sin(sweep),-36-radius*(1-Math.cos(sweep)),4,gold);
   text(ctx,(state.bend>0?'+':'')+state.bend+'°',212,-54,18,gold,'right');
+  // Bottom gauge: the needle, or the wire once one is loaded.
+  const second=state.wire?[105,tr?'Tel':'Wire',state.wire.push,state.wire.color]:[105,tr?'İğne':'Needle',state.advance,gold];
   for(const [y,label,value,color] of [
-    [82,tr?'Kılıf':'Sheath',state.pull,'#76e2e3'],
-    [105,tr?'İğne':'Needle',state.advance,gold]
+    [82,tr?'Kılıf':'Sheath',state.pull,'#76e2e3'],second
   ]){
     text(ctx,label,0,y,15,'#dbedee','left');
     ctx.lineCap='round';

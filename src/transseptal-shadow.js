@@ -1,10 +1,11 @@
 import {Vector3} from 'three';
 import {projectRigid} from './angio/fluoro-projection.js';
 
-// A static detector plate in model coordinates, shared across resizes.
+// A detector plate of the heart in its current pose, in model coordinates and
+// shared across resizes. One plate per beat phase gives the moving shadow.
 // Approximate soft-tissue thickness by the span between the front and back
 // surfaces along each ray. These are teaching contrasts, not CT densities.
-const density=96;
+const density=64;
 const width=6*density, height=6*density;
 
 function rasterize(mesh,angle,near,far){
@@ -69,7 +70,7 @@ export function cardiacShadow(getMeshes,angle){
   plate.width=width;
   plate.height=height;
   const soft=plate.getContext('2d');
-  soft.filter='blur(3px)';
+  soft.filter='blur(2px)';
   soft.drawImage(canvas,0,0);
   return (context,x,y,scale)=>{
     const w=width*scale/density,h=height*scale/density;
