@@ -19,6 +19,7 @@ import { createHemoMode } from './hemo-mode.js';
 import { createExamMode } from './exam-mode.js';
 import { createEchoMode } from './echo-mode.js';
 import { createKochSpPanel } from './koch-sp-panel.js';
+import { createTransseptalSimulator } from './transseptal-simulator.js';
 import { createTransseptalGuide } from './transseptal-guide.js';
 import {initUpdater, updateUpdaterLanguage} from './updater.js';
 import { createMyofibrePanel } from './myofibre-panel.js';
@@ -149,6 +150,7 @@ app.innerHTML = `
 <div id="header-tabs" class="header-tabs" role="toolbar">
   <nav id="mode-nav" aria-label="Learning modes">${renderModeNav()}</nav>
   <div class="drawer-tabs">
+    <button type="button" class="ts-open" hidden></button>
     <button type="button" class="drawer-tab" data-drawer="layers" aria-expanded="false" aria-controls="mobile-aside-sheet"><span class="drawer-tab-icon" aria-hidden="true">◧</span><span class="drawer-tab-label"></span></button>
     <button type="button" class="drawer-tab" data-drawer="tools" aria-expanded="false" aria-controls="mobile-aside-sheet" hidden><span class="drawer-tab-icon" aria-hidden="true">⚒</span><span class="drawer-tab-label"></span></button>
   </div>
@@ -234,6 +236,7 @@ app.innerHTML = `
     </div>
     <div id="viewport" aria-label="Interactive 3D heart. Drag to rotate, scroll to zoom."></div>
 
+    <button type="button" class="ts-open ts-mobile-open" hidden></button>
     <div class="viewport-hud-controls" aria-label="${getTranslation('viewportControlsLabel')}">
       <button id="viewport-fullscreen" class="hud-btn btn-fullscreen-toggle" type="button" title="${getTranslation('fullscreenBtn')}" aria-label="${getTranslation('fullscreenBtn')}" aria-pressed="false">
         <svg class="icon-expand" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
@@ -450,6 +453,7 @@ app.innerHTML = `
       <div class="eyebrow" data-i18n="guidedLearning">${getTranslation('guidedLearning')}</div>
       <h3 id="lesson-title"></h3>
       <p id="lesson-intro"></p>
+      <button type="button" class="ts-open" hidden></button>
       <div id="steps"></div>
       <div id="step-detail"></div>
       <div id="ts-guide" class="ts-guide-mount" hidden></div>
@@ -772,6 +776,9 @@ const kochSp = heart ? createKochSpPanel({
   }
 }) : null;
 // Transseptal lesson: equipment, steps, confirmation, sites, safety and a knowledge check (transseptal-guide.js).
+const tsSimulator = createTransseptalSimulator({
+  getHeart: () => heart, getLang: getContentLanguage, syncCatheterUI
+});
 const tsGuide = createTransseptalGuide({
   mount: document.querySelector('#ts-guide'),
   getLang: () => (getContentLanguage() === 'tr' ? 'tr' : 'en'),
@@ -1287,6 +1294,7 @@ function setMode(newMode, updateUrl = true) {
   document.querySelector('#ep-tools').hidden = mode !== 'ablation';
   if (mode !== 'ablation') { epsHandoff.show(null); kochSp?.setActive(false); }
   tsGuide.setActive(mode === 'transseptal');
+  tsSimulator.setActive(mode === 'transseptal');
   if (mode === 'ablation') syncEpTools();
   updateContextNote();
   panelShell?.refresh();
@@ -2332,6 +2340,7 @@ function updateLanguageUI() {
   epsHandoff.render();
   kochSp?.setLanguage();
   tsGuide.setLanguage();
+  tsSimulator.setLanguage();
   echoMode?.setLanguage(getContentLanguage() === 'tr' ? 'tr' : 'en');
   updateCycleUI(heart?.getCycleState());
 }

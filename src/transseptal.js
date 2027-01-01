@@ -108,7 +108,7 @@ export function createTransseptal(helpers) {
   let currentProgress = 1.0;
   const stages = {};
   const progressive = {};
-  let balloonState = null;
+  let balloonState = null, simulatorAnatomy = null;
   let activeStep = 0;
   const catheterToggles = {
     pigtail: true,
@@ -592,6 +592,14 @@ export function createTransseptal(helpers) {
       if (obj.material.transparent) obj.material.depthWrite = false;
     });
 
+    // Snapshot the same atlas coordinates for all simulator projections.
+    simulatorAnatomy = {
+      center: fossaDisc.position.clone(), normal: septalNormal, up: septalUp,
+      anterior: siteFrame.anterior, radius: fossaRadius, entry: femoralEntry,
+      ivc, lowRa, midRa, highSvc, cs: csCurve.getSpacedPoints(150),
+      electrodes: csGroup.children.slice(1).map(ring => ring.position.clone()),
+      pigtail: pigtailCurve.getSpacedPoints(240)
+    };
     initialized = true;
     updateGeometry();
   }
@@ -717,6 +725,7 @@ export function createTransseptal(helpers) {
     setStep,
     setProgress,
     setCatheterVisible,
+    getSimulatorAnatomy() { init(); return simulatorAnatomy; },
     getCatheterVisibility,
     resetCatheterToggles,
     stages
