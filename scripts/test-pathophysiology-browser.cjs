@@ -302,6 +302,21 @@ const { startApp } = require('./lib/app-server.cjs');
       await mi.locator('input').fill('90');
       assert.equal(await mi.locator('label output').textContent(),'90°');
     }
+    await topic('rca-lcx');
+    const pairST=key=>mi.locator(`[data-pair="${key}"] [data-lead]`).evaluateAll(rows=>rows.map(r=>[r.dataset.lead,Number(r.dataset.st)]));
+    for(const [key,strongest] of [['RCA','III'],['LCx','II']]){
+      const rows=await pairST(key);
+      assert.deepEqual(rows.map(r=>r[0]),['aVL','I','−aVR','II','aVF','III']);
+      assert.equal([...rows].sort((a,b)=>b[1]-a[1])[0][0],strongest);
+    }
+    assert.equal(await mi.locator('[data-mirror-trace]').count(),0);
+    await mi.locator('[data-mirror-toggle]').click();
+    assert.equal(await mi.locator('[data-lead="aVL"] [data-mirror-trace]').count(),3);
+    for(const [angle,text] of [['130',/RCA lehine/],['90',/ayırt ettirmez/],['50',/LCx lehine/]]){
+      await mi.locator('input').fill(angle);
+      assert.match(await mi.locator('[data-pair="free"] p').innerText(),text);
+    }
+    assert.equal(await mi.locator('[d*="NaN"]').count(),0);
     await topic('coronary-map');
     const selectCor = (key,value)=>mi.locator(`[data-action="${key}"][value="${value}"]`).click();
     for(const [idx,lead] of ['V3','III','V6'].entries()){

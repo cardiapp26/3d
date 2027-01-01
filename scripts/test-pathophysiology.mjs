@@ -329,3 +329,23 @@ test('MI limb leads preserve Einthoven and augmented lead identities',()=>{
   }
   for(const c of cases)assert.ok(offset(c,c.mirror,c.angle)<0);
 });
+
+import { cabreraST, inferiorPair, inferiorReading } from '../src/pathophysiology/mi-vector-model.js';
+test('Inferior MI in Cabrera order: III leads for RCA, II for LCx, and lead I follows the difference',()=>{
+  const st=angle=>Object.fromEntries(cabreraST(angle).map(l=>[l.label,l.st]));
+  assert.deepEqual(cabreraST(90).map(l=>l.label),['aVL','I','−aVR','II','aVF','III']);
+  assert.deepEqual(cabreraST(90).map(l=>l.axis),[-30,0,30,60,90,120]);
+  const rca=st(inferiorPair.RCA),lcx=st(inferiorPair.LCx);
+  assert.ok(rca.III>rca.aVF&&rca.aVF>rca.II&&rca.II>0);
+  assert.ok(rca.aVL<-.1&&rca.I<-.1&&Math.abs(rca['−aVR'])<.03);
+  assert.ok(Math.abs(rca.aVL+rca.III)<.1,'aVL is close to mirrored III');
+  assert.ok(lcx.II>lcx.aVF&&lcx.aVF>lcx['−aVR']&&lcx['−aVR']>lcx.III&&lcx.III>0);
+  assert.ok(Math.abs(lcx.aVL)<.03&&lcx.I>0);
+  for(let a=40;a<=140;a++){
+    const {gap,leadI,favors}=inferiorReading(a);
+    assert.ok(Math.abs(gap+leadI)<1e-9,'I = II − III');
+    assert.equal(favors,Math.abs(a-90)<=7?null:a>90?'RCA':'LCx');
+  }
+  // The drawn beat carries the same ST as the printed value.
+  for(const angle of Object.values(inferiorPair))for(const l of cabreraST(angle))assert.ok(Math.abs(l.beat(380)-l.st)<.03,l.label);
+});

@@ -42,3 +42,23 @@ export function territory(artery,proximal,inferior){
     chest:[-.08,-.18,-.12,0,proximal?.16:.02,proximal?.21:.04]
   };
 }
+
+// Limb leads in anatomical order, 30 degrees apart. −aVR closes the gap between I and II.
+export const cabrera=[['aVL',1],['I',1],['aVR',-1],['II',1],['aVF',1],['III',1]];
+// Example directions for inferior injury, mirrored about aVF (+90°), where II equals III and I is zero.
+export const inferiorPair={RCA:115,LCx:65};
+const inferiorCase={id:'pair',gain:.28};
+/** ST of the six limb leads (mV), Cabrera order, for one frontal injury direction. */
+export function cabreraST(angle){
+  return cabrera.map(([lead,sign])=>({
+    lead,sign,label:(sign<0?'−':'')+lead,axis:axes[lead]+(sign<0?180:0),
+    st:sign*offset(inferiorCase,lead,angle),
+    beat:ms=>sign*beat(inferiorCase,lead,angle,2,ms)
+  }));
+}
+/** II − III equals lead I, so the comparison and the sign of ST in lead I are one finding. */
+export function inferiorReading(angle){
+  const st=Object.fromEntries(cabreraST(angle).map(x=>[x.label,x.st]));
+  const gap=st.III-st.II;
+  return {gap,leadI:st.I,favors:Math.abs(gap)<.035?null:gap>0?'RCA':'LCx'};
+}

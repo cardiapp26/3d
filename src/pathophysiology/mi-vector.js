@@ -1,5 +1,6 @@
 import { createCoronaryLesson } from './mi-coronary.js';
 import {createMiHeart} from './mi-heart.js';
+import {createInferiorPair} from './mi-inferior-pair.js';
 import {axes,cases,offset,beat} from './mi-vector-model.js';
 import './mi-vector.css';
 
@@ -109,6 +110,8 @@ function mount({container,lang},c,i){
   return {updateLanguage(next){lang=next;render();},destroy(){atlas.destroy();observer.disconnect();cancelAnimationFrame(frame);root.remove();}};
 }
 export const miTopics=cases.map((c,i)=>[c.id,...names[i],opts=>mount(opts,c,i)]);
+// Next to the single inferior case: the same wall, two arteries.
+miTopics.splice(2,0,['rca-lcx','RCA mı, LCx mi? · Cabrera','RCA or LCx? · Cabrera',createInferiorPair]);
 
 function renderLead(c,angle,stage,lead,flip=1){
     const path=n=>Array.from({length:201},(_,j)=>`${j?'L':'M'}${j} ${(76-50*flip*beat(c,lead,angle,n,j*4)).toFixed(2)}`).join('');
