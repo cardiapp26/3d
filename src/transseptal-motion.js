@@ -1,7 +1,10 @@
 import {CatmullRomCurve3, MathUtils} from 'three';
+import {isStiff,wireFrame} from './transseptal-wire.js';
 
-export const initialMotion={angle:150,pull:.8,advance:0};
+export const initialMotion={angle:150,pull:.8,advance:0,over:0,needleOut:false,wire:null,push:0,wireTo:'lspv'};
 const {clamp,smoothstep}=MathUtils;
+// Illustrative sheath travel past the septum once it follows the needle.
+const SHEATH_REACH=.34;
 
 // Qualitative teaching cases. The control represents operator input, not
 // measured needle travel, applied force or a clinical puncture threshold.
@@ -40,6 +43,21 @@ export function transmitTorque(distal,angle,ms){
   return Math.abs(gap)<.1?angle:angle-gap;
 }
 
+// The ring is fixed on the atlas: one copy per anatomy keeps its beat binding valid.
+const rings=new WeakMap();
+function fossaRing(anatomy){
+  let ring=rings.get(anatomy);
+  if(!ring){
+    const {center,up,anterior,radius}=anatomy;
+    ring=Array.from({length:65},(_,i)=>{
+      const a=Math.PI*i/32;
+      return center.clone().addScaledVector(anterior,1.16*radius*Math.cos(a)).addScaledVector(up,radius*Math.sin(a));
+    });
+    rings.set(anatomy,ring);
+  }
+  return ring;
+}
+
 export function transseptalFrame(anatomy,state){
   const {center,normal,up,anterior,radius,entry,ivc,lowRa,midRa,highSvc}=anatomy;
   const angle=clamp(state.angle,90,210),pull=clamp(state.pull,0,1);
@@ -53,7 +71,9 @@ export function transseptalFrame(anatomy,state){
   const advance=engaged?clamp(state.advance,0,1):0;
   const tenting=engaged?clamp(state.tenting??0,0,1):0;
   const tissue=tissueResponse(state.septum,advance,tenting);
-  const {tent,extension}=tissue;
+  const {tent,extension,crossed}=tissue;
+  const over=crossed?clamp(state.over??0,0,1):0;
+  const needleOut=Boolean(state.needleOut);
   const direction=normal.clone().addScaledVector(anterior,lateral*.32).normalize()
     .addScaledVector(up,-Math.tan(MathUtils.degToRad(delta))).normalize();
   const approach=smoothstep(pull,.22,.61);
@@ -63,17 +83,30 @@ export function transseptalFrame(anatomy,state){
   const end=parked.clone().lerp(target.clone().addScaledVector(normal,tent),approach);
   const tangent=up.clone().addScaledVector(anterior,lateral*.19).lerp(direction,approach).normalize();
   const elbow=parked.clone().addScaledVector(up,-.26).lerp(shoulder,approach);
-  const curve=new CatmullRomCurve3([entry,ivc,lowRa,elbow,end.clone().addScaledVector(tangent,-.09),end]);
-  const sheath=curve.getSpacedPoints(80);
-  const tip=end.clone().addScaledVector(tangent,extension);
-  const needle=[end.clone().addScaledVector(tangent,-.085),tip];
-  const fossa=state.overlay===false?[]:Array.from({length:65},(_,i)=>{
-    const a=Math.PI*i/32;
-    return center.clone().addScaledVector(anterior,1.16*radius*Math.cos(a)).addScaledVector(up,radius*Math.sin(a));
-  });
-  return {lateral,height,highSvc,center,normal,up,anterior,radius,angle,distal,model,bend,delta,pull,advance,tenting,contact,inside,...tissue,
-    sheath,needle,tip,target,fossa,cs:state.cs===false?[]:anatomy.cs,
+  // A stiff wire straightens the sheath between the IVC and the septum.
+  const rail=crossed&&isStiff(state.wire)?smoothstep(state.push??0,.1,.6):0;
+  if(rail)elbow.lerp(lowRa.clone().lerp(end,.6),.6*rail);
+  const spine=[entry,ivc,lowRa,elbow,end.clone().addScaledVector(tangent,-.09),end];
+  // Past the septum the sheath bends from the needle axis toward the left veins.
+  const travel=SHEATH_REACH*over;
+  const axis=tangent.clone();
+  let head=end;
+  if(over){
+    const aim=anatomy.routes?anatomy.routes.lspv[0].clone().sub(end).normalize():tangent;
+    axis.lerp(aim,.55*over).normalize();
+    head=end.clone().addScaledVector(tangent.clone().lerp(axis,.5).normalize(),travel);
+    spine.push(head);
+  }
+  const sheath=new CatmullRomCurve3(spine).getSpacedPoints(80);
+  // The needle holds still while the sheath covers it, then stays inside the dilator.
+  const tip=needleOut?head.clone():extension>=travel-.035?end.clone().addScaledVector(tangent,extension):
+    head.clone().addScaledVector(axis,-.035);
+  const needle=needleOut?[]:[(over?head:end).clone().addScaledVector(axis,-.085),tip];
+  const frame={lateral,height,highSvc,center,normal,up,anterior,radius,angle,distal,model,bend,delta,pull,advance,tenting,contact,inside,...tissue,
+    over,needleOut,axis,sheath,needle,tip,target,fossa:state.overlay===false?[]:fossaRing(anatomy),cs:state.cs===false?[]:anatomy.cs,
     electrodes:state.cs===false?[]:anatomy.electrodes,pigtail:state.pigtail===false?[]:anatomy.pigtail};
+  frame.wire=wireFrame(anatomy,frame,state);
+  return frame;
 }
 
 // One bolus in atlas coordinates for both oblique projections. Local pooling
@@ -86,7 +119,7 @@ export function contrastFrame(frame,ms){
   if(t>=1)return null;
   const opacity=smoothstep(t,0,.09)*(1-smoothstep(t,resisted?.72:.37,1));
   const points=[];
-  const axis=tip.clone().sub(frame.needle[0]).normalize();
+  const axis=frame.axis;
   for(let i=0;i<80;i++){
     const a=i*2.39996;
     const f=Math.sqrt(i/80);

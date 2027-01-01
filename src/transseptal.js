@@ -110,6 +110,8 @@ export function createTransseptal(helpers) {
   const progressive = {};
   let balloonState = null, simulatorAnatomy = null;
   let activeStep = 0;
+  // The simulator draws its own moving devices: the lesson's parked ones step aside.
+  let live = false;
   const catheterToggles = {
     pigtail: true,
     cs: true,
@@ -592,11 +594,31 @@ export function createTransseptal(helpers) {
       if (obj.material.transparent) obj.material.depthWrite = false;
     });
 
+    // Wire routes of the simulator: LSPV through its superior branch and on into
+    // the lung (beyond the atlas stump), LAA along the appendage part of the LA mesh.
+    const veinMouth = lspvOstium ? lspvOstium.center.clone() : lspv.clone();
+    const branches = (lspvMesh ? boundaryLoops(lspvMesh) : []).map(loop => loop.center)
+      .filter(point => point.distanceTo(veinMouth) > 0.15).sort((a, b) => b.y - a.y);
+    const branchEnd = branches[0]?.clone() || veinMouth.clone().add(new THREE.Vector3(0.27, 0.12, 0.18));
+    const intoLung = branchEnd.clone().sub(veinMouth).normalize();
+    const laaMouth = sourceCenter('laa') || new THREE.Vector3(0.24, 0.84, -0.58);
+    const laaLine = meshCenterline(
+      laWallVerts.filter(v => v.z > laaMouth.z + 0.15 && v.x > laaMouth.x - 0.05 && v.y > 0.45), v => v.z, 0.14, 12)
+      .sort((a, b) => a.z - b.z);
+    const routes = {
+      lspv: [veinMouth, veinMouth.clone().lerp(branchEnd, 0.5), branchEnd,
+        branchEnd.clone().addScaledVector(intoLung, 0.25).add(new THREE.Vector3(0, 0.04, 0)),
+        branchEnd.clone().addScaledVector(intoLung, 0.5).add(new THREE.Vector3(0, 0.14, 0))],
+      laa: [laaMouth.clone(), ...(laaLine.length >= 3 ? laaLine : [
+        [0.41, 0.87, -0.45], [0.55, 0.91, -0.25], [0.68, 0.87, -0.06], [0.69, 0.78, 0.15]
+      ].map(a => new THREE.Vector3(...a)))]
+    };
+
     // Snapshot the same atlas coordinates for all simulator projections.
     simulatorAnatomy = {
       center: fossaDisc.position.clone(), normal: septalNormal, up: septalUp,
       anterior: siteFrame.anterior, radius: fossaRadius, entry: femoralEntry,
-      ivc, lowRa, midRa, highSvc, cs: csCurve.getSpacedPoints(150),
+      ivc, lowRa, midRa, highSvc, routes, cs: csCurve.getSpacedPoints(150),
       electrodes: csGroup.children.slice(1).map(ring => ring.position.clone()),
       pigtail: pigtailCurve.getSpacedPoints(240)
     };
@@ -658,6 +680,7 @@ export function createTransseptal(helpers) {
 
     const balloonOn = catheterToggles.balloon !== null ? catheterToggles.balloon : Boolean(def.balloon);
     if (stages.balloon) stages.balloon.visible = balloonOn;
+    if (live) for (const key of ['access', 'puncture', 'cross', 'balloon', 'sites']) if (stages[key]) stages[key].visible = false;
   }
 
   function setStep(stepIndex) {
@@ -726,6 +749,7 @@ export function createTransseptal(helpers) {
     setProgress,
     setCatheterVisible,
     getSimulatorAnatomy() { init(); return simulatorAnatomy; },
+    setLive(on) { init(); live = Boolean(on); applyCatheterVisibility(); },
     getCatheterVisibility,
     resetCatheterToggles,
     stages

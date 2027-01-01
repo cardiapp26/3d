@@ -19,7 +19,7 @@ import { createHemoMode } from './hemo-mode.js';
 import { createExamMode } from './exam-mode.js';
 import { createEchoMode } from './echo-mode.js';
 import { createKochSpPanel } from './koch-sp-panel.js';
-import { createTransseptalSimulator } from './transseptal-simulator.js';
+import { createTransseptalSimulator, SIMULATOR_HASH } from './transseptal-simulator.js';
 import { createTransseptalGuide } from './transseptal-guide.js';
 import {initUpdater, updateUpdaterLanguage} from './updater.js';
 import { createMyofibrePanel } from './myofibre-panel.js';
@@ -596,7 +596,8 @@ function inspect(id, flyTo = true, updateUrl = true, branch = null) {
     if (el) el.textContent = key === 'title' ? withBranch(s.title, branch) : s[key] || '';
   }
 
-  heart?.selectStructure(cleanId, flyTo);
+  // On the simulator page the 3D view belongs to the simulator: no highlight, no camera flight.
+  if (!document.documentElement.dataset.tsSimulator) heart?.selectStructure(cleanId, flyTo);
   updateSceneContext();
   const listed = heart?.getState().structures || [];
   // Scene overlays (EP lines, Koch structures, catheter stations, auscultation points) are drawn
@@ -942,6 +943,8 @@ function pickStructure(id) {
   if (panelShell?.isMobile()) panelShell.open('learn');
 }
 function onSearchPick(item) {
+  // Results live in the 3D lessons: step out of the simulator page first.
+  if (tsSimulator.isOpen()) { tsSimulator.setOpen(false); window.location.hash = '#/mode/transseptal'; }
   if (item.kind === 'mode' || item.kind === 'step') {
     panelShell?.closeSheet();
     setMode(item.kind === 'step' ? item.mode : item.id);
@@ -1248,6 +1251,8 @@ function setMode(newMode, updateUrl = true) {
     if (href) window.location.href = href;
     return;
   }
+  // The simulator page hands the 3D view back before another lesson takes it over.
+  if (newMode !== 'transseptal') tsSimulator.setOpen(false);
   // The example lesson runs in general anatomy; leaving it ends the task.
   if (newMode !== 'anatomy' && practice?.isActive()) practice.setStyle('explore');
   mode = newMode;
@@ -1326,7 +1331,7 @@ function setMode(newMode, updateUrl = true) {
 
 // URL Hash Routing
 function syncUrl() {
-  const hash = `#/mode/${mode}?structure=${currentSelectedId}`;
+  const hash = tsSimulator.isOpen() ? SIMULATOR_HASH : `#/mode/${mode}?structure=${currentSelectedId}`;
   if (window.location.hash !== hash) {
     history.replaceState(null, '', hash);
   }
@@ -1376,6 +1381,7 @@ function handleHashChange() {
     // applied once the atlas loads: the ready handler re-inspects the selection first.
     const targetView = urlParams.get('view');
     if (targetView && document.querySelector(`[data-view="${CSS.escape(targetView)}"], [data-angio="${CSS.escape(targetView)}"]`)) heart?.ready.then(() => setCameraPreset(targetView)).catch(() => {});
+    tsSimulator.setOpen(mode === 'transseptal' && urlParams.get('panel') === 'simulator');
     rememberRoute(window.location.hash);   // a deep link is a visit too (syncUrl is skipped here)
   } finally {
     isUpdatingRoute = false;
@@ -2455,6 +2461,8 @@ window.addEventListener('keydown', e => {
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
 
   const key = e.key;
+  // The simulator page covers the lesson these shortcuts act on: only the beat and the help stay.
+  if (tsSimulator.isOpen() && (key !== '?' && key !== ' ' || key === ' ' && e.target.closest?.('button, a'))) return;
 
   if (key >= '1' && key <= '9') {
     const modeIndex = parseInt(key, 10) - 1;

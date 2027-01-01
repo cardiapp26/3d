@@ -1272,6 +1272,12 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     requestRender();
   }
 
+  // A module camera with its own orbit centre: rotating keeps turning about `target`.
+  function lookFrom(position,target){
+    restoreCameraPose({position,target});
+    markHome();
+  }
+
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
   let catheterPickables=null;
   function pickTargets(){
@@ -1434,7 +1440,19 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     segLegend.update(segmentationShown()?visibleSegmentationLabels(meshes.filter(m=>m.userData.provenance==='atlas'&&drawn(m)).map(m=>m.userData.id)):[]);
   }
   segLegend=createSegmentationLegend(container);
+  // Runs with the heart already in this frame's pose, before it is drawn.
+  let frameListener=null;
+  // Run fn with the heart in the pose of one phase, then return to the current pose.
+  function withBeatPose(phase,fn){
+    const state=cardiacCycle.getCycleState();
+    if(!channels||state.reducedMotion)return fn();
+    const moving=channels.isDeformed();
+    channels.applyChannels({...state,phase});
+    try{return fn();}
+    finally{if(moving)channels.applyChannels(state);else channels.reset();}
+  }
   function renderScene(){
+    frameListener?.();
     overlayFollow?.sync();
     myofibres.sync();
     septalDefects.updateLabels(camera);
@@ -1569,7 +1587,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     setCoronaryContrast(value){coronaryContrast=THREE.MathUtils.clamp(Number(value)||0,0,1);requestRender();},
     /** Show a bypass graft ('lima' | 'svg-om' | 'svg-pda') or none (null). */
     setGraft(id){activeGraft=GRAFTS[id]?id:null;if(modelReady)grafts.setGraft(activeGraft);requestRender();},
-    zoomIn,zoomOut,getZoomInfo,restoreCameraPose,
+    zoomIn,zoomOut,getZoomInfo,restoreCameraPose,lookFrom,
     /** Segmentation-style label colours on the atlas meshes; fluoroscopy takes precedence while it is on. */
     setSegmentation,
     getSegmentation(){return {on:segmentation,shown:segmentationShown(),labels:segLegend.keys()};},
@@ -1615,7 +1633,10 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     getBeatWeights(){const w=channels?.computeChannelWeights(cardiacCycle.getCycleState().phase,{rhythm:cardiacCycle.getCycleState().rhythm,atrialPhase:lastAtrialPhase??undefined});return w?{atrialContraction:w.atrialContraction,ventricularContraction:w.ventricularContraction,atrialShape:w.atrialShape,ventricularShape:w.ventricularShape,atrialPhase:lastAtrialPhase}:null;},
     // Echo module: atlas meshes by id, measurements at rest, overlays in heart coordinates.
     getMeshes(id){return meshMap.get(id)||[];},
-    withRestPose,
+    withRestPose,withBeatPose,
+    setFrameListener(fn){frameListener=typeof fn==='function'?fn:null;requestRender();},
+    /** Beat displacement of arbitrary points (overlay-follow.js); still at rest. */
+    getPointField(){return overlayFollow?.points??null;},
     addOverlay(object){heart.add(object);requestRender();},
     // Camera square to a plane (echo imaging plane): on the side of the current camera, framing depth units.
     lookAlong(origin,normal,beam,depth){
@@ -1703,6 +1724,7 @@ export function createHeart(container, onSelect = () => {}, onHover = () => {}, 
     getSceneLabelMode(){return sceneLabels.getMode();},
     setPacemakerStep(step){pacemakerLeads.setStep(Number(step));requestRender();},
     setBachmannStep(step){pacemakerLeads.setBachmannStep(Number(step));requestRender();},
+    setTransseptalLive(on){transseptal.setLive(on);catheterPickables=null;requestRender();},
     getTransseptalAnatomy(){return transseptal.getSimulatorAnatomy();},
     setTransseptalStep(step){transseptal.setStep(Number(step));requestRender();},
     setCathStep(step){cathLab.setStep(Number(step));requestRender();},
